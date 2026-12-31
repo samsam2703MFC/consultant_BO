@@ -77,6 +77,8 @@ class ShipmentPackagingPdfService
             $pdf->brandCallout('Uwaga: pozycje bez kompletnych danych: ' . $missing . '. Podsumowanie obejmuje wyłącznie pozycje kompletne.');
         }
 
+        $pdf->brandCallout(ShipmentPackagingReportService::SCOPE_NOTE);
+
         return [
             'filename' => 'OPAKOWANIA_WDT_' . ($data['wz']['doc_num'] ?? $shipmentId) . '.pdf',
             'file_string' => $pdf->Output('', 'S'),

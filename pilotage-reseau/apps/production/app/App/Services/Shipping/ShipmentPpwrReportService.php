@@ -44,6 +44,8 @@ class ShipmentPpwrReportService
                 'current_data_evidence_count' => 0,
                 'current_ppwr_reconstruction_count' => 0,
                 'missing_ppwr_snapshot_count' => 0,
+                'missing_ppwr_weight_count' => 0,
+                'replacement_shipment_count' => 0,
             ], $this->repository->getCoverage($dateFrom, $dateTo)),
         ];
     }

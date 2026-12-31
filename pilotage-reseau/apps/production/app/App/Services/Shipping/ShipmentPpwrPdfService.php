@@ -61,6 +61,8 @@ class ShipmentPpwrPdfService
             $pdf->brandCallout('Uwaga: pozycje bez masy opakowania: ' . $withoutMass . '. Nie są wliczone do sumy, łączna masa jest zaniżona.');
         }
 
+        $pdf->brandCallout(ShipmentPackagingReportService::SCOPE_NOTE);
+
         return [
             'filename' => 'RAPORT_PPWR_WYSYLKA_' . ($data['wz']['doc_num'] ?? $shipmentId) . '.pdf',
             'file_string' => $pdf,

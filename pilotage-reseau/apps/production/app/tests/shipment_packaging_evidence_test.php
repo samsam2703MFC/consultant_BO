@@ -9,8 +9,12 @@ require_once __DIR__ . '/../public/vendor/autoload.php';
 error_reporting(E_ALL & ~E_DEPRECATED & ~E_NOTICE & ~E_WARNING);
 
 use App\Services\Shipping\ShipmentPackagingPdfService;
+use App\Services\Shipping\ShipmentPackagingReportPdfService;
+use App\Services\Shipping\ShipmentPackagingReportService;
 use App\Services\Shipping\ShipmentPackagingService;
 use App\Services\Shipping\ShipmentPpwrPdfService;
+use App\Services\Shipping\ShipmentPpwrReportPdfService;
+use App\Services\Shipping\ShipmentPpwrReportService;
 
 function expectEvidence(bool $condition, string $message): void
 {
@@ -81,6 +85,24 @@ try {
     expectEvidence($text === null || (str_contains($text, '1,50 kg') && str_contains($text, 'pozycje bez kompletnych danych: 2')), 'BDO PDF: 1,50 kg and 2 incomplete items: ' . $text);
     $text = evidencePdfText($container->get(ShipmentPpwrPdfService::class)->generateDocumentPDF(1)['file_string']);
     expectEvidence($text === null || (str_contains($text, '1 070 g') && str_contains($text, 'pozycje bez masy opakowania: 2')), 'PPWR PDF: 1 070 g and 2 items without mass: ' . $text);
+
+    // --- Raporty okresowe : etykiety po polsku, zera zamiast pustych pól, pozycje niewliczone, zakres raportu.
+    $ins('complaint_shipping_log', ['shipment_date' => '2026-11-12', 'id_customer' => 5, 'id_wz' => 2, 'id_cmr' => 2, 'id_employee' => 1]);
+    $bdo = $container->get(ShipmentPackagingReportService::class);
+    $csv = $bdo->generateCsv($bdo->getReport('2026-11-01', '2026-11-30'));
+    expectEvidence(str_contains($csv, '"Papier i tektura";Jednorazowe;1500,00;1,50') && !str_contains($csv, 'PAPER_CARDBOARD') && !str_contains($csv, 'SINGLE_USE'), 'BDO CSV with Polish labels: ' . $csv);
+    expectEvidence(str_contains($csv, '"Pozycje bez masy albo kategorii (niewliczone)";2'), 'BDO CSV counts items without mass: ' . $csv);
+    expectEvidence(str_contains($csv, 'Opakowania transportowe (palety') && str_contains($csv, 'Dostawy zastępcze (reklamacje) w tym okresie: 1.'), 'BDO CSV says what is not counted: ' . $csv);
+    $empty = $bdo->getReport('2025-01-01', '2025-01-31');
+    expectEvidence(str_contains($bdo->generateCsv($empty), '"Ewidencje kompletne";0') && $empty['coverage']['without_evidence_count'] !== null, 'empty period: zeros, no blank cells');
+    expectEvidence(!str_contains($bdo->generateCsv($empty), 'Dostawy zastępcze (reklamacje)'), 'no replacement note without replacement shipment');
+    $text = evidencePdfText($container->get(ShipmentPackagingReportPdfService::class)->generate($bdo->getReport('2026-11-01', '2026-11-30'))['file_string']);
+    expectEvidence($text === null || (str_contains($text, 'Opakowania transportowe') && str_contains($text, 'Dostawy zastępcze (reklamacje) w tym okresie: 1.')), 'BDO period PDF: scope notes: ' . $text);
+    $ppwr = $container->get(ShipmentPpwrReportService::class)->getReport('2026-11-01', '2026-11-30');
+    expectEvidence((int) $ppwr['coverage']['missing_ppwr_weight_count'] === 2 && (int) $ppwr['coverage']['replacement_shipment_count'] === 1 && (float) $ppwr['summary'][0]['total_weight_g'] === 1070.0, 'PPWR period report: items without mass and replacements: ' . json_encode($ppwr));
+    expectEvidence((int) $container->get(ShipmentPpwrReportService::class)->getReport('2025-01-01', '2025-01-31')['coverage']['missing_ppwr_snapshot_count'] === 0, 'PPWR empty period: zero');
+    $text = evidencePdfText($container->get(ShipmentPpwrReportPdfService::class)->generate($ppwr)['file_string']);
+    expectEvidence($text === null || (str_contains($text, 'Opakowania transportowe') && str_contains($text, 'Dostawy zastępcze (reklamacje) w tym okresie: 1.')), 'PPWR period PDF: scope notes: ' . $text);
 
     // --- (dalsze sprawdzenia)
 } finally {
