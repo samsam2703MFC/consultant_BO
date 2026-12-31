@@ -524,6 +524,25 @@ class CMRService implements IDocument
         return $pdf;
     }
 
+    /**
+     * Pole 11 i liczba palet. net_weight wypełnione = gross_weight jest masą brutto (towar i opakowania, bez palet) ; inaczej
+     * gross_weight zawiera masę netto i tak jest nazwane.
+     * @return array{title: string, text: string, pallets: string}
+     */
+    private static function packageWeight(array $package): array
+    {
+        $small = static fn(string $text): string => '<br><span style="font-size:5pt">' . $text . '</span>';
+        $pallets = (int) ($package['pallet_count'] ?? 0);
+        $gross = ($package['net_weight'] ?? null) !== null;
+        return [
+            'title' => $gross ? "Waga brutto w kg\nGross weight in kg" : "Waga netto w kg\nNet weight in kg",
+            'text' => $package['gross_weight'] . ' kg' . ($gross
+                ? $small('netto / net: ' . $package['net_weight'] . ' kg') . $small('bez palet / without pallets')
+                : $small('towar bez opakowań i palet') . $small('goods without packaging and pallets')),
+            'pallets' => $pallets > 0 ? $small('palety / pallets: ' . $pallets) : '',
+        ];
+    }
+
     public function renderDocument(TCPDFService $pdf, array $data): TCPDFService
     {
         $pdf->setMargins(10, 10, 10);
@@ -631,6 +650,7 @@ class CMRService implements IDocument
         $pdf->MultiCell(95, 9, $data['wzData']['doc_num'], 'LRB', 'C', 0, 0, '', '', true, false, true);
         $pdf->Ln(9);
 
+        $weight = self::packageWeight($data['cmrPackageData'][0]);
         $pdf->SetFont('dejavusans', '', 5);
         $pdf->MultiCell(6, 6, '<b>6</b>', 'LTB', 'C', 0, '', '', '', true, '', true);
         $pdf->MultiCell(22, 6, "Cechy i numery\nMarks and Nos", 'TB', 'L', 0, '', '', '', true);
@@ -643,7 +663,7 @@ class CMRService implements IDocument
         $pdf->MultiCell(6, 6, '<b>10</b>', 'TB', 'C', 0, '', '', '', true, '', true);
         $pdf->MultiCell(21, 6, "Nr statystyczny\nStatistical number", 'RTB', 'L', 0, '', '', '', true);
         $pdf->MultiCell(6, 6, '<b>11</b>', 'TB', 'C', 0, '', '', '', true, '', true);
-        $pdf->MultiCell(21, 6, "Waga brutto w kg\nGross weight in kg", 'RTB', 'L', 0, '', '', '', true);
+        $pdf->MultiCell(21, 6, $weight['title'], 'RTB', 'L', 0, '', '', '', true);
         $pdf->MultiCell(6, 6, '<b>12</b>', 'TB', 'C', 0, '', '', '', true, '', true);
         $pdf->MultiCell(21, 6, "Objetość w m3\nVolume in m3", 'RTB', 'L', 0, '', '', '', true);
         $pdf->Ln(6);
@@ -658,11 +678,11 @@ class CMRService implements IDocument
         $pdf->SetFont('dejavusans', '', 8);
 
         $pdf->MultiCell(27, 56, 'Cartons', 'LTB', 'L', 0, '', '', '', true, '', true);
-        $pdf->MultiCell(27, 56, $data['cmrPackageData'][0]['quantity'], 0, 'L', 0, '', '', '', true, '', true);
+        $pdf->MultiCell(27, 56, $data['cmrPackageData'][0]['quantity'] . $weight['pallets'], 0, 'L', 0, '', '', '', true, '', true);
         $pdf->MultiCell(27, 56, $data['cmrPackageData'][0]['name'], 0, 'L', 0, '', '', '', true, '', true);
         $pdf->MultiCell(28, 56, $data['cmrPackageData'][0]['product_type'], 0, 'L', 0, '', '', '', true, '', true);
         $pdf->MultiCell(27, 56, $data['cmrPackageData'][0]['stats_num'], 1, 'L', 0, '', '', '', true, '', true);
-        $pdf->MultiCell(27, 56, "{$data['cmrPackageData'][0]['gross_weight']} kg", 1, 'L', 0, '', '', '', true, '', true);
+        $pdf->MultiCell(27, 56, $weight['text'], 1, 'L', 0, '', '', '', true, '', true);
         $pdf->MultiCell(27, 56, '', 'TRB', 'L', 0, '', '', '', true, '', true);
         $pdf->Ln(56);
 //        $pdf->SetFont('dejavusans', '', 6);

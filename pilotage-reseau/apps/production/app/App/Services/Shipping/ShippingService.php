@@ -284,6 +284,7 @@ class ShippingService
                 (int)$wzInsertedId,
                 1
             );
+            $this->cmrPackagesRepository->completeWeights((int) $cmrInsertedId, (int) $shipmentLogId, (int) $data['id_customer'], (string) $data['shipping_date']);
 
             $resUpdatePalettDelivery = $this->paletDeliveryRepository->updateStatusByDateAndCustomer($data['shipping_date'], $data['id_customer'], 3);
             if (!$resUpdatePalettDelivery) {

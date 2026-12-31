@@ -14,7 +14,9 @@ use App\Repositories\Document\Proforma\ProformaProductRepository;
 use App\Repositories\Document\Wdt\WDTProductRepository;
 use App\Repositories\Document\Wz\WZProductRepository;
 use App\Services\Client\Order\ShipmentMailService;
+use App\Services\Document\CMRService;
 use App\Services\Shipping\ShipmentDispatchControlService;
+use App\Services\Utils\TCPDFService;
 use App\Services\Workshop\Migration\MigrationRunner;
 
 function expectCn(bool $condition, string $message): void
@@ -83,6 +85,34 @@ expectCn(!array_key_exists('cn_missing', $control->forDay('2026-12-01', [5])[5])
 $pdo->exec('RENAME TABLE n_intrastat_code TO x_code');
 expectCn($control->forDay('2026-12-01', [5])[5]['cn_missing'] === null, 'control: an impossible check is told, never silent');
 $pdo->exec('RENAME TABLE x_code TO n_intrastat_code');
+
+// CMR : masa brutto tylko z kompletu danych opakowań ; inaczej masa netto pod swoją nazwą. Drugie wywołanie nic nie dodaje.
+$pdo->exec("INSERT INTO shipment_packaging_record (id, id_shipment_log, status) VALUES (1, 1, 'GENERATED'), (2, 2, 'REQUIRES_DATA')");
+$pdo->exec("INSERT INTO shipment_packaging_item (id_shipment_packaging_record, id_product, total_weight_g, calculation_status) VALUES
+    (1, 1, 300, 'COMPLETE'), (1, 2, 145, 'COMPLETE'), (2, 1, 300, 'COMPLETE'), (2, 2, NULL, 'MISSING_WEIGHT')");
+$cmr->insertSelectBasedOnWz(['id_document_cmr' => 2, 'id_document_wz' => 1]);
+$cmr->completeWeights(1, 1, 5, '2026-12-01');
+$cmr->completeWeights(1, 1, 5, '2026-12-01');
+$cmr->completeWeights(2, 2, 5, '2026-12-01');
+$weights = fn(int $id) => array_map(fn($k) => $cmr->getByIdCMR($id)[0][$k], ['net_weight', 'gross_weight', 'pallet_count']);
+expectCn(array_map('floatval', $weights(1)) === [11.0, 11.45, 2.0], 'CMR: gross = net 11 kg + packaging 0.445 kg, 2 pallets: ' . json_encode($weights(1)));
+expectCn($weights(2)[0] === null && (float) $weights(2)[1] === 11.0 && (int) $weights(2)[2] === 2, 'CMR: packaging weight incomplete, net weight kept: ' . json_encode($weights(2)));
+
+$pdf = new class('P', 'mm', 'a4', true, 'UTF-8', false) extends TCPDFService {
+    public array $cells = [];
+    public function MultiCell($w, $h, $txt, $border = 0, $align = 'J', $fill = false, $ln = 1, $x = null, $y = null, $reseth = true, $stretch = 0, $ishtml = false, $autopadding = true, $maxh = 0, $valign = 'T', $fitcell = false)
+    { $this->cells[] = strip_tags(str_replace('<br>', ' | ', (string) $txt)); return parent::MultiCell(...func_get_args()); }
+};
+$render = function (array $package) use ($pdf): string {
+    $pdf->cells = [];
+    (new ReflectionClass(CMRService::class))->newInstanceWithoutConstructor()->renderDocument($pdf, ['cmrData' => [], 'cmrPackageData' => [$package], 'wzData' => ['doc_num' => 'WZ/1']]);
+    return implode("\n", $pdf->cells);
+};
+$text = $render($cmr->getByIdCMR(1)[0]);
+expectCn(str_contains($text, 'Waga brutto w kg') && str_contains($text, '11.45 kg | netto / net: 11.00 kg | bez palet') && str_contains($text, 'palety / pallets: 2'), 'CMR PDF: gross and net weight, pallets: ' . $text);
+$text = $render($cmr->getByIdCMR(2)[0]);
+expectCn(str_contains($text, 'Waga netto w kg') && !str_contains($text, 'Waga brutto') && str_contains($text, '11.00 kg | towar bez opakowań i palet'), 'CMR PDF: the net weight is never called gross: ' . $text);
+if (getenv('CMR_PDF_OUT')) file_put_contents((string) getenv('CMR_PDF_OUT'), $pdf->Output('cmr.pdf', 'S'));
 
 $pdo->exec("DROP DATABASE {$testDb}");
 echo "shipping_documents_cn_weight_test: OK\n";
