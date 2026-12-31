@@ -10,7 +10,7 @@ use PDO;
 
 /**
  * Statuts échangés avec la boutique du franchisé, repris de ProductionApp (ShipmentStatusPullService, contrat de
- * docs/integrations/shipment-wdt-sync.md et shipment-pallets.md) :
+ * docs/integrations/shipment-franchise-contract.md) :
  *  - run() : POST {webhooks_base_url}/webhooks/material-orders/status, {"order_keys": [...]} (50 au plus par appel et
  *    par boutique), pour les 100 livraisons ouvertes les plus récentes (et celles avec une palette manquante non
  *    résolue). Réponse {"ok": true, "orders": [{order_key, status, status_at, delivered_on, delivery}]} ; status ∈
