@@ -79,6 +79,7 @@
                             <?php if(!empty($errors)):?>
                                 <div class="alert alert-danger alert-dismissible fade show" role="alert">
                                     <strong>Błąd!</strong> <?=implode("<br>", array_map('esc', $errors))?>
+                                    <?php if (!empty($stale)): ?><a class="btn btn-sm btn-outline-primary ms-2" href="<?= ROOT ?>/client-orders/<?= (int) $row['id'] ?>/edit" target="_blank" rel="noopener">Otwórz aktualne zamówienie</a><?php endif; ?>
                                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Zamknij"></button>
                                 </div>
                             <?php endif; ?>
@@ -122,6 +123,7 @@
 
                         <form method="POST" id="orderForm">
                             <input type="hidden" name="form_token" value="<?= esc($form_token ?? '') ?>">
+                            <input type="hidden" name="order_version" value="<?= esc($order_version ?? '') ?>">
                             <input type="hidden" name="paid_change_mode" id="paidChangeMode" value="current">
                             <?php if (!empty($proforma_context['has_proforma']) && !empty($proforma_context['is_paid'])): ?>
                                 <div class="alert alert-warning" role="alert">

@@ -242,10 +242,10 @@ class OrderController extends BaseController
         return md5(serialize(array_diff_key($_POST, ['form_token' => 1])));
     }
 
-    private function rememberForm(int $orderId, string $hash): void
+    private function rememberForm(int $orderId, string $hash, ?string $version = null): void
     {
         $token = $_POST['form_token'] ?? '';
-        if (is_string($token) && $token !== '') $_SESSION['order_forms'] = array_slice([$token => ['id' => $orderId, 'hash' => $hash]] + ($_SESSION['order_forms'] ?? []), 0, 20, true);
+        if (is_string($token) && $token !== '') $_SESSION['order_forms'] = array_slice([$token => ['id' => $orderId, 'hash' => $hash, 'version' => $version]] + ($_SESSION['order_forms'] ?? []), 0, 20, true);
     }
 
     /** Przekierowanie po zapisie (chronione : zastępowane w testach). */
@@ -410,13 +410,17 @@ class OrderController extends BaseController
             if ($this->orderService->validate($_POST)) {
                 $postData = $_POST;
                 $postData['id_customer'] = $data['client']['id'];
+                // Ten sam formularz zapisany już raz (powrót w przeglądarce) : porównanie z własnym zapisem, nie z pierwszym otwarciem.
+                $own = $_SESSION['order_forms'][$this->formToken()]['version'] ?? null;
+                if ($own !== null) $postData['order_version'] = $own;
 
                 try {
                     $result = $this->orderService->updateOrderWithProducts($id, $postData);
-                    $this->rememberForm((int) $id, $hash);
+                    $this->rememberForm((int) $id, $hash, $this->orderService->currentEditVersion((int) $id));
                 } catch (\Throwable $e) {
                     $result = null;
                     $code = $e instanceof CustomException ? (int) $e->getCode() : 500;
+                    $data['stale'] = $e->getMessage() === OrderService::STALE_EDIT;
                     http_response_code($code >= 400 && $code < 600 ? $code : 500);
                     $this->errors[] = 'Zmiany nie zostały zapisane. ' . match (true) {
                         $e->getMessage() === 'SUPPLEMENT_REQUIRES_POSITIVE_CHANGE' => 'Domówienie wymaga nowego produktu albo większej ilości.',
@@ -456,6 +460,8 @@ class OrderController extends BaseController
         }
 
         $data['form_token'] = $this->formToken();
+        // Po odmowie formularz zachowuje wersję, na której pracował użytkownik.
+        $data['order_version'] = is_string($_POST['order_version'] ?? null) ? $_POST['order_version'] : $this->orderService->currentEditVersion((int) $id);
         $this->view("client/order/edit", $data);
     }
 

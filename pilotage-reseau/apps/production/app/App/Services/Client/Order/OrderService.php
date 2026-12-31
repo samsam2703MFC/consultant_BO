@@ -28,6 +28,8 @@ use DateTimeZone;
 
 class OrderService
 {
+    public const STALE_EDIT = 'Zamówienie zmienił w międzyczasie ktoś inny. Otwórz je ponownie i wprowadź swoje zmiany jeszcze raz.';
+
     private OrderRepository $orderRepository;
     private OrderProductRepository $orderProductRepository;
     private TransactionManager $transactionManager;
@@ -413,6 +415,20 @@ class OrderService
         return null;
     }
 
+    /** Odcisk tego, co zmienia formularz zamówienia (data, opis, pozycje) : inny przy zapisie = ktoś zmienił zamówienie w międzyczasie. */
+    public static function editVersion(array $order, array $products): string
+    {
+        $lines = array_map(static fn($p) => (int) $p['id_product'] . '|' . (int) $p['quantity_carton'] . '|' . number_format((float) $p['purchase_price'], 4, '.', ''), array_values($products));
+        sort($lines);
+        return md5(json_encode([substr((string) ($order['expected_shipping_date'] ?? ''), 0, 10), (string) ($order['order_description'] ?? ''), (int) ($order['standard_price_list'] ?? 0), (int) ($order['is_freebie'] ?? 0), $lines]));
+    }
+
+    /** Wersja zapisana teraz w bazie (patrz editVersion). */
+    public function currentEditVersion(int $id): string
+    {
+        return self::editVersion($this->orderRepository->first(['id' => $id]), $this->orderProductRepository->getById($id) ?: []);
+    }
+
     public function updateOrderWithProducts($id, $data)
     {
         return $this->transactionManager->execute(function () use ($id, $data) {
@@ -422,6 +438,9 @@ class OrderService
                 throw new CustomException($blocked, 'errors', $orderBefore ? 409 : 404);
             }
             $productsBefore = $this->orderProductRepository->getById($id);
+            if (is_string($data['order_version'] ?? null) && $data['order_version'] !== '' && $data['order_version'] !== self::editVersion($orderBefore, $productsBefore ?: [])) {
+                throw new CustomException(self::STALE_EDIT, 'errors', 409);
+            }
 
             if (!isset($data['order_description'])) $data['order_description'] = "";
             if (!isset($data['standard_price_list'])) $data['standard_price_list'] = 0;

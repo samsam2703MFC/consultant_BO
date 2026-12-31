@@ -245,6 +245,16 @@ try {
     $check(str_contains($html, 'id="orderForm"') && str_contains($html, 'Usuń zamówienie') && str_contains($html, 'Historia zmian') && preg_match('/name="form_token" value="[0-9a-f]{32}"/', $html) === 1, 'open order : form, discreet delete, history');
     $go = $web->open('editOrder', 107, 'POST', $post + ['form_token' => str_repeat('a', 32)]);
     $check($go === 'REDIRECT /client-orders' && (int) $col('SELECT quantity_carton FROM customer_order_product WHERE id_order = 107') === 9, 'open order : saved');
+    // Dwie osoby z tym samym zamówieniem otwartym : druga nie nadpisuje pierwszej.
+    $web->open('editOrder', 107); $v = $web->seen['order_version'];
+    $edit = fn(string $token, int $qty, string $text) => ['form_token' => str_repeat($token, 32), 'order_version' => $v, 'expected_shipping_date' => $day, 'order_description' => $text, 'products' => [['id_product' => 10, 'quantity' => $qty, 'price' => 25]]];
+    $qty = fn() => (int) $col('SELECT quantity_carton FROM customer_order_product WHERE id_order = 107');
+    $check($web->open('editOrder', 107, 'POST', $edit('e', 12, 'nowy opis')) === 'REDIRECT /client-orders' && $qty() === 12, 'first person : saved');
+    $check($web->open('editOrder', 107, 'POST', $edit('f', 3, 'dzwonić przed dostawą')) === '' && $qty() === 12 && str_contains(implode(' ', $web->seen['errors']), 'w międzyczasie'), 'second person : refused, the first change stays');
+    $_POST = $edit('f', 3, 'dzwonić przed dostawą'); $html = $web->html();
+    $check(str_contains($html, 'dzwonić przed dostawą') && str_contains($html, 'Otwórz aktualne zamówienie') && str_contains($html, 'name="order_version" value="' . $v . '"'), 'what was typed stays on the page, with a link to the current order');
+    $check($web->open('editOrder', 107, 'POST', $edit('f', 3, 'dzwonić przed dostawą')) === '' && $qty() === 12, 'saving again : still refused');
+    $check($web->open('editOrder', 107, 'POST', $edit('e', 9, 'nowy opis')) === 'REDIRECT /client-orders' && $qty() === 9, 'first person, back in the browser : her own save is not a conflict');
     $web->open('editOrder', 107, 'POST', ['expected_shipping_date' => $day, 'products' => [['id_product' => 10, 'quantity' => 0, 'price' => 25]]]);
     $check($web->seen['errors'] !== [] && str_contains($web->html(), 'nie zostało zapisane') , 'incomplete order : message, data kept on the page');
     $check(count($web->seen['old_products']) === 1 && $web->seen['old_products'][0]['product_name'] === 'Croissant', 'a line outside the price list is kept too');
