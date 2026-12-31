@@ -92,29 +92,4 @@ return function(RouteCollector $r) {
 
     // [465] L'ancienne page des étapes texte est remplacée par l'assistant « Instrukcja receptury » (étapes illustrées).
     $r->addRoute('GET', '/recipes/{id:\d+}/preparation-steps', ['redirect' => '/recipe-instructions/{id}']);
-
-    $r->addRoute('POST', '/ajax/recipes/{id:\d+}/preparation-steps', [
-        'controller' => App\Controllers\Web\Recipe\PreparationStepController::class,
-        'method'     => 'ajaxAdd'
-    ]);
-
-    $r->addRoute('PUT', '/ajax/recipes/{recipeId:\d+}/preparation-steps/{stepId:\d+}', [
-        'controller' => App\Controllers\Web\Recipe\PreparationStepController::class,
-        'method'     => 'ajaxUpdate'
-    ]);
-
-    $r->addRoute('DELETE', '/ajax/recipes/{recipeId:\d+}/preparation-steps/{stepId:\d+}', [
-        'controller' => App\Controllers\Web\Recipe\PreparationStepController::class,
-        'method'     => 'ajaxDelete'
-    ]);
-
-    $r->addRoute('POST', '/ajax/recipes/{recipeId:\d+}/preparation-steps/{stepId:\d+}/move', [
-        'controller' => App\Controllers\Web\Recipe\PreparationStepController::class,
-        'method'     => 'ajaxMove'
-    ]);
-
-    $r->addRoute('POST', '/ajax/recipes/{recipeId:\d+}/preparation-steps/reorder', [
-        'controller' => App\Controllers\Web\Recipe\PreparationStepController::class,
-        'method'     => 'ajaxReorder'
-    ]);
 };
