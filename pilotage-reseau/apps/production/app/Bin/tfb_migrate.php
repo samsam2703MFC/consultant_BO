@@ -7,6 +7,8 @@ declare(strict_types=1);
  *   php Bin/tfb_migrate.php status   état de chaque fichier de migrations/tfb
  *   php Bin/tfb_migrate.php plan     ce qu'apply exécuterait
  *   php Bin/tfb_migrate.php apply    applique les migrations en attente
+ *   … --env=/chemin/.env             réglages d'une autre installation : la livraison lance les migrations de la nouvelle
+ *                                    version avant de remplacer l'ancienne (deploy/server.sh)
  *
  * Code de sortie : 0 succès, 1 erreur, 2 fichier appliqué modifié depuis (drift).
  */
@@ -18,13 +20,19 @@ use App\Services\Workshop\Migration\MigrationRunner;
 use Dotenv\Dotenv;
 
 $root = dirname(__DIR__);
-if (file_exists($root . '/.env')) {
-    Dotenv::createImmutable($root)->safeLoad();
+$env = $root . '/.env';
+foreach (array_slice($argv, 2) as $arg) {
+    if (!str_starts_with($arg, '--env=')) continue;
+    $env = substr($arg, 6);
+    if (!is_readable($env)) { fwrite(STDERR, "tfb_migrate: {$env} illisible\n"); exit(1); }
+}
+if (file_exists($env)) {
+    Dotenv::createImmutable(dirname($env), basename($env))->safeLoad();
 }
 
 $command = $argv[1] ?? 'status';
 if (!in_array($command, ['status', 'plan', 'apply'], true)) {
-    fwrite(STDERR, "Usage: php Bin/tfb_migrate.php status|plan|apply\n");
+    fwrite(STDERR, "Usage: php Bin/tfb_migrate.php status|plan|apply [--env=<.env>]\n");
     exit(1);
 }
 

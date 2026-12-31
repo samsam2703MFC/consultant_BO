@@ -20,6 +20,8 @@ class BaseController
     public $warnings = []; // błędy operacji, nie blokują GUI
     public $successes = []; // sukcesy operacji
     public $ignored_messages = [];
+    /** Powód ostatniej nieudanej akcji (handleAction) ; bez znaczników HTML — część widoków go nie zabezpiecza. */
+    private ?string $actionError = null;
 
     public function view($name, $data = [])
     {
@@ -48,7 +50,8 @@ class BaseController
 
         $data['translations'] = array_merge($globalTranslations, $moduleTranslations);
 
-        $data['errors'] = $this->errors;
+        // Formularz po nieudanej akcji (handleAction) : powód jest zawsze na stronie, także gdy kontroler go nie dopisał.
+        $data['errors'] = $this->errors ?: ($this->actionError === null ? [] : [$this->actionError]);
         $data['information'] = $this->information;
         $data['warnings'] = $this->warnings;
         $data['successes'] = $this->successes;
@@ -143,6 +146,8 @@ class BaseController
         }
 
         if (is_array($result)) {
+            // Wynik handleAction bez własnego komunikatu : tekst podany przez kontroler.
+            if (isset($result['ok']) && !isset($result['message'])) $result['message'] = $result['ok'] ? $successMessage : $errorMessage;
             // Jeśli wynik zawiera kod, to go szanujemy
             if (isset($result['code'])) {
                 return $this->json($result, $result['code']);
@@ -157,15 +162,19 @@ class BaseController
     }
 
     /**
-     * Obsługuje akcję (np. metodę serwisu), przechwytując wyjątki i zapisując komunikaty.
+     * Obsługuje akcję (np. metodę serwisu). Zwraca ZAWSZE niepustą tablicę — także przy błędzie : wynik sprawdza się przez
+     * !empty($wynik['ok']) (akcja, która zwraca true/false) albo przez oczekiwany klucz (np. file_string), nigdy przez samo « if ($wynik) ».
+     *  - sukces : tablica serwisu + code, albo ['ok' => true, 'code' => 200] ;
+     *  - błąd : ['ok' => false, 'error' => kod albo tekst, 'message' => tekst dla użytkownika, 'code' => HTTP] ; strona
+     *    formularza pokaże message sama (view()).
+     * Błąd nieprzewidziany : pełny zapis tylko w logu, użytkownik dostaje numer błędu — nigdy ścieżek ani śladu wywołań.
      *
      * @param callable $action — funkcja anonimowa zawierająca wywołanie serwisu
-     * @param mixed|null $default — co zwrócić, jeśli wystąpi wyjątek (np. `null`, `[]`)
-     * @return mixed — wynik działania lub domyślny fallback
-     *
+     * @param mixed|null $default — nieużywane (dawne wywołania)
      */
-    protected function handleAction(callable $action, mixed $default = null): mixed
+    protected function handleAction(callable $action, mixed $default = null): array
     {
+        $this->actionError = null;
         try {
             $out = $action();
             // normalizuj wynik
@@ -174,13 +183,36 @@ class BaseController
                 $out['code'] = $out['code'] ?? 200;
                 return $out;
             }
+            if (!$out) $this->actionError = 'Operacja nie powiodła się. Sprawdź dane i spróbuj ponownie.';
             return ['ok' => (bool)$out, 'code' => $out ? 200 : 500];
         } catch (\App\Exceptions\CustomException $e) {
-            return ['ok' => false, 'error' => $e->getMessage(), 'code' => $e->getCode() ?: 400];
+            $code = (int) $e->getCode();
+            // Sam kod (np. DELETE_FAILED) nic nie mówi użytkownikowi : pełne zdanie, kod w nawiasie.
+            $text = preg_match('/^[A-Z][A-Z0-9_]+$/D', $e->getMessage()) ? 'Operacja nie powiodła się (' . $e->getMessage() . '). Sprawdź dane i spróbuj ponownie.' : $e->getMessage();
+            $this->actionError = strip_tags($text);
+            return ['ok' => false, 'error' => $e->getMessage(), 'message' => $text, 'code' => $code >= 400 && $code <= 599 ? $code : 400];
         } catch (\Throwable $e) {
-            error_log((string)$e);
-            return ['ok' => false, 'error' => 'INTERNAL', 'code' => 500];
+            $reference = ErrorReference::log($e, static::class);
+            $this->actionError = ErrorReference::message($reference);
+            return ['ok' => false, 'error' => 'INTERNAL', 'message' => $this->actionError, 'reference' => $reference, 'code' => 500];
         }
+    }
+
+    /**
+     * Dokument (PDF, CSV), którego nie udało się utworzyć : JSON dla wywołań w tle, strona ERP dla linku otwartego w przeglądarce.
+     * $result : wynik handleAction bez file_string.
+     */
+    protected function fileError(array $result, string $message)
+    {
+        if (!empty($result['message'])) $message .= ' ' . strip_tags((string) $result['message']);
+        $code = (int) ($result['code'] ?? 500);
+        $code = $code >= 400 && $code <= 599 ? $code : 500;
+        if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'text/html')) {
+            http_response_code($code);
+            $this->view('errors/failed', ['message' => $message]);
+            return '';
+        }
+        return $this->json(['message' => $message], $code);
     }
 
     /**

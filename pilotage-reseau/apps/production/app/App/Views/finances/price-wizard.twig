@@ -17,6 +17,10 @@
 {# Kreator cen [218] → Ścieżka cen [351] (makieta 66 B) : 2. sprawdź ceny katalogowe, 3. zatwierdź zmianę cennika, 4. e-mail
    do klientów (krok 1 = asystent faktur) ; « Koszty i marże (szczegóły) » = dawny krok 1 (#step=1).
    App\Services\Finances\PriceWizardService (kroki), PricePublicationService (e-mail, zmiana w dniu, strona franczyzy). #}
+{% if not auto_send %}
+<div class="at-note at-note-warn" role="status" data-auto-send="off"><i class="bi bi-envelope-slash" aria-hidden="true"></i><strong>Wysyłki automatyczne są wyłączone.</strong>
+    Zaplanowane ceny zmienią się w swoim dniu, ale e-maile do klientów i cennik do sklepów nie wyjdą same. Włączenie : Ustawienia › Parametry, system.auto_send. E-maile można wysłać od razu przyciskiem « Wyślij teraz ».</div>
+{% endif %}
 <section class="section" id="priceWizardApp" data-root="{{ root }}">
     <div class="kw" data-pw-body><p class="at-empty">Ładowanie…</p></div>
 </section>

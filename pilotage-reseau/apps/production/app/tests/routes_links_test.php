@@ -176,7 +176,7 @@ foreach (['App', 'public/assets', 'public/index.php', 'public/api.php', 'public/
 sort($files);
 
 // Règles d'accès et textes d'API : des débuts d'adresses, pas des liens.
-$prefixes = ['App/Core/Web/PageAccess.php', 'App/Core/Web/Rail.php', 'App/Core/App.php'];
+$prefixes = ['App/Core/Web/PageAccess.php', 'App/Core/Web/AjaxAccess.php', 'App/Core/Web/Rail.php', 'App/Core/App.php'];
 $checkFile = function (string $url, string $where) use ($root, $problem, &$count) {
     $count['fichiers']++;
     $path = $root . '/public' . $url;

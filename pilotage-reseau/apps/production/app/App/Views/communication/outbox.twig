@@ -6,8 +6,8 @@
     <div class="page-heading">
         <div class="page-title">
             <h3><i class="bi bi-send-exclamation"></i> Stan wysyłek</h3>
-            <p class="text-subtitle text-muted">E-maile do klientów, wysyłki do sklepów franczyzy, e-maile automatyczne i monitoring : co nie wyszło po wszystkich próbach
-                i co czeka w kolejce dłużej niż {{ stuck_minutes }} min. « Ponów » daje jednej pozycji jeszcze jedną próbę (wysyła zadanie planowane, nie ta strona) ;
+            <p class="text-subtitle text-muted">E-maile do klientów, wysyłki do sklepów franczyzy, decyzje reklamacji i e-maile automatyczne : co nie wyszło po wszystkich próbach
+                i co czeka w kolejce dłużej niż {{ stuck_minutes }} min albo jest ponawiane po kilku błędach. « Ponów » daje jednej pozycji jeszcze jedną próbę (wysyła zadanie planowane, nie ta strona) ;
                 « Rozwiązane » zdejmuje błąd z listy z podanym powodem. Co wyszło : <a href="{{ root }}/communication/messages">Historia wiadomości</a>.</p>
         </div>
     </div>
@@ -35,6 +35,7 @@
 .ss-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
 </style>
 <section class="section">
+    <div class="at-note {{ collector.on ? 'at-note-safe' : 'at-note-warn' }}" role="status" data-collector="{{ collector.on ? 'on' : 'off' }}"><i class="bi {{ collector.on ? 'bi-cloud-download' : 'bi-cloud-slash' }}" aria-hidden="true"></i><strong>{{ collector.text }}</strong> {{ collector.note }}</div>
     <div class="ss-tiles">
         {% for key, t in tiles %}
             <a class="ss-tile {{ source == key ? 'is-on' }}" href="{{ root }}/communication/outbox?filter={{ filter }}&days={{ days }}{{ source == key ? '' : '&source=' ~ key }}">
@@ -63,6 +64,11 @@
         </div>
     </div>
 
+    {% if retry_shops %}
+    <div class="ss-bar" data-retry-shops>
+        {% for s in retry_shops %}<button type="button" class="btn btn-sm btn-outline-secondary" data-retry-shop="{{ s.id }}" data-items="{{ s.count }}" data-name="{{ s.name }}"><i class="bi bi-arrow-repeat"></i> {{ s.name }} : ponów wszystkie ({{ s.count }})</button>{% endfor %}
+    </div>
+    {% endif %}
     <div class="card">
         <div class="card-body table-responsive">
             {% if items %}
@@ -78,8 +84,8 @@
                             {% if i.recipient %}<div class="ss-sub">{{ i.recipient }}</div>{% endif %}</td>
                         <td><div class="ss-error">{{ i.error ?: '—' }}</div>{% if i.attempts is not null %}<div class="ss-sub">{{ i.attempts|plural_pl('próba', 'próby', 'prób') }}</div>{% endif %}</td>
                         <td>
-                            {% if i.state == 'error' %}<span class="at-pill at-pill-danger">Błąd</span>
-                            {% elseif i.state == 'stuck' %}<span class="at-pill at-pill-warn">Czeka {{ i.waiting_minutes >= 2880 ? (i.waiting_minutes // 1440) ~ ' dni' : (i.waiting_minutes >= 120 ? (i.waiting_minutes // 60) ~ ' h' : i.waiting_minutes ~ ' min') }}</span>
+                            {% if i.state == 'error' %}<span class="at-pill at-pill-danger">Błąd</span>{% if i.retry_at %}<div class="ss-sub">następna próba {{ i.retry_at|date('d.m H:i') }}</div>{% endif %}
+                            {% elseif i.state == 'stuck' %}<span class="at-pill at-pill-warn">{% if i.retry_at %}Następna próba {{ i.retry_at|date('d.m H:i') }}{% else %}Czeka {{ i.waiting_minutes >= 2880 ? (i.waiting_minutes // 1440) ~ ' dni' : (i.waiting_minutes >= 120 ? (i.waiting_minutes // 60) ~ ' h' : i.waiting_minutes ~ ' min') }}{% endif %}</span>
                             {% else %}<span class="at-pill at-pill-muted">Rozwiązane</span>{% endif %}
                             {% if i.last_action %}<div class="ss-sub">{{ i.last_action.action == 'retry' ? 'ponowiono' : 'rozwiązane' }} {{ i.last_action.at|date('d.m H:i') }}{{ i.last_action.user ? ' · ' ~ i.last_action.user }}</div>
                                 {% if i.last_action.reason %}<div class="ss-sub">« {{ i.last_action.reason }} »</div>{% endif %}{% endif %}
@@ -104,20 +110,48 @@
             {% else %}
             <p class="at-empty"><i class="bi bi-check-circle text-success"></i> Nic do obsłużenia{{ source ? ' w tej kolejce' }}{{ days ? ' z ostatnich ' ~ days ~ ' dni' }}.</p>
             {% endif %}
-            <p class="ss-sub mt-2 mb-0">Wysyła zawsze zadanie planowane danej kolejki ({% for s in sources %}{{ s.worker }}{{ not loop.last ? ', ' }}{% endfor %}).
+            <p class="ss-sub mt-2 mb-0">Wysyła zawsze zadanie planowane danej kolejki ({% for s in sources %}{{ s.label }} : {{ s.worker }}{{ not loop.last ? ', ' }}{% endfor %}).
                 Na serwerze testowym e-maile są tylko zapisywane, a dane dostępowe sklepów są wyczyszczone.</p>
         </div>
     </div>
+    {% if jobs %}
+    {% set late = jobs|filter(j => j.state in ['stopped', 'failing'])|length %}
+    <details class="card" data-jobs{{ late ? ' open' }}>
+        <summary class="card-body">Zadania w tle : {{ late ? late|plural_pl('zadanie', 'zadania', 'zadań') ~ ' do sprawdzenia' : 'wszystkie działają' }}</summary>
+        <div class="card-body pt-0 table-responsive">
+            <table class="ss-table">
+                <thead><tr><th>Zadanie</th><th>Kiedy</th><th>Ostatni przebieg</th><th>Ostatni udany</th><th>Stan</th></tr></thead>
+                <tbody>
+                {% for j in jobs %}
+                    <tr data-job="{{ j.code }}">
+                        <td>{{ j.label }}<div class="ss-sub">{{ j.code }}</div></td>
+                        <td>{{ j.every }}</td>
+                        <td>{{ j.last_end ? j.last_end|date('d.m.Y H:i') : 'jeszcze nie' }}</td>
+                        <td>{{ j.last_success ? j.last_success|date('d.m.Y H:i') : '—' }}</td>
+                        <td>{% if j.state == 'stopped' %}<span class="ss-err">nie działa</span>{% elseif j.state == 'failing' %}<span class="ss-err">kończy się błędem</span>{% elseif j.state == 'off' %}<span class="ss-sub">wyłączone na tym serwerze</span>{% else %}działa{% endif %}
+                            {% if j.error %}<div class="ss-error">{{ j.error }}</div>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+    {% endif %}
 </section>
 {% include 'page_components/ajax_helpers.twig' %}
 <script>
 (function () {
-    const reload = (res) => { at.notify(res.ok, res.message || (res.ok ? 'Zapisano' : 'Błąd')); if (res.ok) setTimeout(() => location.reload(), 500); return res; };
+    const reload = (res) => { at.notify(res.ok, res.message || (res.ok ? 'Zapisano' : 'Błąd')); if (res.ok || res.reload) setTimeout(() => location.reload(), res.ok ? 500 : 3000); return res; };
     const url = (el, what) => { const tr = el.closest('tr[data-source]'); return '/ajax/communication/outbox/' + tr.dataset.source + '/' + tr.dataset.id + '/' + what; };
     document.querySelectorAll('[data-retry]').forEach(b => b.addEventListener('click', () => {
         if (!confirm('Ponowić tę jedną pozycję ? Zadanie planowane spróbuje jeszcze raz przy najbliższym przebiegu.')) return;
         b.disabled = true;
-        at.send(url(b, 'retry'), 'POST', {}).then(reload).then(res => { if (!res.ok) b.disabled = false; });
+        at.send(url(b, 'retry'), 'POST', {}).then(reload).then(res => { if (!res.ok) b.disabled = !!res.reload; });
+    }));
+    document.querySelectorAll('[data-retry-shop]').forEach(b => b.addEventListener('click', () => {
+        if (!confirm('Ponowić wszystkie wysyłki do sklepu « ' + b.dataset.name + ' » (' + b.dataset.items + ') ? Wyjdą przy najbliższym przebiegu zadania planowanego.')) return;
+        b.disabled = true;
+        at.send('/ajax/communication/outbox/shop/' + b.dataset.retryShop + '/retry-all', 'POST', {}).then(reload).then(res => { if (!res.ok) b.disabled = false; });
     }));
     document.querySelectorAll('[data-resolve-open]').forEach(b => b.addEventListener('click', () => {
         const form = b.parentElement.querySelector('[data-resolve]');

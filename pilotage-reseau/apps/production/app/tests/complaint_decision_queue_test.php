@@ -52,7 +52,8 @@ $pdo->exec("CREATE TABLE outbox (id BIGINT AUTO_INCREMENT PRIMARY KEY, type VARC
 $pdo->exec("CREATE TABLE n_prod_param (code VARCHAR(64) PRIMARY KEY, value TEXT NOT NULL, default_value TEXT NOT NULL, value_type ENUM('int','decimal','string','bool','time','json') NOT NULL,
     unit VARCHAR(16) NULL, description_pl VARCHAR(255) NOT NULL, description_fr VARCHAR(255) NOT NULL)");
 $run = function (string $file) use ($pdo) { foreach (MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . '/../migrations/tfb/' . $file)) as $sql) $pdo->exec($sql); };
-$run('259_complaint_shop_sync.sql');
+$pdo->exec('CREATE TABLE user (id INT PRIMARY KEY) ENGINE=InnoDB');
+foreach (['259_complaint_shop_sync.sql', '089_send_issue_actions.sql', '304_background_jobs.sql'] as $file) $run($file);
 $secret = str_repeat('ab', 32);
 $credentials = json_encode(['secret' => $secret, 'webhooks_base_url' => 'https://shop.invalid/']);
 $pdo->prepare('INSERT INTO customer VALUES (9, ?, ?), (10, NULL, NULL), (11, ?, ?)')->execute(['shop-9', $credentials, 'shop-11', $credentials]);
@@ -216,6 +217,28 @@ $shop->deliverQueued(900, $legacy + ['accepted_qty' => 0]);
 $check(count($shop->calls) === $calls + 1 && $row(10)['notified_at'] !== null, 'old message still current : sent, a 2xx is enough as before');
 $pdo->exec("INSERT INTO n_prod_param SELECT 'complaints.shop_strict', '1', '0', 'bool', NULL, '', ''");
 $check($err(fn() => $shop->deliverQueued(900, $legacy + ['accepted_qty' => 0])) === 'callback_failed', 'complaints.shop_strict = 1 : explicit confirmation required');
+
+// --- Stan wysyłek : une décision de la file y est une fois (file des boutiques) ; « Ponów » passe toujours par la file.
+$pdo->exec('ALTER TABLE customer ADD company VARCHAR(80) NULL');
+$list = new App\Repositories\Communication\SendStatusRepository($pdo);
+$status = new App\Services\Communication\SendStatusService($list, new App\Repositories\Workshop\ParamRepository($pdo), new class([ComplaintDecisionService::class => $decisions, PDO::class => $pdo]) implements Psr\Container\ContainerInterface {
+    public function __construct(private array $s) {}
+    public function get(string $id): mixed { return $this->s[$id]; }
+    public function has(string $id): bool { return isset($this->s[$id]); }
+});
+$ids = fn(): array => array_map(fn($r) => (int) $r['id'], $list->complaints('2000-01-01'));
+$shop->reply = [503, '', null];
+$decisions->save(12, ['acceptance_status' => 'REJECTED', 'production_response' => 'Nie teraz']); $job = $last();
+$check($err(fn() => $shop->deliverQueued((int) $job['id'], $job['payload'])) === 'callback_failed' && (int) $sync(12)['sent'] === 0 && !in_array(12, $ids(), true), 'refused decision of the queue : on the queue line only, not twice');
+$before = $jobs(); $calls = count($shop->calls);
+$check($shop->retryFailed() === ['sent' => 0, 'failed' => 0, 'stopped' => 0] && count($shop->calls) === $calls, 'the direct retry leaves it to the queue');
+$pdo->exec('UPDATE complaint_delivery_control SET latest_job_id = NULL WHERE complaint_id = 12');
+$check(in_array(12, $ids(), true) && str_contains($status->retry('complaint', 12, null)['message'], 'przy następnym przebiegu') && $jobs() === $before + 1 && count($shop->calls) === $calls && !in_array(12, $ids(), true),
+    '« Ponów » on a complaint already in the queue : queued again, never sent directly');
+$pdo->exec("UPDATE complaint_delivery_control SET mode = 'paused', latest_job_id = NULL WHERE complaint_id = 12");
+$check(str_contains($err(fn() => $status->retry('complaint', 12, null)), 'wstrzymana') && $jobs() === $before + 1, 'paused : refused with the reason');
+$pdo->exec("UPDATE complaint_delivery_control SET mode = 'queued' WHERE complaint_id = 12");
+$shop->reply = null;
 
 // --- Envois automatiques coupés : dit à l'écran.
 $pdo->exec("INSERT INTO n_prod_param SELECT 'system.auto_send', '0', '1', 'bool', NULL, '', ''");

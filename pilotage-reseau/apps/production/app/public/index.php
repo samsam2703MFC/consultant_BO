@@ -22,6 +22,17 @@ erp_timing('init', $tInit);
 DEBUG ? ini_set('display_errors', 1) : ini_set('display_errors', 0);
 
 
-$app = new App;
-$app->loadController();
+try {
+    (new App)->loadController();
+} catch (\Throwable $e) {
+    // Przed kontrolerem (baza niedostępna, kontener) : nigdy pustej strony ani śladu wywołań ; numer jest w logu.
+    $message = \App\Core\Web\ErrorReference::message(\App\Core\Web\ErrorReference::log($e, 'index'));
+    if (!headers_sent()) http_response_code(500);
+    if (str_starts_with('/' . ltrim((string) ($_GET['url'] ?? ''), '/'), '/ajax/')) {
+        if (!headers_sent()) header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['message' => $message], JSON_UNESCAPED_UNICODE);
+    } else {
+        echo '<!DOCTYPE html><html lang="pl"><head><meta charset="UTF-8"><title>ERP — błąd</title></head><body><h1>ERP chwilowo nie odpowiada</h1><p>' . htmlspecialchars($message) . '</p></body></html>';
+    }
+}
 

@@ -113,9 +113,11 @@ class PriceListController extends BaseController
             return $this->clientPriceListService->generateDocumentPDF($id);
         }, default: false);
 
-        if (!is_string($resp['file_string'] ?? null)) {
-            return $this->json(['message' => ($resp['error'] ?? '') === 'PRICE_LIST_DATA_NOT_FOUND'
-                ? 'Klient nie ma włączonych produktów z ceną : włącz je w jego cenniku.' : 'Nie udało się przygotować cennika PDF. Spróbuj ponownie.'], $this->failureCode($resp));
+        if (($resp['error'] ?? '') === 'PRICE_LIST_DATA_NOT_FOUND') {
+            return $this->fileError(['code' => $resp['code']], 'Klient nie ma włączonych produktów z ceną : włącz je w jego cenniku.');
+        }
+        if (empty($resp['file_string'])) {
+            return $this->fileError($resp, 'Nie udało się utworzyć cennika PDF.');
         }
 
         $pdfData = $resp['file_string'];
@@ -169,7 +171,7 @@ class PriceListController extends BaseController
         }, default: false);
 
         if (!isset($price['single_price'])) {
-            return $this->json(['message' => 'Nie udało się pobrać ceny'], $this->failureCode($price));
+            return $this->json(['message' => trim('Nie udało się pobrać ceny. ' . ($price['message'] ?? ''))], $this->failureCode($price));
         }
 
         return $this->json($price);
@@ -182,8 +184,8 @@ class PriceListController extends BaseController
             return $this->clientProductPriceService->getByClientAndProductCSV($id);
         }, default: false);
 
-        if (!is_string($respDoc['file_string'] ?? null)) {
-            return $this->json(['message' => 'Nie udało się przygotować cennika. Spróbuj ponownie.'], $this->failureCode($respDoc));
+        if (empty($respDoc['file_string'])) {
+            return $this->fileError($respDoc, 'Nie udało się pobrać cennika.');
         }
 
         $pdfData = $respDoc['file_string'];
@@ -212,7 +214,7 @@ class PriceListController extends BaseController
             }, default: false);
 
             if (!isset($jsonData['client'])) {
-                return $this->json(['message' => 'Nie udało się przygotować cennika. Spróbuj ponownie.'], $this->failureCode($jsonData));
+                return $this->fileError($jsonData, 'Nie udało się pobrać cennika.');
             }
 
             // Nazwa pliku

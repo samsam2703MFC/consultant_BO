@@ -32,7 +32,7 @@ $row = static fn(int $id, string $kind, ?string $key, ?int $order = null) => ['i
 $pdo = new ShopIssuesPdo([$row(1, 'complaint_import', 'CMP-1'), $row(2, 'complaint_pull', null), $row(3, 'complaint_ack', 'done'), $row(4, 'ack', 'fail'),
     $row(5, 'import', 'ORD-1'), $row(6, 'unknown_product', 'ORD-2', 9)]);
 $service = (new ReflectionClass(SendStatusService::class))->newInstanceWithoutConstructor();
-foreach (['repo' => SendStatusRepository::class, 'rules' => null, 'params' => null] as $property => $class) {
+foreach (['repo' => SendStatusRepository::class, 'params' => null] as $property => $class) {
     $p = new ReflectionProperty(SendStatusService::class, $property);
     $class ??= $p->getType()->getName();
     $p->setValue($service, new $class($pdo));

@@ -45,9 +45,9 @@ class ProformaController extends BaseController
             return $this->proformaService->generateDocumentPDF($id);
         }, default: false);
 
-        if (!$respDoc || !isset($respDoc['file_string'], $respDoc['filename'])) {
-            return $this->json(['message' => in_array($respDoc['error'] ?? '', ['PROFORMA_NOT_FOUND', 'PROFORMA_PRODUCTS_NOT_FOUND'], true)
-                ? 'Proforma nie istnieje albo nie ma pozycji.' : 'Nie udało się przygotować PDF proformy. Spróbuj ponownie.'], (int) ($respDoc['code'] ?? 500));
+        if (empty($respDoc['file_string'])) {
+            return in_array($respDoc['error'] ?? '', ['PROFORMA_NOT_FOUND', 'PROFORMA_PRODUCTS_NOT_FOUND'], true)
+                ? $this->fileError(['code' => $respDoc['code'] ?? 404], 'Proforma nie istnieje albo nie ma pozycji.') : $this->fileError($respDoc, 'Nie udało się przygotować PDF proformy.');
         }
 
         $pdfData  = $respDoc['file_string'];

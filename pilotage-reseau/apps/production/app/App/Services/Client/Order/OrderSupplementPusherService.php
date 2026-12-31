@@ -135,7 +135,7 @@ class OrderSupplementPusherService
 
     /**
      * Bin/mail_dispatch.php (toutes les 5 min) : une tentative pour chaque domówienie remise en file par « Ponów » dans
-     * Stan wysyłek ; en cas d'échec elle repasse « failed » (pas de boucle).
+     * Stan wysyłek, ou refusée depuis moins de deux jours (attente doublée à chaque échec) ; en cas d'échec elle repasse « failed ».
      */
     public function pushRequeued(): array
     {

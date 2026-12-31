@@ -12,9 +12,10 @@ use Aws\S3\S3Client;
 // bucket et clé du PDF), complaint.update (réponse à une réclamation). Lancé par cron toutes les 5 minutes (deploy/server.sh,
 // avec la récupération des commandes). Conditions :
 //  - interrupteur des envois automatiques (Ustawienia › Parametry, system.auto_send) : à 0, rien ne part ;
+//  - cet ERP s'occupe des boutiques (shops.collector, App\Core\ShopCollector) ;
 //  - un seul passage à la fois (verrou MySQL nommé), et un verrou par travail (OutboxJobLease) : un travail resté
 //    « processing » plus de 15 minutes et que plus personne ne tient (passage coupé) repart en file ; celui qui était en cours
-//    compte une tentative, à la sixième il passe en erreur (Stan wysyłek) ;
+//    compte une tentative, à la huitième il passe en erreur (Stan wysyłek) ;
 //  - une décision de réclamation remplacée par une plus récente est classée sans être envoyée ; un message impossible à
 //    envoyer (données incomplètes) passe en erreur tout de suite. Envoi : ComplaintCollectorService::deliverQueued ;
 //  - clés S3 (.env AWS_* ou erp_cles : aws_access_key_id, aws_secret_access_key, aws_s3_bucket, aws_region) absentes :
@@ -26,8 +27,8 @@ use Aws\S3\S3Client;
 if (is_file(__DIR__ . '/../.env')) Dotenv::createImmutable(__DIR__ . '/../')->safeLoad();
 
 const BATCH_SIZE = 50;         // ile rekordów na przebieg
-const MAX_ATTEMPTS = 6;          // po tylu próbach oznaczamy jako "dead"
-const DEFAULT_BACKOFF = [5, 30, 120, 600, 1800, 7200]; // sek: 5s, 30s, 2m, 10m, 30m, 2h
+const MAX_ATTEMPTS = App\Repositories\Communication\SendStatusRepository::FRANCHISE_ATTEMPTS; // po tylu próbach oznaczamy jako "dead"
+const DEFAULT_BACKOFF = [240, 900, 3600, 10800, 21600, 43200, 86400]; // sek: 4 min, 15 min, 1 h, 3 h, 6 h, 12 h, 24 h (razem ok. 46 h)
 const S3_TYPES = ['proforma.upload'];
 const COMPLAINT_TYPES = ['complaint.update'];
 const STALE_MINUTES = 15;
@@ -46,7 +47,7 @@ if (($argv[1] ?? '') !== '') {
     fwrite(STDERR, "Nieznany argument (dozwolony: --inspect)\n");
     exit(1);
 }
-if (App\Core\AutoSend::skip('worker_outbox')) exit(0);
+if (App\Core\AutoSend::skip('worker_outbox') || App\Core\ShopCollector::skip('worker_outbox', $pdo)) exit(0);
 if ((int) $pdo->query("SELECT GET_LOCK('erp_outbox_worker', 0)")->fetchColumn() !== 1) exit(0);
 
 // Passage précédent coupé en plein travail : ses travaux reprennent.
@@ -300,7 +301,7 @@ function scheduleRetry(PDO $pdo, array $job, Throwable $e, string $owner): strin
     [$status, $outcome] = match (true) {
         $error === 'SUPERSEDED_COMPLAINT_UPDATE' => ['done', 'superseded'],
         $paused => ['pending', 'paused'],
-        // Une réclamation dont le message ne passera jamais n'est pas renvoyée six fois.
+        // Une réclamation dont le message ne passera jamais n'est pas renvoyée huit fois.
         $attempts >= MAX_ATTEMPTS || ($job['type'] === 'complaint.update' && ($e instanceof DomainException || $e instanceof JsonException)) => ['dead', 'failed'],
         default => ['pending', 'retried'],
     };

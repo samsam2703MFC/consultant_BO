@@ -28,7 +28,7 @@ trait JsonErrors
             $code = (int) $e->getCode();
             return $this->json(['message' => $e->getMessage()], $code >= 400 && $code < 500 ? $code : 422);
         }
-        error_log('[web-ajax] ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
-        return $this->json(['message' => 'Błąd serwera — operacja nie została wykonana.'], 500);
+        $reference = ErrorReference::log($e, static::class);
+        return $this->json(['message' => 'Błąd serwera — operacja nie została wykonana. Spróbuj ponownie ; jeśli błąd wróci, podaj administratorowi numer ' . $reference . '.', 'reference' => $reference], 500);
     }
 }

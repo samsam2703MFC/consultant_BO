@@ -363,6 +363,15 @@ try {
     $pusher->mode = [1 => 'fail'];
     expectPw($pub->pushSite($id, 1, 0) === 'retry' && $pub->pushSite($id, 1, 11) === 'failed', 'błąd : ponowienie, po 12 próbach failed');
 
+    // Ponowienia coraz rzadsze : po 11 próbach nadal « retry » co 12 h, nie co przebieg.
+    $site = fn(string $sql) => $pdo->exec("UPDATE n_price_publication_client SET {$sql} WHERE id_publication = {$id} AND id_customer = 1");
+    $site("site_status = 'retry', site_attempts = 5, site_at = NOW() - INTERVAL 30 MINUTE");
+    expectPw($pub->run($date)['sites'] === 0, 'po 5 próbach : czeka godzinę');
+    $site("site_at = NOW() - INTERVAL 61 MINUTE");
+    expectPw($pub->run($date)['sites'] === 1, 'po godzinie : następna próba');
+    expectPw(count(App\Services\Finances\PricePublicationService::SITE_RETRY_MINUTES) === App\Services\Finances\PricePublicationService::SITE_ATTEMPTS - 1
+        && array_sum(App\Services\Finances\PricePublicationService::SITE_RETRY_MINUTES) >= 48 * 60, 'próby rozłożone na co najmniej 48 h');
+
     // Anulowanie.
     $b2 = $w->build([['product_id' => 10, 'price' => 48.00]]);
     expectPw(abs($b2['standard'][0]['old'] - 47.55) < 0.001, 'nowa publikacja liczy od nowej ceny');
@@ -449,6 +458,19 @@ try {
     $pdo->exec("INSERT INTO raw_material_price_changelog (id_supplier, id_raw_material, pack_price, package_size_in_base_unit, timestamp) VALUES (1, 502, 55, 1000, NOW())");
     $k = $w->costs();
     expectPw($k['window']['pending'] === true && $k['materials']['up'] === 1 && $k['materials']['list'][0]['name'] === 'Mąka', 'cena po przeliczeniu : « przelicz koszty »');
+
+    // Wysyłki automatyczne wyłączone : cena zmienia się w swoim dniu, nic nie wychodzi ; e-mail z minioną datą nie wychodzi później.
+    $pdo->exec("UPDATE n_price_publication_client SET site_status = 'sent' WHERE id_publication = {$id}");
+    $pusher->mode = []; $pusher->calls = [];
+    $mails = (int) $pdo->query("SELECT COUNT(*) FROM communication_message WHERE message_type = 'price_change_notice'")->fetchColumn();
+    $off = $w->plan(['date' => date('Y-m-d', strtotime('+2 days')), 'items' => [['product_id' => 10, 'price' => 47.75]], 'notify' => true], 1);
+    $run = $pub->run(date('Y-m-d', strtotime('+2 days')), false);
+    expectPw($run === ['notices' => 0, 'applied' => 1, 'sites' => 0] && abs($std(10) - 47.75) < 0.001 && $pusher->calls === [], 'wysyłki wyłączone : cena zmieniona, strona nietknięta');
+    $row = $pdo->query("SELECT email_status, email_note FROM n_price_publication_client WHERE id_publication = {$off['id']} AND email = 1 LIMIT 1")->fetch();
+    expectPw($row && $row['email_status'] === 'skipped' && str_contains($row['email_note'], 'dzień zmiany cen już minął'), 'e-mail pominięty z powodem');
+    $run = $pub->run(date('Y-m-d', strtotime('+4 days')));
+    expectPw($run['notices'] === 0 && $run['sites'] >= 1 && (int) $pdo->query("SELECT COUNT(*) FROM communication_message WHERE message_type = 'price_change_notice'")->fetchColumn() === $mails,
+        'po włączeniu : cennik idzie do sklepów, e-mail z minioną datą nie wychodzi');
 } finally {
     $pdo->exec("DROP DATABASE IF EXISTS {$testDb}");
 }

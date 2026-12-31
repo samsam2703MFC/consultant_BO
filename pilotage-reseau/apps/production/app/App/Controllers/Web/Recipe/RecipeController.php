@@ -191,7 +191,7 @@ class RecipeController extends BaseController
                     return true;
                 }, default: false);
 
-                if ($success) {
+                if (!empty($success['ok'])) {
                     $this->saveExtras((int) $id, false);
                     header('Location: ' . ($fromCard ? $data['card_url'] : ROOT . '/recipes/' . $id . '/calculation'));
                     exit;
@@ -216,7 +216,7 @@ class RecipeController extends BaseController
                 return true;
             }, default: false);
 
-            if ($success) {
+            if (!empty($success['ok'])) {
                 header('Location: ' . ROOT . '/recipes');
                 exit;
             }

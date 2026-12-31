@@ -8,6 +8,12 @@ final class SynchronizationStatusService
 {
     public function __construct(private PDO $db, private CronRunService $runs) {}
 
+    /** Cet ERP prend-il les commandes des boutiques ? (shops.collector) @return array{on:bool, refuse:bool, text:string, note:string} */
+    public function collector(): array
+    {
+        return \App\Core\ShopCollector::status($this->db);
+    }
+
     /** Only operational counters and allowlisted diagnostics; credentials and context stay private. */
     public function latest(string $job, string $scope = 'global'): array
     {

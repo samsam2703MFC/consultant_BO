@@ -131,7 +131,7 @@ try {
         // « Ponów » sur un envoi en échec : le cas est oublié, ce qui est parti reste noté.
         $wdtRule = $rule('WDT_TO_CLIENT');
         $pdo->exec("INSERT INTO n_mail_dispatch (id_rule, ref_key, status, reason) VALUES ({$wdtRule}, 'test:1', 'failed', 'x'), ({$wdtRule}, 'test:1>a', 'queued', NULL), ({$wdtRule}, 'test:1>b', 'failed', 'x')");
-        $automation->retry((int) $pdo->query("SELECT id FROM n_mail_dispatch WHERE ref_key = 'test:1>b'")->fetchColumn());
+        $GLOBALS['container']->get(App\Repositories\Communication\MailRuleRepository::class)->forgetDispatch((int) $pdo->query("SELECT id FROM n_mail_dispatch WHERE ref_key = 'test:1>b'")->fetchColumn());
         $left = $pdo->query("SELECT ref_key FROM n_mail_dispatch WHERE ref_key LIKE 'test:1%' ORDER BY ref_key")->fetchAll(PDO::FETCH_COLUMN);
         expectMail($left === ['test:1>a'], 'retry forgets the failed send and its case, keeps the queued one: ' . implode(',', $left));
 

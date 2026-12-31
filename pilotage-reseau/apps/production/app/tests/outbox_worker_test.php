@@ -34,7 +34,8 @@ $root->exec("CREATE TABLE complaint (id INT AUTO_INCREMENT PRIMARY KEY, id_custo
     accepted_quantity INT DEFAULT 3, product_quantity DECIMAL(12,3) DEFAULT 5, compensation_method VARCHAR(16) DEFAULT 'CREDIT', production_response TEXT NULL, closed_on DATETIME NULL, notified_at DATETIME NULL)");
 $root->exec("CREATE TABLE customer (id INT PRIMARY KEY, franchisee_uid VARCHAR(64), credentials TEXT NULL)");
 $root->exec("INSERT INTO customer VALUES (1, 'SHOP-A', NULL)");
-$root->exec("CREATE TABLE n_complaint_shop_sync (id_complaint INT NOT NULL PRIMARY KEY, sent TINYINT(1), http_code INT NULL, message VARCHAR(500) NULL, sent_status VARCHAR(16) NULL, sent_qty DECIMAL(10,3) NULL, attempted_at DATETIME)");
+$root->exec("CREATE TABLE n_complaint_shop_sync (id_complaint INT NOT NULL PRIMARY KEY, sent TINYINT(1), http_code INT NULL, message VARCHAR(500) NULL, sent_status VARCHAR(16) NULL, sent_qty DECIMAL(10,3) NULL, attempted_at DATETIME,
+    attempts SMALLINT NOT NULL DEFAULT 0, next_try_at DATETIME NULL, decided_qty INT NULL)");
 $root->exec("CREATE TABLE complaint_delivery_control (complaint_id INT NOT NULL PRIMARY KEY, mode VARCHAR(16) NOT NULL DEFAULT 'paused', latest_job_id BIGINT NULL, delivered_job_id BIGINT NULL, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
 $root->exec('CREATE TABLE erp_cles (portail VARCHAR(16), cle VARCHAR(64), valeur TEXT)');
 $root->exec("CREATE TABLE document_proforma (id INT AUTO_INCREMENT PRIMARY KEY, uuid VARCHAR(40), status VARCHAR(25), notified_at DATETIME NULL, is_sent_to_franchise TINYINT DEFAULT 0)");
@@ -85,8 +86,14 @@ $out = $run();
 $check(str_contains($out, '"skipped"') && $rows() === [['K-1|u-1', 'pending', 0], ['C-1', 'pending', 0], ['C-2', 'processing', 0]] && !is_file("$tmp/calls.log"),
     'system.auto_send = 0 : nothing sent, queue untouched');
 
-// Interrupteur ouvert, sans clés S3.
+// Envois ouverts, mais les boutiques sont à l'autre ERP.
 $root->exec("UPDATE n_prod_param SET value = '1'");
+$root->exec("INSERT INTO n_prod_param VALUES ('shops.collector', 'nie')");
+$out = $run();
+$check(str_contains($out, 'shops.collector = nie') && $rows()[1] === ['C-1', 'pending', 0], 'shops.collector = nie : nothing sent, queue untouched');
+$root->exec("DELETE FROM n_prod_param WHERE code = 'shops.collector'");
+
+// Interrupteur ouvert, sans clés S3.
 $out = $run();
 $calls = (string) @file_get_contents("$tmp/calls.log");
 $check($rows() === [['K-1|u-1', 'pending', 0], ['C-1', 'done', 0], ['C-2', 'done', 0]], 'without S3 keys : complaint replies sent (also the one left « processing » by a cut pass), proforma waits with no attempt used');
@@ -95,6 +102,24 @@ $sig = hash_hmac('sha256', (string) json_encode(['update_contract' => 2, 'compla
     'production_response' => 'ok', 'closed_on' => null, 'franchisee_uid' => 'SHOP-A', 'compensation_method' => 'CREDIT_NOTE', 'accepted_qty' => 3], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), hex2bin($secret));
 $check(substr_count($calls, '/webhooks/complaints/update') === 2 && str_contains($calls, $sig), 'shop called once per reply, signed body (HMAC of the shop key)');
 $check((int) $root->query("SELECT COUNT(*) FROM complaint WHERE notified_at IS NOT NULL")->fetchColumn() === 2, 'complaints marked notified');
+
+// Boutique en panne : les essais couvrent deux jours, pas quatre heures.
+file_put_contents("$tmp/status", '503');
+$job('complaint.update', $complaint('C-1'), 'C-down');
+$down = fn() => $root->query("SELECT status, attempts, TIMESTAMPDIFF(SECOND, NOW(), next_try_at) AS wait FROM outbox WHERE dedup_key = 'C-down'")->fetch();
+$total = 0;
+for ($i = 1; $i <= 7; $i++) {
+    $run();
+    $d = $down();
+    $total += (int) $d['wait'];
+    if ($d['status'] !== 'pending' || (int) $d['attempts'] !== $i) break;
+    $root->exec("UPDATE outbox SET next_try_at = NOW() WHERE dedup_key = 'C-down'");
+}
+$check($i === 8 && $total > 40 * 3600 && $total < 60 * 3600, 'shop down : seven waits, about two days in all (' . round($total / 3600, 1) . ' h) ' . json_encode($d));
+$run();
+$check($down()['status'] === 'dead', 'then stopped : listed as an error in Stan wysyłek');
+$root->exec("DELETE FROM outbox WHERE dedup_key = 'C-down'");
+unlink("$tmp/status");
 
 // Proformas : annulée → retirée ; confirmée par la boutique → marquée, statut inchangé.
 @unlink("$tmp/calls.log");
@@ -127,7 +152,7 @@ $job('complaint.update', array_diff_key($complaint('C-2'), ['accepted_qty' => 1]
 $job('complaint.update', ['secret' => 'x'] + $complaint('C-2'), 'badkey');
 $out = $run();
 $check($one('old')['status'] === 'done' && $one('old')['last_error'] === 'SUPERSEDED_COMPLAINT_UPDATE' && $calls() === $before, 'an older decision left in the queue is filed, never sent after a newer one');
-$check($one('incomplete')['status'] === 'dead' && $one('incomplete')['last_error'] === 'LEGACY_COMPLAINT_UPDATE_REQUIRES_REPAIR' && $one('badkey')['status'] === 'dead' && (int) $one('badkey')['attempts'] === 1, 'a message that can never pass : error at once, not six tries');
+$check($one('incomplete')['status'] === 'dead' && $one('incomplete')['last_error'] === 'LEGACY_COMPLAINT_UPDATE_REQUIRES_REPAIR' && $one('badkey')['status'] === 'dead' && (int) $one('badkey')['attempts'] === 1, 'a message that can never pass : error at once, not eight tries');
 
 // Boutique en panne : reprise plus tard, raison sur la réclamation, rien de la boutique au journal.
 file_put_contents("$tmp/status", '503');
@@ -135,9 +160,9 @@ $job('complaint.update', $complaint('C-1'), 'down');
 $out = $run();
 $check($one('down')['status'] === 'pending' && (int) $one('down')['attempts'] === 1 && $one('down')['last_error'] === 'callback_failed' && $one('down')['wait'] >= 0, 'shop down : one try counted, next one later');
 $check(str_contains((string) $root->query('SELECT message FROM n_complaint_shop_sync WHERE id_complaint = 1')->fetchColumn(), 'odmowa C-1') && !str_contains($out, 'odmowa') && !str_contains($out, '127.0.0.1'), 'reason kept on the complaint, no shop answer nor address in the log');
-$root->exec("UPDATE outbox SET attempts = 5, next_try_at = NOW() WHERE dedup_key = 'down'");
+$root->exec("UPDATE outbox SET attempts = 7, next_try_at = NOW() WHERE dedup_key = 'down'");
 $run();
-$check($one('down')['status'] === 'dead' && (int) $one('down')['attempts'] === 6, 'sixth try : visible error, no more');
+$check($one('down')['status'] === 'dead' && (int) $one('down')['attempts'] === 8, 'eighth try : visible error, no more');
 unlink("$tmp/status");
 
 // Panne du serveur pendant un travail.
@@ -146,7 +171,7 @@ $job('complaint.update', $complaint('C-3'), 'crash', 'processing', 'NOW() - INTE
 $root->exec("UPDATE outbox SET locked_by = 'outbox-worker-1-aa#run', attempts = 1 WHERE dedup_key = 'crash'");
 $run();
 $check($one('crash')['status'] === 'pending' && (int) $one('crash')['attempts'] === 2 && $one('crash')['wait'] > 200 && $calls() === $before, 'job running when the server stopped : one try counted, taken again after the others');
-$root->exec("UPDATE outbox SET status = 'processing', locked_by = 'outbox-worker-1-aa#run', locked_at = NOW() - INTERVAL 1 HOUR, attempts = 5 WHERE dedup_key = 'crash'");
+$root->exec("UPDATE outbox SET status = 'processing', locked_by = 'outbox-worker-1-aa#run', locked_at = NOW() - INTERVAL 1 HOUR, attempts = 7 WHERE dedup_key = 'crash'");
 $run();
 $check($one('crash')['status'] === 'dead' && $one('crash')['last_error'] === 'OUTBOX_LEASE_EXPIRED' && $calls() === $before, 'a job that stops the server every time ends as a visible error, no endless loop');
 
@@ -184,9 +209,11 @@ $run();
 $check($one('v3')['status'] === 'pending' && $calls() === $before + 1 && $root->query('SELECT delivered_job_id FROM complaint_delivery_control')->fetchColumn() === null, 'shop answering 200 without confirming the delivery number : not taken as delivered');
 $check(str_contains($run('--unknown'), 'Nieznany argument'), 'unknown argument refused');
 
-$src = (string) file_get_contents(__DIR__ . '/../../deploy/server.sh');
+proc_terminate($srv);
+array_map('unlink', glob("$tmp/*")); @rmdir($tmp);
+$src = (string) file_get_contents((getenv('ERP_DEPLOY_DIR') ?: __DIR__ . '/../../deploy') . '/server.sh');
 $check(str_contains($src, '*/5 * * * * ${CRON_RUN} Bin/worker_outbox.php >> /var/log/production-erp-mail.log 2>&1') && strpos($src, 'Bin/worker_outbox.php >>') > strpos($src, 'poller_line="*/5'),
-    'server cron : the worker runs every 5 minutes with the order collection (shops reconnected, not in cohabitation)');
+    'server cron : the worker runs every 5 minutes with the order collection (shops.collector decides at each pass)');
 
 $root->exec("DROP DATABASE {$db}");
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";

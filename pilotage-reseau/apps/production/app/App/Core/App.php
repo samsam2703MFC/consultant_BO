@@ -15,17 +15,61 @@ class App
 	private function countPageView($container, string $uri, array $vars): void
 	{
 		try {
-			$segments = explode('/', $uri);
-			foreach ($segments as &$segment) {
-				$name = array_search($segment, array_map('strval', $vars), true);
-				if ($name !== false && $segment !== '') $segment = '{' . $name . '}';
-			}
-			$route = implode('/', $segments) ?: '/';
+			$route = self::routeName($uri, $vars);
 			$userId = (int) (user('id') ?? 0);
 			$profile = $userId ? $container->get(\App\Services\Organization\PageAccessService::class)->trackingProfile($userId) : 'none';
 			$container->get(\App\Repositories\Settings\PageViewRepository::class)->hit($route, $uri, $userId, $profile);
 		} catch (\Throwable $e) {
 			error_log('[page-view] ' . $e->getMessage());
+		}
+	}
+
+	/** Adres z parametrami zastąpionymi nazwami : /products/12/edit → /products/{id}/edit. */
+	private static function routeName(string $uri, array $vars): string
+	{
+		$segments = explode('/', $uri);
+		foreach ($segments as &$segment) {
+			$name = array_search($segment, array_map('strval', $vars), true);
+			if ($name !== false && $segment !== '') $segment = '{' . $name . '}';
+		}
+		return implode('/', $segments) ?: '/';
+	}
+
+	/** Wywołanie w tle bez prawa do strony, z której się je wykonuje : odmowa tylko przy access.ajax_check = block (na start sam zapis). */
+	private function ajaxRefused($container, string $method, string $uri, string $address): bool
+	{
+		if (!str_starts_with($uri, '/ajax/') || empty($_SESSION['USER'])) return false;
+		$message = $container->get(\App\Services\Organization\AjaxAccessService::class)->refuse((int) (user('id') ?? 0), $method, $uri, $address);
+		if ($message === null) return false;
+		http_response_code(403);
+		header('Content-Type: application/json; charset=utf-8');
+		echo json_encode(['message' => $message], JSON_UNESCAPED_UNICODE);
+		return true;
+	}
+
+	/**
+	 * Błąd, którego kontroler nie obsłużył : pełny zapis w logu pod numerem, użytkownik dostaje zdanie z tym numerem — nigdy pustej
+	 * strony ani śladu wywołań. Wywołanie w tle : JSON ; strona : komunikat w układzie ERP.
+	 */
+	private function failed($container, \Throwable $e, string $request): void
+	{
+		$message = \App\Core\Web\ErrorReference::message(\App\Core\Web\ErrorReference::log($e, $request));
+		if (!headers_sent()) http_response_code(500);
+		if (str_contains($request, ' /ajax/') && !str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'text/html')) {
+			if (!headers_sent()) header('Content-Type: application/json; charset=utf-8');
+			echo json_encode(['message' => $message], JSON_UNESCAPED_UNICODE);
+			return;
+		}
+		// Strona już wysłana do przeglądarki : sam komunikat pod tym, co wyszło.
+		if (headers_sent()) {
+			echo '<div class="alert alert-danger m-3" role="alert">' . htmlspecialchars($message) . '</div>';
+			return;
+		}
+		try {
+			$container->get(\App\Core\Web\BaseController::class)->view('errors/failed', ['message' => $message]);
+		} catch (\Throwable $view) {
+			\App\Core\Web\ErrorReference::log($view, 'errors/failed');
+			echo '<!DOCTYPE html><html lang="pl"><head><meta charset="UTF-8"><title>Nie udało się</title></head><body><h1>Nie udało się</h1><p>' . htmlspecialchars($message) . '</p></body></html>';
 		}
 	}
 
@@ -146,6 +190,8 @@ class App
                         return;
                     }
 
+                    if ($this->ajaxRefused($container, $method, $uri, self::routeName($uri, $vars))) return;
+
                     // [275] Wejście do ERP przez QR : stanowisko z opcją, konto powiązane z pracownikiem, wejście jeszcze nie
                     // odbite → tylko ekran kodu QR (i wylogowanie). Błąd (np. migracja 174 jeszcze nie wykonana) : bez blokady.
                     $free = $uri === '/erp-entry' || $uri === '/logout' || str_starts_with($uri, '/ajax/erp-entry/') || str_starts_with($uri, '/ajax/activity/')
@@ -201,17 +247,21 @@ class App
                     $this->countPageView($container, $uri, $vars);
                 }
 
+                // Dawne widoki piszą od razu : strona czeka w buforze, żeby błąd w połowie nie zostawił jej uciętej z kodem 200.
+                $level = ob_get_level();
+                if (!str_starts_with($uri, '/ajax/')) ob_start();
                 try {
                     $controller = $container->get($controllerFQCN);
-                } catch (Exception $e) {
-                    http_response_code(500);
-                    echo "Błąd DI: " . $e->getMessage();
-                    exit;
+                    $found = method_exists($controller, $action);
+                    $result = $found ? call_user_func_array([$controller, $action], $vars) : null;
+                    while (ob_get_level() > $level) ob_end_flush();
+                } catch (\Throwable $e) {
+                    while (ob_get_level() > $level) ob_end_clean();
+                    $this->failed($container, $e, $method . ' ' . $uri);
+                    return;
                 }
 
-                if (method_exists($controller, $action)) {
-                    $result = call_user_func_array([$controller, $action], $vars);
-
+                if ($found) {
                     if ($result instanceof \Symfony\Component\HttpFoundation\Response) {
                         $result->headers->set('Server-Timing', erp_server_timing());
                         $result->send();
@@ -225,6 +275,7 @@ class App
                 break;
 
             case Dispatcher::METHOD_NOT_ALLOWED:
+                if ($this->ajaxRefused($container, $method, $uri, (string) \App\Core\Web\AjaxAccess::rule($method, $uri))) return;
                 http_response_code(405);
                 echo "405 Method Not Allowed";
                 return;
@@ -233,6 +284,7 @@ class App
             default:
             // Jeśli to żądanie AJAX / API — zwróć 404 w JSON ($uri bez podkatalogu aplikacji)
             if (str_starts_with($uri, '/ajax/')) {
+                if ($this->ajaxRefused($container, $method, $uri, (string) \App\Core\Web\AjaxAccess::rule($method, $uri))) return;
                 http_response_code(404);
                 header('Content-Type: application/json');
                 echo json_encode(['message' => 'Endpoint not found']);

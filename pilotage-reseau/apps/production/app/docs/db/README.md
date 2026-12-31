@@ -1070,7 +1070,7 @@ Paramètre `reminders.auto_levels` (0 par défaut = désactivé ; 1 = premier ra
 
 ### Stan wysyłek — journal des actions sur les envois (migration 089, 26/10/2026)
 
-`n_send_issue_action` : une ligne par action d'un utilisateur sur une position d'une file d'envoi — `source` `email` (`communication_message`), `franchise` (`outbox` : proforma.upload / proforma.notify / complaint.update), `shipment` (`webhook_outbox_shipments`), `monitoring` (`cron_notification_outbox`), `automation` (`n_mail_dispatch`) ; `id_item` = identifiant dans cette file (pas de clé étrangère : cinq tables) ; `action` `retry` (« Ponów » : la position revient en file avec le nombre de tentatives remis au maximum du worker − 1, donc une seule tentative de plus ; pour `automation` le cas est oublié et la règle le reprend) ou `resolve` (« Rozwiązane » : erreur classée, `reason` obligatoire) ; `id_user` (`user`, SET NULL). Une erreur est « rozwiązana » tant que sa dernière action est `resolve`. Aucune donnée des files n'est copiée, et les payloads (secrets des boutiques) ne sont jamais affichés. Paramètres : `send_status.stuck_minutes` (30 : en file au-delà de cette durée après son heure → « czeka ») et `send_status.lookback_days` (30 : fenêtre par défaut de la page).
+`n_send_issue_action` : une ligne par action d'un utilisateur sur une position d'une file d'envoi — `source` `email` (`communication_message`), `franchise` (`outbox` : proforma.upload / proforma.notify / complaint.update), `shipment` (`webhook_outbox_shipments`), `monitoring` (`cron_notification_outbox`), `automation` (`n_mail_dispatch`) ; `id_item` = identifiant dans cette file (pas de clé étrangère : cinq tables) ; `action` `retry` (« Ponów » : la position revient en file avec le nombre de tentatives remis au maximum du worker − 1, donc une seule tentative de plus ; pour `automation` le cas est repris aussitôt — `MailAutomationService::retry` ; déjà en attente d'un nouvel essai : seulement avancée à maintenant) ou `resolve` (« Rozwiązane » : erreur classée, `reason` obligatoire) ; `id_user` (`user`, SET NULL). Une erreur est « rozwiązana » tant que sa dernière action est `resolve`. Aucune donnée des files n'est copiée, et les payloads (secrets des boutiques) ne sont jamais affichés. Paramètres : `send_status.stuck_minutes` (30 : en file au-delà de cette durée après son heure → « czeka ») et `send_status.lookback_days` (30 : fenêtre par défaut de la page).
 
 `n_order_collect_issue` : échecs des commandes des boutiques visibles dans Stan wysyłek (file « shops ») — `kind` `config` (adresse ou clé de la boutique absente), `pull` (la boutique ne répond pas), `import` (commande rejetée), `unknown_product` (ligne au produit inconnu, ignorée de la commande : `id_order` = la commande créée). `id_customer` (SET NULL), `shop_uid`, `order_key`, `dedup_key` (unique : un cas par nature / boutique / commande / SKU), `message`, `occurrences` (le collecteur tourne chaque minute), `first_at` / `last_at`, `closed_at` (fermé seul quand la boutique répond de nouveau ou que la commande est importée ; un cas fermé qui revient repart à 1). `n_send_issue_action.source` accepte aussi `shops` et `supplement` (domówienia remises en file : `customer_order.supplement_push_status` = `pending`, envoyées une fois par `Bin/mail_dispatch.php`).
 
@@ -2165,7 +2165,7 @@ mémoire (`tests/support/fake_ksef.php`), jamais le vrai.
 
 Paramètre `complaints.shop_queue` (0 par défaut). À 0, rien ne change : la décision est enregistrée puis envoyée tout de suite à la
 boutique. À 1, chaque nouvelle décision est enregistrée **avec** son envoi, dans la même transaction (`ComplaintDecisionService`),
-et `Bin/worker_outbox.php` (cron existant, toutes les 5 minutes) l'envoie, six tentatives au plus. Une décision plus récente
+et `Bin/worker_outbox.php` (cron existant, toutes les 5 minutes) l'envoie, huit tentatives au plus sur deux jours environ. Une décision plus récente
 remplace celle qui attend ; la boutique doit confirmer le numéro exact de l'envoi, un simple 200 ne suffit pas.
 
 | Table | Contenu |
@@ -2185,10 +2185,32 @@ remplace celle qui attend ; la boutique doit confirmer le numéro exact de l'env
 
 Protection de la file `outbox`, active quel que soit le paramètre (`OutboxJobLease`) : un verrou MySQL par ligne (même nom que l'ERP
 d'origine), pris pendant l'envoi. Une ligne restée `processing` plus de 15 minutes repart seulement si plus personne ne la tient ; si
-elle était en cours d'envoi (`locked_by` finit par `#run`), elle compte une tentative et finit en erreur à la sixième. Une vieille
+elle était en cours d'envoi (`locked_by` finit par `#run`), elle compte une tentative et finit en erreur à la huitième. Une vieille
 décision remplacée est classée `done` avec `SUPERSEDED_COMPLAINT_UPDATE`, sans envoi ; un ancien message sans quantité acceptée passe en
 erreur (`LEGACY_COMPLAINT_UPDATE_REQUIRES_REPAIR`), à renvoyer depuis la réclamation. État de la file, sans rien envoyer :
 `php Bin/worker_outbox.php --inspect`. Passages suivis : `cron_runs`, `complaint_decisions_export`.
+
+## Zadania w tle : ostatni przebieg i ustawienie « ten ERP obsługuje sklepy » (304)
+
+| Table / colonne | Contenu |
+|---|---|
+| `n_job_state` | dernier passage de chaque tâche du cron (`Bin/cron.php`) : début, fin, dernier passage réussi, code de sortie, échecs de suite, dernière erreur (sans secret). `mailbox:<id>` : relevé des réponses d'un compte e-mail. `_since` : date d'installation, référence des tâches jamais passées |
+| `n_prod_param` `shops.collector` | `auto` (départ, comme avant : oui, sauf en cohabitation), `tak`, `nie` : cet ERP prend-il les commandes et réclamations des boutiques, leur envoie-t-il proformas et lectures de statuts ? |
+| `n_complaint_shop_sync.attempts`, `next_try_at`, `decided_qty` | décision non reçue par la boutique : essais de suite, prochain essai automatique (vide : aucun), quantité acceptée au moment de l'essai |
+| `n_send_issue_action.source` | valeur `complaint` en plus (`id_item` = `complaint.id`). `monitoring` reste pour l'historique, la file n'est plus affichée |
+
+Surveillance : `App\Services\Cron\CronHealthService` (« Dzisiaj » pour les administrateurs, tableau de Stan wysyłek), liste des tâches et
+délais : `CronSchedule`. Réglage : `App\Core\ShopCollector`.
+
+## Prawa przy wywołaniach w tle (305)
+
+| Table / colonne | Contenu |
+|---|---|
+| `n_prod_param` `access.ajax_check` | `log` (départ) : une action `/ajax/…` faite sans droit à aucune de ses pages passe, et elle est notée ; `block` : refusée (403) ; `off` : pas de contrôle |
+| `n_access_refusal` | une ligne par personne, méthode et adresse (sans numéros) : droit qui suffirait, nombre de fois, première et dernière fois, `blocked` = la dernière a été refusée |
+
+Quelle adresse vient de quelles pages : `App\Core\Web\AjaxAccess` (le droit à une seule suffit ; toute nouvelle route `/ajax` y est déclarée,
+`tests/ajax_access_test.php` le vérifie). Lecture : Uprawnienia i menu › « Wywołania bez prawa ».
 
 ## Conventions
 

@@ -3,33 +3,39 @@ declare(strict_types=1);
 
 namespace App\Services\Communication;
 
+use App\Core\AutoSend;
+use App\Core\ShopCollector;
 use App\Exceptions\CustomException;
-use App\Repositories\Communication\MailRuleRepository;
 use App\Repositories\Communication\SendStatusRepository;
 use App\Repositories\Workshop\ParamRepository;
+use App\Services\Client\Complaint\ComplaintDecisionService;
+use App\Services\Cron\CronSchedule;
 use DateTimeImmutable;
+use Psr\Container\ContainerInterface;
 
 /**
  * Stan wysyłek : ce qui n'est pas parti, file par file. « Błąd » = toutes les tentatives faites (à reprendre ou à
  * classer), « Czeka » = en file au-delà de send_status.stuck_minutes après son heure (la tâche planifiée ne tourne
- * pas ?). « Ponów » remet une seule position en file pour une tentative de plus — jamais tout d'un coup, et rien
- * n'est envoyé depuis la page. « Rozwiązane » retire une erreur de la liste avec un motif obligatoire (journal).
+ * pas ?) ou refusé plusieurs fois et réessayé tout seul plus tard. « Ponów » remet une position en file pour une tentative de
+ * plus, « Ponów wszystkie » celles d'une boutique — rien n'est envoyé depuis la page. « Rozwiązane » retire une erreur de la liste avec un motif obligatoire (journal).
  */
 final class SendStatusService
 {
     public const SOURCES = [
-        'email' => ['label' => 'E-maile do klientów', 'icon' => 'bi-envelope', 'worker' => 'Bin/communication_email_worker.php'],
+        'email' => ['label' => 'E-maile do klientów', 'icon' => 'bi-envelope', 'worker' => 'Bin/mail_dispatch.php'],
         'franchise' => ['label' => 'Sklepy franczyzy (proformy, reklamacje)', 'icon' => 'bi-shop', 'worker' => 'Bin/worker_outbox.php'],
-        'shipment' => ['label' => 'Sklepy franczyzy (wysyłki)', 'icon' => 'bi-truck', 'worker' => 'Bin/shipments_retry.php'],
+        'shipment' => ['label' => 'Sklepy franczyzy (wysyłki)', 'icon' => 'bi-truck', 'worker' => 'Bin/mail_dispatch.php'],
         'automation' => ['label' => 'E-maile automatyczne (reguły)', 'icon' => 'bi-lightning-charge', 'worker' => 'Bin/mail_dispatch.php'],
-        'monitoring' => ['label' => 'Monitoring zadań (Discord)', 'icon' => 'bi-activity', 'worker' => 'Bin/cron_discord_notification_worker.php'],
+        'complaint' => ['label' => 'Reklamacje → sklep (decyzje)', 'icon' => 'bi-chat-left-text', 'worker' => 'Bin/mail_dispatch.php'],
         'shops' => ['label' => 'Zamówienia i reklamacje ze sklepów (pobieranie)', 'icon' => 'bi-cloud-download', 'worker' => 'Bin/poller.php'],
         'supplement' => ['label' => 'Domówienia → sklep', 'icon' => 'bi-cart-plus', 'worker' => 'Bin/mail_dispatch.php'],
     ];
+    /** Kolejki do sklepów, dla « Ponów wszystkie dla tego sklepu ». */
+    private const TO_SHOP = ['franchise', 'shipment', 'supplement', 'complaint'];
     public const FILTERS = ['todo' => 'Do obsłużenia', 'error' => 'Błędy', 'stuck' => 'Czeka', 'resolved' => 'Rozwiązane'];
     private const KINDS = [
         'proforma.upload' => 'Proforma → sklep (plik PDF)', 'proforma.notify' => 'Proforma → sklep (powiadomienie)',
-        'complaint.update' => 'Reklamacja → sklep (decyzja)', 'shipment.sent' => 'Wysyłka → sklep', 'cron.notify' => 'Powiadomienie o zadaniu',
+        'complaint.update' => 'Reklamacja → sklep (decyzja)', 'shipment.sent' => 'Wysyłka → sklep',
         'config' => 'Sklep : konfiguracja', 'pull' => 'Sklep : pobieranie zamówień', 'import' => 'Sklep : zamówienie odrzucone',
         'ack' => 'Sklep : brak potwierdzenia zamówień', 'complaint_pull' => 'Sklep : pobieranie reklamacji',
         'complaint_import' => 'Sklep : reklamacja odrzucona', 'complaint_ack' => 'Sklep : brak potwierdzenia reklamacji',
@@ -55,8 +61,8 @@ final class SendStatusService
 
     public function __construct(
         private SendStatusRepository $repo,
-        private MailRuleRepository $rules,
         private ParamRepository $params,
+        private ContainerInterface $container,
     ) {}
 
     /**
@@ -100,7 +106,7 @@ final class SendStatusService
             'filter' => $filter, 'source' => $source, 'days' => $days, 'lookback' => $lookback,
             'stuck_minutes' => $this->int('send_status.stuck_minutes', 30, 5),
             'filters' => self::FILTERS, 'sources' => self::SOURCES,
-            'tiles' => $tiles, 'counts' => $counts, 'items' => $items,
+            'tiles' => $tiles, 'counts' => $counts, 'items' => $items, 'retry_shops' => $this->retryShops($all),
         ];
     }
 
@@ -109,19 +115,93 @@ final class SendStatusService
     {
         $this->assertSource($source);
         if ($source === 'shops') {
-            throw new CustomException('Sklep jest odpytywany automatycznie co minutę — popraw przyczynę (karta klienta, produkt) albo oznacz jako rozwiązane.', 'errors', 409);
+            throw new CustomException('Sklep jest odpytywany automatycznie ' . CronSchedule::every('poller') . ' — popraw przyczynę (karta klienta, produkt) albo oznacz jako rozwiązane.', 'errors', 409);
         }
+        if ($source === 'automation') return $this->retryAutomation($id, $userId);
+        if ($source === 'complaint' && $this->repo->complaintQueued($id)) return $this->resendQueued($id, $userId);
         $this->repo->inTransaction(function () use ($source, $id, $userId) {
-            $ok = $source === 'automation' ? $this->forgetDispatch($id) : $this->repo->requeue($source, $id);
+            $ok = $this->repo->requeue($source, $id);
             if (!$ok) {
                 $status = $this->repo->status($source, $id);
                 throw new CustomException($status === null ? 'Nie znaleziono pozycji.' : 'Pozycja nie jest w błędzie (status : ' . $status . ') — nic nie zmieniono.', 'errors', $status === null ? 404 : 409);
             }
             $this->repo->record($source, $id, 'retry', null, $userId);
         });
-        return ['message' => in_array($source, ['automation', 'supplement'], true)
-            ? ($source === 'automation' ? 'Reguła rozpatrzy ten przypadek ponownie przy następnym przebiegu (co 5 minut).' : 'Domówienie zostanie wysłane do sklepu przy następnym przebiegu (co 5 minut).')
-            : 'Pozycja wróciła do kolejki : jedna próba więcej przy następnym przebiegu zadania planowanego.'];
+        return ['message' => $source === 'email' ? 'E-mail wrócił do kolejki : wyjdzie przy następnym przebiegu (co 5 minut).' : 'Ponowna próba przy następnym przebiegu (co 5 minut).' . $this->shopsPaused([$source])];
+    }
+
+    /** « Ponów wszystkie dla tego sklepu » : wszystko, co do niego nie wyszło, jeszcze raz przy następnym przebiegu. */
+    public function retryShop(int $customerId, ?int $userId): array
+    {
+        $items = array_filter($this->items(new DateTimeImmutable(), $this->int('send_status.lookback_days', 30, 1)), fn($i) => self::retryable($i) && $i['customer_id'] === $customerId);
+        $n = 0;
+        foreach ($items as $i) {
+            if ($i['source'] === 'complaint' && $this->repo->complaintQueued($i['id'])) {
+                try {
+                    if (!empty($this->resendQueued($i['id'], $userId)['queued'])) $n++;
+                } catch (CustomException) {
+                    // Wstrzymana : zostaje na liście z powodem.
+                }
+                continue;
+            }
+            $this->repo->inTransaction(function () use ($i, $userId, &$n) {
+                // Wysłane albo ponowione w międzyczasie : pominięte.
+                if (!$this->repo->requeue($i['source'], $i['id'])) return;
+                $this->repo->record($i['source'], $i['id'], 'retry', null, $userId);
+                $n++;
+            });
+        }
+        if ($n === 0) throw new CustomException('Dla tego sklepu nie ma już nic do ponowienia. Odśwież stronę.', 'errors', 409);
+        return ['message' => 'Ponowna próba przy następnym przebiegu (co 5 minut), pozycji : ' . $n . '.' . $this->shopsPaused(array_column($items, 'source'))];
+    }
+
+    private static function retryable(array $i): bool
+    {
+        return in_array($i['source'], self::TO_SHOP, true) && $i['can_retry'] && $i['state'] !== 'resolved';
+    }
+
+    /** Sklepy z co najmniej dwiema pozycjami do ponowienia. @return list<array{id:int, name:string, count:int}> */
+    private function retryShops(array $items): array
+    {
+        $out = [];
+        foreach ($items as $i) {
+            if (!self::retryable($i) || !$i['customer_id']) continue;
+            $out[$i['customer_id']] ??= ['id' => $i['customer_id'], 'name' => (string) $i['customer'], 'count' => 0];
+            $out[$i['customer_id']]['count']++;
+        }
+        return array_values(array_filter($out, fn($s) => $s['count'] > 1));
+    }
+
+    /** Wysyłki do sklepów wstrzymane : « Ponów » nie obiecuje wysyłki za 5 minut. */
+    private function shopsPaused(array $sources): string
+    {
+        if (trim((string) $this->params->get(AutoSend::CODE, '1')) === '0') {
+            return ' Uwaga : wysyłki automatyczne są wyłączone (Ustawienia › Parametry, system.auto_send) — pozycja czeka, aż zostaną włączone.';
+        }
+        return in_array('franchise', $sources, true) && !ShopCollector::enabled($this->container->get(\PDO::class))
+            ? ' Uwaga : ten ERP nie obsługuje kolejki sklepów (Ustawienia › Parametry, shops.collector) — proformy i decyzje z tej kolejki czekają.' : '';
+    }
+
+    /** Decyzja z trwałej kolejki reklamacji : nowa pozycja w kolejce, nigdy wysyłka bezpośrednia (sklep dostałby dwie decyzje bez kolejności). */
+    private function resendQueued(int $id, ?int $userId): array
+    {
+        try {
+            $r = $this->container->get(ComplaintDecisionService::class)->resend($id, null);
+        } catch (CustomException $e) {
+            throw $e->getMessage() === 'COMPLAINT_DELIVERY_PAUSED' ? new CustomException('Wysyłka decyzji tej reklamacji jest wstrzymana — nic nie zmieniono.', 'errors', 409) : $e;
+        }
+        $this->repo->record('complaint', $id, 'retry', null, $userId);
+        return !empty($r['queued']) ? ['queued' => true, 'message' => 'Ponowna próba przy następnym przebiegu (co 5 minut).' . $this->shopsPaused(['franchise'])]
+            : ['sent' => !empty($r['sent']), 'message' => !empty($r['sent']) ? 'Sklep ma już tę decyzję.' : 'Nadal nie można wysłać : ' . ($r['message'] ?? 'nieznany powód')];
+    }
+
+    /** E-mail automatyczny : przypadek rozpatrzony od razu, bez czekania aż znajdzie go reguła. sent = false : nadal nie można wysłać. */
+    private function retryAutomation(int $id, ?int $userId): array
+    {
+        $r = $this->container->get(MailAutomationService::class)->retry($id);
+        $this->repo->record('automation', $id, 'retry', null, $userId);
+        return $r['status'] === 'queued' ? ['message' => 'E-mail jest w kolejce : wyjdzie przy następnym przebiegu (co 5 minut).']
+            : ['sent' => false, 'message' => 'Nadal nie można wysłać : ' . ($r['reason'] ?: 'nieznany powód')];
     }
 
     /** Classe une erreur sans la renvoyer (motif obligatoire). */
@@ -136,6 +216,7 @@ final class SendStatusService
             throw new CustomException('Można oznaczyć tylko pozycję z błędem (status : ' . $status . ').', 'errors', 409);
         }
         $this->repo->record($source, $id, 'resolve', mb_substr($reason, 0, 500), $userId);
+        if ($source === 'complaint') $this->repo->stopComplaintRetry($id);
         return ['message' => 'Oznaczono jako rozwiązane.'];
     }
 
@@ -226,10 +307,14 @@ final class SendStatusService
             ], $now);
         }
 
-        foreach ($this->repo->monitoring($since, $stuckBefore) as $m) {
-            $out[] = $this->item('monitoring', $m, [
-                'kind_label' => self::KINDS['cron.notify'], 'what' => trim(($m['job_name'] ?? 'zadanie') . ($m['run_status'] ? ' · ' . $m['run_status'] : '')),
-                'url' => null, 'error_state' => $m['status'] === 'dead',
+        // Stara decyzja w kolejce i ten sam brak odpowiedzi na reklamacji : jedna pozycja.
+        $inQueue = array_flip(array_filter(array_column(array_column($franchise, 'payload'), 'complaint_key'), 'is_string'));
+        foreach ($this->repo->complaints($since) as $k) {
+            if (isset($inQueue[$k['complaint_key']])) continue;
+            $out[] = $this->item('complaint', $k, [
+                'kind_label' => self::KINDS['complaint.update'], 'what' => 'Reklamacja #' . (int) $k['id'] . ' · ' . $k['complaint_key'],
+                'customer' => $k['customer'], 'customer_id' => $k['id_customer'] ? (int) $k['id_customer'] : null,
+                'url' => '/franchise-complaints', 'error_state' => true,
             ], $now);
         }
 
@@ -288,9 +373,11 @@ final class SendStatusService
             'attempts' => $row['attempts'] === null ? null : (int) $row['attempts'],
             'error' => self::sanitize((string) ($row['error'] ?? '')),
             'created_at' => $row['created_at'], 'last_at' => (string) $row['last_at'],
+            // Réessayé tout seul plus tard (plusieurs refus déjà) : quand.
+            'retry_at' => $next && strtotime((string) $next) > $now->getTimestamp() ? (string) $next : null,
             'waiting_minutes' => !$error && $next ? max(0, (int) floor(($now->getTimestamp() - strtotime((string) $next)) / 60)) : null,
             'customer' => $extra['customer'] ?? null, 'customer_id' => $extra['customer_id'] ?? null, 'recipient' => $extra['recipient'] ?? null,
-            'can_retry' => $error && $source !== 'shops', 'can_resolve' => $error, 'last_action' => null,
+            'can_retry' => $source !== 'shops' && ($error || ($next && strtotime((string) $next) > $now->getTimestamp())), 'can_resolve' => $error, 'last_action' => null,
         ];
     }
 
@@ -309,14 +396,6 @@ final class SendStatusService
         $error = preg_replace('/\b(X-Amz-[A-Za-z-]+=)[^&\s"\']+/i', '$1***', $error) ?? '';
         $error = trim(preg_replace('/\s+/', ' ', $error) ?? '');
         return mb_strlen($error) > 300 ? mb_substr($error, 0, 300) . '…' : $error;
-    }
-
-    private function forgetDispatch(int $id): bool
-    {
-        $status = $this->repo->status('automation', $id);
-        if (!in_array($status, ['failed', 'skipped'], true)) return false;
-        $this->rules->forgetDispatch($id);
-        return $this->repo->status('automation', $id) === null;
     }
 
     private function assertSource(string $source): void

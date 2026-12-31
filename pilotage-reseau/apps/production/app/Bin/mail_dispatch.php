@@ -9,7 +9,7 @@ declare(strict_types=1);
  * décision, essais de nouveaux produits en retard, coûts du mois non saisis), crée la version de départ des recettes
  * qui n'en ont pas encore (versions « en vigueur depuis »), alimente la file des écarts d'expédition, rafraîchit les
  * statuts KSeF en attente (si un token KSeF est configuré : l'e-mail « après acceptation KSeF » part sans ouvrir
- * Wysyłki), renvoie les domówienia remises en file (Stan wysyłek, « Ponów »), passe la file des avis « wysłane » aux
+ * Wysyłki), renvoie les domówienia et les décisions de réclamation non reçues par les boutiques, passe la file des avis « wysłane » aux
  * boutiques des franchisés (Wyślij dzień, webhook_outbox_shipments), applique les publications de prix datées (assistant prix :
  * e-mail « nouveaux prix à partir du », prix du jour J, tarif vers le site franchise), puis passe la file d'envoi.
  *   php Bin/mail_dispatch.php        à lancer par cron toutes les 5 minutes
@@ -77,12 +77,19 @@ try {
         fwrite(STDERR, 'mail_dispatch recipe versions: ' . $e->getMessage() . PHP_EOL);
         $recipeVersions = ['error' => $e->getMessage()];
     }
-    // Domówienia remises en file depuis Stan wysyłek : une tentative de plus (à part aussi).
+    // Domówienia remises en file (« Ponów ») ou refusées par la boutique depuis moins de deux jours (à part aussi).
     try {
         $supplements = !$auto ? $off : $container->get(App\Services\Client\Order\OrderSupplementPusherService::class)->pushRequeued();
     } catch (Throwable $e) {
         fwrite(STDERR, 'mail_dispatch supplements: ' . $e->getMessage() . PHP_EOL);
         $supplements = ['error' => $e->getMessage()];
+    }
+    // Décisions de réclamation que la boutique n'a pas reçues : nouvel essai quand il est dû (à part aussi).
+    try {
+        $decisions = !$auto ? $off : $container->get(App\Services\Client\Complaint\ComplaintCollectorService::class)->retryFailed();
+    } catch (Throwable $e) {
+        fwrite(STDERR, 'mail_dispatch complaint decisions: ' . $e->getMessage() . PHP_EOL);
+        $decisions = ['error' => $e->getMessage()];
     }
     // Avis « wysłane » aux boutiques (mis en file par Wyślij dzień) : sans clé de boutique valable, rien ne part (report).
     try {
@@ -92,14 +99,15 @@ try {
         $shopNotices = ['error' => $e->getMessage()];
     }
     // Kreator cen [218] : e-maile « nowe ceny od » (X dni przed), nowe ceny w dniu zmiany, cennik na stronę franczyzy (à part aussi).
+    // Envois coupés : les prix changent quand même à leur date, rien ne part.
     try {
-        $prices = !$auto ? $off : $container->get(App\Services\Finances\PricePublicationService::class)->run();
+        $prices = $container->get(App\Services\Finances\PricePublicationService::class)->run(null, $auto) + ($auto ? [] : ['sending' => $off['skipped']]);
     } catch (Throwable $e) {
         fwrite(STDERR, 'mail_dispatch price publications: ' . $e->getMessage() . PHP_EOL);
         $prices = ['error' => $e->getMessage()];
     }
     $delivery = $container->get(App\Services\Communication\CommunicationEmailDeliveryWorker::class)->processDue(50);
-    echo json_encode(['dispatch' => $dispatch, 'reminders' => $reminders, 'monthly_report' => $report, 'alerts' => $alerts, 'recipe_versions' => $recipeVersions, 'shipping_issues' => $shippingIssues, 'ksef' => $ksef, 'supplements' => $supplements, 'shop_notices' => $shopNotices, 'price_publications' => $prices, 'delivery' => $delivery, 'auto_send' => $auto], JSON_UNESCAPED_UNICODE) . PHP_EOL;
+    echo json_encode(['dispatch' => $dispatch, 'reminders' => $reminders, 'monthly_report' => $report, 'alerts' => $alerts, 'recipe_versions' => $recipeVersions, 'shipping_issues' => $shippingIssues, 'ksef' => $ksef, 'supplements' => $supplements, 'complaint_decisions' => $decisions, 'shop_notices' => $shopNotices, 'price_publications' => $prices, 'delivery' => $delivery, 'auto_send' => $auto], JSON_UNESCAPED_UNICODE) . PHP_EOL;
 } catch (Throwable $e) {
     fwrite(STDERR, 'mail_dispatch: ' . $e->getMessage() . PHP_EOL);
     exit(1);

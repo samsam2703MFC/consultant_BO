@@ -462,8 +462,16 @@ class ComplaintCollectorService
      *
      * Le message est contrôlé avant l'envoi (ComplaintUpdateMessage, repris de ProductionApp) : refus = 0 accepté,
      * CREDIT = CREDIT_NOTE dans le vocabulaire du panel.
+     *
+     * Panne passagère (boutique injoignable, erreur 5xx, accès pas encore saisi) : réessayée toute seule (retryFailed).
      */
     public function sendComplaintUpdate($id, ?float $shopQty = null): array
+    {
+        return $this->sendDecision($id, $shopQty, 1);
+    }
+
+    /** $attempt : numéro de l'essai pour cette décision. */
+    private function sendDecision($id, ?float $shopQty, int $attempt): array
     {
         $complaint = $this->complaintRepository->first(['id' => $id]);
         if (!$complaint) {
@@ -485,16 +493,48 @@ class ComplaintCollectorService
         $config = $this->shopConfigError($franchiseeClient);
         if ($config !== null) {
             error_log(date('Y-m-d H:i:s') . '[manual_complaint_update] ' . $config . ' for client id=' . $franchiseeClient['id']);
-            return $this->shopResult((int) $id, $complaint, false, null, 'Konfiguracja klienta: ' . $config . '.', null);
+            return $this->shopResult((int) $id, $complaint, false, null, 'Konfiguracja klienta: ' . $config . '.', $shopQty, $attempt, true);
         }
 
         try {
             $message = ComplaintUpdateMessage::forShop($complaint, (string) $franchiseeClient['franchisee_uid'], $shopQty);
         } catch (\DomainException $e) {
-            return $this->shopResult((int) $id, $complaint, false, null, self::invalidMessage($e), null);
+            return $this->shopResult((int) $id, $complaint, false, null, self::invalidMessage($e), $shopQty, $attempt);
         }
         $r = $this->postDecision($franchiseeClient, $message);
-        return $this->shopResult((int) $id, $complaint, $r['sent'], $r['code'], $r['message'], isset($message['accepted_qty']) ? (float) $message['accepted_qty'] : null);
+        return $this->shopResult((int) $id, $complaint, $r['sent'], $r['code'], $r['message'], isset($message['accepted_qty']) ? (float) $message['accepted_qty'] : null,
+            $attempt, !empty($r['retry']));
+    }
+
+    /**
+     * Bin/mail_dispatch.php (toutes les 5 min) : décisions que la boutique n'a pas reçues, renvoyées avec la quantité du premier
+     * envoi. La décision a changé entre-temps (autre ERP sur la même base) : cette quantité ne vaut plus rien, la ligne reste en
+     * erreur dans Stan wysyłek et une personne décide.
+     * @return array{sent:int, failed:int, stopped:int}
+     */
+    public function retryFailed(): array
+    {
+        $out = ['sent' => 0, 'failed' => 0, 'stopped' => 0];
+        foreach ($this->shopSync->dueRetries() as $row) {
+            $id = (int) $row['id_complaint'];
+            try {
+                $complaint = $this->complaintRepository->first(['id' => $id]);
+                // Réclamation entrée depuis dans la file durable : son envoi est là, plus ici.
+                if (!$complaint || $this->delivery->control($id) || $complaint['acceptance_status'] !== $row['sent_status'] || (int) $complaint['accepted_quantity'] !== (int) $row['decided_qty']) {
+                    $this->shopSync->stopRetry($id);
+                    $out['stopped']++;
+                    continue;
+                }
+                $r = $this->sendDecision($id, $row['sent_qty'] === null ? null : (float) $row['sent_qty'], (int) $row['attempts'] + 1);
+                if (!empty($r['skipped'])) $this->shopSync->stopRetry($id);
+                $out[$r['sent'] ? 'sent' : 'failed']++;
+            } catch (\Throwable $e) {
+                error_log(date('Y-m-d H:i:s') . '[complaint_retry] ' . $id . ' : ' . $e->getMessage());
+                $this->shopSync->stopRetry($id);
+                $out['failed']++;
+            }
+        }
+        return $out;
     }
 
     /** Une décision que le panel ne peut pas recevoir : ce qui ne va pas, en clair. */
@@ -620,7 +660,7 @@ class ComplaintCollectorService
         if ($curlErr || $code < 200 || $code >= 300) {
             error_log(date('Y-m-d H:i:s') . '[manual_complaint_update] pull failed code=' . $code . ' err=' . $curlErr . ' url=' . $pullUrl
                 . ' body=' . mb_substr((string) $body, 0, 500));
-            return ['sent' => false, 'code' => $code ?: null, 'message' => ($code ? 'HTTP ' . $code . ': ' : '') . self::panelMessage((string) $body, $curlErr)];
+            return ['sent' => false, 'retry' => !$code || $code >= 500 || $code === 408 || $code === 429, 'code' => $code ?: null, 'message' => ($code ? 'HTTP ' . $code . ': ' : '') . self::panelMessage((string) $body, $curlErr)];
         }
         // Contrat 2 : un 2xx ne suffit pas, la boutique dit ok et updated.
         if ($strict && !ComplaintUpdateMessage::acknowledged($code, (string) $body)) {
@@ -700,9 +740,10 @@ class ComplaintCollectorService
     }
 
     /** Le résultat d'un envoi, gardé sur la réclamation (n_complaint_shop_sync). */
-    private function shopResult(int $id, array $complaint, bool $sent, ?int $code, string $message, ?float $qty): array
+    private function shopResult(int $id, array $complaint, bool $sent, ?int $code, string $message, ?float $qty, int $attempt = 1, bool $retry = false): array
     {
         $this->shopSync->record($id, $sent, $code, $message, $complaint['acceptance_status'] ?? null, $qty);
+        $this->shopSync->plan($id, $attempt, isset($complaint['accepted_quantity']) ? (int) $complaint['accepted_quantity'] : null, !$sent && $retry);
         return ['sent' => $sent, 'skipped' => false, 'code' => $code, 'message' => $message];
     }
 

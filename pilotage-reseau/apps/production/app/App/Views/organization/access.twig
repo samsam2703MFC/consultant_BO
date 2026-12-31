@@ -21,6 +21,37 @@
         <button type="button" class="at-view-btn active" data-view="menu" role="tab" aria-selected="true"><i class="bi bi-list-ul"></i> Menu stanowisk</button>
         <button type="button" class="at-view-btn" data-view="pages" role="tab" aria-selected="false"><i class="bi bi-grid-3x3"></i> Strony szczegółowo</button>
         <button type="button" class="at-view-btn" data-view="qr" role="tab" aria-selected="false"><i class="bi bi-qr-code"></i> Wejście przez QR</button>
+        <button type="button" class="at-view-btn" data-view="refusals" role="tab" aria-selected="false"><i class="bi bi-shield-exclamation"></i> Wywołania bez prawa{% if refusals.rows %} ({{ refusals.rows|length }}){% endif %}</button>
+    </div>
+
+    {# Prawa przy wywołaniach w tle (access.ajax_check) : co zostałoby odrzucone, zanim administrator włączy blokadę. #}
+    <div class="card" data-view-pane="refusals" hidden>
+        <div class="card-body pt-3">
+            <p class="at-sub">Czynności wykonane na stronach (zapis, wydruk, zmiana statusu…) przez osoby, które nie mają prawa do żadnej strony z tą czynnością, ostatnie {{ refusals.days }} dni.
+                {% if refusals.mode == 'block' %}<b>Teraz są odrzucane.</b>{% elseif refusals.mode == 'off' %}<b>Sprawdzanie jest wyłączone : nic nie jest zapisywane.</b>{% else %}<b>Teraz działają i są tylko zapisywane.</b> Jeśli osoba ma je wykonywać, nadaj jej stanowisku prawo ; gdy lista jest czysta, włącz blokadę.{% endif %}
+                <a href="{{ root }}/other-settings">Ustawienia › Parametry : access.ajax_check</a></p>
+            {% if refusals.rows %}
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 at-access-table" data-refusals>
+                    <thead><tr><th>Osoba</th><th>Czynność (adres)</th><th>Wystarczy prawo</th><th class="text-end">Razy</th><th>Ostatnio</th><th></th></tr></thead>
+                    <tbody>
+                    {% for r in refusals.rows %}
+                        <tr>
+                            <td><a href="{{ root }}/users/{{ r.id_user }}/edit">{{ r.user_name }}</a><div class="at-sub">{{ r.position ?? 'bez stanowiska' }}</div></td>
+                            <td><code>{{ r.method }} {{ r.address }}</code></td>
+                            <td>{{ r.needed_right }}</td>
+                            <td class="text-end">{{ r.hits }}</td>
+                            <td>{{ r.last_at|date('d.m.Y H:i') }}</td>
+                            <td><span class="at-state {{ r.blocked ? 'at-state-none' : 'at-state-access' }}">{{ r.blocked ? 'odrzucone' : 'przepuszczone' }}</span></td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="mb-0">Brak takich wywołań w ostatnich {{ refusals.days }} dniach.</p>
+            {% endif %}
+        </div>
     </div>
 
     {# [275] Makieta 40 (5) : które stanowiska wchodzą do ERP przez kod QR (czas pracy). #}
@@ -183,10 +214,11 @@
     };
     document.querySelectorAll('.at-view-btn').forEach(b => b.addEventListener('click', () => {
         show(b.dataset.view);
-        history.replaceState(null, '', b.dataset.view === 'pages' ? '#strony' : b.dataset.view === 'qr' ? '#qr' : location.pathname + location.search);
+        history.replaceState(null, '', b.dataset.view === 'pages' ? '#strony' : b.dataset.view === 'qr' ? '#qr' : b.dataset.view === 'refusals' ? '#wywolania' : location.pathname + location.search);
     }));
     if (location.hash === '#strony') show('pages');
     if (location.hash === '#qr') show('qr');
+    if (location.hash === '#wywolania') show('refusals');
 })();
 
 // [275] Wejście przez QR : przełącznik stanowiska → zapis od razu.

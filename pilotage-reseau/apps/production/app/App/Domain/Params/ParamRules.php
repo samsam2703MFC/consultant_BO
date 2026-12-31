@@ -155,6 +155,12 @@ final class ParamRules
         'new_product.store_round_eur' => [0, 1, false],
     ];
 
+    /** Paramètres à choix : code => valeurs admises (liste déroulante dans « Wszystkie parametry »). */
+    public const CHOICES = [
+        'shops.collector' => ['auto', 'tak', 'nie'],
+        'access.ajax_check' => ['off', 'log', 'block'],
+    ];
+
     /** [code bas, code haut, code d'erreur API, message ERP] : la valeur haute ne peut pas être inférieure à la basse. */
     public const ORDER = [
         ['alerts.complaint_days', 'alerts.complaint_escalate_days', 'PARAM_ESCALATE_BEFORE_ALERT', 'Alert pilny nie może być wcześniej niż zwykły.'],
@@ -164,6 +170,9 @@ final class ParamRules
     /** Message d'erreur de borne pour un code connu (null = valeur correcte ou code sans borne). */
     public static function rangeError(string $code, string $raw): ?string
     {
+        if (isset(self::CHOICES[$code])) {
+            return in_array(trim($raw), self::CHOICES[$code], true) ? null : 'Dozwolone wartości : ' . implode(', ', self::CHOICES[$code]) . '.';
+        }
         if (!isset(self::RANGES[$code])) return null;
         [$min, $max, $int] = self::RANGES[$code];
         $raw = str_replace(',', '.', trim($raw));

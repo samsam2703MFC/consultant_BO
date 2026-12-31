@@ -1,0 +1,19 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Nie udało się{% endblock %}
+
+{% block page_heading %}
+    <div class="page-heading">
+        <div class="page-title">
+            <h3><i class="bi bi-exclamation-triangle"></i> Nie udało się</h3>
+            <p class="text-subtitle text-muted">{{ message ?: 'Operacja nie powiodła się przez błąd ERP. Spróbuj ponownie.' }}</p>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+<section class="section">
+    <button type="button" class="btn btn-primary" onclick="history.length > 1 ? history.back() : window.close()"><i class="bi bi-arrow-left"></i> Wróć</button>
+    <a class="btn btn-outline-primary" href="{{ root }}/today"><i class="bi bi-house"></i> Dzisiaj</a>
+</section>
+{% endblock %}

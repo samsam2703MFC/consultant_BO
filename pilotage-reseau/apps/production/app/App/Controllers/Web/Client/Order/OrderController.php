@@ -91,6 +91,7 @@ class OrderController extends BaseController
             'in_transit' => CustomerOrderStatus::IN_TRANSIT,
             'archived' => CustomerOrderStatus::ARCHIVED,
         ];
+        $data['collector'] = $this->syncStatus->collector();
         $data['order_notice'] = $_SESSION['order_notice'] ?? null;
         $data['order_notice_link'] = $_SESSION['order_notice_link'] ?? null;
         unset($_SESSION['order_notice'], $_SESSION['order_notice_link']);
@@ -262,7 +263,7 @@ class OrderController extends BaseController
         } catch (\Throwable $e) {
             error_log('[supplement] order=' . $orderId . ' ' . $e->getMessage());
         }
-        return ['Domówienie #' . $orderId . ' nie dotarło do sklepu : użyj « Wyślij domówienie ponownie » na liście zamówień albo « Ponów » w Stanie wysyłek.'];
+        return ['Domówienie #' . $orderId . ' nie dotarło do sklepu. ERP ponawia próby przez dwa dni (gdy wysyłki automatyczne są włączone) ; od razu : « Wyślij domówienie ponownie » na liście zamówień albo « Ponów » w Stanie wysyłek.'];
     }
 
     #[Route('GET', '/clients/{id:\d+}/orders/create')]
@@ -702,6 +703,8 @@ class OrderController extends BaseController
         // [448] Plusieurs boutiques lentes (20 s chacune au plus) : plus de temps que la limite PHP par défaut ; et si PHP
         // s'arrête quand même (limite de temps, erreur fatale), le bouton reçoit un JSON avec la raison au lieu d'une page vide.
         @set_time_limit(300);
+        $collector = $this->syncStatus->collector();
+        if ($collector['refuse']) return $this->json(['message' => $collector['text'] . ' ' . $collector['note']], 409);
         register_shutdown_function(static function (): void {
             $e = error_get_last();
             if ($e === null || !in_array($e['type'], [E_ERROR, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true) || headers_sent()) return;

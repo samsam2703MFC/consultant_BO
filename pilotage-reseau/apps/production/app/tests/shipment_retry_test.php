@@ -4,7 +4,7 @@
  * adapté à ShipmentOutboxDispatcher. Aucun réseau : file et envoi remplacés (send() stub).
  * 1. Seul un accusé applicatif marque « sent » (pas un simple 2xx) ; le JSON enregistré part tel quel.
  * 2. 409 ORDER_ALREADY_DELIVERED / DELIVERY_LOCKED : erreur définitive et verrou local de la réception.
- * 3. Transport en erreur, 6e tentative, adresse / en-tête / JSON invalides, réception déjà verrouillée ici.
+ * 3. Transport en erreur, 7e tentative, adresse / en-tête / JSON invalides, réception déjà verrouillée ici.
  * 4. Clé de boutique absente : reportée (cet ERP), jamais envoyée ; ligne louée ailleurs : laissée à son worker.
  *
  *   php tests/shipment_retry_test.php
@@ -72,8 +72,8 @@ $check($service->dispatchDue()['postponed'] === 1 && $repo->remote === [], '409 
 [$service, $repo] = shipmentFixture([0, 'private transport URL and password', 28]);
 $report = $service->dispatchDue();
 $check($report['postponed'] === 1 && $repo->outcomes[0][3] === 'SHIPMENT_TRANSPORT_FAILED', 'erreur de transport : code seul, sans la réponse');
-[$service, $repo] = shipmentFixture([503, '', 0], ['attempts' => 5]);
-$check($service->dispatchDue()['failed'] === 1 && $repo->outcomes[0] === ['failed', 1, 'SHIPMENT_HTTP_FAILED'], '6e tentative : « failed » (Stan wysyłek)');
+[$service, $repo] = shipmentFixture([503, '', 0], ['attempts' => 6]);
+$check($service->dispatchDue()['failed'] === 1 && $repo->outcomes[0] === ['failed', 1, 'SHIPMENT_HTTP_FAILED'], '7e tentative (24 h après la 6e) : « failed » (Stan wysyłek)');
 [$service, $repo] = shipmentFixture([503, '', 0], ['attempts' => 3]);
 $service->dispatchDue();
 $check($repo->outcomes[0] === ['pending', 1, 4, 'SHIPMENT_HTTP_FAILED', 3600], '4e tentative : report de 1 h (BACKOFF de cet ERP)');

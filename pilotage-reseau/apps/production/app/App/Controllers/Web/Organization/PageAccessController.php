@@ -12,7 +12,8 @@ class PageAccessController extends BaseController
 {
     use JsonErrors;
 
-    public function __construct(private PageAccessService $access, private \App\Services\Organization\ErpEntryService $erpEntry)
+    public function __construct(private PageAccessService $access, private \App\Services\Organization\ErpEntryService $erpEntry,
+        private \App\Services\Organization\AjaxAccessService $ajax)
     {
     }
 
@@ -20,7 +21,7 @@ class PageAccessController extends BaseController
     {
         // [253] « Uprawnienia i menu » : menu stanowisk (pozycje railu) i strony szczegółowo.
         // [275] Wejście do ERP przez QR : stanowiska ERP i konta (powiązanie z Czasem pracy).
-        $this->view('organization/access', $this->access->matrix() + ['menu' => $this->access->menuMatrix(), 'erp_qr' => $this->erpEntry->matrix()]);
+        $this->view('organization/access', $this->access->matrix() + ['menu' => $this->access->menuMatrix(), 'erp_qr' => $this->erpEntry->matrix(), 'refusals' => $this->ajax->summary()]);
     }
 
     public function save($id)

@@ -68,17 +68,19 @@ Ce qui change par rapport à une installation normale (`COHABITATION=1` dans le 
 
 | Sujet | En cohabitation |
 |---|---|
-| Données | Aucun import, aucune donnée coupée ni remplacée. Une sauvegarde complète de la base est faite avant chaque lot de migrations (`/root/erp_import/sauvegardes/`, 5 dernières). |
+| Données | Aucun import, aucune donnée coupée ni remplacée. Une sauvegarde complète de la base est faite avant chaque lot de migrations (`/root/erp_import/sauvegardes/`) ; les 5 dernières sont gardées, le tri n'est fait qu'après un lot réussi. |
 | Tables | Cette version **ajoute** ses tables (`n_*`), des index et des colonnes avec valeur par défaut. Les 14 migrations qui changent la forme, le sens ou les données des tables d'origine sont mises de côté (`app/migrations/cohabitation_skip.txt`, état `skipped` dans `php Bin/tfb_migrate.php status`). |
 | Perte des matières | L'ERP d'origine garde `raw_material.waste_perc` (« wykorzystanie », 100 = sans perte). La perte de cette version est dans `n_raw_material_loss` ; une fiche enregistrée ici écrit les deux (perte 35 % → 65 dans `waste_perc`). |
 | Mots de passe | Mêmes mots de passe dans les deux ERP : rien n'est chiffré ni rechiffré (`Bin/hash_passwords.php` ne fait rien). |
 | Compte MySQL | Compte propre `erp_v2` (droits sur la base de l'ERP d'origine). Le compte de l'ERP d'origine n'est jamais modifié : si `erp_v2` existe déjà, l'installation s'arrête (autre nom : `ERP_COHAB_DB_USER` dans `/etc/erp-pull.conf`). |
 | Envois automatiques | Coupés à l'installation (paramètre « system.auto_send » = 0, Ustawienia › Parametry) : relances, rapports, e-mails automatiques, tâches cron. À rallumer dans Ustawienia quand cette version devient la seule à envoyer. Les e-mails restent en `log_only` ; `ERP_MAIL_MODE="live"` dans `/etc/erp-pull.conf` pour un envoi réel. |
-| Boutiques, KSeF | Rien n'est repris ni modifié : l'ERP d'origine les garde. |
+| Boutiques | L'ERP d'origine les garde. Les tâches des boutiques (commandes, réclamations, proformas, statuts des livraisons) sont posées dans le cron mais ne font rien tant que le paramètre `shops.collector` (Ustawienia › Parametry) vaut `auto` : ici, `auto` = non. `tak` = cette version s'en occupe — seulement après avoir arrêté l'ERP d'origine : une boutique donne chaque commande une seule fois. L'état est écrit sur « Zamówienia » et « Stan wysyłek ». |
+| KSeF | Rien n'est repris ni modifié : l'ERP d'origine le garde. |
 
 **Bascule** (quand l'ERP d'origine est arrêté) : mettre `COHABITATION=0` dans `/var/www/production/app/.env`,
 puis `cd /var/www/production/app && sudo php Bin/tfb_migrate.php apply` (les 14 migrations mises de côté passent,
-après sauvegarde) et rallumer les envois dans Ustawienia › Parametry.
+après sauvegarde) et rallumer les envois dans Ustawienia › Parametry. Hors cohabitation, `shops.collector` = `auto` veut dire oui :
+cette version prend les commandes des boutiques au passage suivant (5 minutes). Vérifier la phrase affichée sur « Zamówienia ».
 
 Avant de rallumer les envois, reprendre les langues de clients choisies dans l'ERP d'origine depuis l'installation (même
 fichier que la migration 290, rejouable). La première commande montre les clients dont la langue diffère, la deuxième recopie :
@@ -113,3 +115,13 @@ Les autres conteneurs du serveur (ancien ERP…) ne sont pas touchés.
 | État du conteneur | `sudo docker ps --filter name=erp-production-php` |
 | Journal PHP | `sudo docker logs --tail 50 erp-production-php` |
 | Lancer un script de l'ERP | `cd /var/www/production/app && sudo php-erp Bin/tfb_migrate.php status` |
+
+## Migration en échec
+
+Les migrations passent **avant** la copie du nouveau code (`deploy/server.sh`, sections 2b et 3). Si l'une échoue, la livraison
+s'arrête : la version précédente reste en service, le journal dit laquelle et où est la sauvegarde, et « Dzisiaj » le montre aux
+administrateurs (`/var/www/production/livraison_echec.txt`). Les reprises automatiques (toutes les heures) réutilisent la même
+sauvegarde pendant 24 h et n'en effacent aucune.
+
+À faire : corriger la migration dans le dépôt (elle repart de sa première instruction : elle doit pouvoir être rejouée), pousser,
+puis attendre la reprise ou lancer `sudo erp-pull --force`.
