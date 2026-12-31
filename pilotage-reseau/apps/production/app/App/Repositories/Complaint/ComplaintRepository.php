@@ -124,7 +124,7 @@ class ComplaintRepository extends BaseRepository
                 fp.name as product_name,
                 cpp.pending_product_qty,
                 fp.ppc,
-                ROUND(cpp.pending_product_qty/fp.ppc) as expected_carton_qty
+                GREATEST(1, ROUND(cpp.pending_product_qty/fp.ppc)) as expected_carton_qty
                 FROM complaint_product_pending cpp
                 INNER JOIN final_product fp
                     ON cpp.id_final_product = fp.id

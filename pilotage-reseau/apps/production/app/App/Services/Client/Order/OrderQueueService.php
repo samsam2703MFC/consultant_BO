@@ -361,7 +361,7 @@ final class OrderQueueService
             $out[] = $this->item('return_to_ship', 'replacement:' . (int) $r['id'], $r['shipping_date'] ?: date('Y-m-d', strtotime($r['insert_timestamp'] . ' +2 days')), [
                 'customer' => $r['customer'], 'customer_id' => $r['id_customer'] !== null ? (int) $r['id_customer'] : null,
                 'title' => 'Zamiennik : ' . ($r['product'] ?? '—') . ' × ' . (int) $r['carton_qty'] . ' kart.',
-                'detail' => (int) $r['status'] === 1 ? 'spakowany — wyjdzie z najbliższym WZ klienta' : 'do spakowania',
+                'detail' => (int) $r['status'] === 1 ? 'spakowany — jedzie z najbliższą wysyłką klienta' : 'do spakowania',
             ], [
                 ['label' => 'Zwroty do wysłania', 'url' => '/client-complaints/to-ship#zw-ship', 'primary' => true],
             ]);

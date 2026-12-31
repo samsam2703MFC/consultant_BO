@@ -7,7 +7,7 @@
         <div class="page-title">
             <h3><i class="bi bi-box-arrow-up"></i> Zwroty do wysłania</h3>
             <p class="text-subtitle text-muted mb-0">Wszystko, co ma wrócić do klientów, na jednej stronie : zamienniki z reklamacji (do przygotowania i do wysłania, z datą wysyłki)
-                i kartony zwrotów (WZ + CMR). Reklamacje bez decyzji : licznik i link do Reklamacji. Zamiennik spakowany wychodzi z najbliższym WZ klienta — « Wysłane » ustawia się samo.</p>
+                i kartony zwrotów (WZ + CMR). Reklamacje bez decyzji : licznik i link do Reklamacji. Zamiennik spakowany dostaje « Wysłane » przy najbliższej wysyłce klienta ; na WZ go nie ma.</p>
         </div>
     </div>
 {% endblock %}
@@ -38,7 +38,7 @@
     <div class="card" id="zw-ship">
         <div class="card-header d-flex flex-wrap justify-content-between gap-2"><h4 class="card-title mb-0">2. Zamienniki do wysłania</h4><a class="at-link" href="{{ root }}/shipping/wizard">Wyślij dzień <i class="bi bi-arrow-right"></i></a></div>
         <div class="card-body">
-            <p class="at-note"><i class="bi bi-info-circle"></i>Spakowany zamiennik wychodzi z najbliższym WZ klienta (asystent « Wyślij dzień » pokazuje go przy kliencie) i dostaje status « Wysłane » automatycznie. Ręczne « Wysłane » — tylko gdy wyszedł inaczej.</p>
+            <p class="at-note"><i class="bi bi-info-circle"></i>Zamiennik jedzie razem z najbliższą wysyłką klienta (asystent « Wyślij dzień » pokazuje go przy kliencie), ale nie ma go na WZ : powiedz o nim kierowcy. Spakowany dostaje « Wysłane » automatycznie ; gdy czeka na spakowanie, po wyjeździe kliknij « Wysłane ».</p>
             {% if to_ship %}
                 <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Data wysyłki</th><th>Klient</th><th>Produkt</th><th class="text-end">Kartony</th><th>Status</th><th></th></tr></thead><tbody>
                 {% for t in to_ship %}
@@ -77,7 +77,7 @@ document.querySelectorAll('[data-ship-date]').forEach(input => input.addEventLis
     });
 }));
 document.querySelectorAll('[data-shipped]').forEach(b => b.addEventListener('click', () => {
-    if (!confirm('Oznaczyć zamiennik jako wysłany (poza WZ klienta) ?')) return;
+    if (!confirm('Oznaczyć zamiennik jako wysłany ?')) return;
     b.disabled = true;
     at.send('/ajax/client-complaints/pending-shipment/' + b.dataset.shipped, 'PATCH', {status: 2}).then(res => {
         at.notify(res.ok, res.ok ? 'Oznaczono jako wysłane.' : (res.message || 'Błąd'));

@@ -83,6 +83,14 @@
 <?php $this->view("page_components/footer"); ?>
 
 <script>
-    document.getElementById("shipping_date").min = new Date().toISOString().split("T")[0];
+    // Jedno wysłanie formularza ; po « Wstecz » przycisk znów działa.
+    (function () {
+        const form = document.querySelector('form[method="POST"]');
+        if (!form) return;
+        const button = form.querySelector('button.btn-primary');
+        form.addEventListener('submit', function () { button.disabled = true; });
+        window.addEventListener('pageshow', function () { button.disabled = false; });
+    })();
+    if (document.getElementById("shipping_date")) document.getElementById("shipping_date").min = new Date().toISOString().split("T")[0];
 </script>
 
