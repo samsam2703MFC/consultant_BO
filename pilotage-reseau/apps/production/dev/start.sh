@@ -47,6 +47,7 @@ UPDATE communication_email_account
 UPDATE ksef_integration_settings SET environment = 'test', token_encrypted = NULL;
 UPDATE customer SET credentials = NULL, franchisee_connection_password = NULL;
 SQL
+mysql erp < "$ROOT_DIR/deploy/franchise_cut.sql"
 
 # 3. Dépendances et .env local (S3, Discord et VIESAPI vides : rien ne part vers l'extérieur)
 [ -d "$APP/public/vendor" ] || (cd "$APP/public" && composer install --no-interaction --no-progress)

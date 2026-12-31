@@ -1,0 +1,162 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Aplikacja franczyzy{% endblock %}
+
+{% block page_heading %}
+    <div class="page-heading">
+        <div class="page-title">
+            <h3>Aplikacja franczyzy</h3>
+            <p class="text-subtitle text-muted">Połączenie z katalogiem produktów każdej sieci franczyzowej. Nieaktywne połączenie niczego nie wysyła. Sekret jest zaszyfrowany i nigdy nie wraca do przeglądarki.</p>
+        </div>
+    </div>
+{% endblock %}
+
+{% macro fields(c, languages, csrf) %}
+    {% set key = c.id ?? 'new' %}
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="id" value="{{ c.id ?? 0 }}">
+    <div class="row g-3">
+        <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold" for="faName{{ key }}">Nazwa sieci</label>
+            <input class="form-control" id="faName{{ key }}" name="name" maxlength="150" required value="{{ c.name ?? '' }}">
+        </div>
+        <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold" for="faLang{{ key }}">Język opisu produktów</label>
+            <select class="form-select" id="faLang{{ key }}" name="language">
+                {% set known = false %}
+                {% for l in languages %}<option value="{{ l.code }}" {{ l.code == (c.language ?? 'pl') ? 'selected' : '' }}>{{ l.name }}</option>{% if l.code == (c.language ?? 'pl') %}{% set known = true %}{% endif %}{% endfor %}
+                {% if not known and c %}<option value="{{ c.language }}" selected>{{ c.language }} (język wyłączony w ERP)</option>{% endif %}
+            </select>
+        </div>
+        <div class="col-12">
+            <label class="form-label fw-semibold" for="faUrl{{ key }}">Adres API</label>
+            <input class="form-control" id="faUrl{{ key }}" name="base_url" type="url" maxlength="500" required placeholder="https://…" value="{{ c.base_url ?? '' }}">
+        </div>
+        <div class="col-12">
+            <label class="form-label fw-semibold" for="faUid{{ key }}">Identyfikator integracji</label>
+            <input class="form-control" id="faUid{{ key }}" name="integration_uid" maxlength="32" pattern="[a-f0-9]{32}" title="32 znaki : cyfry i litery a–f" required autocomplete="off" value="{{ c.integration_uid ?? '' }}">
+        </div>
+        <div class="col-12">
+            <label class="form-label fw-semibold" for="faSecret{{ key }}">Sekret</label>
+            {% if (c.secret_source ?? null) == 'erp_cles' %}
+                <p class="form-text mt-0 mb-0"><i class="bi bi-key"></i> Ze wspólnej tabeli kluczy ERP (<code>{{ c.secret_code }}</code>) — zmienia się go tam.</p>
+            {% else %}
+                <input class="form-control" id="faSecret{{ key }}" name="secret" type="password" maxlength="64" pattern="[A-Fa-f0-9]{64}" title="64 znaki : cyfry i litery a–f" autocomplete="new-password"
+                       placeholder="{{ c.secret_source ?? null ? '•••••••• (ustawiony — puste pole = bez zmiany)' : 'sekret z aplikacji franczyzy' }}">
+            {% endif %}
+        </div>
+        <div class="col-12">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" role="switch" id="faActive{{ key }}" name="is_active" {{ c.is_active ?? 0 ? 'checked' : '' }}>
+                <label class="form-check-label" for="faActive{{ key }}">Połączenie aktywne</label>
+            </div>
+        </div>
+    </div>
+{% endmacro %}
+
+{% block content %}
+<section class="section" id="franchiseApps" data-csrf="{{ csrf }}">
+{% if unavailable %}
+    <div class="alert alert-danger">Połączenia są niedostępne. Prawdopodobnie baza nie ma jeszcze najnowszych migracji.</div>
+{% else %}
+    <div class="row g-3">
+        <div class="col-12 col-xl-7">
+            {% for c in connections %}
+            <div class="card">
+                <div class="card-header d-flex flex-wrap align-items-center gap-2"><h4 class="card-title mb-0">{{ c.name }}</h4>
+                    <span class="badge {{ c.is_active ? 'bg-success' : 'bg-secondary' }}">{{ c.is_active ? 'aktywne' : 'nieaktywne' }}</span></div>
+                <div class="card-body">
+                    <form data-save autocomplete="off">
+                        {{ _self.fields(c, languages, csrf) }}
+                        <div class="d-flex gap-2 flex-wrap mt-3">
+                            <button class="btn btn-primary" type="submit"><i class="bi bi-save me-1"></i> Zapisz</button>
+                            <button class="btn btn-outline-secondary" type="button" data-run="{{ c.id }}/check" {{ c.secret_source ? '' : 'disabled' }}><i class="bi bi-plug me-1"></i> Sprawdź połączenie</button>
+                            <button class="btn btn-outline-secondary" type="button" data-run="{{ c.id }}/verify" {{ c.is_active and c.secret_source ? '' : 'disabled' }}><i class="bi bi-search me-1"></i> Porównaj cały katalog</button>
+                        </div>
+                        <p class="small mt-3 mb-0" data-result role="status"></p>
+                    </form>
+                    <hr>
+                    <p class="small text-muted mb-1">Ostatni test połączenia :
+                        {% if c.last_checked_at %}{{ c.last_checked_at|date('d.m.Y H:i') }} · {{ c.last_check_ok ? 'połączenie działa' : 'nie udało się' }}{% else %}jeszcze nie było{% endif %}</p>
+                    <p class="small mb-0">Katalog sieci : {{ c.counts.matched }} zgodnych z ERP ·
+                        {% set list = root ~ '/workshop/products#/?erp=all&network=' ~ c.id ~ '&catalog=' %}
+                        {% if c.is_active and c.counts.different %}<a href="{{ list }}different">{{ c.counts.different }} z innymi danymi</a>{% else %}{{ c.counts.different }} z innymi danymi{% endif %} ·
+                        {% if c.is_active and c.counts.missing %}<a href="{{ list }}missing">{{ c.counts.missing }} brakujących</a>{% else %}{{ c.counts.missing }} brakujących{% endif %} ·
+                        {{ c.counts.unchecked + c.counts.error }} do sprawdzenia</p>
+                </div>
+            </div>
+            {% endfor %}
+            <details class="card" {{ connections ? '' : 'open' }}>
+                <summary class="card-header"><h4 class="card-title mb-0 d-inline">Nowe połączenie</h4></summary>
+                <div class="card-body">
+                    <form data-save autocomplete="off">
+                        {{ _self.fields(null, languages, csrf) }}
+                        <button class="btn btn-primary mt-3" type="submit"><i class="bi bi-save me-1"></i> Dodaj połączenie</button>
+                        <p class="small mt-3 mb-0" data-result role="status"></p>
+                    </form>
+                </div>
+            </details>
+        </div>
+        <div class="col-12 col-xl-5">
+            <div class="card">
+                <div class="card-header"><h4 class="card-title mb-0">Wysyłka produktów</h4></div>
+                <div class="card-body">
+                    <p class="small text-muted">Produkt wysyła się z <a href="{{ root }}/workshop/products">listy produktów</a> : menu wiersza, « Porównaj z katalogiem sieci ». Najpierw widać różnice, potem można wysłać dane z ERP. Całego katalogu nie da się wysłać naraz. Ceny się nie zmieniają.</p>
+                    <p class="small text-muted">Prawo do porównania i wysyłki nadaje się w <a href="{{ root }}/organization/access">Uprawnieniach stanowisk</a> ; domyślnie ma je tylko administrator.</p>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="faAutoPush" {{ auto_push ? 'checked' : '' }}>
+                        <label class="form-check-label" for="faAutoPush">Wysyłaj produkt do aktywnych sieci po każdym zapisie w ERP</label>
+                    </div>
+                    {% if not auto_send %}<p class="form-text mb-0">Wysyłki automatyczne są w tym ERP wyłączone, więc po zapisie nic nie zostanie wysłane.</p>{% endif %}
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header"><h4 class="card-title mb-0">Nieudane wysyłki</h4></div>
+                <div class="card-body">
+                    {% if sync_errors %}
+                    <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Produkt</th><th>Sieć</th><th>Powód</th></tr></thead><tbody>
+                        {% for e in sync_errors %}<tr><td><a href="{{ root }}/workshop/products#/product/{{ e.product_id }}">{{ e.name ?? ('nr ' ~ e.product_id) }}</a></td><td>{{ e.connection_name }}</td><td>{{ e.message }}</td></tr>{% endfor %}
+                    </tbody></table></div>
+                    {% else %}<p class="small text-muted mb-0">Brak.</p>{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% include "page_components/ajax_helpers.twig" %}
+<script>
+(() => {
+    const page = document.getElementById('franchiseApps');
+    const base = '/ajax/settings/franchise-applications';
+    const show = (el, res) => { el.className = 'small mt-3 mb-0 ' + (res.ok ? 'text-success' : 'text-danger'); el.textContent = res.message || (res.ok ? 'Gotowe' : 'Błąd'); };
+    page.querySelectorAll('form[data-save]').forEach(form => {
+        const result = form.querySelector('[data-result]');
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const btn = form.querySelector('[type=submit]'); btn.disabled = true;
+            at.send(base, 'PUT', at.formData(form)).then(res => {
+                btn.disabled = false; show(result, res); at.notify(res.ok, res.message);
+                if (res.ok) setTimeout(() => location.reload(), 700);
+            });
+        });
+        form.querySelectorAll('[data-run]').forEach(btn => btn.addEventListener('click', () => {
+            const buttons = [...form.querySelectorAll('button:not(:disabled)')];
+            buttons.forEach(b => { b.disabled = true; });
+            result.className = 'small mt-3 mb-0 text-muted';
+            result.textContent = btn.dataset.run.endsWith('/verify') ? 'Porównywanie katalogu… (do kilku minut)' : 'Łączenie…';
+            at.send(`${base}/${btn.dataset.run}`, 'POST', {csrf: page.dataset.csrf}).then(res => { show(result, res); buttons.forEach(b => { b.disabled = false; }); });
+        }));
+    });
+    document.getElementById('faAutoPush')?.addEventListener('change', (e) => {
+        const box = e.target; box.disabled = true;
+        at.send(base + '/auto-push', 'PUT', {csrf: page.dataset.csrf, enabled: box.checked}).then(res => {
+            box.disabled = false; if (!res.ok) box.checked = !box.checked; at.notify(res.ok, res.message);
+        });
+    });
+})();
+</script>
+{% endblock %}
