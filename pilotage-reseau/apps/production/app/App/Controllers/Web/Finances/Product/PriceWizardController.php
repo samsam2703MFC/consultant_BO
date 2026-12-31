@@ -5,6 +5,7 @@ namespace App\Controllers\Web\Finances\Product;
 
 use App\Core\Web\BaseController;
 use App\Core\Web\JsonErrors;
+use App\Core\Web\PageAccess;
 use App\Exceptions\CustomException;
 use App\Services\Finances\PricePublicationService;
 use App\Services\Finances\PriceWizardService;
@@ -30,7 +31,8 @@ final class PriceWizardController extends BaseController
 
     public function index()
     {
-        $boot = ['is_admin' => $this->wizard->isAdmin($this->userId()), 'params' => $this->wizard->params()];
+        $boot = ['is_admin' => $this->wizard->isAdmin($this->userId()), 'params' => $this->wizard->params(),
+            'franchise_prices' => PageAccess::visible('/price-lists/franchise')];
         $this->view('finances/price-wizard', ['boot' => json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)]);
     }
 

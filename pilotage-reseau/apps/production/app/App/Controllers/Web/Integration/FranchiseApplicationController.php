@@ -31,12 +31,13 @@ class FranchiseApplicationController extends BaseController
     public function index(): void
     {
         header('Cache-Control: no-store');
-        $data = ['connections' => [], 'sync_errors' => [], 'unavailable' => false, 'csrf' => $this->csrfToken(),
+        $data = ['connections' => [], 'networks' => [], 'sync_errors' => [], 'unavailable' => false, 'csrf' => $this->csrfToken(),
             'languages' => $this->languages->findActive() ?: [['code' => 'pl', 'name' => 'Polski']],
             'auto_push' => false, 'auto_send' => AutoSend::enabled()];
         try {
             $data['connections'] = array_map(fn(array $c) => $c + ['counts' => $this->franchise->counts((int) $c['id']), 'secret_code' => FranchiseApplicationService::secretCode((int) $c['id'])],
                 $this->franchise->overview());
+            $data['networks'] = $this->franchise->networks();
             $data['sync_errors'] = $this->franchise->errors();
             $data['auto_push'] = $this->franchise->autoPush();
         } catch (\Throwable $e) {

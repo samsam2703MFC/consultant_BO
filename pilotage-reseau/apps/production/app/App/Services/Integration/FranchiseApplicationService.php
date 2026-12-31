@@ -55,9 +55,17 @@ class FranchiseApplicationService
     /** Wszystkie połączenia, bez sekretu : tylko skąd pochodzi (secret_source : erp_cles | settings | null). */
     public function overview(): array
     {
-        $rows = $this->sql('SELECT id, name, base_url, integration_uid, language, is_active, last_checked_at, last_check_ok
+        $rows = $this->sql('SELECT id, name, base_url, integration_uid, language, network_id, is_active, last_checked_at, last_check_ok
                             FROM n_franchise_connection ORDER BY name, id')->fetchAll(PDO::FETCH_ASSOC);
         return array_map(fn(array $r) => $r + ['secret_source' => $this->secret((int) $r['id'])['source']], $rows);
+    }
+
+    /** Sieci klientów ERP do powiązania z połączeniem (ceny). @return list<array{id:int, name:string, shops:int}> */
+    public function networks(): array
+    {
+        return array_map(fn(array $r) => ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'shops' => (int) $r['shops']], $this->sql(
+            'SELECT n.id, n.name, (SELECT COUNT(*) FROM customer c WHERE c.franchise_network_id = n.id AND c.active = 1) AS shops
+             FROM customer_franchise_network n ORDER BY n.name, n.id')->fetchAll(PDO::FETCH_ASSOC));
     }
 
     /** Połączenia aktywne ; [] także przed migracją 287, żeby ekrany produktów działały jak wcześniej. @return list<array{id:int, name:string}> */
@@ -130,18 +138,19 @@ class FranchiseApplicationService
             if ($active && $secret === '' && $old['secret'] === '') throw new CustomException('Wpisz sekret, zanim włączysz połączenie.', 'errors', 422);
             $taken = $this->sql('SELECT 1 FROM n_franchise_connection WHERE integration_uid = ? AND id <> ?', [$uid, $id])->fetchColumn();
             if ($taken) throw new CustomException('Ten identyfikator integracji ma już inne połączenie.', 'errors', 422);
+            $network = $this->network($input, $id, $id ? (int) $old['network_id'] : 0);
 
             $this->db->beginTransaction();
             try {
-                $values = [$name, $url, $uid, $language, (int) $active, $userId];
+                $values = [$name, $url, $uid, $language, $network ?: null, (int) $active, $userId];
                 if ($id) {
-                    $this->sql('UPDATE n_franchise_connection SET name = ?, base_url = ?, integration_uid = ?, language = ?, is_active = ?, updated_by = ? WHERE id = ?', [...$values, $id]);
+                    $this->sql('UPDATE n_franchise_connection SET name = ?, base_url = ?, integration_uid = ?, language = ?, network_id = ?, is_active = ?, updated_by = ? WHERE id = ?', [...$values, $id]);
                     if ($old['base_url'] !== $url || $old['integration_uid'] !== $uid || $old['language'] !== $language || ($secret !== '' && $secret !== $old['secret'])) {
                         $this->sql('DELETE FROM n_franchise_catalog_state WHERE connection_id = ?', [$id]);
                         $this->sql('UPDATE n_franchise_connection SET last_checked_at = NULL, last_check_ok = NULL WHERE id = ?', [$id]);
                     }
                 } else {
-                    $this->sql('INSERT INTO n_franchise_connection (name, base_url, integration_uid, language, is_active, updated_by) VALUES (?, ?, ?, ?, ?, ?)', $values);
+                    $this->sql('INSERT INTO n_franchise_connection (name, base_url, integration_uid, language, network_id, is_active, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)', $values);
                     $id = (int) $this->db->lastInsertId();
                 }
                 if ($secret !== '') $this->secrets->put(self::secretCode($id), $this->cipher->encrypt($secret), null, $userId);
@@ -175,6 +184,18 @@ class FranchiseApplicationService
         $secret = $text('secret');
         if ($secret !== '' && !preg_match('/^[a-f0-9]{64}$/iD', $secret)) $fail('Sekret : 64 znaki (cyfry i litery a–f).');
         return [$name, $url, $uid, $language, $secret];
+    }
+
+    /** Powiązana sieć klientów ERP ; brak pola w formularzu = bez zmiany, puste = bez powiązania (0). */
+    private function network(array $input, int $id, int $old): int
+    {
+        if (!array_key_exists('network_id', $input)) return $old;
+        $network = (int) filter_var($input['network_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (!$network) return 0;
+        if (!$this->sql('SELECT 1 FROM customer_franchise_network WHERE id = ?', [$network])->fetchColumn()) throw new CustomException('Ta sieć klientów już nie istnieje. Odśwież stronę.', 'errors', 422);
+        $other = $this->sql('SELECT name FROM n_franchise_connection WHERE network_id = ? AND id <> ?', [$network, $id])->fetchColumn();
+        if ($other !== false) throw new CustomException('Ta sieć klientów ma już połączenie « ' . $other . ' ».', 'errors', 422);
+        return $network;
     }
 
     /** Jedyne wyjście do sieci ; w testach zastępowane. Treść i sekret nie trafiają do dziennika. */

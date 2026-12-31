@@ -37,6 +37,9 @@
     const sklepy = (n) => n + ' ' + plural(n, 'sklep', 'sklepy', 'sklepów');
     const klientow = (n) => n + ' ' + plural(n, 'klient', 'klientów', 'klientów');
     const surowce = (n) => n + ' ' + plural(n, 'surowiec zmienił cenę', 'surowce zmieniły cenę', 'surowców zmieniło cenę');
+    // Klient sieci z aktywnym połączeniem : ceny w sklepie tylko z Cennika franczyzowego (link, gdy konto ma do niego prawo).
+    const netPage = (label, query = '') => boot.franchise_prices ? `<a href="${root}/price-lists/franchise${query}">${label}</a>` : label;
+    const netNote = (names) => `<div class="kw-note warn">${names.map(esc).join(', ')} : ceny w sklepach ustawia się w ${netPage('Cenniku franczyzowym')}. Ta publikacja zmienia ceny tych klientów tylko w ERP i niczego nie wysyła do ich sklepów. Po zatwierdzeniu lista cen do ustawienia będzie w kroku 4${boot.franchise_prices ? '' : ' ; ustawia je osoba z prawem do Cennika franczyzowego'}.</div>`;
     const num = (s) => { const v = parseFloat(String(s ?? '').replace(/\s/g, '').replace(',', '.')); return isNaN(v) ? null : v; };
     const roundUp = (v, step) => Math.round(Math.ceil(Math.round(v / step * 1e6) / 1e6) * step * 100) / 100;
 
@@ -345,7 +348,8 @@
         const clients = V.clients;
         const on = clients.filter((c) => !S.exclude[c.id]);
         const emails = on.filter((c) => c.email).length;
-        const sites = on.filter((c) => c.franchise).length;
+        const sites = on.filter((c) => c.franchise && !c.network).length;
+        const networks = [...new Set(on.map((c) => c.network).filter(Boolean))];
         const month = on.reduce((s, c) => s + c.month_eur, 0);
         const prices = on.reduce((s, c) => s + c.prices, 0);
         const d0 = new Date(min + 'T12:00:00');
@@ -366,10 +370,11 @@
                     <li><b>${day(date)} 00:05</b><i></i><span>Nowe ceny w ERP + cennik na stronę franczyzy<small>ceny standardowe, ceny klientów, historia zmian cen produktu</small></span></li>
                     <li><b>${day(date)}</b><i></i><span>Potwierdzenie ze strony (wersja cennika)<small>błąd → ponowienie co 5 min, stan w publikacjach poniżej</small></span></li></ul></div>
             <div class="kw-card"><h5>Gdzie i komu <span class="kw-badge new">${on.length} z ${clients.length} klientów</span></h5>
+                ${networks.length ? netNote(networks) : ''}
                 ${clients.length ? `<div class="table-responsive"><table class="kw-t"><thead><tr><th></th><th>Klient</th><th>Kanał</th><th class="r">Ceny</th><th class="r">Średnio</th><th class="r">Obrót / mies.</th><th></th></tr></thead><tbody>
                 ${clients.map((c) => `<tr class="${S.exclude[c.id] ? 'pw-off' : ''}"><td><input type="checkbox" class="kw-box" data-client="${c.id}" ${S.exclude[c.id] ? '' : 'checked'} aria-label="${esc(c.name)}"></td>
-                    <td><b>${esc(c.name)}</b><small>${c.franchise ? 'franczyza — cennik na stronę' : 'cennik klienta'}</small></td>
-                    <td>${c.franchise ? '<span class="kw-badge ok">Strona franczyzy</span> ' : ''}${S.notify ? (c.email ? `<span class="kw-badge">E-mail ${esc(c.lang.toUpperCase())}</span>` : '<span class="kw-badge warn">brak adresu e-mail</span>') : ''}</td>
+                    <td><b>${esc(c.name)}</b><small>${c.network ? 'franczyza — cena w sklepie z Cennika franczyzowego' : (c.franchise ? 'franczyza — cennik na stronę' : 'cennik klienta')}</small></td>
+                    <td>${c.network ? '<span class="kw-badge warn">Cennik franczyzowy</span> ' : (c.franchise ? '<span class="kw-badge ok">Strona franczyzy</span> ' : '')}${S.notify ? (c.email ? `<span class="kw-badge">E-mail ${esc(c.lang.toUpperCase())}</span>` : '<span class="kw-badge warn">brak adresu e-mail</span>') : ''}</td>
                     <td class="r">${c.prices}<small>${c.followers} za standardową</small></td><td class="r ${c.avg_pct > 0 ? 'kw-up' : 'kw-down'}">${sg(c.avg_pct)} %</td><td class="r">${Math.abs(c.month_eur) >= 0.5 ? sg(c.month_eur, 0) + ' €' : '—'}</td>
                     <td class="r"><button type="button" class="kw-btn ghost kw-sm" data-pdf="${c.id}" title="Podgląd cennika od ${dmy(date)}">PDF</button></td></tr>`).join('')}
                 </tbody></table></div>` : '<p class="at-empty">Żaden klient nie ma tych produktów w cenniku — zmienią się tylko ceny standardowe.</p>'}
@@ -409,8 +414,9 @@
                 ${D.standard.length} ${plural(D.standard.length, 'cena standardowa', 'ceny standardowe', 'cen standardowych')} (${ups} ▲ · ${D.standard.length - ups} ▼). E-mail mówi o « nowych cenach od » daty — bez słowa « podwyżka ».</p>
             ${notify ? `<div class="kw-note">Bez kliknięcia e-maile wyjdą same ${dmy(notice)} (${p.notice_days} dni przed zmianą). « Wyślij teraz » — od razu do kolejki wysyłki (Poczta › Stan wysyłek, historia przy kliencie).</div>`
                 : '<div class="kw-note warn">Ta publikacja jest bez e-maila do klientów (odznaczone w kroku 3) — cennik tylko w ERP i na stronie franczyzy.</div>'}
+            ${networkPrices(D)}
             ${D.clients.length ? `<div class="table-responsive"><table class="kw-t"><thead><tr><th>Klient</th><th>Język</th><th>Adres e-mail</th><th class="r">Ceny</th><th>Status</th><th></th></tr></thead><tbody>
-            ${D.clients.map((c) => `<tr><td><b class="pw-client">${esc(c.label)}</b><small>${+c.site ? 'franczyza — cennik na stronę w dniu zmiany' : 'cennik klienta'}</small></td><td>${esc(String(c.lang || '').toUpperCase())}</td>
+            ${D.clients.map((c) => `<tr><td><b class="pw-client">${esc(c.label)}</b><small>${c.network ? 'franczyza — cena w sklepie z Cennika franczyzowego' : (+c.site ? 'franczyza — cennik na stronę w dniu zmiany' : 'cennik klienta')}</small></td><td>${esc(String(c.lang || '').toUpperCase())}</td>
                 <td>${c.address ? `<span class="pw-client">${esc(c.address)}</span>` : '—'}</td><td class="r">${c.prices}</td><td>${status(c)}</td>
                 <td class="r"><a class="kw-btn ghost kw-sm" href="${root}/finances/price-wizard/publications/${p.id}/pdf?customer=${c.id_customer}" target="_blank" rel="noopener">PDF</a></td></tr>`).join('')}
             </tbody></table></div>` : '<p class="at-empty">Żaden klient nie ma tych produktów w cenniku — zmieniły się tylko ceny standardowe.</p>'}
@@ -421,6 +427,7 @@
     // ── Publikacje ───────────────────────────────────────────────────────────────────────────────────────
     function pubsCard() {
         const L = S.pubs || [];
+        const net = (p) => +p.sites_network || 0;
         const badge = (p) => p.status === 'planned' ? '<span class="kw-badge new">zaplanowana</span>' : (p.status === 'applied'
             ? `<span class="kw-badge ok"><i class="bi bi-check2" aria-hidden="true"></i> opublikowana ${dmy(p.applied_at)}</span>${+p.skipped ? ` <span class="kw-badge warn">${p.skipped} pominiętych (cena zmieniona)</span>` : ''}`
             : `<span class="kw-badge">anulowana${p.cancelled_name ? ' · ' + esc(p.cancelled_name) : ''}</span>`);
@@ -428,25 +435,36 @@
             ${L.length ? `<div class="table-responsive"><table class="kw-t"><thead><tr><th>Od</th><th>Ceny</th><th>Kto</th><th>Strona franczyzy</th><th>E-maile</th><th class="r">Stan</th><th></th></tr></thead><tbody>
             ${L.map((p) => `<tr class="${p.status === 'cancelled' ? 'pw-off' : ''}"><td><b>${dmy(p.effective_date)}</b></td><td>${p.products} standardowych · ${p.client_prices} klientów<small>${p.avg_pct !== null ? 'średnio ' + sg(+p.avg_pct) + ' %' : ''}${p.month_eur !== null ? ' · ' + sg(+p.month_eur, 0) + ' € / mies.' : ''}</small></td>
                 <td>${esc(p.by_name || '—')}<small>${dmy(p.created_at)}</small></td>
-                <td>${+p.sites ? (p.status === 'applied' ? `${p.sites_sent} / ${p.sites} potwierdzone${+p.sites_failed ? ` <span class="kw-badge bad">${p.sites_failed} bez połączenia</span>` : ''}` : sklepy(+p.sites)) : '—'}</td>
+                <td>${p.sites - net(p) > 0 ? (p.status === 'applied' ? `${p.sites_sent} / ${p.sites - net(p)} potwierdzone${+p.sites_failed ? ` <span class="kw-badge bad">${p.sites_failed} bez połączenia</span>` : ''}` : sklepy(p.sites - net(p))) : (net(p) ? '' : '—')}${net(p) ? `<small>${sklepy(net(p))} : ceny w Cenniku franczyzowym</small>` : ''}</td>
                 <td>${+p.notify_email ? (+p.emails_queued ? p.emails_queued + ' / ' + p.emails + ' wysłane' : p.emails + ' · ' + dmy(p.notice_date)) : 'bez e-maila'}</td>
                 <td class="r">${badge(p)}</td>
                 <td class="r"><button type="button" class="kw-btn ghost kw-sm" data-detail="${p.id}">Szczegóły</button>${p.status === 'planned' ? `${+p.notify_email ? `<button type="button" class="kw-btn ghost kw-sm" data-mails="${p.id}">E-maile</button>` : ''}<button type="button" class="kw-btn ghost kw-sm" data-cancel="${p.id}">Anuluj</button>` : ''}</td></tr>`).join('')}
             </tbody></table></div>` : '<p class="at-empty">Jeszcze żadnej publikacji.</p>'}</div>`;
     }
 
+    /** Ceny tej publikacji do ustawienia w sklepach sieci : link otwiera produkt z propozycją, zatwierdza osoba. */
+    function networkPrices(d) {
+        const L = d.network_prices || [];
+        if (!L.length) return '';
+        const date = d.publication.effective_date < today() ? today() : d.publication.effective_date;
+        return `<div class="kw-note warn">Do ustawienia w Cenniku franczyzowym. Ta publikacja nie wysyła tych cen do sklepów${boot.franchise_prices ? '' : ', poproś o to osobę z prawem do tej strony'}.</div>
+            <div class="table-responsive"><table class="kw-t"><thead><tr><th>Sieć</th><th>Produkt</th><th class="r">Cena</th><th></th></tr></thead><tbody>
+            ${L.map((i) => `<tr><td>${esc(i.network)}</td><td>${esc(i.name)}</td><td class="r">${i.price !== null ? f(+i.price, 2) + ' €' : 'różne ceny klientów'}</td>
+                <td class="r">${boot.franchise_prices ? netPage('Ustaw', `?connection_id=${+i.connection_id}&product_id=${+i.id_product}${i.price !== null ? '&price=' + encodeURIComponent(i.price) : ''}&date=${date}`) : ''}</td></tr>`).join('')}</tbody></table></div>`;
+    }
+
     async function showDetail(id) {
         const d = (await api('GET', '/ajax/price-wizard/publications/' + id)).data;
         const p = d.publication;
         const st = (s) => ({applied: 'zastosowana', skipped: 'pominięta', planned: ''}[s] ?? s);
-        const site = (c) => !+c.site ? '—' : ({sent: 'potwierdzony (v' + (c.site_version ?? '?') + ')', retry: 'ponowienie (' + c.site_attempts + ')', failed: 'błąd', no_site: 'brak połączenia'}[c.site_status] || 'czeka na ' + dmy(p.effective_date));
+        const site = (c) => !+c.site ? '—' : c.network || c.site_status === 'network' ? 'Cennik franczyzowy' : ({sent: 'potwierdzony (v' + (c.site_version ?? '?') + ')', retry: 'ponowienie (' + c.site_attempts + ')', failed: 'błąd', no_site: 'brak połączenia'}[c.site_status] || 'czeka na ' + dmy(p.effective_date));
         const mail = (c) => !+c.email ? '—' : ({queued: 'w kolejce ' + dmy(c.email_at), skipped: 'pominięty', failed: 'błąd'}[c.email_status] || 'czeka');
         const html = `<div class="pw-detail"><p>Od <b>${dmy(p.effective_date)}</b> · ${d.standard.length} cen standardowych</p>
             <table class="kw-t"><thead><tr><th>Produkt</th><th class="r">Obecna → nowa</th><th></th></tr></thead><tbody>
             ${d.standard.map((i) => `<tr><td>${esc(i.name)}</td><td class="r">${f(+i.old_price, 2)} → <b>${f(+i.new_price, 2)} €</b>${+i.manual ? ' <span class="kw-badge">ręcznie</span>' : ''}</td><td>${st(i.status)}</td></tr>`).join('')}</tbody></table>
             <table class="kw-t mt-3"><thead><tr><th>Klient</th><th class="r">Ceny</th><th>Strona</th><th>E-mail</th><th></th></tr></thead><tbody>
             ${d.clients.map((c) => `<tr><td>${esc(c.label)}</td><td class="r">${c.prices}</td><td title="${esc(c.site_note || '')}">${site(c)}</td><td title="${esc(c.email_note && c.email_status !== 'queued' ? c.email_note : '')}">${mail(c)}</td>
-                <td><a href="${root}/finances/price-wizard/publications/${p.id}/pdf?customer=${c.id_customer}" target="_blank" rel="noopener">PDF</a></td></tr>`).join('')}</tbody></table></div>`;
+                <td><a href="${root}/finances/price-wizard/publications/${p.id}/pdf?customer=${c.id_customer}" target="_blank" rel="noopener">PDF</a></td></tr>`).join('')}</tbody></table>${networkPrices(d)}</div>`;
         if (window.Swal) Swal.fire({title: 'Publikacja cen', html, width: 900, confirmButtonText: 'Zamknij'});
     }
 
@@ -574,12 +592,13 @@
         const date = S.date || V.default_date;
         const on = V.clients.filter((c) => !S.exclude[c.id]);
         const emails = S.notify ? on.filter((c) => c.email).length : 0;
-        const sites = on.filter((c) => c.franchise).length;
+        const sites = on.filter((c) => c.franchise && !c.network).length;
+        const network = on.filter((c) => c.network).length;
         const ok = window.Swal ? (await Swal.fire({icon: 'question', title: 'Zatwierdzić zmianę cennika od ' + dmy(date) + ' ?', showCancelButton: true,
             confirmButtonText: 'Zatwierdź', cancelButtonText: 'Wróć',
             html: `${V.totals.products} ${ceny(V.totals.products)} standardowych (${V.totals.up} ▲ · ${V.totals.down} ▼, średnio ${sg(V.totals.avg_pct)} %) i ceny : ${klientow(on.length)}.<br>
                 ${emails ? `E-mail z cennikiem : ${klientow(emails)} (${dmy(isoAdd(date, -V.params.notice_days) < today() ? today() : isoAdd(date, -V.params.notice_days))} albo od razu : « Wyślij teraz » w kroku 4).<br>` : ''}
-                ${sites ? `Strona franczyzy : ${sklepy(sites)} w dniu zmiany.<br>` : ''}Do ${dmy(isoAdd(date, -1))} można anulować.`})).isConfirmed : confirm('Zatwierdzić?');
+                ${sites ? `Strona franczyzy : ${sklepy(sites)} w dniu zmiany.<br>` : ''}${network ? `Cennik franczyzowy : ceny w ${network} ${plural(network, 'sklepie', 'sklepach', 'sklepach')} trzeba ustawić osobno.<br>` : ''}Do ${dmy(isoAdd(date, -1))} można anulować.`})).isConfirmed : confirm('Zatwierdzić?');
         if (!ok) return;
         busy(async () => {
             const out = await api('POST', '/ajax/price-wizard/publications', {date, items: selectedItems(), exclude: Object.keys(S.exclude).map(Number), notify: S.notify});

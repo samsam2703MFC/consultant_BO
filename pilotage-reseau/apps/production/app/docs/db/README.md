@@ -486,7 +486,8 @@ Avant d'appliquer des migrations en attente, `deploy/server.sh` sauvegarde toute
   applied | cancelled, notify_email, notice_days, products, client_prices, avg_pct, month_eur, created_by, applied_at,
   cancelled_by/at) ; `n_price_publication_item` (id_product, id_customer 0 = prix standard, old_price, new_price, manual,
   status planned | applied | skipped) ; `n_price_publication_client` (site, email, email_status queued | skipped | failed,
-  id_message, site_status sent | retry | failed | no_site, site_attempts, site_version).
+  id_message, site_status sent | retry | failed | no_site | network, site_attempts, site_version). `network` : client d'un réseau
+  à connexion franchise active, ses prix en magasin viennent du Cennik franczyzowy (migration 292), rien ne lui est envoyé.
 - Exécution (`Bin/mail_dispatch.php`, toutes les 5 minutes) : e-mail « Nouveaux prix à partir du » (modèle
   `price_change_notice` fr / nl / pl / en, PDF `ClientPriceListService::generateFuturePDF` avec « Valable à partir du »)
   `prices.notice_days` (7) jours avant ; le jour J, prix standard et prix clients changés seulement si la base a encore le
@@ -2021,6 +2022,21 @@ Le secret n'est dans aucune des deux : clé `franchise_app_<id>` de `erp_cles` (
 liste des produits (droit `franchise_catalog`), ou après son enregistrement si `franchise.auto_push` = 1 (0 par défaut) et
 `system.auto_send` = 1. Un enregistrement du produit remet `check_status` à NULL (`FranchiseCatalogState`). Comparaison horaire en
 lecture seule : `Bin/franchise_checks.php`. Copie de la base : `deploy/franchise_cut.sql` coupe tout.
+
+## Prix des réseaux franchisés (migration 292)
+
+| Table | Contenu |
+|---|---|
+| `n_franchise_price_schedule` | un prix d'un produit pour tous les magasins d'un réseau à partir d'un jour : `schedule_uid` et `revision` (identiques à chaque nouvel envoi), `sent_revision` (= `revision` : confirmé par le réseau), `last_error` (code), `cancelled`, `payload_json` (message exact à envoyer), auteur |
+| `n_franchise_price_snapshot` | dernière lecture réussie des prix des magasins, une ligne par connexion ; `failed_at` : lecture échouée ou prix modifié depuis, elle ne prouve plus rien ; `problems` : produits à corriger |
+| `n_franchise_connection.network_id` | réseau de clients de l'ERP (`customer_franchise_network`), au plus une connexion par réseau, vide par défaut |
+
+Page `/price-lists/franchise` (« Cennik franczyzowy », droit `franchise_prices`, à personne par défaut). Code :
+`FranchisePriceScheduleService`. Chaque prix est confirmé par une personne et part seul ; `Bin/franchise_checks.php` ne fait que lire, chaque
+heure. Deux voies n'écrivent jamais les prix d'un même magasin : un client dont `franchise_network_id` = `network_id` d'une
+connexion active n'est plus servi par `PricelistPusher` (`FranchisePriceChannel`), et la page refuse d'écrire tant que la connexion
+n'est pas reliée à un réseau. L'assistant prix liste alors les prix à reporter à la main. Envois et lectures dans `cron_runs` : `price_sync`,
+`price_reconciliation`.
 
 ## Conventions
 

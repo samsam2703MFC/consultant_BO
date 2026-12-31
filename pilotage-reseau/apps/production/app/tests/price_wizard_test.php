@@ -404,6 +404,24 @@ try {
     $det3 = array_column($pub->detail($plan3['id'])['clients'], null, 'id_customer');
     expectPw($det3[1]['lang'] === 'nl' && $det3[1]['address'] === 'alpha@example.invalid' && $det3[2]['email_status'] === 'queued', 'krok 4 : język i adres klienta, stan');
     expectPw(str_contains($pub->cancel($plan3['id'], 1), '2 klientów dostało już e-mail') && abs((float) $baseOf(15)['food_cost'] - 50.0) < 0.0001, 'anulowanie obniżki : ostrzeżenie o e-mailach, baza tarty wraca (50)');
+
+    // Sieć z aktywnym połączeniem (migracja 292) : cena sklepu z Cennika franczyzowego, plan mówi to wprost.
+    foreach (['287_franchise_connection', '292_franchise_prices'] as $m) {
+        foreach (App\Services\Workshop\Migration\MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . "/../migrations/tfb/{$m}.sql")) as $st) $pdo->exec($st);
+    }
+    $pdo->exec("UPDATE customer SET franchise_network_id = 7 WHERE id = 1");
+    $pdo->exec("INSERT INTO n_franchise_connection (name, base_url, integration_uid, language, network_id, is_active) VALUES ('Sieć', 'https://example.invalid', REPEAT('a', 32), 'pl', 7, 0)");
+    $networks = fn(): array => array_column($w->build([['product_id' => 15, 'price' => '47,50']])['clients'], 'network', 'id');
+    expectPw(array_filter($networks()) === [], 'połączenie nieaktywne : asystent jak dotąd');
+    $pdo->exec("UPDATE n_franchise_connection SET is_active = 1");
+    expectPw(array_filter($networks()) === [1 => 'Sieć'], 'aktywne połączenie : klient sieci oznaczony');
+    $plan4 = $w->plan(['date' => $date3, 'items' => [['product_id' => 15, 'price' => '47,50']], 'notify' => false], 1);
+    $det4 = $pub->detail($plan4['id']);
+    expectPw($plan4['sites'] === $plan3['sites'] - 1 && (int) array_column($pub->publications(), null, 'id')[$plan4['id']]['sites_network'] === 1, 'plan : o jeden sklep mniej do wysyłki');
+    expectPw(count($det4['network_prices']) === 1 && $det4['network_prices'][0]['id_product'] === 15 && $det4['network_prices'][0]['price'] === '47.50', 'krok 4 : cena do ustawienia w Cenniku franczyzowym');
+    $pub->cancel($plan4['id'], 1);
+    expectPw($pub->detail($plan4['id'])['network_prices'] === [], 'anulowana publikacja : nic do ustawienia');
+    $pdo->exec("DELETE FROM n_franchise_connection");
     $pdo->exec("DELETE FROM n_margin_recalc");
     $pdo->exec("DELETE FROM n_margin_recalc_run");
     $GLOBALS['PW_RESULT']['categories'][0]['products'][0]['total_cost'] = 120.0;

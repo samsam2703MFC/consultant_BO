@@ -190,6 +190,7 @@ final class PageTabs
             ['/clients', 'Klienci', 'bi-shop'],
             ['/finances/clients', 'Wolumen i marża', 'bi-graph-up'],
             ['/price-lists/general', 'Cennik ogólny', 'bi-list-ol'],
+            ['/price-lists/franchise', 'Cennik franczyzowy', 'bi-calendar-check'],
             ['/client-franchise-networks', 'Sieci franczyzowe', 'bi-diagram-3'],
             ['/franchise-products', 'Produkty franczyzy', 'bi-shop-window'],
         ]],

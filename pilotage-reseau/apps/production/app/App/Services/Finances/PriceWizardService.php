@@ -8,6 +8,7 @@ use App\Exceptions\CustomException;
 use App\Repositories\Analysis\MarginRecalcRepository;
 use App\Repositories\Analysis\WdtSalesRepository;
 use App\Repositories\Finances\PriceWizardRepository;
+use App\Repositories\Integration\FranchisePriceChannel;
 use App\Repositories\Organization\LightWizardRepository;
 use App\Repositories\Workshop\ParamRepository;
 use App\Services\Communication\DocumentDistributionService;
@@ -52,6 +53,7 @@ final class PriceWizardService
         private PageAccessService $access,
         private DocumentDistributionService $distribution,
         private LightWizardRepository $wizardDone,
+        private FranchisePriceChannel $channel,
     ) {
     }
 
@@ -595,13 +597,14 @@ final class PriceWizardService
             $byClient[$cid][] = ['pct' => ($new - $cur) / $cur * 100, 'month' => $month, 'follower' => abs($cur - $s['old']) < 0.005];
         }
         $customers = $this->repo->customers(array_keys($byClient));
+        $network = $this->channel->customers();
         $clients = [];
         foreach ($byClient as $cid => $rows) {
             $c = $customers[$cid] ?? null;
             if ($c === null) continue;
             $franchise = trim((string) ($c['franchisee_uid'] ?? '')) !== '';
             $address = $this->priceAddress($cid, $c);
-            $clients[] = ['id' => $cid, 'name' => (string) $c['label'], 'franchise' => $franchise, 'email' => $address,
+            $clients[] = ['id' => $cid, 'name' => (string) $c['label'], 'franchise' => $franchise, 'network' => $franchise ? $network[$cid]['network'] ?? null : null, 'email' => $address,
                 'lang' => strtolower((string) ($c['communication_lang'] ?? '')) ?: 'fr',
                 'prices' => count($rows), 'followers' => count(array_filter($rows, fn($r) => $r['follower'])),
                 'avg_pct' => round(array_sum(array_column($rows, 'pct')) / count($rows), 1),
@@ -668,7 +671,7 @@ final class PriceWizardService
         }
         $notice = date('Y-m-d', strtotime($date . ' -' . $b['params']['notice_days'] . ' days'));
         return ['id' => $id, 'date' => $date, 'up' => $ups, 'down' => $downs, 'products' => count($b['standard']), 'client_prices' => count($items) - count($b['standard']),
-            'clients' => count($clients), 'emails' => count(array_filter($rows, fn($r) => $r['email'])), 'sites' => count(array_filter($rows, fn($r) => $r['site'])),
+            'clients' => count($clients), 'emails' => count(array_filter($rows, fn($r) => $r['email'])), 'sites' => count(array_filter($clients, fn($c) => $c['franchise'] && $c['network'] === null)),
             'notice_date' => $notice < date('Y-m-d') ? date('Y-m-d') : $notice,
             'message' => 'Zaplanowano zmianę ' . count($b['standard']) . ' cen standardowych i ' . (count($items) - count($b['standard'])) . ' cen klientów od '
                 . date('d.m.Y', strtotime($date)) . '.'];

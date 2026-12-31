@@ -11,7 +11,7 @@
     </div>
 {% endblock %}
 
-{% macro fields(c, languages, csrf) %}
+{% macro fields(c, languages, csrf, networks) %}
     {% set key = c.id ?? 'new' %}
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="id" value="{{ c.id ?? 0 }}">
@@ -27,6 +27,14 @@
                 {% for l in languages %}<option value="{{ l.code }}" {{ l.code == (c.language ?? 'pl') ? 'selected' : '' }}>{{ l.name }}</option>{% if l.code == (c.language ?? 'pl') %}{% set known = true %}{% endif %}{% endfor %}
                 {% if not known and c %}<option value="{{ c.language }}" selected>{{ c.language }} (język wyłączony w ERP)</option>{% endif %}
             </select>
+        </div>
+        <div class="col-12">
+            <label class="form-label fw-semibold" for="faNetwork{{ key }}">Sieć klientów w ERP (ceny w sklepach)</label>
+            <select class="form-select" id="faNetwork{{ key }}" name="network_id" data-nullable>
+                <option value="">nie powiązano — ceny jak dotąd, z Asystenta cen</option>
+                {% for n in networks %}<option value="{{ n.id }}" {{ n.id == (c.network_id ?? 0) ? 'selected' : '' }}>{{ n.name }} (aktywni klienci : {{ n.shops }})</option>{% endfor %}
+            </select>
+            <p class="form-text mb-0">Gdy połączenie jest aktywne, ceny w sklepach tej sieci ustawia się tylko w <a href="{{ root }}/price-lists/franchise">Cenniku franczyzowym</a>, a Asystent cen przestaje wysyłać tym klientom cennik.</p>
         </div>
         <div class="col-12">
             <label class="form-label fw-semibold" for="faUrl{{ key }}">Adres API</label>
@@ -67,7 +75,7 @@
                     <span class="badge {{ c.is_active ? 'bg-success' : 'bg-secondary' }}">{{ c.is_active ? 'aktywne' : 'nieaktywne' }}</span></div>
                 <div class="card-body">
                     <form data-save autocomplete="off">
-                        {{ _self.fields(c, languages, csrf) }}
+                        {{ _self.fields(c, languages, csrf, networks) }}
                         <div class="d-flex gap-2 flex-wrap mt-3">
                             <button class="btn btn-primary" type="submit"><i class="bi bi-save me-1"></i> Zapisz</button>
                             <button class="btn btn-outline-secondary" type="button" data-run="{{ c.id }}/check" {{ c.secret_source ? '' : 'disabled' }}><i class="bi bi-plug me-1"></i> Sprawdź połączenie</button>
@@ -90,7 +98,7 @@
                 <summary class="card-header"><h4 class="card-title mb-0 d-inline">Nowe połączenie</h4></summary>
                 <div class="card-body">
                     <form data-save autocomplete="off">
-                        {{ _self.fields(null, languages, csrf) }}
+                        {{ _self.fields(null, languages, csrf, networks) }}
                         <button class="btn btn-primary mt-3" type="submit"><i class="bi bi-save me-1"></i> Dodaj połączenie</button>
                         <p class="small mt-3 mb-0" data-result role="status"></p>
                     </form>

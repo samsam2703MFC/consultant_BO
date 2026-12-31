@@ -77,6 +77,8 @@ final class PageAccess
         // là où se font les corrections), appels ajax sous le même droit — aucun droit nouveau.
         'clients' => ['Klienci', 'Sprzedaż', ['/clients', '/ajax/clients/data-check'], false],
         'price_lists' => ['Cennik ogólny', 'Sprzedaż', ['/price-lists'], false],
+        // Cennik franczyzowy : zmienia ceny w sklepach sieci, poza ERP ; nikt poza administratorem go nie ma, dopóki go nie przyzna.
+        'franchise_prices' => ['Cennik franczyzowy (zmienia ceny w sklepach sieci)', 'Sprzedaż', ['/price-lists/franchise', '/ajax/price-lists/franchise'], false],
         // [379] Asystent « Reklamacje klientów » (Jakość) : page /franchise-complaints/review (préfixe /franchise-complaints, la liste
         // des réclamations où l'on décide et répond), appels ajax sous le même droit.
         'franchise' => ['Franczyza', 'Sprzedaż', ['/client-franchise-networks', '/franchise-products', '/franchise-complaints', '/ajax/franchise-complaints/review'], false],

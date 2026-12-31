@@ -1,0 +1,157 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Cennik franczyzowy{% endblock %}
+
+{% block page_heading %}
+    <div class="page-heading">
+        <div class="page-title">
+            <h3>Cennik franczyzowy</h3>
+            <p class="text-subtitle text-muted mb-0">Cena netto kartonu w sklepach sieci, od dziś albo od późniejszego dnia. Każdy zapis dotyczy jednego produktu we wszystkich sklepach.</p>
+            <details class="at-sub"><summary>Jak to działa</summary>Co godzinę ERP odczytuje ceny ze sklepów i porównuje je z planem ; sam niczego nie zmienia. Ceny w sklepach zmienia tylko wpis zatwierdzony na tej stronie. Ceny na naszych fakturach dla tych klientów ustawia się osobno, w <a href="{{ root }}/finances/price-wizard">Asystencie cen</a>.</details>
+        </div>
+    </div>
+{% endblock %}
+
+{% macro money(value) %}{{ value is null or value == '' ? 'brak ceny' : value|number_format(2, ',', ' ') ~ ' €' }}{% endmacro %}
+
+{# Pola wspólne wpisu ; e = istniejący wpis (korekta, anulowanie, ponowienie). #}
+{% macro keys(product, e) %}
+    <input type="hidden" name="product_id" value="{{ product.id }}">
+    {% if e %}<input type="hidden" name="id" value="{{ e.id }}"><input type="hidden" name="revision" value="{{ e.revision }}">{% endif %}
+{% endmacro %}
+
+{% macro inputs(key, price, date, today, readonly) %}
+    <div>
+        <label class="form-label" for="fpPrice{{ key }}">Cena netto (€)</label>
+        <input class="form-control fp-price" id="fpPrice{{ key }}" name="price_net" inputmode="decimal" required pattern="\s*[0-9]{1,8}([.,][0-9]{1,2})?\s*" title="Kwota, najwyżej dwa miejsca po przecinku" placeholder="np. 24,50" value="{{ price }}" autocomplete="off">
+    </div>
+    <div>
+        <label class="form-label" for="fpDate{{ key }}">Obowiązuje od</label>
+        <input class="form-control" type="date" id="fpDate{{ key }}" name="valid_from" required min="{{ today }}" value="{{ date }}" {{ readonly ? 'readonly' : '' }}>
+    </div>
+{% endmacro %}
+
+{% block content %}
+{% import _self as fp %}
+<style>
+    .fp-price { width: 9rem; text-align: right; }
+    .fp-form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }
+    .fp-detail > td { background: var(--at-bg-2); }
+    .fp-entry { border-top: 1px solid var(--at-line); padding: .75rem 0; }
+    #franchisePrices .table td { vertical-align: middle; }
+    @media (max-width: 767px) { .fp-detail p, .fp-detail form { max-width: calc(100vw - 9rem); } }
+</style>
+<section class="section" id="franchisePrices" data-csrf="{{ csrf }}" data-connection="{{ connection }}">
+{% if not connections %}
+    <div class="card"><div class="card-body">
+        <p>Żadna sieć nie ma aktywnego połączenia, więc nie ma cen do ustawienia. Ceny w sklepach wysyła, jak dotąd, Asystent cen.</p>
+        {% if settings %}<a class="btn btn-primary" href="{{ root }}/settings/franchise-applications">Ustaw połączenie</a>{% else %}<p class="text-muted mb-0">Połączenie ustawia administrator (Ustawienia › Aplikacja franczyzy).</p>{% endif %}
+    </div></div>
+{% elseif unavailable %}
+    <div class="alert alert-danger">Cennik jest niedostępny. Prawdopodobnie baza nie ma jeszcze najnowszych migracji.</div>
+{% else %}
+    {% if cohabitation %}<div class="alert alert-warning">Ten ERP działa obok dawnego ERP-u. Ceny tej sieci ustawiaj tylko w jednym z nich.</div>{% endif %}
+    {% if not linked %}
+        <div class="alert alert-warning">To połączenie nie jest powiązane z siecią klientów w ERP. Możesz odczytać ceny, ale nie zmienisz ich, bo Asystent cen nadal wysyła tym sklepom swój cennik.
+            {% if settings %}<a href="{{ root }}/settings/franchise-applications">Powiąż połączenie</a>{% else %}Powiązanie ustawia administrator.{% endif %}</div>
+    {% endif %}
+    {% if without_network %}
+        <div class="alert alert-warning">Klienci ze sklepem, ale bez wybranej sieci : {% for c in without_network|slice(0, 8) %}<a href="{{ root }}/clients/{{ c.id }}">{{ c.name }}</a>{{ loop.last ? '' : ', ' }}{% endfor %}{% if without_network|length > 8 %} i {{ without_network|length - 8 }} innych{% endif %}.
+            Asystent cen nadal wysyła im swój cennik. Jeśli należą do tej sieci, wybierz ją w karcie klienta.</div>
+    {% endif %}
+    <div class="card"><div class="card-body d-flex flex-wrap gap-3 align-items-end">
+        <form method="get">
+            <label class="form-label" for="fpConnection">Sieć</label>
+            <select class="form-select" id="fpConnection" name="connection_id">{% for c in connections %}<option value="{{ c.id }}" {{ c.id == connection ? 'selected' : '' }}>{{ c.name }}</option>{% endfor %}</select>
+        </form>
+        <button class="btn btn-primary" type="button" id="fpCheck"><i class="bi bi-arrow-clockwise me-1"></i> Pobierz ceny ze sklepów</button>
+        <p class="small text-muted mb-1">Ostatni udany odczyt : {{ checked_at ? checked_at|date('d.m.Y H:i') ~ ' · sklepy : ' ~ shop_count : 'jeszcze nie było' }}
+            {% if failed_at %}<br><span class="text-danger">Widoczne ceny są sprzed ostatniej zmiany albo ostatni odczyt się nie udał. Pobierz je ponownie.</span>
+            {% elseif checked_at and not fresh %}<br><span class="text-danger">Odczyt jest za stary, żeby potwierdzić zgodność. Pobierz ceny ponownie.</span>{% endif %}</p>
+    </div></div>
+
+    <div class="card"><div class="card-body">
+        <div class="d-flex flex-wrap gap-3 align-items-end mb-3">
+            <div><label class="form-label" for="fpSearch">Produkt</label><input class="form-control" id="fpSearch" type="search" placeholder="Nazwa albo numer"></div>
+            <div><label class="form-label" for="fpStatus">Stan</label>
+                <select class="form-select" id="fpStatus">
+                    <option value="">wszystkie ({{ products|length }})</option>
+                    <option value="problems" {{ status == 'problems' ? 'selected' : '' }}>do poprawienia</option>
+                    {% for code, s in statuses %}{% set n = products|filter(p => p.status == code)|length %}{% if n %}<option value="{{ code }}" {{ status == code ? 'selected' : '' }}>{{ s[0] }} ({{ n }})</option>{% endif %}{% endfor %}
+                </select></div>
+        </div>
+        <div class="table-responsive"><table class="table mb-0">
+            <thead><tr><th>Produkt</th><th class="text-end">Cena wg planu ERP</th><th class="text-end">Dziś w sklepach</th><th>Stan</th><th></th></tr></thead>
+            {% for p in products %}
+            {% set expand = open == p.id %}
+            {% set now = p.groups[0].rows %}
+            <tbody data-search="{{ p.id ~ ' ' ~ p.name }}" data-name="{{ p.name }}" data-status="{{ p.status }}" data-problem="{{ statuses[p.status][1] == 'danger' ? '1' : '0' }}">
+                <tr>
+                    <td>{{ p.name }} <small class="text-muted">nr {{ p.id }}</small>{% if not p.active %} <span class="badge bg-secondary">wyłączony w ERP</span>{% endif %}</td>
+                    <td class="text-end">{% if p.current %}{{ fp.money(p.current.price_net) }}<br><small class="text-muted">od {{ p.current.valid_from|date('d.m.Y') }}</small>{% else %}—{% endif %}
+                        {% if p.next %}<br><small>od {{ p.next.valid_from|date('d.m.Y') }} : {{ fp.money(p.next.price_net) }}</small>{% endif %}</td>
+                    <td class="text-end">{% if p.status == 'ambiguous' or not now %}—{% else %}{% for value in now|column('price')|reduce((list, v) => v in list ? list : list|merge([v]), []) %}{{ fp.money(value) }}{{ loop.last ? '' : ' / ' }}{% endfor %}{% endif %}</td>
+                    <td><span class="badge bg-{{ statuses[p.status][1] }}">{{ statuses[p.status][0] }}</span>{% if p.pending and p.status != 'to_send' %}<br><small>jest wpis do ponowienia</small>{% endif %}</td>
+                    <td class="text-end"><button class="btn btn-outline-secondary btn-sm" type="button" data-toggle-detail aria-controls="fp-{{ p.id }}" aria-expanded="{{ expand ? 'true' : 'false' }}">Ceny i harmonogram</button></td>
+                </tr>
+                <tr class="fp-detail" id="fp-{{ p.id }}" {{ expand ? '' : 'hidden' }}><td colspan="5">
+                    {% if p.status == 'ambiguous' %}
+                        <div class="alert alert-danger">W sieci jest kilka cen tego produktu dla jednego sklepu i dnia. Trzeba to wyjaśnić w panelu administracyjnym sieci, zanim zmienisz cenę tutaj.</div>
+                    {% else %}
+                        <h5>Ceny w sklepach</h5>
+                        {% for g in p.groups %}{% for r in g.rows %}
+                            <p class="mb-1"><strong>{{ g.today ? 'Dziś' : 'Od ' ~ g.date|date('d.m.Y') }} : {{ fp.money(r.price) }}</strong>{% if g.today and r.since %} (od {{ r.since|date('d.m.Y') }}){% endif %} · {{ r.shops|length == shop_count ? 'wszystkie sklepy' : r.shops|join(', ') }}</p>
+                        {% endfor %}{% endfor %}
+                        {% if not now %}<p class="text-muted">Nie odczytano jeszcze cen ze sklepów.</p>{% endif %}
+                        {% if linked and p.active %}
+                            {% set taken = p.current and p.current.valid_from == today %}
+                            <form class="fp-form my-3" data-publish data-action="save" data-what="Ustaw cenę we wszystkich sklepach">
+                                {{ fp.keys(p, null) }}
+                                {{ fp.inputs(p.id, (expand and proposal.price) ? proposal.price|replace({'.': ','}) : (p.current ? p.current.price_net|replace({'.': ','}) : ''), (expand and proposal.date) ? proposal.date : (taken ? today|date_modify('+1 day')|date('Y-m-d') : today), today, false) }}
+                                <button class="btn btn-primary" type="submit" value="save">Ustaw cenę we wszystkich sklepach</button>
+                                {% if expand and proposal.price %}<p class="small text-muted w-100 mb-0">Cena i dzień z Asystenta cen. Sprawdź je i zatwierdź przyciskiem ; samo otwarcie strony niczego nie zmienia.</p>
+                                {% elseif taken %}<p class="small text-muted w-100 mb-0">Cena od dziś jest już w harmonogramie. Zmienisz ją niżej, przy dzisiejszym wpisie.</p>{% endif %}
+                            </form>
+                        {% endif %}
+                    {% endif %}
+                    <h5>Harmonogram w ERP</h5>
+                    {% if not p.entries %}<p class="text-muted mb-0">Brak wpisów.</p>{% endif %}
+                    {% for e in p.entries %}
+                        <div class="fp-entry">
+                            <p class="mb-1"><strong>Od {{ e.valid_from|date('d.m.Y') }} : {{ fp.money(e.price_net) }}</strong>
+                                · {{ e.cancelled ? 'anulowana' : (e.future ? 'planowana' : (e.current ? 'obowiązuje' : 'dawna')) }}
+                                · {% if e.expired %}<span class="text-danger">termin minął, nie wysłano</span>{% elseif e.pending %}<span class="text-danger">sieć jeszcze nie potwierdziła</span>{% else %}potwierdzona przez sieć {{ e.synced_at ? e.synced_at|date('d.m.Y H:i') : '' }}{% endif %}
+                                <small class="text-muted">· {{ e.by_name ?? 'konto usunięte' }}, {{ e.updated_at|date('d.m.Y H:i') }}</small></p>
+                            {% if e.pending and e.error_text %}<p class="text-danger mb-1">{{ e.error_text }}</p>{% endif %}
+                            {% if linked and p.status != 'ambiguous' %}
+                                {% if e.pending and (p.active or e.cancelled) %}
+                                    <form class="fp-form mb-2" data-publish data-summary="cena {{ fp.money(e.price_net) }} od {{ e.valid_from|date('d.m.Y') }}{{ e.cancelled ? ' (anulowanie)' : '' }}">{{ fp.keys(p, e) }}
+                                        <button class="btn btn-outline-primary btn-sm" type="submit" value="retry">Ponów wysyłkę wpisu</button></form>
+                                {% endif %}
+                                {% if not e.cancelled and e.valid_from >= today %}
+                                    <form class="fp-form" data-publish data-summary="cena {{ fp.money(e.price_net) }} od {{ e.valid_from|date('d.m.Y') }}">{{ fp.keys(p, e) }}
+                                        {{ fp.inputs('e' ~ e.id, e.price_net|replace({'.': ','}), e.valid_from, today, not e.future) }}
+                                        {% if p.active %}
+                                            {% if e.future %}<button class="btn btn-outline-primary btn-sm" type="submit" value="save">Zapisz korektę</button>{% endif %}
+                                            <button class="btn btn-outline-secondary btn-sm" type="submit" value="unify" title="Ta cena, od tego dnia, w każdym sklepie sieci, także tam, gdzie jej brakuje">Wyrównaj ceny sklepów</button>
+                                        {% endif %}
+                                        {% if e.future %}<button class="btn btn-outline-danger btn-sm" type="submit" value="cancel" formnovalidate>Anuluj cenę</button>{% endif %}
+                                    </form>
+                                {% endif %}
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </td></tr>
+            </tbody>
+            {% endfor %}
+        </table></div>
+        <p class="at-empty mb-0" id="fpEmpty" role="status" {{ products ? 'hidden' : '' }}>{{ products ? 'Brak produktów dla tych filtrów.' : 'Brak aktywnych produktów w ERP.' }}</p>
+    </div></div>
+{% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% include "page_components/ajax_helpers.twig" %}
+<script src="{{ root }}/assets/js/product/franchise-prices.js?v={{ asset_v() }}"></script>
+{% endblock %}
