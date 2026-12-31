@@ -49,13 +49,17 @@ class ShipmentPpwrPdfService
             $rows[] = [$this->materialLabel($row['material']), $this->formatNumber($grams) . ' g', $this->formatNumber($grams / 1000) . ' kg'];
         }
         if (empty($data['ppwr_summary'])) {
-            $rows[] = ['Brak kompletnych pozycji opakowaniowych w tej wysyłce.', '', ''];
+            $rows[] = ['Brak pozycji opakowaniowych z obliczoną masą w tej wysyłce.', '', ''];
         }
         $pdf->brandTable([
             ['label' => 'Materiał dominujący PPWR', 'w' => 110],
             ['label' => 'Masa [g]', 'w' => 38, 'align' => 'R'],
             ['label' => 'Masa [kg]', 'w' => 38, 'align' => 'R'],
         ], $rows, ['font' => 8.5]);
+        $withoutMass = count(array_filter($data['items'], static fn(array $item): bool => $item['ppwr_total_weight_g'] === null));
+        if ($withoutMass > 0) {
+            $pdf->brandCallout('Uwaga: pozycje bez masy opakowania: ' . $withoutMass . '. Nie są wliczone do sumy, łączna masa jest zaniżona.');
+        }
 
         return [
             'filename' => 'RAPORT_PPWR_WYSYLKA_' . ($data['wz']['doc_num'] ?? $shipmentId) . '.pdf',

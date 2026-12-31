@@ -73,7 +73,8 @@ class ShipmentPackagingPdfService
         ], $summaryRows, ['font' => 8]);
 
         if ($data['record']['status'] === 'REQUIRES_DATA') {
-            $pdf->brandCallout('Uwaga: dokument zawiera pozycje bez kompletnych danych. Podsumowanie obejmuje wyłącznie pozycje kompletne.');
+            $missing = count(array_filter($data['items'], static fn(array $item): bool => $item['calculation_status'] !== 'COMPLETE'));
+            $pdf->brandCallout('Uwaga: pozycje bez kompletnych danych: ' . $missing . '. Podsumowanie obejmuje wyłącznie pozycje kompletne.');
         }
 
         return [

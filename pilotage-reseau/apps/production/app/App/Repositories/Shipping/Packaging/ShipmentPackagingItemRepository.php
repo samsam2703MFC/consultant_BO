@@ -37,29 +37,31 @@ class ShipmentPackagingItemRepository extends BaseRepository
         return $this->first(['id' => $itemId]);
     }
 
+    /** Masa BDO : pozycje kompletne według statusu BDO (te same reguły co raport okresowy). */
     public function getSummaryByRecordId(int $recordId): array
     {
         return $this->query(
             "SELECT bdo_material_category_snapshot AS category,
                     packaging_usage_type_snapshot AS usage_type,
-                    SUM(ppwr_total_weight_g) AS total_weight_g
+                    SUM(total_weight_g) AS total_weight_g
              FROM shipment_packaging_item
              WHERE id_shipment_packaging_record = :record_id
-               AND ppwr_total_weight_g IS NOT NULL
+               AND calculation_status = 'COMPLETE'
              GROUP BY bdo_material_category_snapshot, packaging_usage_type_snapshot
              ORDER BY bdo_material_category_snapshot, packaging_usage_type_snapshot",
             ['record_id' => $recordId]
         ) ?: [];
     }
 
+    /** Masa PPWR : wszystkie pozycje z masą PPWR, niezależnie od statusu BDO (jak raport okresowy). */
     public function getPpwrSummaryByRecordId(int $recordId): array
     {
         return $this->query(
             "SELECT COALESCE(ppwr_dominant_material_snapshot, 'UNKNOWN') AS material,
-                    SUM(total_weight_g) AS total_weight_g
+                    SUM(ppwr_total_weight_g) AS total_weight_g
              FROM shipment_packaging_item
              WHERE id_shipment_packaging_record = :record_id
-               AND calculation_status = 'COMPLETE'
+               AND ppwr_total_weight_g IS NOT NULL
              GROUP BY COALESCE(ppwr_dominant_material_snapshot, 'UNKNOWN')
              ORDER BY material",
             ['record_id' => $recordId]
