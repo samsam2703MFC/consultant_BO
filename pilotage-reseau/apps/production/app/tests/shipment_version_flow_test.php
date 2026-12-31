@@ -77,7 +77,8 @@ try {
 
     $orders = new OrderRepository($pdo); $wdt = new WDTProductRepository($pdo); $outbox = new ShipmentOutboxRepository($pdo); $clients = new ClientRepository($pdo);
     $pusher = new InTransitPusher($orders, $wdt, $clients, new ShippingLogRepository($pdo), new CMRRepository($pdo), new ProductCarrierRepository($pdo), new ProductCarrierVehicleRepository($pdo), $outbox);
-    $fulfilment = new OrderFulfilmentService($orders, new OrderChangelogRepository($pdo), $pusher);
+    $fulfilment = new OrderFulfilmentService($orders, new OrderChangelogRepository($pdo), $pusher,
+        (new ReflectionClass(App\Services\Document\ProformaService::class))->newInstanceWithoutConstructor(), new App\Core\TransactionManager($pdo));
     $replies = [];
     $dispatcher = new class($outbox, $clients, $replies) extends ShipmentOutboxDispatcher {
         public array $sent = [];

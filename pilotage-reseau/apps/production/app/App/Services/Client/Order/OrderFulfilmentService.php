@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 namespace App\Services\Client\Order;
 
+use App\Core\TransactionManager;
 use App\Domain\Client\Order\CustomerOrderStatus;
 use App\Exceptions\CustomException;
 use App\Repositories\Client\Order\OrderChangelogRepository;
 use App\Repositories\Client\Order\OrderRepository;
+use App\Services\Document\ProformaService;
 
 /**
  * Boucle d'expédition (audit 2, P1) : une seule règle pour le statut des commandes après les documents.
@@ -24,6 +26,8 @@ class OrderFulfilmentService
         private OrderRepository $orders,
         private OrderChangelogRepository $changelog,
         private InTransitPusher $inTransit,
+        private ProformaService $proformas,
+        private TransactionManager $tx,
     ) {
     }
 
@@ -38,16 +42,37 @@ class OrderFulfilmentService
     /**
      * [442] Commandes en retard restées ouvertes (date de départ passée, sans WDT) : fermées à la main — « shipped » =
      * parties (« W transporcie ») sans être rattachées à un WDT (le document de différences du jour n'en tient pas compte),
-     * « archived » = ne partiront jamais. Seules les commandes encore ouvertes et en retard au moment de l'appel sont
-     * changées (journal de la commande avec la raison). @return list<int> commandes fermées
+     * « archived » = ne partiront jamais (proforma non payée annulée). Seules les commandes encore ouvertes et en retard au
+     * moment de l'appel sont changées (journal avec la raison). Une commande attendue par une boutique n'est jamais fermée
+     * comme partie sans l'annoncer, une commande payée jamais archivée : refus avec les numéros, rien ne change.
+     * @return list<int> commandes fermées
      */
     public function closeLate(array $ids, string $action, string $before, ?int $customerId, string $reason): array
     {
         if (!in_array($action, ['shipped', 'archived'], true)) throw new CustomException('Nieznana akcja.', 'errors', 422);
-        $late = $this->orders->lateOpenIds($ids, $before, $customerId);
-        if ($late === []) return [];
-        $this->apply($late, $action === 'shipped' ? CustomerOrderStatus::IN_TRANSIT : CustomerOrderStatus::ARCHIVED, [CustomerOrderStatus::PENDING], $reason);
-        return $late;
+        return $this->tx->execute(function () use ($ids, $action, $before, $customerId, $reason): array {
+            $late = $this->orders->lateOpenIds($ids, $before, $customerId);
+            if ($late === []) return [];
+            if ($action === 'archived') {
+                $closed = [];
+                foreach ($late as $id) {
+                    try {
+                        $this->archive($id, $reason);
+                        $closed[] = $id;
+                    } catch (\DomainException) {
+                        // Fermée par quelqu'un d'autre entre-temps : comptée « pominięte » par l'appelant.
+                    }
+                }
+                return $closed;
+            }
+            $shop = array_values(array_filter($late, fn(int $id) => $this->inTransit->shopOrder($this->orders->first(['id' => $id]))));
+            if ($shop !== []) {
+                throw new CustomException('Zamówienie #' . implode(', #', $shop) . ' : sklep klienta czeka na tę dostawę i musi dostać o niej informację. '
+                    . 'Zmień datę wysyłki zamówienia na dzień wyjazdu i wyślij je w « Wyślij dzień », albo użyj « Wyślij z fakturą » na liście zamówień.', 'errors', 409);
+            }
+            $this->apply($late, CustomerOrderStatus::IN_TRANSIT, [CustomerOrderStatus::PENDING], $reason);
+            return $late;
+        });
     }
 
     /**
@@ -69,11 +94,72 @@ class OrderFulfilmentService
         return ['mode' => 'local', 'order_ids' => [$orderId]];
     }
 
-    /** « Archiwizuj » → « Nie » (liste) : la commande ne partira pas. */
+    /** « Archiwizuj » → « Nie » (liste) : la commande ne partira pas ; sa proforma non payée est annulée. */
     public function archiveWithoutShipping(int $orderId, string $reason): void
     {
-        $this->pendingOrder($orderId);
-        if ($this->apply([$orderId], CustomerOrderStatus::ARCHIVED, [CustomerOrderStatus::PENDING], $reason) === 0) throw new \DomainException(self::NOT_PENDING);
+        $this->tx->execute(fn() => $this->archive($orderId, $reason));
+    }
+
+    /** Une commande « Oczekujące » sans WDT → « Zarchiwizowane ». Dans la transaction de l'appelant. */
+    private function archive(int $orderId, string $reason): void
+    {
+        $order = $this->orders->lockForShipment($orderId);
+        if (!$order) throw new CustomException('MISSING_ORDER', 'errors', 404);
+        if ((int) $order['status'] !== CustomerOrderStatus::PENDING) throw new \DomainException(self::NOT_PENDING);
+        if (!empty($order['id_wdt'])) throw new \DomainException('Zamówienie #' . $orderId . ' ma już WDT, więc zostało wysłane : nie można go zarchiwizować jako niewysłane.');
+        $this->cancelProforma($order);
+        $this->apply([$orderId], CustomerOrderStatus::ARCHIVED, [CustomerOrderStatus::PENDING], $reason);
+    }
+
+    /** Proforma non payée de la commande annulée (rappels et envoi à la boutique retirés) ; payée : refus avec le numéro de commande. */
+    public function cancelProforma(array $order): bool
+    {
+        if (empty($order['id_proforma'])) return false;
+        try {
+            return $this->proformas->cancelUnpaid((int) $order['id_proforma'], 'Zamówienie #' . $order['id'] . ' nie zostanie wysłane.');
+        } catch (CustomException $e) {
+            throw $e->getCode() === 409 ? new CustomException('Zamówienie #' . $order['id'] . ' : ' . $e->getMessage(), 'errors', 409) : $e;
+        }
+    }
+
+    /**
+     * « Przywróć do realizacji » : une commande archivée sans envoi, ou marquée « W transporcie » par erreur, redevient
+     * « Oczekujące ». Refusé dès qu'il existe un WDT, une livraison sur facture ou un avis à la boutique (elle attend déjà la
+     * livraison). La proforma annulée à l'archivage est réémise avec un nouveau numéro.
+     * @return array{id_proforma:?int} nouvelle proforma, ou null si rien n'a été réémis
+     */
+    public function restore(int $orderId, string $reason): array
+    {
+        return $this->tx->execute(function () use ($orderId, $reason): array {
+            $order = $this->orders->lockForShipment($orderId);
+            if (!$order) throw new CustomException('MISSING_ORDER', 'errors', 404);
+            $why = $this->restoreBlock($order);
+            if ($why !== null) throw new \DomainException($why);
+            if ($this->apply([$orderId], CustomerOrderStatus::PENDING, CustomerOrderStatus::allowedFrom(CustomerOrderStatus::PENDING), $reason) === 0) {
+                throw new \DomainException('Status zamówienia zmienił się w międzyczasie. Odśwież listę.');
+            }
+            $new = null;
+            if (!empty($order['id_proforma'])) {
+                $proforma = $this->proformas->getById($order['id_proforma']);
+                if ($proforma && strtolower(trim((string) $proforma['status'])) === 'cancelled') $new = (int) $this->proformas->insertFromOrder($orderId);
+            }
+            return ['id_proforma' => $new];
+        });
+    }
+
+    public function announced(array $order): bool
+    {
+        return $this->inTransit->orderAnnounced($order);
+    }
+
+    /** Pourquoi la commande ne peut pas revenir à « Oczekujące » (polonais), ou null. */
+    public function restoreBlock(array $order): ?string
+    {
+        if ((int) $order['status'] === CustomerOrderStatus::PENDING && empty($order['id_wdt'])) return 'Zamówienie już oczekuje na wysyłkę.';
+        if (!empty($order['id_wdt'])) return 'Zamówienie ma WDT, więc zostało wysłane : nie można go przywrócić.';
+        if (!in_array((int) $order['status'], CustomerOrderStatus::allowedFrom(CustomerOrderStatus::PENDING), true)) return 'Zamówienie zostało już dostarczone : nie można go przywrócić.';
+        if ($this->inTransit->orderAnnounced($order)) return 'Sklep klienta dostał już informację o tej dostawie : nie można przywrócić zamówienia.';
+        return null;
     }
 
     /** Expédition d'une commande de franchisé sur facture ordinaire, sans WDT ni palettes : factures, puis contenu. */

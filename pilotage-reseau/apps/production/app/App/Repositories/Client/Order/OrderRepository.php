@@ -157,6 +157,14 @@ class OrderRepository extends BaseRepository
         return $q->fetch(\PDO::FETCH_ASSOC) ?: [];
     }
 
+    /** Un ordre du plan de production validé compte sur cette commande (n_prod_order_demand) : elle ne se supprime pas. */
+    public function inProductionPlan(int $id): bool
+    {
+        $q = $this->db->prepare('SELECT 1 FROM n_prod_order_demand WHERE id_customer_order=? LIMIT 1');
+        $q->execute([$id]);
+        return (bool) $q->fetchColumn();
+    }
+
     /** Domówienia remises en file depuis Stan wysyłek (« Ponów ») : en attente depuis moins d'un jour. */
     public function requeuedSupplementIds(): array
     {
@@ -182,7 +190,7 @@ class OrderRepository extends BaseRepository
                 INNER JOIN customer cs
                     ON co.id_customer = cs.id
                 WHERE co.id = :id_order";
-        return $this->query($sql, ['id_order' => $id])[0];
+        return ($this->query($sql, ['id_order' => $id]) ?: [])[0] ?? null;
     }
 
     public function getByIdFranchiseeCollector($data)
@@ -575,7 +583,7 @@ class OrderRepository extends BaseRepository
      */
     public function lateOpenOrders(int $customerId, string $before): array
     {
-        $rows = $this->query("SELECT co.id, DATE(co.expected_shipping_date) AS shipping_date, COALESCE(co.is_freebie, 0) AS is_freebie, co.reference,
+        $rows = $this->query("SELECT co.id, co.id_customer, DATE(co.expected_shipping_date) AS shipping_date, COALESCE(co.is_freebie, 0) AS is_freebie, co.reference,
                     COALESCE(co.order_type, 'STANDARD') AS order_type, (SELECT COALESCE(SUM(cop.quantity_carton), 0) FROM customer_order_product cop WHERE cop.id_order = co.id) AS cartons
                 FROM customer_order co
                 WHERE co.id_customer = :c AND " . OpenOrders::sql('co') . " AND co.expected_shipping_date IS NOT NULL AND DATE(co.expected_shipping_date) < :before
@@ -611,7 +619,8 @@ class OrderRepository extends BaseRepository
     public function setStatus(array $ids, int $status, array $fromStatuses): int
     {
         $ids = array_values(array_unique(array_map('intval', $ids)));
-        $from = array_values(array_unique(array_map('intval', $fromStatuses)));
+        // Table des changements permis : un appelant ne peut que la restreindre.
+        $from = array_values(array_intersect(array_unique(array_map('intval', $fromStatuses)), CustomerOrderStatus::allowedFrom($status)));
         if ($ids === [] || $from === []) return 0;
         $stmt = $this->db->prepare('UPDATE customer_order SET status = ?, update_status_date = NOW() WHERE id IN (' . implode(',', array_fill(0, count($ids), '?'))
             . ') AND status IN (' . implode(',', array_fill(0, count($from), '?')) . ')');

@@ -16,7 +16,8 @@ class ShippingController extends BaseController
         private ShippingService $shippingService,
         private PalletDeliveryService $palletDeliveryService,
         private CartonStockComplaintService $cartonStockComplaintService,
-        private \App\Repositories\Client\Order\OrderRepository $orders
+        private \App\Repositories\Client\Order\OrderRepository $orders,
+        private \App\Services\Client\Order\InTransitPusher $inTransit
     )
     {
     }
@@ -60,7 +61,9 @@ class ShippingController extends BaseController
                 'reference' => $o['reference'], 'description' => $o['order_description']], $this->orders->ordersForWdt($clientId, (string) $shippingDate)),
             // [442] Zaległe zamówienia klienta (data przed dniem wysyłki, nadal otwarte) : do zamknięcia razem z wysyłką.
             'late_orders'   => array_map(fn($o) => ['id' => (int) $o['id'], 'shipping_date' => $o['shipping_date'], 'cartons' => (float) $o['cartons'],
-                'freebie' => (int) $o['is_freebie'] === 1, 'reference' => $o['reference']], $this->orders->lateOpenOrders($clientId, (string) $shippingDate)),
+                'freebie' => (int) $o['is_freebie'] === 1, 'reference' => $o['reference'],
+                // Zamówienie sklepu franczyzy : bez dokumentów i informacji dla sklepu nie można go zamknąć.
+                'shop' => $this->inTransit->shopOrder($o)], $this->orders->lateOpenOrders($clientId, (string) $shippingDate)),
         ]);
     }
 

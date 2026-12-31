@@ -78,7 +78,8 @@ try {
     $orders = new OrderRepository($pdo);
     $pusher = new InTransitPusher($orders, new WDTProductRepository($pdo), new ClientRepository($pdo), new ShippingLogRepository($pdo), new CMRRepository($pdo),
         new ProductCarrierRepository($pdo), new ProductCarrierVehicleRepository($pdo), new ShipmentOutboxRepository($pdo));
-    $fulfilment = new OrderFulfilmentService($orders, new OrderChangelogRepository($pdo), $pusher);
+    $fulfilment = new OrderFulfilmentService($orders, new OrderChangelogRepository($pdo), $pusher,
+        (new ReflectionClass(App\Services\Document\ProformaService::class))->newInstanceWithoutConstructor(), new App\Core\TransactionManager($pdo));
     $statuses = new class($pdo) extends ShipmentStatusPullService {
         protected function send(string $url, string $raw, array $headers): array { throw new LogicException('aucun réseau dans ce test'); }
     };

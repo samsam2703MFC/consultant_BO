@@ -127,6 +127,12 @@ class ShipmentOutboxRepository extends BaseRepository
             WHERE o.id_wdt=? LIMIT 1', [$wdt])->fetchColumn();
     }
 
+    /** Un message existe déjà pour cette commande, quel que soit son document. */
+    public function hasMessage(int $order): bool
+    {
+        return (bool) $this->sql('SELECT 1 FROM webhook_outbox_shipments WHERE id_order=? LIMIT 1', [$order])->fetchColumn();
+    }
+
     public function receiptLocked(int $order): bool
     {
         return (bool) $this->sql('SELECT 1 FROM customer_order WHERE id=? AND

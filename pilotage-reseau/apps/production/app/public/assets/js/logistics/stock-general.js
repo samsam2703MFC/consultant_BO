@@ -133,7 +133,7 @@
         bar.querySelectorAll('[data-late-close]').forEach(btn => btn.addEventListener('click', async () => {
             const ids = picked();
             const action = btn.dataset.lateClose;
-            const what = action === 'archived' ? 'zarchiwizować (nie wyjadą)' : 'oznaczyć jako wysłane (wyjechały bez WDT)';
+            const what = action === 'archived' ? 'zarchiwizować jako niewysłane (ich nieopłacone proformy zostaną anulowane)' : 'oznaczyć jako wysłane (wyjechały bez WDT)';
             if (!ids.length || !window.confirm(`Na pewno ${what} ${ids.length} zam. ?\nZamówienia znikną z « Zaległe » ; zmiana jest zapisana w historii zamówienia.`)) return;
             bar.querySelectorAll('button').forEach(b => { b.disabled = true; });
             try {

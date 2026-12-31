@@ -357,7 +357,12 @@ class OrderService
         if (empty($data['products'])) {
             $errors['empty_data'] = "Wprowadź przynajmniej jeden produkt";
         }
-
+        // To samo co przeglądarka : całe kartony, więcej niż zero.
+        foreach (is_array($data['products'] ?? null) ? $data['products'] : [] as $p) {
+            if (!is_array($p) || (int) ($p['id_product'] ?? 0) <= 0 || !is_numeric($p['quantity'] ?? null) || (float) $p['quantity'] <= 0 || floor((float) $p['quantity']) != (float) $p['quantity']) {
+                $errors['quantity'] = "Podaj liczbę kartonów każdego produktu";
+            }
+        }
 
         if (empty($errors)) {
             return true;
@@ -366,15 +371,42 @@ class OrderService
         return false;
     }
 
+    /** Dlaczego zamówienia nie można już zmienić (po polsku), albo null. Ta sama reguła na stronie i przy zapisie. */
+    public static function editBlock(?array $order): ?string
+    {
+        if (!$order) return 'Zamówienie nie istnieje.';
+        if ((int) $order['status'] === CustomerOrderStatus::DELIVERED || !empty($order['franchise_delivered_at']) || !empty($order['franchise_receipt_locked'])) {
+            return 'Sklep przyjął już tę dostawę, więc nie można zmienić zamówienia.';
+        }
+        if (!empty($order['id_wdt'])) return 'Zamówienie ma już WDT : wysłanego towaru nie zmienia się w zamówieniu. Różnice rozlicza dokument różnic albo reklamacja.';
+        return match ((int) $order['status']) {
+            CustomerOrderStatus::PENDING => null,
+            CustomerOrderStatus::ARCHIVED => 'Zamówienie jest zarchiwizowane jako niewysłane. Aby je zmienić, najpierw przywróć je do realizacji.',
+            CustomerOrderStatus::IN_TRANSIT => 'Zamówienie jest oznaczone jako wysłane, więc nie można go zmienić.',
+            default => 'Zamówienie jest już zamknięte, więc nie można go zmienić.',
+        };
+    }
+
+    /** Dlaczego zamówienia nie można usunąć, albo null. Wpłatę sprawdza dopiero usunięcie (z blokadą proformy). */
+    public function deleteBlock(?array $order): ?string
+    {
+        if (!$order) return 'Zamówienie nie istnieje.';
+        if (!empty($order['id_wdt'])) return 'Zamówienie ma WDT : wysłanego zamówienia nie można usunąć.';
+        if (!in_array((int) $order['status'], [CustomerOrderStatus::PENDING, CustomerOrderStatus::ARCHIVED], true)) return 'Zamówienie zostało wysłane : nie można go usunąć.';
+        if ($this->fulfilment->announced($order)) return 'Sklep klienta dostał już informację o tej dostawie : nie można usunąć zamówienia.';
+        if ($this->orderRepository->inProductionPlan((int) $order['id'])) return 'Zamówienie jest już w zatwierdzonym planie produkcji : zarchiwizuj je na liście zamówień zamiast usuwać.';
+        return null;
+    }
+
     public function updateOrderWithProducts($id, $data)
     {
         return $this->transactionManager->execute(function () use ($id, $data) {
-            $orderBefore   = $this->orderRepository->getById($id);
-            $productsBefore = $this->orderProductRepository->getById($id);
-
-            if (!$orderBefore) {
-                throw new CustomException("ORDER_NOT_FOUND", 'errors', 404);
+            $orderBefore = $this->orderRepository->lockForShipment((int) $id);
+            $blocked = self::editBlock($orderBefore);
+            if ($blocked !== null) {
+                throw new CustomException($blocked, 'errors', $orderBefore ? 409 : 404);
             }
+            $productsBefore = $this->orderProductRepository->getById($id);
 
             if (!isset($data['order_description'])) $data['order_description'] = "";
             if (!isset($data['standard_price_list'])) $data['standard_price_list'] = 0;
@@ -586,7 +618,12 @@ class OrderService
     public function delete($id)
     {
         return $this->transactionManager->execute(function () use ($id) {
-            $orderSnapshot    = $this->orderRepository->getById($id);
+            $orderSnapshot = $this->orderRepository->lockForShipment((int) $id);
+            $blocked = $this->deleteBlock($orderSnapshot);
+            if ($blocked !== null) {
+                throw new CustomException($blocked, 'errors', $orderSnapshot ? 409 : 404);
+            }
+            $this->fulfilment->cancelProforma($orderSnapshot);
             $productsSnapshot = $this->orderProductRepository->getById($id);
 
             $resDelete = $this->orderRepository->delete($id);
@@ -734,6 +771,7 @@ class OrderService
     public function getOrderDataById($idOrder)
     {
         $order_customer_data = $this->getById($idOrder);
+        if (!$order_customer_data) throw new \DomainException('Zamówienie #' . (int) $idOrder . ' już nie istnieje. Odśwież listę zamówień.');
         $order_product_data = $this->orderProductRepository->getOrderDataForPDF($idOrder);
         $shipping_date = date_create($order_customer_data['expected_shipping_date']);
 
@@ -797,22 +835,6 @@ class OrderService
         return $res_arr;
     }
 
-    public function update($id, $data)
-    {
-        $result = $this->orderRepository->update($id, $data);
-
-        if ($result) {
-            $this->orderChangelogRepository->log([
-                'id_order'       => $id,
-                'id_user'        => user('id') ?: null,
-                'action_type'    => 'update',
-                'source'         => 'web',
-                'changed_fields' => json_encode(['after' => $data], JSON_UNESCAPED_UNICODE),
-            ]);
-        }
-        return $result;
-    }
-
     public function getChangelog(int $id): array
     {
         return $this->orderChangelogRepository->getByOrderId($id);
@@ -870,72 +892,4 @@ class OrderService
     {
         return $this->fulfilment->notifyShop((int) $id, 'Oznacz jako wysłane i powiadom');
     }
-
-//    public function newFromCollector($data)
-//    {
-//        return $this->transactionManager->execute(function () use ($data) {
-//            $client = $this->clientRepository->first(['franchisee_uid' => $data['franchisee_uid']]);
-//            if (!isset($client) || empty($client)) {
-//                throw new CustomException("CLIENT_NOT_FOUND", 'errors', 500);
-//            }
-//
-//            $idOrder = $this->orderRepository->insert([
-//                'id_customer' => $client['id'],
-//                'reference' => $data['order_key'],
-//                'invoice_num' => '',
-//                'status' => CustomerOrderStatus::PENDING,
-//                'order_description' => $data['order_description'] ?? "",
-//                'expected_shipping_date' => $data['expected_date'],
-//                'create_order_date' => $data['order_date'],
-//                'standard_price_list' => 0
-//            ]);
-//            if (!$idOrder) throw new CustomException("INSERT_ORDER_ERROR", 'errors', 500);
-//
-//            foreach ($data['products'] as $orderProduct) {
-//                $product = $this->productRepository->first(['id' => $orderProduct['sku']]);
-//                if (!isset($product) || empty($product)) {
-//                    continue;
-//                }
-//
-//                $resInsertProduct = $this->orderProductRepository->insert([
-//                    'id_order' => $idOrder,
-//                    'id_product' => $product['id'],
-//                    'quantity_carton' => $orderProduct['pack_quantity'],
-//                    'expected_quantity_carton' => $orderProduct['pack_quantity'],
-//                    'reason_of_missing' => "",
-//                    'purchase_price' => $orderProduct['pack_price_net']
-//                ]);
-//                if (!$resInsertProduct) {
-//                    throw new CustomException("INSERT_ORDER_PRODUCT_ERROR", 'errors', 500);
-//                }
-//            }
-//
-//            try{
-//                $idProforma = $this->proformaService->insertFromOrder($idOrder);
-//            } catch (CustomException $e) {
-//                throw new CustomException("INSERT_PROFORMA_ERROR", 'errors', 500);
-//            }
-//
-//            $s3Key = sprintf('proformas/%s/%s/%s/%s.pdf', $data['franchisee_uid'], date('Y'), date('m'), $proforma['uuid']);
-//
-//            $dedup = $data['order_key'].'|'.$proforma['uuid'];
-//
-//            $this->outboxRepository->insert([
-//                'type'         => 'proforma.upload',
-//                'payload_json' => json_encode([
-//                    'order_key'       => $data['order_key'],
-//                    'franchisee_uid' => $data['franchisee_code'],
-//                    'franchisee_code' => $data['franchisee_code'],
-//                    'proforma_uuid'   => $proforma['uuid'],
-//                    's3_key'          => $s3Key,
-//                    'callback_url'    => $data['callback_url'],
-//                    'auth_token'      => $data['auth_token']
-//                ], JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE),
-//                'dedup_key'    => $dedup
-//            ]);
-//
-//
-//            return ['id_order' => $idOrder, 'id_proforma' => $idProforma];
-//        });
-//    }
 }
