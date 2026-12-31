@@ -515,6 +515,20 @@ try {
     $pallet(14, '2026-12-28', 2, [1 => 1]);
     $check(is_int($try($input(14, '2026-12-28'))), 'confirmé à l\'écran : WDT sans commande');
 
+    // Palettes d'une commande déplacée, et une autre commande du jour pas encore emballée : la seconde peut rester.
+    foreach (['early_ship_ids' => '2027-01-20', 'late_ship_ids' => '2027-01-02'] as $field => $when) {
+        $d = $field === 'early_ship_ids' ? '2027-01-12' : '2027-01-13';
+        $stay = $order(13, $d, [2 => 1]); $goes = $order(13, $when, [1 => 2]); $pallet(13, $d, 2, [1 => 2]);
+        $before = $docs();
+        foreach ([[], [999999]] as $ids) {
+            $r = $try($input(13, $d, ['allow_no_order' => false, 'exclude_order_ids' => [$stay], $field => $ids]));
+            $check($r instanceof CustomException && $r->getCode() === 422 && $docs() === $before, 'aucune commande ne part : refus (' . $said($r) . ')');
+        }
+        $r = $try($input(13, $d, ['allow_no_order' => false, 'exclude_order_ids' => [$stay], $field => [$goes]]));
+        $check(is_int($r) && (int) $one("SELECT status FROM customer_order WHERE id = {$goes}") === 3 && $one("SELECT CONCAT(status, '/', COALESCE(id_wdt, 'sans WDT')) FROM customer_order WHERE id = {$stay}") === '1/sans WDT',
+            $field . ' : celle qui part est dans le WDT, celle du jour reste ouverte (' . $said($r) . ')');
+    }
+
     // 11. Montants des e-mails
     $mail = $c->get(App\Services\Communication\DocumentEmailContextService::class);
     $check($mail->forWdt($wid)['variables']['amount']['value'] === '62,05', 'e-mail du WDT : ' . $mail->forWdt($wid)['variables']['amount']['value']);

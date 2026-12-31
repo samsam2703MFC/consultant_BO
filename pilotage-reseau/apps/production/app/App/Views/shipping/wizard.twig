@@ -322,6 +322,20 @@ document.addEventListener('DOMContentLoaded', function () {
         return !!p.has_pallets && Array.isArray(p.day_orders) && !p.day_orders.length && !(p.shipped_today || []).length && !(c.lateShip && c.lateShip.size) && !(c.early && c.early.size);
     };
 
+    // Zamówienie spoza tego dnia (zaległe albo późniejsze) jedzie w tym WDT.
+    const attached = (c) => !!(c.lateShip && c.lateShip.size) || !!(c.early && c.early.size);
+    const dayTitle = (c) => { const n = c.pending.day_orders.length; return 'Zamówienia tego dnia : ' + (n - c.skip.size) + ' z ' + n + ' w tej dostawie'; };
+    // Odznaczono dołączone zamówienie, a wszystkie z tego dnia były pominięte : wracają, żeby WDT nie zostało bez zamówienia.
+    function keepOneOrder(c) {
+        const day = (c.pending && c.pending.day_orders) || [];
+        if (!day.length || c.skip.size < day.length || attached(c)) return;
+        c.skip.clear();
+        const inputs = [...document.querySelectorAll('#swClients [data-day-order^="' + c.id + ':"]')];
+        inputs.forEach((i) => { i.checked = true; });
+        if (inputs.length) inputs[0].closest('details').querySelector('summary').textContent = dayTitle(c);
+        setHint('Zamówienia tego dnia znów są w dostawie : bez nich WDT nie miałoby żadnego zamówienia.', true);
+    }
+
     function renderClients() {
         const rows = state.clients.map((c) => {
             const st = completeness(c);
@@ -353,9 +367,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const openBox = open.length ? '<span class="at-run-msg text-warning"><i class="bi bi-exclamation-triangle"></i> Paleta w przygotowaniu (' + open.map((id) => '#' + id).join(', ') + ') : nie wejdzie do dokumentów, dopóki nie zamkniesz jej na tablecie pakowania.</span>' : '';
             const before = p.shipped_today || [];
             const beforeBox = before.length ? '<span class="at-run-msg text-warning"><i class="bi bi-info-circle"></i> Ten klient ma już wysyłkę na ten dzień (' + esc(before.map((s) => '#' + s.id + (s.wdt ? ', WDT ' + s.wdt : '')).join(' ; ')) + '). Nowe dokumenty obejmą tylko palety, które jeszcze nie wyjechały.</span>' : '';
-            // Commandes que prendra le WDT du jour : décocher celle qui ne part pas (repris de ProductionApp). Une seule commande : décocher le client.
+            // Commandes que prendra le WDT du jour : décocher celle qui ne part pas (repris de ProductionApp). Une seule commande : décocher le client,
+            // sauf quand une commande en retard ou prévue plus tard peut partir à sa place.
             const day = p.day_orders || [];
-            const dayBox = p.has_pallets && day.length > 1 ? '<details class="at-run-msg" style="margin-top:6px"' + (c.skip.size ? ' open' : '') + '><summary>Zamówienia tego dnia : ' + (day.length - c.skip.size) + ' z ' + day.length + ' w tej dostawie</summary>'
+            const dayBox = p.has_pallets && (day.length > 1 || (day.length && (late.length || later.length))) ? '<details class="at-run-msg" style="margin-top:6px"' + (c.skip.size ? ' open' : '') + '><summary>' + dayTitle(c) + '</summary>'
                 + day.map((o) => '<label class="d-block small" style="margin:2px 0 0 18px"><input type="checkbox" class="form-check-input me-1" data-day-order="' + c.id + ':' + o.id + '"' + (c.skip.has(o.id) ? '' : ' checked') + '> '
                     + '#' + o.id + ' · ' + esc(String(o.cartons)) + ' kart.' + (o.freebie ? ' · GRATIS' : '') + (o.reference ? ' · ' + esc(o.reference) : '') + (o.description ? ' · ' + esc(o.description) : '') + '</label>').join('')
                 + '<span class="d-block small text-muted" style="margin:4px 0 0 18px">Odznaczone zamówienie zostaje otwarte, bez WDT i bez powiadomienia sklepu. Dokumenty obejmą wszystko, co jest na paletach klienta : jego kartony zdejmij wcześniej z palet.</span></details>' : '';
@@ -389,6 +404,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 cl.lateShip.delete(oid);
                 if (e.target.value === 'now') cl.lateShip.add(oid);
                 if (e.target.value === 'past') cl.late.add(oid);
+                keepOneOrder(cl);
                 box.querySelector('[data-orphan="' + cid + '"]').hidden = !noOrder(cl);
             }
             return;
@@ -398,6 +414,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const cl = state.clients.find((x) => x.id === cid);
             if (cl) {
                 e.target.checked ? cl.early.add(oid) : cl.early.delete(oid);
+                keepOneOrder(cl);
                 box.querySelector('[data-orphan="' + cid + '"]').hidden = !noOrder(cl);
             }
             return;
@@ -408,14 +425,14 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!cl) return;
             e.target.checked ? cl.skip.delete(oid) : cl.skip.add(oid);
             const day = cl.pending.day_orders;
-            if (cl.skip.size === day.length) {   // plus aucune commande : c'est le client entier qui ne part pas
+            if (cl.skip.size === day.length && !attached(cl)) {   // plus aucune commande : c'est le client entier qui ne part pas
                 cl.skip.delete(oid);
                 e.target.checked = true;
-                setHint('Zostaw co najmniej jedno zamówienie albo odznacz całego klienta.', true);
+                setHint('Zostaw co najmniej jedno zamówienie, zaznacz to, które jedzie zamiast niego, albo odznacz całego klienta.', true);
                 return;
             }
             setHint('');
-            e.target.closest('details').querySelector('summary').textContent = 'Zamówienia tego dnia : ' + (day.length - cl.skip.size) + ' z ' + day.length + ' w tej dostawie';
+            e.target.closest('details').querySelector('summary').textContent = dayTitle(cl);
             return;
         }
         const id = +e.target.dataset.include;

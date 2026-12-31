@@ -78,6 +78,16 @@ const json = (route, status, data) => route.fulfill({ status, contentType: 'appl
     await page.check('[data-early="3:80"]');
     check(!(await orphan(3)), 'zamówienie z późniejszą datą dołączone : ostrzeżenie znika');
     await page.uncheck('[data-early="3:80"]');
+    // Jedyne zamówienie dnia może zostać tylko wtedy, gdy jedzie inne (zaległe albo późniejsze).
+    const dayBox = '[data-day-order="1:70"]';
+    await page.click('[data-client="1"] details:has(' + dayBox + ') summary');
+    await page.click(dayBox);
+    check(await page.isChecked(dayBox), 'jedyne zamówienie dnia : nie można go pominąć bez zastępstwa');
+    await page.selectOption('[data-late="1:71"]', 'now');
+    await page.click(dayBox);
+    check(!(await page.isChecked(dayBox)) && (await page.innerText('[data-client="1"]')).includes('0 z 1 w tej dostawie'), 'zaległe jedzie teraz : zamówienie dnia może zostać');
+    await page.selectOption('[data-late="1:71"]', '');
+    check(await page.isChecked(dayBox) && (await page.innerText('[data-client="1"]')).includes('1 z 1 w tej dostawie'), 'zaległe odznaczone : zamówienie dnia wraca do dostawy');
     await page.selectOption('[data-late="1:71"]', 'now');
     await page.selectOption('[data-late="1:72"]', 'past');
     check((await page.innerText('[data-client="1"]')).includes('« Już wyjechało »') && !(await page.innerText('[data-client="2"]')).includes('« Już wyjechało »'), 'wyjaśnienie « już wyjechało » tylko tam, gdzie jest ten wybór');

@@ -229,8 +229,13 @@ class ShippingService
         // absentes aussi du document de différences. Les marchandises des documents restent celles des palettes.
         $excluded = array_values(array_filter(array_map('intval', is_array($data['exclude_order_ids'] ?? null) ? $data['exclude_order_ids'] : [])));
         if ($excluded) {
-            $day = array_map('intval', array_column($this->clientOrderRepository->ordersForWdt((int) $data['id_customer'], (string) $data['shipping_date']), 'id'));
-            if ($day && !array_diff($day, $excluded)) throw new CustomException('Zostaw co najmniej jedno zamówienie tego dnia albo pomiń klienta.', 'errors', 422);
+            $orders = $this->clientOrderRepository;
+            $day = array_map('intval', array_column($orders->ordersForWdt((int) $data['id_customer'], (string) $data['shipping_date']), 'id'));
+            // Wszystkie zamówienia dnia mogą zostać, gdy jedzie zaległe albo późniejsze (np. palety zamówienia przeniesionego na inną datę).
+            $attached = static fn(mixed $ids, bool $later) => is_array($ids) ? $orders->lateOpenIds($ids, $date, $customerId, $later) : [];
+            if ($day && !array_diff($day, $excluded) && !$attached($data['late_ship_ids'] ?? null, false) && !$attached($data['early_ship_ids'] ?? null, true)) {
+                throw new CustomException('Zostaw co najmniej jedno zamówienie tego dnia albo pomiń klienta.', 'errors', 422);
+            }
         }
         $customer = $this->clientRepository->first(['id' => $customerId]);
         // Cennik de la boutique avant la transaction : jusqu'à 20 s d'attente sans aucun verrou sur les tables.
