@@ -26,7 +26,10 @@
 
                 <div class="row">
                     <div class="col-12 col-lg-8 offset-lg-2">
-                        <?php if (!empty($errors)): ?>
+                        <?php if (!empty($refusal)): ?>
+                            <div class="alert alert-warning"><?= htmlspecialchars($refusal) ?>
+                                <a class="btn btn-sm btn-outline-primary ms-2" href="<?= ROOT ?>/client-franchise-networks/<?= (int) $row['id'] ?>/franchises">Sklepy tej sieci</a></div>
+                        <?php elseif (!empty($errors)): ?>
                             <div class="alert alert-danger text-center"><?= implode("<br>", $errors) ?></div>
                         <?php endif; ?>
                     </div>
@@ -47,7 +50,7 @@
                         </div>
                         <div class="row mt-4">
                             <div class="col-12 col-lg-8 offset-lg-2">
-                                <button class="btn btn-danger">Usuń</button>
+                                <?php if (empty($refusal)): ?><button class="btn btn-danger">Usuń</button><?php endif; ?>
                                 <a href="<?= ROOT ?>/client-franchise-networks" role="button"
                                    class="btn btn-secondary float-end">Powrót</a>
                             </div>

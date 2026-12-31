@@ -15,7 +15,9 @@
                     <div class="row">
                         <div class="col-2"></div>
                         <div class="col-8">
-                            <?php if (!empty($errors)): ?>
+                            <?php if (!empty($refusal)): ?>
+                                <div class="alert alert-warning"><?= htmlspecialchars($refusal) ?></div>
+                            <?php elseif (!empty($errors)): ?>
                                 <div class="alert alert-danger text-center"><?= implode("<br>", $errors) ?></div>
                             <?php endif; ?>
                         </div>
@@ -50,7 +52,7 @@
                             <div class="row mt-4">
                                 <div class="col-2"></div>
                                 <div class="col-8">
-                                    <button class="btn btn-danger"><i class="bi bi-trash"></i> Usuń konto na stałe</button>
+                                    <?php if (empty($refusal)): ?><button class="btn btn-danger"><i class="bi bi-trash"></i> Usuń konto na stałe</button><?php endif; ?>
                                     <a href="<?= ROOT ?>/users/<?= (int) $row['id'] ?>/edit" class="btn btn-link float-end">Anuluj</a>
                                 </div>
                             </div>

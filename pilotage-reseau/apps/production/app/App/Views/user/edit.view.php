@@ -146,7 +146,7 @@
                                 <div class="col-8">
                                     <button class="btn btn-primary">Zapisz</button>
                                     <a href="<?= ROOT ?>/users" class="btn btn-link">Powrót do listy</a>
-                                    <a href="<?= ROOT ?>/users/<?= (int) $row['id'] ?>/delete" class="btn btn-danger float-end"><i class="bi bi-trash"></i> Usuń konto</a>
+                                    <?php if ((int) $row['id'] !== (int) user('id')): ?><a href="<?= ROOT ?>/users/<?= (int) $row['id'] ?>/delete" class="btn btn-danger float-end"><i class="bi bi-trash"></i> Usuń konto</a><?php endif; ?>
                                 </div>
                             </div>
                         </form>

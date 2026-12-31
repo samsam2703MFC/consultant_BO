@@ -59,8 +59,10 @@ class FranchiseNetworkController extends BaseController
     public function deleteNetwork($id)
     {
         $data['row'] = $this->franchiseNetworkService->getById($id);
+        $data['refusal'] = $data['row'] ? $this->franchiseNetworkService->deleteRefusal((int) $id) : null;
 
         if ($_SERVER['REQUEST_METHOD'] == "POST") {
+            if ($data['refusal'] !== null) http_response_code(409);
             $this->handleAction(function () use ($id) {
                 $this->franchiseNetworkService->delete($id);
                 header('Location: ' . ROOT . '/client-franchise-networks');
