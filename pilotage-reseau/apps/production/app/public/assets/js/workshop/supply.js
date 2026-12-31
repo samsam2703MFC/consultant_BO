@@ -1046,7 +1046,7 @@
                 const res = await api.post('/supply/invoices/ksef/sync', {});
                 ui.notify(!res.errors.length, t('inv.ksef_synced', {n: res.imported.length, found: res.found, from: fullDay(res.from), to: fullDay(res.to)})
                     + (res.auto.length ? ' ' + t('inv.auto_done_n', {n: res.auto.length}) : '') + (res.more ? ' ' + t('inv.ksef_more', {n: res.more}) : '')
-                    + (res.errors.length ? ' ' + t('inv.ksef_errors', {list: res.errors.map(x => x.ksef_number).join(', ')}) : ''));
+                    + (res.errors.length ? ' ' + t('inv.ksef_errors', {list: res.errors.map(x => x.ksef_number + ' — ' + (x.message === 'NOT_KSEF_XML' ? t('inv.ksef_unreadable') : x.message)).join(' ; ')}) : ''));
                 if (res.imported.length === 1 && !res.auto.length) return openInvoice(res.imported[0]);
                 load();
             } catch (err) { ui.notify(false, errText(err)); load(); }
@@ -1108,7 +1108,7 @@
             try {
                 const res = await api.post('/supply/invoices/ksef/import', {ksef_numbers: numbers.slice(0, 50)});
                 ui.notify(!res.errors.length, t('inv.ksef_done', {n: res.imported.length, skipped: res.skipped})
-                    + (res.errors.length ? ' ' + t('inv.ksef_errors', {list: res.errors.map(x => x.ksef_number).join(', ')}) : ''));
+                    + (res.errors.length ? ' ' + t('inv.ksef_errors', {list: res.errors.map(x => x.ksef_number + ' — ' + (x.message === 'NOT_KSEF_XML' ? t('inv.ksef_unreadable') : x.message)).join(' ; ')}) : ''));
                 iv.ksef = null;
                 iv.ksefOpen = false;
                 if (res.imported.length === 1) return openInvoice(res.imported[0]);

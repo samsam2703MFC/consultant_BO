@@ -10370,7 +10370,7 @@
                         "$ref": "#/components/responses/Error500"
                     }
                 },
-                "description": "Recherche depuis la dernière facture KSeF importée (− 7 jours ; sinon 30 jours, au plus 89 jours) jusqu'à aujourd'hui, import de toutes les nouvelles (50 max), traitement automatique des factures entièrement reconnues. KSEF_UNAVAILABLE (422).",
+                "description": "Factures enregistrées dans KSeF depuis la dernière récupération complète (première fois : 89 derniers jours), import des nouvelles par date d'enregistrement (50 par appel ; more > 0 : rappeler), traitement automatique des factures récentes entièrement reconnues. KSEF_UNAVAILABLE (422).",
                 "parameters": [
                     {
                         "$ref": "#/components/parameters/Lang"
@@ -40819,7 +40819,7 @@
                     },
                     "more": {
                         "type": "integer",
-                        "description": "nouvelles factures au-delà de 50 (cliquer encore)"
+                        "description": "nouvelles factures restantes (cliquer encore)"
                     },
                     "imported": {
                         "type": "array",
