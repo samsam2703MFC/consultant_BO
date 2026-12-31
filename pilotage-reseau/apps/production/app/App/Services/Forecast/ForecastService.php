@@ -661,7 +661,7 @@ final class ForecastService
     }
 
     /** Godziny pracy na karton : partia z arkusza (sztuki partii, osoby × minuty), inaczej marszruta karty. @return array<int, float> */
-    private function hoursPerCarton(): array
+    public function hoursPerCarton(): array
     {
         $routings = $this->planning->routings();
         $out = [];
@@ -826,8 +826,8 @@ final class ForecastService
         return $out + ['total' => round(array_sum($out), 4), 'section' => $own && $sec['cartons'] > 0];
     }
 
-    /** Zdolność tygodnia (h) : parametr albo aktywni pracownicy produkcji × godziny etatu. */
-    private function capacity(): array
+    /** Zdolność tygodnia (h) : parametr albo aktywni pracownicy produkcji × godziny etatu (także Plan zapasu na okres). */
+    public function capacity(): array
     {
         $fixed = $this->param('forecast.capacity_hours', '0', 0, 100000);
         $fte = $this->param('week.fte_hours', '40', 1, 80);

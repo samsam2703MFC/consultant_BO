@@ -1,0 +1,24 @@
+{% extends "layouts/base.twig" %}
+
+{% block title %}Plan zapasu na okres{% endblock %}
+
+{% block page_heading %}
+    <div class="page-heading">
+        <div class="page-title">
+            <h3>Plan zapasu na okres</h3>
+            <p class="text-subtitle text-muted mb-0">Ile kartonów musi być w zamrażarce w każdy poniedziałek, żeby pokryć szczyt okresu przy naszej zdolności produkcji : ten sam okres rok temu, progresja sklepów, nowe sklepy.</p>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+{# Produkcja › Plan zapasu na okres. Liczy serwer (App\Services\Forecast\PeriodStockPlanService), strona pokazuje i wysyła założenia. #}
+<section class="section sp" id="stockPlanApp" data-root="{{ root }}">
+    <div data-sp-body><p class="at-empty">Ładowanie…</p></div>
+</section>
+<script type="application/json" id="stockPlanBoot">{{ boot|raw }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ root }}/assets/js/production/stock-plan.js?v={{ asset_v() }}"></script>
+{% endblock %}
