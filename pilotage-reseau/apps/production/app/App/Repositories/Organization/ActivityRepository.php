@@ -40,7 +40,7 @@ final class ActivityRepository extends WorkshopRepository
 
     public function updateView(int $id, int $activeS, int $clicks, string $at): void
     {
-        $this->db->prepare('UPDATE n_activity_view SET active_s = GREATEST(active_s, ?), clicks = GREATEST(clicks, ?), last_seen_at = GREATEST(last_seen_at, ?) WHERE id = ?')
+        $this->db->prepare('UPDATE n_activity_view SET active_s = GREATEST(active_s, CAST(? AS UNSIGNED)), clicks = GREATEST(clicks, CAST(? AS UNSIGNED)), last_seen_at = GREATEST(last_seen_at, ?) WHERE id = ?')
             ->execute([$activeS, $clicks, $at, $id]);
     }
 
