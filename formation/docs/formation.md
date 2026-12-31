@@ -1052,6 +1052,19 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   la fiche reste en v1.18 au serveur. SOP-PIL-01 v1.12 inchangée. Captures non refaites (garde d'accès ; fichiers servis
   identiques à la branche de déploiement). NL à relire. À décider : une partie pour le Plan d'action ; l'accès de
   l'encodeur.
+- **31/12/2026 — ART-PIL-01 v1.22 écrite, NON encodée** (dashboard jusqu'à `3450f80d` du 29/12, un seul commit du
+  dashboard depuis `593f0b3f`) : la page **Vendre › Concurrence resserrée** (`3450f80d`, en ligne par `13e36c57`) — une
+  ligne par produit du magasin qui a au moins un prix de concurrent (photo, Nous, Milieu, Écart, Rang, Position, Min.,
+  Chez), le produit ouvert à droite avec ses photos et un prix par enseigne, « PDF A4 », « + Photo », « N prix proches » ;
+  le comparatif se calcule au serveur (`panel/src/concurrence_tfb.php` : un prix par enseigne, le dernier vu, promo
+  comprise, hors supermarchés ; plus de 3 ans en gris et pas compté ; milieu = médiane, rang 1 = le moins cher). Partis de
+  la page : le résumé et son « À corriger », les textes d'explication, la colonne des supermarchés et le bouton « Prix
+  comparés », resté dans le tiroir « Concurrents ». La page se lit aussi au téléphone (rond « Plus » › Vendre ›
+  Concurrence) — parties **36** et **40** (la partie 40 citait encore « Base de connaissance », retirée le 05/12).
+  **SOP-PIL-01 v1.12 inchangée** : aucune étape ne portait la Concurrence, la routine du responsable ne change pas.
+  Plan de capture `dash-concurrence` refait (cible `.bmc`). Captures non refaites et **encodage impossible** : le serveur
+  n'est pas joignable depuis la session (503 « upstream connect error… connection timeout » sur le dashboard, `/formation/`
+  et l'API) ; la fiche reste en v1.18 au serveur. NL à relire. À décider : l'accès au cockpit depuis la routine.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)
