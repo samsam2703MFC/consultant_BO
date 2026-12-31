@@ -8,7 +8,7 @@ use App\Repositories\Workshop\WorkshopRepository;
 
 /**
  * Asystent « Reklamacje klientów » [379] : lecture des réclamations (complaint : complaint_type, complaint_reason,
- * id_customer, id_product, product_quantity, accepted_quantity, acceptance_status, reported_at, acceptance_timestamp,
+ * id_customer, id_product, product_quantity, accepted_quantity, acceptance_status, reported_at, acceptance_timestamp, accepted_at,
  * production_response, client_comment — ComplaintRepository::getAll / detailRow, TodayRepository::getOpenComplaints), du
  * client (customer.company), du produit (final_product.name), du groupe de production du produit (comme
  * ComplaintBoardRepository : n_prod_product_settings.id_primary_group de l'article « product », sinon le premier groupe
@@ -33,14 +33,14 @@ final class ComplaintsReviewRepository extends WorkshopRepository
 
     /**
      * Réclamations utiles à la semaine examinée : toutes les ouvertes (NEW / IN_REVIEW, statut vide = NEW), les acceptées
-     * depuis $acceptedFrom, les signalées depuis $reportedFrom (semaine et récurrences sur 8 semaines) et celles qui ont
+     * depuis $acceptedFrom (accepted_at ; acceptées avant la migration 285, date inconnue : arrivées depuis), les signalées depuis $reportedFrom (semaine et récurrences sur 8 semaines) et celles qui ont
      * une décision pour la semaine $weekStart. $values : colonnes de valeur (sinon absentes de la requête).
      */
     public function complaints(string $acceptedFrom, string $reportedFrom, string $weekStart, bool $values): array
     {
         $v = $values ? ', ' . ComplaintRepository::valueSql('c', 'product_quantity') . ' AS value, ' . ComplaintRepository::valueSql('c', 'accepted_quantity') . ' AS accepted_value' : '';
         return $this->all("SELECT c.id, c.complaint_type, c.complaint_reason, c.id_customer, cu.company AS customer, c.id_product, p.name AS product,
-                c.product_quantity, c.accepted_quantity, COALESCE(c.acceptance_status, 'NEW') AS status, c.reported_at, c.acceptance_timestamp,
+                c.product_quantity, c.accepted_quantity, COALESCE(c.acceptance_status, 'NEW') AS status, c.reported_at, c.acceptance_timestamp, c.accepted_at,
                 c.production_response, c.client_comment, " . self::groupSql('c') . " AS group_id{$v},
                 r.decision, r.note, r.flags, r.status_at, r.updated_at AS decided_at, COALESCE(NULLIF(TRIM(u.displayed_name), ''), u.login) AS decided_by
             FROM complaint c
@@ -49,7 +49,7 @@ final class ComplaintsReviewRepository extends WorkshopRepository
             LEFT JOIN n_complaint_review r ON r.id_complaint = c.id AND r.week_start = ?
             LEFT JOIN user u ON u.id = r.id_user
             WHERE COALESCE(c.acceptance_status, 'NEW') IN ('NEW', 'IN_REVIEW')
-               OR (c.acceptance_status = 'ACCEPTED' AND c.acceptance_timestamp >= ?)
+               OR (c.acceptance_status = 'ACCEPTED' AND COALESCE(c.accepted_at, c.acceptance_timestamp) >= ?)
                OR COALESCE(c.reported_at, c.acceptance_timestamp) >= ?
                OR r.id IS NOT NULL
             ORDER BY COALESCE(c.reported_at, c.acceptance_timestamp), c.id", [$weekStart, $acceptedFrom . ' 00:00:00', $reportedFrom . ' 00:00:00']);

@@ -270,6 +270,7 @@
                             <tr><td>Czas do decyzji (dni)</td><td class="text-end">{{ _self.val(ct.cur.days_to_decision, 'days') }}</td><td class="text-end">{{ _self.val(ct.prev.days_to_decision, 'days') }}</td><td class="text-end">{{ _self.val(ct.ly.days_to_decision, 'days') }}</td></tr>
                         </tbody>
                     </table>
+                    {% if ct.cur.undated + ct.prev.undated + ct.ly.undated > 0 %}<p class="at-sub mb-1">Czas do decyzji nie obejmuje reklamacji bez znanej daty decyzji : {{ ct.cur.undated }} w tym miesiącu, {{ ct.prev.undated }} w M-1, {{ ct.ly.undated }} w N-1 (decyzje sprzed zapisywania tej daty).</p>{% endif %}
                     {% if r.complaints.per_1000_cartons is not null %}<p class="at-sub mb-0">{{ r.complaints.per_1000_cartons|number_format(2, ',', ' ') }} reklamacji na 1000 kartonów sprzedanych.</p>{% endif %}
                 </div>
                 <div class="col-xl-7">

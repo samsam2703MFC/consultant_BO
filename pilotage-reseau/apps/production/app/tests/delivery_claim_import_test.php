@@ -70,7 +70,7 @@ try {
         requested_action ENUM('REFUND','REPLACEMENT','CREDIT') NOT NULL, compensation_method VARCHAR(32) NULL, id_customer INT NULL, id_order INT NULL,
         invoice_num VARCHAR(255) NULL, id_product INT NULL, client_comment TEXT NULL, product_quantity DECIMAL(12,3) NULL, accepted_quantity DECIMAL(12,3) NULL,
         single_purchase_price DECIMAL(12,3) NULL, acceptance_status VARCHAR(16) NULL, acceptance_timestamp DATETIME NULL DEFAULT CURRENT_TIMESTAMP,
-        production_response TEXT NULL, closed_on DATETIME NULL, notified_at DATETIME NULL, reported_at DATETIME NULL, UNIQUE KEY uq_complaint_uuid (complaint_uuid))
+        production_response TEXT NULL, closed_on DATETIME NULL, notified_at DATETIME NULL, reported_at DATETIME NULL, accepted_at DATETIME NULL, UNIQUE KEY uq_complaint_uuid (complaint_uuid))
         ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $pdo->exec("CREATE TABLE complaint_attachment (id INT AUTO_INCREMENT PRIMARY KEY, complaint_id INT, client_attachment_id INT, object_key VARCHAR(255)) ENGINE=InnoDB");
     $pdo->exec("CREATE TABLE n_complaint_seen (id INT AUTO_INCREMENT PRIMARY KEY, id_complaint INT, id_group INT, id_employee INT, seen_at DATETIME) ENGINE=InnoDB");

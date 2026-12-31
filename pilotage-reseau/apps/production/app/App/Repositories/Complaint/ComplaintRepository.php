@@ -31,6 +31,7 @@ class ComplaintRepository extends BaseRepository
         'acceptance_status',
         'production_response',
         'closed_on',
+        'accepted_at', // date réelle de l'acceptation (migration 285)
         'notified_at',
         'reported_at',
         // Réclamation de livraison par palette (migration 282).
@@ -175,7 +176,7 @@ class ComplaintRepository extends BaseRepository
         return $this->query(
             "SELECT c.id, c.complaint_type, c.complaint_reason, c.requested_action, c.compensation_method, c.invoice_num, c.id_product,
                     c.product_quantity, c.accepted_quantity, c.client_comment, c.single_purchase_price, COALESCE(c.acceptance_status, 'NEW') AS status,
-                    c.reported_at, c.acceptance_timestamp, c.production_response, cust.company AS customer, p.name AS product,
+                    c.reported_at, c.acceptance_timestamp, " . self::decidedAtSql('c') . " AS decided_at, c.production_response, cust.company AS customer, p.name AS product,
                     c.delivery_shipment_key, c.delivery_pallet_id, c.delivery_withdrawn_at,
                     wdt.id AS wdt_id, wdt.established_date AS invoice_date, " . self::ppcSql('c') . " AS ppc,
                     (SELECT CONCAT(DATE_FORMAT(s.seen_at, '%d.%m.%Y %H:%i'), ' · ', COALESCE(g.name_pl, ''), ' · ', COALESCE(TRIM(CONCAT(pe.name, ' ', pe.surname)), ''))
@@ -212,6 +213,15 @@ class ComplaintRepository extends BaseRepository
     }
 
     /**
+     * Date de la décision (SQL) : accepted_at pour une réclamation acceptée (migration 285), closed_on pour un refus, sinon
+     * NULL. Acceptée avant la migration 285 : NULL, date inconnue — acceptance_timestamp est la date d'arrivée dans l'ERP.
+     */
+    public static function decidedAtSql(string $a): string
+    {
+        return "CASE {$a}.acceptance_status WHEN 'ACCEPTED' THEN {$a}.accepted_at WHEN 'REJECTED' THEN {$a}.closed_on END";
+    }
+
+    /**
      * [362] Valeur d'une réclamation (SQL) : la quantité est en pièces (szt.), single_purchase_price est le prix du CARTON
      * de la ligne WDT → cartons entamés (pièces ÷ pièces par carton, arrondi au carton supérieur) × prix du carton.
      * Ex. 7 pièces, 6 par carton, carton 12 € → 2 cartons → 24 €. $qty : colonne de quantité (product_quantity, accepted_quantity).
@@ -238,8 +248,7 @@ class ComplaintRepository extends BaseRepository
             "SELECT c.id, DATE(COALESCE(c.reported_at, c.acceptance_timestamp)) AS day, COALESCE(c.acceptance_status, 'NEW') AS status,
                     c.complaint_type, c.complaint_reason, c.id_customer, cust.company AS customer, p.name AS product,
                     c.product_quantity, c.accepted_quantity, c.single_purchase_price, " . self::ppcSql('c') . " AS ppc,
-                    CASE WHEN c.acceptance_status IN ('ACCEPTED', 'REJECTED') AND c.reported_at IS NOT NULL AND c.acceptance_timestamp IS NOT NULL
-                         THEN TIMESTAMPDIFF(HOUR, c.reported_at, c.acceptance_timestamp) / 24 END AS decision_days,
+                    TIMESTAMPDIFF(HOUR, c.reported_at, " . self::decidedAtSql('c') . ") / 24 AS decision_days,
                     (SELECT g.id FROM n_prod_item i
                        JOIN n_prod_product_settings s ON s.id_item = i.id
                        JOIN n_prod_group g ON g.id = s.id_primary_group
@@ -285,6 +294,7 @@ class ComplaintRepository extends BaseRepository
                     wdt.established_date as invoice_date,
                     wdt.id as wdt_id,
                     c.closed_on,
+                    c.accepted_at,
                     c.delivery_shipment_key,
                     c.delivery_pallet_id,
                     c.delivery_withdrawn_at,

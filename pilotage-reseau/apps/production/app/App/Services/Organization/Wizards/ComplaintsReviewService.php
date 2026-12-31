@@ -22,8 +22,8 @@ use App\Repositories\Workshop\ParamRepository;
  *          que le graphique des réclamations) ;
  *        - no_response : ACCEPTED sans réponse au magasin (production_response vide) ;
  *        - not_seen : ACCEPTED, réclamation produit, pas de « Widziane » du groupe du produit depuis plus de
- *          complaints_review.open_days jours après l'acceptation (acceptance_timestamp, date d'acceptation lue par le
- *          tablet : ComplaintBoardRepository::accepted) ;
+ *          complaints_review.open_days jours après l'acceptation (accepted_at, migration 285 ; acceptée avant, la date est
+ *          inconnue : le signal compte depuis l'arrivée dans l'ERP, sans afficher ni date ni nombre de jours) ;
  *        - no_group : ACCEPTED, produit sans groupe de production — aucun tablet ne la montre ;
  *      (les trois derniers sur les réclamations acceptées depuis complaints_review.lookback_days jours) ; puis les
  *      réclamations de la semaine écoulée (lundi → dimanche, jour de signalement) par type (complaint_type), motif
@@ -159,7 +159,10 @@ final class ComplaintsReviewService
         $type = (string) ($r['complaint_type'] ?? 'PRODUCT') === 'NON_PRODUCT' ? 'NON_PRODUCT' : 'PRODUCT';
         $status = (string) $r['status'];
         $reported = self::date($r['reported_at'] ?? null) ?? self::date($r['acceptance_timestamp'] ?? null);
-        $acceptedOn = $status === 'ACCEPTED' ? self::date($r['acceptance_timestamp'] ?? null) : null;
+        $acceptedOn = $status === 'ACCEPTED' ? self::date($r['accepted_at'] ?? null) : null;
+        // Acceptée avant la migration 285 : date inconnue. Elle reste contrôlée d'après sa date d'arrivée, jamais affichée comme décision.
+        $acceptedBasis = $status === 'ACCEPTED' ? $acceptedOn ?? self::date($r['acceptance_timestamp'] ?? null) : null;
+        $acceptedText = 'przyjęta ' . ($acceptedOn !== null ? self::label($acceptedOn) : '(data nieznana)');
         $product = $r['id_product'] !== null && $type === 'PRODUCT' ? ['id' => (int) $r['id_product'], 'name' => (string) ($r['product'] ?? ('produkt #' . (int) $r['id_product']))] : null;
         $gid = $r['group_id'] !== null ? (int) $r['group_id'] : null;
         $group = $gid !== null ? ['id' => $gid, 'name' => (string) ($groups[$gid] ?? ('grupa #' . $gid))] : null;
@@ -172,12 +175,12 @@ final class ComplaintsReviewService
         if (in_array($status, ['NEW', 'IN_REVIEW'], true) && $age !== null && $age > $openDays) {
             $sig('open_late', self::STATUS[$status] . ' · zgłoszona ' . self::label($reported) . ' · ' . $age . ' ' . self::pl($age, 'dzień', 'dni', 'dni') . ' bez decyzji');
         }
-        if ($acceptedOn !== null && $acceptedOn >= $acceptedFrom) {
-            $accAge = self::days($acceptedOn, $today);
-            if ($response === '') $sig('no_response', 'przyjęta ' . self::label($acceptedOn) . ' — pole « Odpowiedź » puste, magazyn nie wie, co dalej');
+        if ($acceptedBasis !== null && $acceptedBasis >= $acceptedFrom) {
+            $accAge = self::days($acceptedBasis, $today);
+            if ($response === '') $sig('no_response', $acceptedText . ' — pole « Odpowiedź » puste, magazyn nie wie, co dalej');
             if ($type === 'PRODUCT' && $product !== null) {
                 if ($group === null) $sig('no_group', $product['name'] . ' nie ma grupy produkcji — żaden tablet nie pokaże tej reklamacji');
-                elseif ($groupSeen === null && $accAge > $openDays) $sig('not_seen', 'grupa ' . $group['name'] . ' — przyjęta ' . self::label($acceptedOn) . ', ' . $accAge . ' ' . self::pl($accAge, 'dzień', 'dni', 'dni') . ' bez « Widziane » na tablecie');
+                elseif ($groupSeen === null && $accAge > $openDays) $sig('not_seen', 'grupa ' . $group['name'] . ' — ' . $acceptedText . ', ' . ($acceptedOn !== null ? $accAge . ' ' . self::pl($accAge, 'dzień', 'dni', 'dni') . ' ' : '') . 'bez « Widziane » na tablecie');
             }
         }
         $linked = [];
@@ -202,7 +205,7 @@ final class ComplaintsReviewService
             'product' => $product, 'group' => $group, 'seen' => $groupSeen,
             'status' => $status, 'status_label' => self::STATUS[$status] ?? $status,
             'reported' => $reported, 'reported_label' => $reported !== null ? self::label($reported) : '—', 'age' => $age,
-            'accepted_on' => $acceptedOn, 'accepted_label' => $acceptedOn !== null ? self::label($acceptedOn) : null,
+            'accepted_on' => $acceptedOn, 'accepted_label' => $status !== 'ACCEPTED' ? null : ($acceptedOn !== null ? self::label($acceptedOn) : '(data nieznana)'),
             'quantity' => $r['product_quantity'] !== null ? round((float) $r['product_quantity'], 2) : null,
             'accepted_quantity' => $r['accepted_quantity'] !== null ? round((float) $r['accepted_quantity'], 2) : null,
             'comment' => $comment !== '' ? mb_substr($comment, 0, 200) : null, 'response' => $response !== '' ? mb_substr($response, 0, 200) : null,

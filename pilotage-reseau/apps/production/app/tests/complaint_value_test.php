@@ -21,7 +21,7 @@ $pdo->exec('CREATE TABLE document_wdt (id INT PRIMARY KEY, doc_num VARCHAR(40))'
 $pdo->exec('CREATE TABLE document_wdt_product (id INT AUTO_INCREMENT PRIMARY KEY, id_document_wdt INT, id_product INT, ppc DECIMAL(10,2) NULL, price_carton DECIMAL(10,2))');
 $pdo->exec("CREATE TABLE complaint (id INT AUTO_INCREMENT PRIMARY KEY, complaint_type VARCHAR(16) DEFAULT 'PRODUCT', complaint_reason VARCHAR(64) NULL, id_customer INT NULL,
     invoice_num VARCHAR(40) NULL, id_product INT NULL, product_quantity DECIMAL(10,2), accepted_quantity DECIMAL(10,2) NULL, single_purchase_price DECIMAL(10,2),
-    acceptance_status VARCHAR(16), reported_at DATETIME, acceptance_timestamp DATETIME NULL, complaint_key VARCHAR(64) NULL, closed_on DATETIME NULL)");
+    acceptance_status VARCHAR(16), reported_at DATETIME, acceptance_timestamp DATETIME NULL, complaint_key VARCHAR(64) NULL, closed_on DATETIME NULL, accepted_at DATETIME NULL)");
 // Colonnes de livraison (lues par getAll et detailRow) : migration 282.
 foreach (\App\Services\Workshop\Migration\MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . '/../migrations/tfb/282_delivery_complaints.sql')) as $sql) $pdo->exec($sql);
 $pdo->exec('CREATE TABLE customer (id INT PRIMARY KEY, company VARCHAR(80))');
@@ -50,6 +50,11 @@ $check($val('Inconnu') === 40.0, 'no ppc anywhere → treated as 1 piece per car
 $check($val('Tarte') === 24.0, '7 pieces, 6 per carton → 2 started cartons × 12 € = 24 €');
 $m = new MonthlyReportRepository($pdo);
 $check(round((float) $m->complaintTotals('2026-11-01', '2026-11-30')['value'], 2) === 212.0, 'monthly report total uses the same rule (120 + 28 + 40 + 24)');
+$check($m->complaintTotals('2026-11-01', '2026-11-30')['days_to_decision'] === null && $m->complaintTotals('2026-11-01', '2026-11-30')['undated'] === 4, 'accepted before migration 285: no decision delay, 4 undated');
+$pdo->exec("UPDATE complaint SET accepted_at = '2026-11-12 10:00:00', acceptance_timestamp = '2026-11-10 11:00:00' WHERE id_product = 1");
+$check($m->complaintTotals('2026-11-01', '2026-11-30')['days_to_decision'] === 2.0 && $m->complaintTotals('2026-11-01', '2026-11-30')['undated'] === 3, 'delay from the real acceptance date (2 days), not from the arrival');
+$dd = array_column((new ComplaintRepository($pdo))->chartRows(), 'decision_days', 'product');
+$check(round((float) $dd['Baguette'], 1) === 2.0 && $dd['Blanc'] === null, 'chart uses the same date');
 $byProduct = array_column($m->complaintsByProduct('2026-11-01', '2026-11-30'), 'value', 'name');
 $check(round((float) ($byProduct['Baguette'] ?? 0), 2) === 120.0, 'monthly report by product uses the same rule');
 // [363] Fenêtre de détail : pièces par carton de la facture et ce qui a été envoyé.
@@ -60,6 +65,7 @@ $pdo->exec('UPDATE document_wdt_product SET quantity = 10, total_net = 300');
 $repo = new ComplaintRepository($pdo);
 $baguetteId = (int) $pdo->query("SELECT id FROM complaint WHERE id_product = 1")->fetchColumn();
 $d = $repo->detailRow($baguetteId);
+$check($d['decided_at'] === '2026-11-12 10:00:00', 'detail: real decision date');
 $check($d !== null && (float) $d['ppc'] === 30.0 && $d['product'] === 'Baguette' && (int) $d['wdt_id'] === 10, 'detail: invoice ppc and WDT found');
 $lines = $repo->shippedLines(10, 1);
 $check(count($lines) === 1 && (float) $lines[0]['quantity'] === 10.0 && (float) $lines[0]['price_carton'] === 30.0, 'detail: what was sent on the invoice (10 cartons × 30 €)');
