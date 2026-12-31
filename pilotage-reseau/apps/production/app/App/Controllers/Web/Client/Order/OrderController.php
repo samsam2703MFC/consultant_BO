@@ -450,6 +450,7 @@ class OrderController extends BaseController
                     } catch (\Throwable $e) {
                         $problems[] = "Zamówienie #" . (int) $id . " zapisane, ale proforma nie została zaktualizowana : " . ProformaService::reasonText($e) . " Użyj « Wygeneruj nową proformę » na liście zamówień.";
                     }
+                    if ($left = $this->orderService->palletsLeftBehind($row, (string) ($postData['expected_shipping_date'] ?? ''))) $problems[] = $left;
                     if ($problems) $_SESSION['order_notice'] = implode(' ', $problems);
                     $this->redirect('/client-orders');
                 }

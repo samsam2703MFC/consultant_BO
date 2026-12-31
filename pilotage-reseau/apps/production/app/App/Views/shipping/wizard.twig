@@ -316,6 +316,12 @@ document.addEventListener('DOMContentLoaded', function () {
         return { cls: 'at-pill-warn', text: 'Rozbieżności: ' + parts.join(', ') };
     }
 
+    // WDT bez żadnego zamówienia (drugi odjazd tego dnia : normalne, bez ostrzeżenia).
+    const noOrder = (c) => {
+        const p = c.pending || {};
+        return !!p.has_pallets && Array.isArray(p.day_orders) && !p.day_orders.length && !(p.shipped_today || []).length && !(c.lateShip && c.lateShip.size) && !(c.early && c.early.size);
+    };
+
     function renderClients() {
         const rows = state.clients.map((c) => {
             const st = completeness(c);
@@ -336,6 +342,13 @@ document.addEventListener('DOMContentLoaded', function () {
                     + (o.shop ? '' : '<option value="past"' + (c.late.has(o.id) ? ' selected' : '') + '>już wyjechało wcześniej — tylko zamknij</option>') + '</select>'
                     + (o.shop ? '<span class="text-muted"><i class="bi bi-shop"></i> Sklep czeka na tę dostawę. Jeśli wyjechała wcześniej, użyj « Wyślij z fakturą » na liście zamówień.</span>' : '') + '</label>').join('')
                 + '<span class="d-block small text-muted" style="margin:4px 0 0 18px">« Już wyjechało » : zamówienie zostanie zamknięte bez WDT.</span></div>' : '';
+            // Żadnego zamówienia na ten dzień : przeniesione po spakowaniu palet. Można dołączyć to z późniejszą datą.
+            c.early ??= new Set();
+            const later = p.next_orders || [];
+            const orphan = noOrder(c);
+            const laterBox = p.has_pallets && later.length ? '<details class="at-run-msg" style="margin-top:6px"' + (orphan || c.early.size ? ' open' : '') + '><summary>Zamówienia na później : ' + later.length + '</summary>'
+                + later.map((o) => '<label class="d-block small" style="margin:2px 0 0 18px"><input type="checkbox" class="form-check-input me-1" data-early="' + c.id + ':' + o.id + '"' + (c.early.has(o.id) ? ' checked' : '') + '> #' + o.id + ' · ' + esc(dayPl(o.shipping_date)) + ' · ' + esc(String(o.cartons)) + ' kart.' + (o.freebie ? ' · GRATIS' : '') + (o.reference ? ' · ' + esc(o.reference) : '') + ' — jedzie teraz, w tym WDT</label>').join('') + '</details>' : '';
+            const orphanBox = '<span class="at-run-msg text-danger" data-orphan="' + c.id + '"' + (orphan ? '' : ' hidden') + '><i class="bi bi-exclamation-circle"></i> Brak zamówienia na ten dzień : palety są gotowe, ale WDT powstałoby bez zamówienia.' + (later.length ? ' Zaznacz zamówienie, które jedzie teraz.' : '') + '</span>';
             const open = p.open_pallets || [];
             const openBox = open.length ? '<span class="at-run-msg text-warning"><i class="bi bi-exclamation-triangle"></i> Paleta w przygotowaniu (' + open.map((id) => '#' + id).join(', ') + ') : nie wejdzie do dokumentów, dopóki nie zamkniesz jej na tablecie pakowania.</span>' : '';
             const before = p.shipped_today || [];
@@ -354,7 +367,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }).join('');
             return '<tr data-client="' + c.id + '">' +
                 '<td style="width:36px"><input type="checkbox" class="form-check-input" data-include="' + c.id + '"' + (c.include ? ' checked' : '') + (p.has_pallets ? '' : ' disabled') + ' aria-label="Wysyłaj: ' + esc(c.company) + '"></td>' +
-                '<td><strong>' + esc(c.company) + '</strong>' + (other ? '<span class="at-run-msg text-warning"><i class="bi bi-calendar-event"></i> Inne aktywne zamówienia: ' + esc(other) + '</span>' : '') + openBox + beforeBox + dayBox + lateBox + replacementsNote(c.id) + '</td>' +
+                '<td><strong>' + esc(c.company) + '</strong>' + (other ? '<span class="at-run-msg text-warning"><i class="bi bi-calendar-event"></i> Inne aktywne zamówienia: ' + esc(other) + '</span>' : '') + openBox + beforeBox + orphanBox + laterBox + dayBox + lateBox + replacementsNote(c.id) + '</td>' +
                 '<td class="text-end">' + ordered + '</td><td class="text-end">' + scanned + '</td>' +
                 '<td><span class="at-pill ' + st.cls + '">' + esc(st.text) + '</span></td>' +
                 '<td class="text-end">' + (p.products.length ? '<button type="button" class="at-link-btn" data-products="' + c.id + '">Produkty (' + p.products.length + ')</button>' : '') +
@@ -376,6 +389,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 cl.lateShip.delete(oid);
                 if (e.target.value === 'now') cl.lateShip.add(oid);
                 if (e.target.value === 'past') cl.late.add(oid);
+                box.querySelector('[data-orphan="' + cid + '"]').hidden = !noOrder(cl);
+            }
+            return;
+        }
+        if (e.target.dataset.early) {
+            const [cid, oid] = e.target.dataset.early.split(':').map(Number);
+            const cl = state.clients.find((x) => x.id === cid);
+            if (cl) {
+                e.target.checked ? cl.early.add(oid) : cl.early.delete(oid);
+                box.querySelector('[data-orphan="' + cid + '"]').hidden = !noOrder(cl);
             }
             return;
         }
@@ -549,7 +572,9 @@ document.addEventListener('DOMContentLoaded', function () {
             const lateNow = [...(c.lateShip || [])].map((id) => '#' + id).join(', ');
             const latePast = [...(c.late || [])].map((id) => '#' + id).join(', ');
             return '<tr><td><strong>' + esc(c.company) + '</strong>' + (left ? '<span class="at-run-msg text-warning">Nie jadą : ' + left + '</span>' : '')
-                + (lateNow ? '<span class="at-run-msg">Zaległe jadące teraz : ' + lateNow + '</span>' : '') + (latePast ? '<span class="at-run-msg">Zaległe tylko do zamknięcia : ' + latePast + '</span>' : '') + obstacle(c) + '</td>' +
+                + (lateNow ? '<span class="at-run-msg">Zaległe jadące teraz : ' + lateNow + '</span>' : '') + (latePast ? '<span class="at-run-msg">Zaległe tylko do zamknięcia : ' + latePast + '</span>' : '')
+                + (c.early && c.early.size ? '<span class="at-run-msg">Późniejsze jadące teraz : ' + [...c.early].map((id) => '#' + id).join(', ') + '</span>' : '')
+                + (noOrder(c) ? '<span class="at-run-msg text-danger"><i class="bi bi-exclamation-circle"></i> WDT bez zamówienia : zapytamy przed utworzeniem.</span>' : '') + obstacle(c) + '</td>' +
                 '<td>' + esc(carrierName(c.carrier.id_carrier)) + ' · ' + esc(regis(row.querySelector('[data-field="id_vehicle"]'))) + sec + '</td>' +
                 '<td><span class="at-pill ' + st.cls + '">' + esc(st.text) + '</span></td>' +
                 '<td>' + channelCell(c) + '</td></tr>';
@@ -599,12 +624,15 @@ document.addEventListener('DOMContentLoaded', function () {
             const queued = (r.notices || []).filter((n) => n.status === 'queued').length;
             const noticeErr = (r.notices || []).filter((n) => n.status === 'error');
             stateHtml = '<span class="at-run-state at-run-ok"><i class="bi bi-check-circle-fill"></i> ' + (r.recovered ? 'Dokumenty już istnieją' : 'Utworzono') + ' · wysyłka #' + r.id + '</span>' +
-                '<span class="at-run-msg">Zamówienia : « W transporcie »' + (queued ? ' · powiadomienie sklepu w kolejce' : '') +
+                '<span class="at-run-msg">' + (r.orders === 0 ? '<span class="text-warning">WDT bez zamówienia</span>' : 'Zamówienia : « W transporcie »') + (queued ? ' · powiadomienie sklepu w kolejce' : '') +
                 (noticeErr.length ? ' · <span class="text-danger">sklep bez powiadomienia (' + esc(noticeErr[0].message || noticeErr[0].code || 'błąd') + ')</span>' : '') + mailNote(r.mail) + '</span>';
             action = '<button type="button" class="btn btn-sm btn-outline-primary" data-pdf="' + r.id + '"><i class="bi bi-file-earmark-arrow-down"></i> Dokumenty (PDF)</button>';
         } else if (r.status === 'unknown') {
             stateHtml = '<span class="at-run-state text-warning"><i class="bi bi-question-circle-fill"></i> Brak odpowiedzi serwera</span><span class="at-run-msg">Nie wiadomo, czy dokumenty powstały. Gdy połączenie wróci, kliknij « Sprawdź ».</span>';
             action = '<button type="button" class="btn btn-sm btn-outline-primary" data-check="' + c.id + '"><i class="bi bi-arrow-repeat"></i> Sprawdź</button>';
+        } else if (r.status === 'noorder') {
+            stateHtml = '<span class="at-run-state text-warning"><i class="bi bi-exclamation-triangle-fill"></i> Brak zamówienia</span><span class="at-run-msg">' + esc(r.message) + ' Jeśli zamówienie ma inną datę, otwórz asystenta jeszcze raz i zaznacz je przy kliencie.</span>';
+            action = '<button type="button" class="btn btn-sm btn-outline-dark" data-no-order="' + c.id + '">Utwórz WDT bez zamówienia</button>';
         } else if (r.status === 'prices') {
             stateHtml = '<span class="at-run-state text-warning"><i class="bi bi-exclamation-triangle-fill"></i> Ceny do potwierdzenia</span><span class="at-run-msg">' + esc(r.message) + '</span>'
                 + '<div class="at-sub-table"><table class="table table-sm mb-1"><thead><tr><th>Produkt</th><th class="text-end">Cena z kartoteki / karton</th></tr></thead><tbody>'
@@ -655,6 +683,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     confirm_stored_prices: c.storedPrices || [],
                     late_order_ids: c.late ? [...c.late] : [],
                     late_ship_ids: c.lateShip ? [...c.lateShip] : [],
+                    early_ship_ids: c.early ? [...c.early] : [],
+                    allow_no_order: !!c.allowNoOrder,
                     exclude_order_ids: [...leftOut(c)],
                     shipment_mail: wantsMail(c)
                 }
@@ -662,7 +692,8 @@ document.addEventListener('DOMContentLoaded', function () {
         } catch (err) {
             res = null;
         }
-        if (res && res.ok && res.id) c.result = { status: 'ok', id: +res.id, recovered: !!recovered, notices: Array.isArray(res.shop_notices) ? res.shop_notices : [], mail: res.shipment_mail || null };
+        if (res && res.ok && res.id) c.result = { status: 'ok', id: +res.id, recovered: !!recovered, orders: res.orders, notices: Array.isArray(res.shop_notices) ? res.shop_notices : [], mail: res.shipment_mail || null };
+        else if (res && res.code === 'NO_ORDER') c.result = { status: 'noorder', message: explain(res) };
         else if (res && res.code === 'SHOP_PRICES_UNCONFIRMED') c.result = { status: 'prices', message: explain(res), products: res.products || [] };
         else if (res && !res.ok && res.status < 500) c.result = { status: 'fail', message: explain(res) };
         else if (recovered) c.result = { status: 'unknown' };   // dokumenty istnieją, ale serwer znów nie odpowiada
@@ -710,6 +741,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const fail = state.runList.filter((c) => c.result && c.result.status === 'fail');
         const unknown = state.runList.filter((c) => c.result && c.result.status === 'unknown');
         const prices = state.runList.filter((c) => c.result && c.result.status === 'prices');
+        const orphans = state.runList.filter((c) => c.result && c.result.status === 'noorder');
         const queuedAll = ok.reduce((n, c) => n + (c.result.notices || []).filter((x) => x.status === 'queued').length, 0);
         const mailsQueued = ok.filter((c) => c.result.mail && c.result.mail.status === 'queued').length;
         const mailsDraft = ok.filter((c) => c.result.mail && c.result.mail.status === 'draft').length;
@@ -717,12 +749,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const done = document.getElementById('swRunDone');
         done.hidden = false;
         done.innerHTML =
-            '<div class="at-note ' + (fail.length || unknown.length || prices.length ? 'at-note-warn' : 'at-note-safe') + '"><i class="bi ' + (fail.length || unknown.length || prices.length ? 'bi-exclamation-triangle' : 'bi-check-circle') + '"></i>' +
+            '<div class="at-note ' + (fail.length || unknown.length || prices.length || orphans.length ? 'at-note-warn' : 'at-note-safe') + '"><i class="bi ' + (fail.length || unknown.length || prices.length || orphans.length ? 'bi-exclamation-triangle' : 'bi-check-circle') + '"></i>' +
             '<strong>Utworzono dokumenty dla ' + ok.length + ' z ' + state.runList.length + ' ' + (state.runList.length === 1 ? 'klienta' : 'klientów') + '.</strong>' +
             (fail.length ? ' Bez dokumentów: ' + esc(fail.map((c) => c.company).join(', ')) + '.' : '') +
             (prices.length ? ' Czekają na decyzję o cenach : ' + esc(prices.map((c) => c.company).join(', ')) + '.' : '') +
+            (orphans.length ? ' Bez zamówienia, czekają na decyzję : ' + esc(orphans.map((c) => c.company).join(', ')) + '.' : '') +
             (unknown.length ? ' Do sprawdzenia : ' + esc(unknown.map((c) => c.company).join(', ')) + '.' : '') +
-            (ok.length ? ' Zamówienia tych klientów mają status « W transporcie » ; « Zrealizowane » po potwierdzeniu kierowcy.' : '') +
+            (ok.some((c) => c.result.orders !== 0) ? ' Zamówienia tych klientów mają status « W transporcie » ; « Zrealizowane » po potwierdzeniu kierowcy.' : '') +
             (queuedAll ? ' Powiadomienia sklepów franczyzy w kolejce : ' + queuedAll + ' (wysyłka w ciągu 5 minut, Stan wysyłek).' : '') +
             (mailsQueued ? ' E-maile z WZ w kolejce : ' + mailsQueued + '.' : '') +
             (mailsDraft ? ' E-maile z WZ zapisane jako szkic : ' + mailsDraft + ' (wyślesz je w « Wysyłki i dokumenty »).' : '') +
@@ -771,12 +804,13 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('swRun').addEventListener('click', (e) => {
         const b = e.target.closest('[data-pdf]');
         if (b) downloadPDF('/ajax/shipments/' + b.dataset.pdf + '/documents/grouped');
-        const one = e.target.closest('[data-check], [data-again], [data-stored]');
+        const one = e.target.closest('[data-check], [data-again], [data-stored], [data-no-order]');
         if (!one || state.running) return;
-        const c = state.runList.find((x) => x.id === +(one.dataset.check || one.dataset.again || one.dataset.stored));
+        const c = state.runList.find((x) => x.id === +(one.dataset.check || one.dataset.again || one.dataset.stored || one.dataset.noOrder));
         if (!c) return;
         if (one.dataset.check) runSingle(c, async () => { c.result = { status: 'running' }; renderRun(); await settle(c, 'Dokumenty nie powstały. Możesz ponowić.'); });
         else if (one.dataset.again) runSingle(c, runOne);
+        else if (one.dataset.noOrder) { c.allowNoOrder = true; runSingle(c, runOne); }
         else if (confirm('Utworzyć fakturę WDT dla ' + c.company + ' po cenach zapisanych w kartotece klienta, a nie po cenach sklepu ? Decyzja zostanie zapisana przy wysyłce.')) {
             c.storedPrices = c.result.products.map((x) => +x.id_product);
             runSingle(c, runOne);

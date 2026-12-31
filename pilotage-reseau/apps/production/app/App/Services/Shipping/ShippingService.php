@@ -75,7 +75,9 @@ class ShippingService
      * (ShipmentMailService), seulement si l'assistant l'a demandé (shipment_mail = true), lui aussi après la validation.
      * exclude_order_ids : commandes du jour qui ne partent pas ; sans ce champ, toutes partent (comme avant).
      * late_ship_ids : commandes en retard qui partent avec cette expédition (rattachées au WDT) ; late_order_ids : déjà
-     * parties plus tôt, seulement fermées.
+     * parties plus tôt, seulement fermées ; early_ship_ids : commandes prévues plus tard, dont la marchandise part déjà.
+     * Aucune commande dans le WDT (commande déplacée ou archivée après la palettisation) : refus NO_ORDER, sauf
+     * allow_no_order = true (confirmé à l'écran) ou second départ du jour.
      *
      * Palettes : seulement celles prêtes et pas encore parties (statut 2), la même liste pour tous les documents. Une seule
      * création à la fois par client et jour ; request_key (clé de l'écran) déjà utilisée → l'expédition existante.
@@ -149,6 +151,13 @@ class ShippingService
         return $this->paletDeliveryRepository->openPallets($customerId, $date);
     }
 
+    /** Ile zamówień jest w WDT tej wysyłki (0 : WDT bez zamówienia). */
+    public function ordersInShipment(int $shipmentId): int
+    {
+        $wdt = (int) ($this->shippingLogRepository->first(['id' => $shipmentId])['id_wdt'] ?? 0);
+        return $wdt > 0 ? count($this->clientOrderRepository->idsByWdt($wdt)) : 0;
+    }
+
     /** Palettes à expédier, verrouillées ; refus clair quand rien ne peut partir. @return list<int> */
     private function readyPallets(int $customerId, string $date): array
     {
@@ -193,7 +202,8 @@ class ShippingService
         if ($held = $this->heldText($pallets)) return ['blocked' => $held];
         if ($customer && empty($customer['franchisee_uid']) && $pallets) {
             // Zaległe zamówienie darmowe może jeszcze dołączyć do wysyłki : liczone tutaj, sprawdzane dokładnie przy tworzeniu.
-            $orders = [...array_column($this->clientOrderRepository->ordersForWdt($customerId, $date), 'id'), ...array_column($this->clientOrderRepository->lateOpenOrders($customerId, $date), 'id')];
+            $orders = [...array_column($this->clientOrderRepository->ordersForWdt($customerId, $date), 'id'), ...array_column($this->clientOrderRepository->lateOpenOrders($customerId, $date), 'id'),
+                ...array_column($this->clientOrderRepository->lateOpenOrders($customerId, $date, true), 'id')];
             if ($zero = $this->zeroPriceText($this->wdtProductRepository->selectForStandardShipping($customerId, $pallets), $orders)) return ['blocked' => $zero];
         }
         return $customer && trim((string) $customer['tax_number']) === '' ? ['warning' => 'Klient ma pusty numer VAT : KSeF odrzuci fakturę WDT. Uzupełnij go w kartotece klienta przed wysyłką.'] : [];
@@ -267,7 +277,8 @@ class ShippingService
             if ($shopPrices === null) {
                 $sent = array_diff(array_map(static fn($o) => (int) $o['id'], $this->clientOrderRepository->ordersForWdt($customerId, $date)), $excluded);
                 $late = is_array($data['late_ship_ids'] ?? null) ? $this->clientOrderRepository->lateOpenIds($data['late_ship_ids'], $date, $customerId) : [];
-                if ($zero = $this->zeroPriceText($rows, [...$sent, ...$late])) throw new CustomException($zero . ' Dokumenty nie powstały.', 'errors', 409);
+                $early = is_array($data['early_ship_ids'] ?? null) ? $this->clientOrderRepository->lateOpenIds($data['early_ship_ids'], $date, $customerId, true) : [];
+                if ($zero = $this->zeroPriceText($rows, [...$sent, ...$late, ...$early])) throw new CustomException($zero . ' Dokumenty nie powstały.', 'errors', 409);
             }
             $priced = $shopPrices !== null ? $this->prices->apply($rows, $shopPrices, $confirmed) : ['rows' => $rows, 'source' => 'card', 'reason' => null, 'stored' => []];
 
@@ -434,6 +445,11 @@ class ShippingService
             }
             // Commandes en retard dont la marchandise part aujourd'hui : dans ce WDT (différences, avis à la boutique, livraison).
             $lateShipped = is_array($data['late_ship_ids'] ?? null) ? $this->clientOrderRepository->attachLateToWdt((int) $wdtInsertedId, $data['late_ship_ids'], $date, $customerId) : [];
+            if (is_array($data['early_ship_ids'] ?? null)) $this->clientOrderRepository->attachLateToWdt((int) $wdtInsertedId, $data['early_ship_ids'], $date, $customerId, true);
+            // Ta wysyłka jest już w dzienniku : wcześniejsza tego dnia = drugi odjazd, zwykle bez własnych zamówień.
+            if (empty($data['allow_no_order']) && !$this->clientOrderRepository->idsByWdt((int) $wdtInsertedId) && count($this->shipmentsOfDay($customerId, $date)) < 2) {
+                throw new CustomException('Klient nie ma otwartego zamówienia na ten dzień (przeniesione na inną datę albo zarchiwizowane). Dokumenty nie powstały.', 'errors', 409, ['code' => 'NO_ORDER']);
+            }
 
             $resInsertShippingDifferenceProduct = $this->differenceSettlementService->storeForWdt((int) $diffInsertedId, (int) $wdtInsertedId, true);
             if (!$resInsertShippingDifferenceProduct) {

@@ -423,6 +423,16 @@ class OrderService
         return md5(json_encode([substr((string) ($order['expected_shipping_date'] ?? ''), 0, 10), (string) ($order['order_description'] ?? ''), (int) ($order['standard_price_list'] ?? 0), (int) ($order['is_freebie'] ?? 0), $lines]));
     }
 
+    /** Zamówienie przeniesione na inną datę, a palety zostały na starej : zdanie dla użytkownika, albo null. */
+    public function palletsLeftBehind(array $before, string $newDate): ?string
+    {
+        $old = substr((string) ($before['expected_shipping_date'] ?? ''), 0, 10);
+        if ($old === '' || $old === substr($newDate, 0, 10)) return null;
+        $pallets = $this->orderRepository->palletsWithoutOrder((int) $before['id_customer'], $old);
+        return $pallets ? 'Data wysyłki zmieniona, ale palety tego klienta (#' . implode(', #', $pallets) . ') są nadal na ' . date('d.m.Y', strtotime($old))
+            . ' : zmień im datę w « Stan ogólny » albo zaznacz to zamówienie w « Wyślij dzień ».' : null;
+    }
+
     /** Wersja zapisana teraz w bazie (patrz editVersion). */
     public function currentEditVersion(int $id): string
     {

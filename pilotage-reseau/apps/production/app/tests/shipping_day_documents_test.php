@@ -125,7 +125,7 @@ try {
     $shop = new ShopPriceStub();
     $c = $container($pdo, $shop);
     $service = $c->get(ShippingService::class);
-    $input = fn(int $customer, string $day, array $more = []) => $more + ['id_customer' => $customer, 'shipping_date' => $day, 'id_carrier' => 1, 'id_carrier_vehicle' => 1, 'id_carrier_sec' => '-1'];
+    $input = fn(int $customer, string $day, array $more = []) => $more + ['allow_no_order' => true, 'id_customer' => $customer, 'shipping_date' => $day, 'id_carrier' => 1, 'id_carrier_vehicle' => 1, 'id_carrier_sec' => '-1'];
     $try = function (array $data) use ($service) { try { return (int) $service->insertNewShipping($data); } catch (CustomException $e) { return $e; } };
     $said = fn($r) => $r instanceof CustomException ? $r->getMessage() : 'id ' . $r;
     $docs = fn() => $one('SELECT COUNT(*) FROM document_wz') . '/' . $one('SELECT COUNT(*) FROM document_cmr') . '/' . $one('SELECT COUNT(*) FROM document_wdt') . '/' . $one('SELECT COUNT(*) FROM shipment_log');
@@ -434,6 +434,25 @@ try {
     $check($case($s) === ['open', -34.0] && $asked($s) === -34.0, 'après le départ : 34,00 à rendre dans la file ' . json_encode($case($s)));
     $check(!array_filter($pay->data('2026-12-17')['differences'], fn($x) => $x['kind'] === 'surplus'), 'compté une seule fois dans Płatności dnia');
     if ($hasText) $check(str_contains($text($s), 'remboursons le montant suivant : 34,00 €'), 'PDF : 34,00 à rendre');
+
+    // 13. Palettes d'un jour sans commande (déplacée après la palettisation) : rien sans confirmation, ou la commande déplacée part maintenant.
+    $orderRepo = $c->get(App\Repositories\Client\Order\OrderRepository::class);
+    $moved = $order(13, '2026-12-30', [1 => 3]); $stray = $pallet(13, '2026-12-28', 2, [1 => 3]); $gratis = $order(13, '2026-12-31', [3 => 1], ['is_freebie' => 1]);
+    $check($orderRepo->palletsWithoutOrder(13, '2026-12-28') === [$stray], 'palettes restées à l\'ancienne date : trouvées pour l\'avertissement');
+    $orderService = $c->get(App\Services\Client\Order\OrderService::class);
+    $check(str_contains((string) $orderService->palletsLeftBehind(['id_customer' => 13, 'expected_shipping_date' => '2026-12-28'], '2026-12-30'), '#' . $stray)
+        && $orderService->palletsLeftBehind(['id_customer' => 13, 'expected_shipping_date' => '2026-12-28'], '2026-12-28') === null, 'commande déplacée : l\'écran dit que les palettes ne le sont pas');
+    $before = $docs();
+    $r = $try($input(13, '2026-12-28', ['allow_no_order' => false]));
+    $check($r instanceof CustomException && ($r->getErrors()['code'] ?? '') === 'NO_ORDER' && $docs() === $before && (int) $one("SELECT status FROM palets_delivery WHERE id_palet = {$stray}") === 2, 'aucune commande ce jour : refus, rien d\'écrit (' . $said($r) . ')');
+    $r = $try($input(13, '2026-12-28', ['allow_no_order' => false, 'early_ship_ids' => [$moved, 999999]]));
+    $check(is_int($r) && $service->ordersInShipment($r) === 1 && (int) $one("SELECT status FROM customer_order WHERE id = {$moved}") === 3 && $one("SELECT DATE(expected_shipping_date) FROM customer_order WHERE id = {$moved}") === '2026-12-30'
+        && (int) $one("SELECT status FROM customer_order WHERE id = {$gratis}") === 1, 'commande prévue plus tard : dans ce WDT, « W transporcie » ; l\'autre reste ouverte (' . $said($r) . ')');
+    $pallet(13, '2026-12-28', 2, [1 => 1]);
+    $r = $try($input(13, '2026-12-28', ['allow_no_order' => false]));
+    $check(is_int($r) && $service->ordersInShipment($r) === 0, 'second départ du jour : pas de question (' . $said($r) . ')');
+    $pallet(14, '2026-12-28', 2, [1 => 1]);
+    $check(is_int($try($input(14, '2026-12-28'))), 'confirmé à l\'écran : WDT sans commande');
 
     // 11. Montants des e-mails
     $mail = $c->get(App\Services\Communication\DocumentEmailContextService::class);

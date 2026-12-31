@@ -38,7 +38,7 @@ const json = (route, status, data) => route.fulfill({ status, contentType: 'appl
         if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
         if (url.pathname === '/ajax/shipments/clients') return json(route, 200, [1, 2, 3].map((id) => ({ id_customer: id, company: 'Klient ' + id })));
         if (url.pathname === '/ajax/shipments/pending-products') return json(route, 200, { products: [{ id_product: 1, product_name: 'Bułka', quantity_ordered: 2, quantity_scanned: 2, quantity_diff: 0 }],
-            has_pallets: true, all_complete: true, other_dates: [], open_pallets: q.get('client_id') === '3' ? [44] : [], day_orders: [], shipped_today: q.get('client_id') === '2' ? [{ id: 90, wdt: '2026512' }] : [],
+            has_pallets: true, all_complete: true, other_dates: [], open_pallets: q.get('client_id') === '3' ? [44] : [], day_orders: q.get('client_id') === '1' ? [{ id: 70, cartons: 2, reference: '' }] : [], next_orders: q.get('client_id') === '3' ? [{ id: 80, shipping_date: '2026-12-20', cartons: 2, reference: '' }] : [], shipped_today: q.get('client_id') === '2' ? [{ id: 90, wdt: '2026512' }] : [],
             late_orders: q.get('client_id') === '1' ? [{ id: 71, shipping_date: '2026-12-10', cartons: 1, reference: '' }, { id: 72, shipping_date: '2026-12-09', cartons: 2, reference: '' }] : [] });
         if (url.pathname === '/ajax/shipments/planned-vehicles') return json(route, 200, { data: { 1: { id_carrier: 1, id_vehicle: 5 }, 2: { id_carrier: 1, id_vehicle: 5 }, 3: { id_carrier: 1, id_vehicle: 5 } } });
         if (url.pathname === '/ajax/shipments/last-carrier') return json(route, 200, { data: null });
@@ -72,6 +72,11 @@ const json = (route, status, data) => route.fulfill({ status, contentType: 'appl
     await page.waitForSelector('[data-late="1:71"]');
     check((await page.innerText('#swClients')).includes('ma już wysyłkę na ten dzień (#90, WDT 2026512)'), 'wcześniejsza wysyłka dnia pokazana');
     check((await page.innerText('#swClients')).includes('Paleta w przygotowaniu (#44)'), 'paleta w przygotowaniu : ostrzeżenie');
+    const orphan = (id) => page.$eval(`[data-orphan="${id}"]`, (e) => !e.hidden);
+    check(await orphan(3) && !(await orphan(1)) && !(await orphan(2)), 'brak zamówienia na ten dzień : ostrzeżenie, ale nie przy drugim odjeździe');
+    await page.check('[data-early="3:80"]');
+    check(!(await orphan(3)), 'zamówienie z późniejszą datą dołączone : ostrzeżenie znika');
+    await page.uncheck('[data-early="3:80"]');
     await page.selectOption('[data-late="1:71"]', 'now');
     await page.selectOption('[data-late="1:72"]', 'past');
     if (process.argv[2]) await page.screenshot({ path: process.argv[2].replace('.png', '-1.png'), fullPage: true });
@@ -97,9 +102,15 @@ const json = (route, status, data) => route.fulfill({ status, contentType: 'appl
     check(await page.innerText('#swRetry').then((t) => t.includes('(1)')), 'ponowienie obejmuje tylko pewną porażkę');
     if (process.argv[2]) await page.screenshot({ path: process.argv[2], fullPage: true });
 
-    answers = { 3: [[200, { id: 503, shop_notices: [] }]] };
+    answers = { 3: [[409, { message: 'Klient nie ma otwartego zamówienia na ten dzień.', code: 'NO_ORDER' }]] };
     await page.click('[data-stored="3"]');
     await done();
+    check((await row(3)).includes('Brak zamówienia') && posts[4].allow_no_order === false && (await page.innerText('#swRunDone')).includes('Bez zamówienia, czekają na decyzję : Klient 3'), 'bez zamówienia : pytanie przed utworzeniem', await row(3));
+    posts.splice(4, 1);
+    answers = { 3: [[200, { id: 503, orders: 0, shop_notices: [] }]] };
+    await page.click('[data-no-order="3"]');
+    await done();
+    check(posts[4].allow_no_order === true && (await row(3)).includes('WDT bez zamówienia') && !(await row(3)).includes('W transporcie'), 'po potwierdzeniu : WDT bez zamówienia, nigdy « W transporcie »', await row(3));
     check(JSON.stringify(posts[4].confirm_stored_prices) === '[7]' && posts[4].request_key === posts[3].request_key && (await row(3)).includes('Utworzono · wysyłka #503'), 'ceny z kartoteki dopiero po potwierdzeniu', posts[4]);
 
     // Serwer nie odpowiada wcale : nie wiadomo, brak ponowienia, przycisk « Sprawdź ».
