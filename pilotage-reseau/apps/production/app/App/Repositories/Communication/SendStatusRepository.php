@@ -120,7 +120,7 @@ final class SendStatusRepository extends WorkshopRepository
         $one = fn(string $sql) => $this->all($sql)[0]['at'] ?? null;
         return [
             'email' => $one("SELECT MAX(sent_at) AS at FROM communication_message WHERE status = 'sent'"),
-            'franchise' => $one("SELECT MAX(updated_at) AS at FROM outbox WHERE status = 'done'"),
+            'franchise' => $one("SELECT MAX(updated_at) AS at FROM outbox WHERE status = 'done' AND COALESCE(last_error, '') <> 'SUPERSEDED_COMPLAINT_UPDATE'"),
             'shipment' => $one("SELECT MAX(updated_at) AS at FROM webhook_outbox_shipments WHERE status = 'sent'"),
             'monitoring' => $one("SELECT MAX(sent_at) AS at FROM cron_notification_outbox WHERE status = 'sent'"),
             'automation' => $one("SELECT MAX(created_at) AS at FROM n_mail_dispatch WHERE status = 'queued'"),

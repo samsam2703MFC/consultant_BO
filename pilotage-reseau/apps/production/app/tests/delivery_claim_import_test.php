@@ -124,7 +124,7 @@ try {
         $reflection->getProperty($field)->setValue($service, $object);
     }
     $collector = new class(new ClientRepository($pdo), $service, $complaints, new ComplaintAttachmentRepository($pdo), new \App\Repositories\Complaint\ComplaintShopSyncRepository($pdo),
-        new \App\Repositories\Client\Order\OrderCollectIssueRepository($pdo)) extends ComplaintCollectorService {
+        new \App\Repositories\Client\Order\OrderCollectIssueRepository($pdo), new \App\Repositories\Complaint\ComplaintDeliveryRepository($pdo)) extends ComplaintCollectorService {
         public array $calls = [];
         /** @var array<string, list<array>> réponses du pull par boutique */
         public array $items = [];

@@ -13,6 +13,7 @@ function assertContainsText(string $needle, string $haystack, string $message): 
 $root = dirname(__DIR__);
 $service = (string) file_get_contents($root . '/App/Services/Client/Complaint/ComplaintService.php');
 $collector = (string) file_get_contents($root . '/App/Services/Client/Complaint/ComplaintCollectorService.php');
+$message = (string) file_get_contents($root . '/App/Services/Client/Complaint/ComplaintUpdateMessage.php');
 $repository = (string) file_get_contents($root . '/App/Repositories/Complaint/ComplaintRepository.php');
 $view = (string) file_get_contents($root . '/App/Views/client/complaint/overview.view.php');
 $migration = (string) file_get_contents($root . '/migrations/039_non_product_complaints.sql');
@@ -31,7 +32,7 @@ assertContainsText('complaint_uuid', $migration, 'Migracja musi dodawać UUID ou
 assertContainsText("complaint_type ENUM('PRODUCT', 'NON_PRODUCT')", $migration, 'Migracja musi dodawać typ reklamacji.');
 assertContainsText('syncCollectorAttachments', $service, 'Import musi obsługiwać załączniki razem z reklamacją.');
 assertContainsText('insertFromCollector([', $collector, 'Collector musi importować reklamację przed ACK done.');
-assertContainsText("=== 'PRODUCT') {", $collector, 'NON_PRODUCT nie może wysyłać ilości uznanej do API.');
+assertContainsText("=== 'PRODUCT') {", $message, 'NON_PRODUCT nie może wysyłać ilości uznanej do API.');
 if (str_contains($baseRepository, 'show($this->db); exit();')) {
     fwrite(STDERR, "FAIL: Debugowy exit blokuje działanie repozytoriów.\n");
     exit(1);

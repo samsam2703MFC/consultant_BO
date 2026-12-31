@@ -4,6 +4,7 @@ namespace App\Services\Client\Complaint;
 use App\Exceptions\CustomException;
 use App\Repositories\Client\ClientRepository;
 use App\Repositories\Client\Complaint\ComplaintAttachmentRepository;
+use App\Repositories\Complaint\ComplaintDeliveryRepository;
 use App\Repositories\Complaint\ComplaintRepository;
 use App\Repositories\Complaint\ComplaintShopSyncRepository;
 use App\Repositories\Client\Order\OrderCollectIssueRepository;
@@ -61,7 +62,8 @@ class ComplaintCollectorService
         private ComplaintRepository $complaintRepository,
         private ComplaintAttachmentRepository $complaintAttachmentRepository,
         private ComplaintShopSyncRepository $shopSync,
-        private OrderCollectIssueRepository $issues
+        private OrderCollectIssueRepository $issues,
+        private ComplaintDeliveryRepository $delivery
     )
     {
     }
@@ -467,6 +469,10 @@ class ComplaintCollectorService
         if (!$complaint) {
             throw new CustomException("COMPLAINT_NOT_FOUND", 'errors', 500);
         }
+        // Une réclamation de la file durable ne part jamais en direct : la boutique recevrait deux décisions sans ordre.
+        if ($this->delivery->control((int) $id)) {
+            throw new \LogicException('COMPLAINT_DELIVERY_PROTOCOL_REQUIRED');
+        }
         $franchiseeClient = $this->clientRepository->first(['id' => $complaint['id_customer']]);
         if (!isset($franchiseeClient) || empty($franchiseeClient)) {
             throw new CustomException("CLIENT_NOT_FOUND", 'errors', 500);
@@ -482,14 +488,8 @@ class ComplaintCollectorService
             return $this->shopResult((int) $id, $complaint, false, null, 'Konfiguracja klienta: ' . $config . '.', null);
         }
 
-        $row = $complaint;
-        if (($complaint['complaint_type'] ?? 'PRODUCT') === 'PRODUCT') {
-            // Quantité dans l'unité du panel ; une réclamation « en vérification » n'en a pas encore : 0.
-            $row['accepted_quantity'] = $shopQty ?? $complaint['accepted_quantity'] ?? 0;
-            $row['compensation_method'] = ($complaint['compensation_method'] ?? '') !== '' ? $complaint['compensation_method'] : null;
-        }
         try {
-            $message = ComplaintUpdateMessage::fromComplaint($row, (string) $franchiseeClient['franchisee_uid']);
+            $message = ComplaintUpdateMessage::forShop($complaint, (string) $franchiseeClient['franchisee_uid'], $shopQty);
         } catch (\DomainException $e) {
             return $this->shopResult((int) $id, $complaint, false, null, self::invalidMessage($e), null);
         }
@@ -498,14 +498,14 @@ class ComplaintCollectorService
     }
 
     /** Une décision que le panel ne peut pas recevoir : ce qui ne va pas, en clair. */
-    private static function invalidMessage(\DomainException $e): string
+    public static function invalidMessage(\DomainException $e): string
     {
         return 'Nie wysłano — ' . (['INVALID_COMPLAINT_ACCEPTED_QUANTITY' => 'ilość uznana jest niepoprawna albo większa niż zgłoszona',
             'INVALID_COMPLAINT_COMPENSATION' => 'nieznana forma rekompensaty'][$e->getMessage()] ?? 'niepełne dane decyzji (klucz, status albo data)') . '.';
     }
 
     /** Ce qui manque au client pour parler à sa boutique (adresse, clé, identifiant), ou null. */
-    private function shopConfigError(array $client): ?string
+    public function shopConfigError(array $client): ?string
     {
         $credentials = json_decode($client['credentials'] ?? '', true) ?? [];
         $webhookBaseUrl = $credentials['webhooks_base_url'] ?? null;
@@ -520,6 +520,72 @@ class ComplaintCollectorService
             return 'brak identyfikatora sklepu (franchisee_uid)';
         }
         return null;
+    }
+
+    /** Adresse de la boutique qui reçoit les décisions. */
+    public static function decisionUrl(array $credentials): string
+    {
+        return rtrim((string) $credentials['webhooks_base_url'], '/') . '/webhooks/material-suppliers/complaints/update';
+    }
+
+    /**
+     * Une décision de la file (outbox, complaint.update ; Bin/worker_outbox.php). Part seulement si elle est encore la décision en
+     * cours ; contrat 3 : la boutique doit confirmer ce numéro d'envoi. Une exception porte un code : DomainException = ne
+     * passera jamais, « SUPERSEDED_COMPLAINT_UPDATE » = remplacée par une décision plus récente (rien à faire).
+     */
+    public function deliverQueued(int $jobId, array $payload): void
+    {
+        $payload = array_change_key_case($payload, CASE_LOWER);
+        ComplaintUpdateMessage::validateCredentials($payload['secret'] ?? null, $payload['callback_url'] ?? null);
+        $message = ComplaintUpdateMessage::fromPayload($payload);
+        $durable = $message['update_contract'] === 3;
+
+        $complaint = $this->complaintRepository->first(['complaint_key' => $message['complaint_key']]);
+        $client = $complaint ? $this->clientRepository->first(['id' => $complaint['id_customer']]) : [];
+        if (!$complaint || !$client) {
+            throw new \RuntimeException('complaint_update_source_unavailable');
+        }
+        $id = (int) $complaint['id'];
+        $control = $this->delivery->control($id);
+        if ($durable && !$control) {
+            throw new \DomainException('COMPLAINT_DELIVERY_PROTOCOL_REQUIRED');
+        }
+        if ($durable && $control['mode'] !== 'queued') {
+            throw new \RuntimeException('complaint_delivery_paused');
+        }
+        $latest = $durable ? $message['delivery_sequence'] === $jobId && (int) $control['latest_job_id'] === $jobId : !$control;
+        if (!$latest || ComplaintUpdateMessage::snapshot(['franchisee_uid' => (string) $client['franchisee_uid']] + $payload)
+                !== ComplaintUpdateMessage::forShop($complaint, (string) $client['franchisee_uid'])) {
+            throw new \DomainException('SUPERSEDED_COMPLAINT_UPDATE');
+        }
+        $qty = isset($message['accepted_qty']) ? (float) $message['accepted_qty'] : null;
+        if ($client['franchisee_uid'] !== $message['franchisee_uid']) {
+            $this->shopResult($id, $complaint, false, null, 'Zmieniono identyfikator sklepu w karcie klienta — wyślij decyzję ponownie.', $qty);
+            throw new \DomainException('COMPLAINT_SHOP_CHANGED');
+        }
+
+        $body = json_encode($message, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        [$code, $reply, $err] = $this->httpPostJson($payload['callback_url'], $body, [
+            'Idempotency-Key: ' . $message['complaint_key'] . '|' . $jobId,
+            'X-Shop-Uid: ' . $message['franchisee_uid'],
+            'X-Signature: ' . hash_hmac('sha256', $body, hex2bin($payload['secret'])),
+        ]);
+        $reply = str_replace($payload['secret'], '***', (string) $reply);
+        $http = !$err && $code >= 200 && $code < 300;
+        $accepted = $http && ($durable ? ComplaintUpdateMessage::acknowledgedDelivery($code, $reply, $message)
+            : (!$this->shopSync->strictContract() || ComplaintUpdateMessage::acknowledged($code, $reply)));
+        if (!$accepted) {
+            $this->shopResult($id, $complaint, false, $code ?: null, $http ? 'Sklep nie potwierdził zapisu decyzji (HTTP ' . $code . ').'
+                : ($code ? 'HTTP ' . $code . ': ' : '') . self::panelMessage($reply, $err), $qty);
+            throw new \RuntimeException('callback_failed');
+        }
+        if ($durable) {
+            // Décision changée pendant l'envoi : la nouvelle a son propre envoi, qui dira le résultat.
+            if ($this->delivery->confirm($id, $jobId, $payload)) { $this->shopResult($id, $complaint, true, $code, '', $qty); }
+            return;
+        }
+        $this->complaintService->markNotified($message['complaint_key']);
+        $this->shopResult($id, $complaint, true, $code, '', $qty);
     }
 
     /**
@@ -543,7 +609,7 @@ class ComplaintCollectorService
         $sig = hash_hmac('sha256', $jsonPayload, hex2bin($secretHex));
 
         // 3) PULL
-        $pullUrl = rtrim((string) $credentials['webhooks_base_url'], '/') . '/webhooks/material-suppliers/complaints/update';
+        $pullUrl = self::decisionUrl($credentials);
         [$code, $body, $curlErr] = $this->httpPostJson($pullUrl, $jsonPayload, [
             'X-Shop-Uid: ' . $client['franchisee_uid'],
             'X-Signature: ' . $sig,

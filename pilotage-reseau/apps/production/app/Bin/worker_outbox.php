@@ -12,10 +12,14 @@ use Aws\S3\S3Client;
 // bucket et clé du PDF), complaint.update (réponse à une réclamation). Lancé par cron toutes les 5 minutes (deploy/server.sh,
 // avec la récupération des commandes). Conditions :
 //  - interrupteur des envois automatiques (Ustawienia › Parametry, system.auto_send) : à 0, rien ne part ;
-//  - un seul passage à la fois (verrou MySQL nommé) ; un travail resté « processing » plus de 15 minutes (passage coupé)
-//    repart en file ;
+//  - un seul passage à la fois (verrou MySQL nommé), et un verrou par travail (OutboxJobLease) : un travail resté
+//    « processing » plus de 15 minutes et que plus personne ne tient (passage coupé) repart en file ; celui qui était en cours
+//    compte une tentative, à la sixième il passe en erreur (Stan wysyłek) ;
+//  - une décision de réclamation remplacée par une plus récente est classée sans être envoyée ; un message impossible à
+//    envoyer (données incomplètes) passe en erreur tout de suite. Envoi : ComplaintCollectorService::deliverQueued ;
 //  - clés S3 (.env AWS_* ou erp_cles : aws_access_key_id, aws_secret_access_key, aws_s3_bucket, aws_region) absentes :
 //    les proformas attendent dans la file (aucune tentative perdue), les autres envois partent.
+// « --inspect » : état de la file, lecture seule, rien n'est envoyé.
 // Journal : sortie standard (journal du cron). Aucune clé n'est écrite au journal.
 
 // ─── Config ─────────────────────────────────────────────────────────────────────
@@ -25,17 +29,29 @@ const BATCH_SIZE = 50;         // ile rekordów na przebieg
 const MAX_ATTEMPTS = 6;          // po tylu próbach oznaczamy jako "dead"
 const DEFAULT_BACKOFF = [5, 30, 120, 600, 1800, 7200]; // sek: 5s, 30s, 2m, 10m, 30m, 2h
 const S3_TYPES = ['proforma.upload'];
+const COMPLAINT_TYPES = ['complaint.update'];
+const STALE_MINUTES = 15;
 
-$workerId = 'outbox-worker-' . getmypid();
+$workerId = 'outbox-worker-' . getmypid() . '-' . bin2hex(random_bytes(8)); // le numéro de processus se répète d'un docker exec à l'autre
 
 // ─── Infra init ─────────────────────────────────────────────────────────────────
 $pdo = app_service(PDO::class);
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$lease = new App\Services\Utils\OutboxJobLease($pdo);
+if (($argv[1] ?? '') === '--inspect') {
+    echo json_encode($lease->inspect(), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT) . PHP_EOL;
+    exit(0);
+}
+if (($argv[1] ?? '') !== '') {
+    fwrite(STDERR, "Nieznany argument (dozwolony: --inspect)\n");
+    exit(1);
+}
 if (App\Core\AutoSend::skip('worker_outbox')) exit(0);
 if ((int) $pdo->query("SELECT GET_LOCK('erp_outbox_worker', 0)")->fetchColumn() !== 1) exit(0);
 
 // Passage précédent coupé en plein travail : ses travaux reprennent.
-$pdo->exec("UPDATE outbox SET status = 'pending', locked_at = NULL, locked_by = NULL WHERE status = 'processing' AND locked_at < NOW() - INTERVAL 15 MINUTE");
+$recovered = $lease->recoverExpired(STALE_MINUTES, MAX_ATTEMPTS);
+if ($recovered > 0) logMsg("{$recovered} job(s) left by an interrupted pass recovered");
 
 $storage = App\Services\Document\ProformaStorageConfig::resolve($pdo);
 $s3 = $storage === null ? null : new S3Client([
@@ -50,26 +66,49 @@ if ($storage === null) {
 
 $proformaService = app_service('App\Services\Document\ProformaService');
 $proformaRepo = app_service('App\Repositories\Document\Proforma\ProformaRepository');
-$complaintService = app_service('App\Services\Client\Complaint\ComplaintService');
+$complaintSender = app_service('App\Services\Client\Complaint\ComplaintCollectorService');
 
 // ─── Run one batch and exit ─────────────────────────────────────────────────────
-$jobs = lockBatch($pdo, BATCH_SIZE, $workerId, $storage === null ? S3_TYPES : []);
-foreach ($jobs as $job) {
-    try {
-        processJob($job);
-        markDone($pdo, (int)$job['id']);
-    } catch (Throwable $e) {
-        scheduleRetry($pdo, $job, $e);
-    }
+// Décisions des réclamations d'abord (le stockage des PDF peut être lent), notées dans l'historique des synchronisations
+// seulement quand il y en a.
+if ((int) $pdo->query("SELECT COUNT(*) FROM outbox WHERE status = 'pending' AND next_try_at <= NOW() AND type IN ('" . implode("','", COMPLAINT_TYPES) . "')")->fetchColumn() > 0) {
+    (new App\Services\Cron\CronRunService($pdo))->track('complaint_decisions_export', static function () use ($pdo, $lease, $workerId): array {
+        $report = ['processed' => 0, 'sent' => 0, 'retried' => 0, 'failed' => 0, 'paused' => 0];
+        foreach (lockBatch($pdo, BATCH_SIZE, $workerId, [], COMPLAINT_TYPES) as $job) {
+            $outcome = runJob($pdo, $lease, $job, $workerId);
+            $report['processed']++;
+            if (isset($report[$outcome])) $report[$outcome]++;
+        }
+        return $report;
+    });
+}
+foreach (lockBatch($pdo, BATCH_SIZE, $workerId, array_merge(COMPLAINT_TYPES, $storage === null ? S3_TYPES : [])) as $job) {
+    runJob($pdo, $lease, $job, $workerId);
 }
 $pdo->query("SELECT RELEASE_LOCK('erp_outbox_worker')");
 exit(0);
 
 // ─── Logic ─────────────────────────────────────────────────────────────────────
 
+/** Un travail sous son verrou : sent, retried, failed, paused, superseded, ou busy (tenu par un autre programme). */
+function runJob(PDO $pdo, App\Services\Utils\OutboxJobLease $lease, array $job, string $workerId): string
+{
+    $outcome = 'busy';
+    $lease->run((int) $job['id'], $workerId, function (string $owner) use ($pdo, $job, &$outcome): void {
+        try {
+            processJob($job);
+            markDone($pdo, (int) $job['id'], $owner);
+            $outcome = 'sent';
+        } catch (Throwable $e) {
+            $outcome = scheduleRetry($pdo, $job, $e, $owner);
+        }
+    });
+    return $outcome;
+}
+
 function processJob(array $job): void
 {
-    global $s3, $storage, $proformaService, $proformaRepo, $complaintService;
+    global $s3, $storage, $proformaService, $proformaRepo, $complaintSender;
 
     $type = $job['type'];
     $payload = json_decode((string)$job['payload_json'], true, 512, JSON_THROW_ON_ERROR);
@@ -168,38 +207,9 @@ function processJob(array $job): void
         }
 
         case 'complaint.update':
-        {
-            $payload = array_change_key_case($payload, CASE_LOWER);
-
-            $body = json_encode([
-                'shop_uid' => $payload['franchisee_uid'],
-                'complaint_key' => $payload['complaint_key'],
-                'compensation_method' => $payload['compensation_method'],
-                'acceptance_status' => $payload['acceptance_status'],
-                'production_response' => $payload['production_response'],
-                'closed_on' => $payload['closed_on'],
-                'franchisee_uid' => $payload['franchisee_uid']
-            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-
-            $sig = hash_hmac('sha256', $body, hex2bin($payload['secret']));
-
-            $headers = [
-                'Idempotency-Key: ' . $payload['complaint_key'] . '|' . $payload['proforma_uuid'],
-                'X-Shop-Uid: ' . $payload['franchisee_uid'],
-                'X-Signature: ' . $sig
-            ];
-
-            $ok = httpPostJson($payload['callback_url'], $body, $headers);
-            if (!$ok) {
-                throw new RuntimeException('callback_failed');
-            } else {
-                // statusy w Twoich tabelach
-                $complaintService->markNotified($payload['complaint_key']);
-                logMsg("Notified franchise for complaint " . $payload['order_key']);
-            }
-
+            $complaintSender->deliverQueued((int) $job['id'], is_array($payload) ? $payload : []);
+            logMsg("Complaint decision delivered, job {$job['id']}");
             break;
-        }
 
         default:
             throw new RuntimeException('unknown job type: ' . $type);
@@ -208,10 +218,11 @@ function processJob(array $job): void
 
 // ─── Outbox DB helpers ─────────────────────────────────────────────────────────
 
-function lockBatch(PDO $pdo, int $limit, string $workerId, array $skipTypes = []): array
+function lockBatch(PDO $pdo, int $limit, string $workerId, array $skipTypes = [], array $onlyTypes = []): array
 {
     // 1) Zajmij paczkę zadań atomowo ([446] sans les types en attente de configuration, ex. S3)
-    $skip = $skipTypes ? " AND type NOT IN ('" . implode("','", array_map(fn($t) => preg_replace('/[^a-z._]/', '', $t), $skipTypes)) . "')" : '';
+    $list = fn(array $types): string => "('" . implode("','", array_map(fn($t) => preg_replace('/[^a-z._]/', '', $t), $types)) . "')";
+    $skip = ($skipTypes ? ' AND type NOT IN ' . $list($skipTypes) : '') . ($onlyTypes ? ' AND type IN ' . $list($onlyTypes) : '');
     $stmt = $pdo->prepare("
         UPDATE outbox
            SET status='processing',
@@ -240,41 +251,47 @@ function lockBatch(PDO $pdo, int $limit, string $workerId, array $skipTypes = []
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
-function markDone(PDO $pdo, int $id): void
+/** $owner : celui qui tient le travail ; repris par un autre entre-temps, il ne change plus rien. */
+function markDone(PDO $pdo, int $id, string $owner): void
 {
-    $stmt = $pdo->prepare("UPDATE outbox SET status='done', locked_at=NULL, locked_by=NULL, updated_at=NOW() WHERE id=?");
-    $stmt->execute([$id]);
+    $pdo->prepare("UPDATE outbox SET status='done', locked_at=NULL, locked_by=NULL, updated_at=NOW() WHERE id=? AND status='processing' AND locked_by=?")
+        ->execute([$id, $owner]);
 }
 
-function scheduleRetry(PDO $pdo, array $job, Throwable $e): void
+/** Suite d'un échec : retried, failed (erreur visible), paused (pas de tentative comptée), superseded (classé). */
+function scheduleRetry(PDO $pdo, array $job, Throwable $e, string $owner): string
 {
-    $attempts = (int)$job['attempts'] + 1;
-    $next = backoffNextTry($attempts);
+    $error = mb_substr($e->getMessage(), 0, 1000);
+    if ($job['type'] === 'complaint.update') {
+        // Réclamations : un code seulement, le détail pour l'utilisateur est sur la réclamation (n_complaint_shop_sync).
+        if ($e instanceof JsonException) $error = 'INVALID_COMPLAINT_UPDATE';
+        elseif ($e instanceof PDOException || !preg_match('/^[A-Za-z][A-Za-z0-9_]{2,80}$/D', $error)) $error = 'OUTBOX_PROCESSING_FAILED';
+    }
+    $paused = $error === 'complaint_delivery_paused';
+    $attempts = (int) $job['attempts'] + ($paused || $error === 'SUPERSEDED_COMPLAINT_UPDATE' ? 0 : 1);
+    [$status, $outcome] = match (true) {
+        $error === 'SUPERSEDED_COMPLAINT_UPDATE' => ['done', 'superseded'],
+        $paused => ['pending', 'paused'],
+        // Une réclamation dont le message ne passera jamais n'est pas renvoyée six fois.
+        $attempts >= MAX_ATTEMPTS || ($job['type'] === 'complaint.update' && ($e instanceof DomainException || $e instanceof JsonException)) => ['dead', 'failed'],
+        default => ['pending', 'retried'],
+    };
+    $delay = $status !== 'pending' ? 0 : ($paused ? 60 : backoffSeconds($attempts));
 
-    $stmt = $pdo->prepare("
+    $pdo->prepare("
         UPDATE outbox
-           SET status='pending',
+           SET status=:s,
                attempts=:a,
-               next_try_at=:n,
+               next_try_at=TIMESTAMPADD(SECOND, :d, NOW()),
                last_error=:err,
                locked_at=NULL,
                locked_by=NULL,
                updated_at=NOW()
-         WHERE id=:id
-    ");
-    $stmt->execute([
-        ':a' => $attempts,
-        ':n' => $next,
-        ':err' => mb_substr($e->getMessage(), 0, 1000),
-        ':id' => $job['id'],
-    ]);
+         WHERE id=:id AND status='processing' AND locked_by=:w
+    ")->execute([':s' => $status, ':a' => $attempts, ':d' => $delay, ':err' => $error, ':id' => $job['id'], ':w' => $owner]);
 
-    if ($attempts >= MAX_ATTEMPTS) {
-        $pdo->prepare("UPDATE outbox SET status='dead' WHERE id=?")->execute([$job['id']]);
-        logMsg("Job {$job['id']} DEAD after $attempts attempts: " . $e->getMessage());
-    } else {
-        logMsg("Job {$job['id']} retry #$attempts at $next: " . $e->getMessage());
-    }
+    logMsg("Job {$job['id']} {$outcome}, attempts {$attempts}" . ($status === 'pending' ? ", next in {$delay} s" : '') . ": {$error}");
+    return $outcome;
 }
 
 function addJobOutbox(string $type, array $payload, string $dedupKey = null): void
@@ -294,13 +311,10 @@ function addJobOutbox(string $type, array $payload, string $dedupKey = null): vo
 
 // ─── Utils ─────────────────────────────────────────────────────────────────────
 
-function backoffNextTry(int $attempts): string
+function backoffSeconds(int $attempts): int
 {
-    $steps = DEFAULT_BACKOFF;
-    $index = min($attempts - 1, count($steps) - 1);
-    $sec = $steps[$index];
-    $jitter = random_int(0, (int)round($sec * 0.2));
-    return date('Y-m-d H:i:s', time() + $sec + $jitter);
+    $sec = DEFAULT_BACKOFF[min($attempts, count(DEFAULT_BACKOFF)) - 1];
+    return $sec + random_int(0, (int) round($sec * 0.2));
 }
 
 function httpPostJson(string $url, string $jsonBody, array $headers): bool
@@ -326,7 +340,7 @@ function httpPostJson(string $url, string $jsonBody, array $headers): bool
         return false;
     }
     if (!in_array($httpCode, [200, 201, 202, 204], true)) {
-        logMsg("HTTP non-2xx ($httpCode): $url" . $result);
+        logMsg("HTTP non-2xx ($httpCode)"); // ni adresse ni réponse de la boutique au journal
         return false;
     }
     return true;
