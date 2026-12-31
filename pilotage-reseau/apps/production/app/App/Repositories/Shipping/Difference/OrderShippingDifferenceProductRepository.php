@@ -76,6 +76,14 @@ class OrderShippingDifferenceProductRepository extends BaseRepository
 
     /** Notatka sprawy zamkniętej automatycznie przy kwocie 0 (ShippingIssueService::sync). */
     public const NOTHING_LEFT = 'Zamknięte automatycznie : po przeliczeniu nic nie zostało do rozliczenia.';
+    /** Notatka sprawy zamkniętej automatycznie, bo o resztę prosi nieopłacona proforma. */
+    public const ON_PROFORMA = 'Zamknięte automatycznie : proforma tej dostawy nie jest jeszcze opłacona i to ona czeka na zapłatę. Sprawa wróci po jej opłaceniu, jeśli zostanie różnica.';
+
+    /** Warunek SQL : notatka $column to jedna z notatek automatycznych (sprawy nie zamknął człowiek). */
+    public static function autoNoteSql(string $column): string
+    {
+        return "COALESCE({$column}, '') IN ('" . self::NOTHING_LEFT . "', '" . self::ON_PROFORMA . "')";
+    }
 
     /** Wpłaty poza kwotami z tabeli różnic (podzapytanie) ; $id = kolumna z numerem dokumentu różnic. */
     public static function receivedSql(string $id): string
@@ -83,10 +91,10 @@ class OrderShippingDifferenceProductRepository extends BaseRepository
         return "COALESCE((SELECT st.received FROM n_shipping_difference_settlement st WHERE st.id_difference = {$id}), 0)";
     }
 
-    /** Sprawa różnic rozliczona przez człowieka : jej dokument już się nie zmienia (zamknięta sama przy kwocie 0 : zmienia się). */
+    /** Sprawa różnic rozliczona przez człowieka : jej dokument już się nie zmienia (zamknięta sama : zmienia się). */
     public static function settledCaseSql(string $id): string
     {
-        return "EXISTS (SELECT 1 FROM n_shipping_issue si WHERE si.id_difference = {$id} AND si.status = 'done' AND NOT (si.decision IS NULL AND COALESCE(si.note, '') = '" . self::NOTHING_LEFT . "'))";
+        return "EXISTS (SELECT 1 FROM n_shipping_issue si WHERE si.id_difference = {$id} AND si.status = 'done' AND NOT (si.decision IS NULL AND " . self::autoNoteSql('si.note') . "))";
     }
 
     /**

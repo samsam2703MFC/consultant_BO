@@ -63,10 +63,10 @@ final class ShippingIssueService
             $this->repo->update((int) $done['id'], ['status' => 'done', 'closed_at' => $now->format('Y-m-d H:i:s')]);
             $out['closed']++;
         }
-        // Wpłata po wysyłce (także częściowa) przelicza dokument różnic : nic do rozliczenia → sprawa zamyka się sama ; kwota wraca → otwiera się.
+        // Wpłata po wysyłce (także częściowa) przelicza dokument różnic : nic do rozliczenia albo resztę ma nieopłacona proforma → sprawa zamyka się sama ; kwota wraca → otwiera się.
         foreach ($this->repo->amountChanges($min) as $c) {
             $open = $c['status'] === 'open';
-            $this->repo->update((int) $c['id'], $open ? ['status' => 'done', 'closed_at' => $now->format('Y-m-d H:i:s'), 'note' => OrderShippingDifferenceProductRepository::NOTHING_LEFT]
+            $this->repo->update((int) $c['id'], $open ? ['status' => 'done', 'closed_at' => $now->format('Y-m-d H:i:s'), 'note' => $c['on_proforma'] && abs((float) $c['amount']) >= 0.005 ? OrderShippingDifferenceProductRepository::ON_PROFORMA : OrderShippingDifferenceProductRepository::NOTHING_LEFT]
                 : ['status' => 'open', 'closed_at' => null, 'note' => null, 'due_on' => $due]);
             if ($open) $out['closed']++;
         }

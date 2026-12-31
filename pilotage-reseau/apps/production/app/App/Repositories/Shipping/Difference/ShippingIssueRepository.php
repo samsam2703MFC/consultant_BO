@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Shipping\Difference;
 
+use App\Domain\Payments\ProformaBalance;
 use App\Repositories\Workshop\WorkshopRepository;
 
 /**
@@ -29,13 +30,31 @@ final class ShippingIssueRepository extends WorkshopRepository
     }
 
     /**
+     * Ce que les proformas pas encore payées de ce WDT demandent encore (même solde que ProformaBalance::of). Tant qu'il couvre
+     * l'écart (amount + solde >= 0), la proforma porte seule la somme : un cas la demanderait deux fois, ou rendrait de
+     * l'argent à un client qui doit encore plus.
+     */
+    private static function unpaidSql(string $id): string
+    {
+        $total = '(SELECT COALESCE(SUM(pp.total_price_net), 0) FROM document_proforma_product pp WHERE pp.id_proforma = dp.id)';
+        $paid = ProformaBalance::paidSql('dp.id');
+        return "COALESCE((SELECT SUM(ROUND({$total} - IF({$total} - {$paid} <= " . ProformaBalance::TOLERANCE . ", 0, {$paid}), 2)) FROM document_proforma dp
+            WHERE LOWER(TRIM(COALESCE(dp.status, 'issued'))) NOT IN ('paid', 'cancelled', 'archived')
+              AND EXISTS (SELECT 1 FROM customer_order uo JOIN shipment_log ul ON ul.id_wdt = uo.id_wdt
+                  WHERE ul.id_diff = {$id} AND uo.id_proforma = dp.id AND IFNULL(uo.is_freebie, 0) = 0)), 0)";
+    }
+
+    /** Condition HAVING : l'écart est porté par une proforma pas encore payée. */
+    private const ON_PROFORMA = '(unpaid > 0 AND amount + unpaid >= 0)';
+
+    /**
      * Documents de différences depuis $since, pas encore dans la file, avec une proforma payée (au moins une ligne
      * commandée) et un montant d'au moins $minAmount en valeur absolue. Aussi : trop-perçu d'une proforma payée en partie, et
      * second départ du jour sans commande, quand l'écart du premier est déjà réglé.
      */
     public function newDifferences(string $since, float $minAmount): array
     {
-        return $this->all("SELECT d.id, d.id_customer, d.established_date, " . self::amountSql() . " AS amount
+        return $this->all("SELECT d.id, d.id_customer, d.established_date, " . self::amountSql() . " AS amount, " . self::unpaidSql('d.id') . " AS unpaid
             FROM document_order_shipping_difference d
             JOIN document_order_shipping_difference_products p ON p.id_document_order_shipping_difference = d.id
             WHERE d.established_date >= ? AND NOT EXISTS (SELECT 1 FROM n_shipping_issue i WHERE i.id_difference = d.id)
@@ -44,7 +63,7 @@ final class ShippingIssueRepository extends WorkshopRepository
                     JOIN document_wdt f ON f.id_customer = w.id_customer AND f.shipping_date = w.shipping_date AND f.id < w.id
                     JOIN customer_order fo ON fo.id_wdt = f.id
                     WHERE l.id_diff = d.id AND NOT EXISTS (SELECT 1 FROM customer_order o WHERE o.id_wdt = w.id)))
-                AND ABS(amount) >= ?
+                AND ABS(amount) >= ? AND NOT " . self::ON_PROFORMA . "
             ORDER BY d.established_date, d.id", [$since, $minAmount]);
     }
 
@@ -160,15 +179,18 @@ final class ShippingIssueRepository extends WorkshopRepository
     }
 
     /**
-     * Montant recalculé après un paiement : cas ouverts tombés à zéro, et cas fermés ainsi qui ont de nouveau un montant.
+     * Montant recalculé après un paiement : cas ouverts à fermer (plus rien à régler, ou la proforma pas encore payée porte la
+     * somme : on_proforma = 1), et cas fermés ainsi qui ont de nouveau un montant.
      * LEFT JOIN : un document compté dans celui du premier départ n'a plus de ligne, son cas se ferme aussi.
      */
     public function amountChanges(float $minAmount): array
     {
-        return $this->all("SELECT i.id, i.status, " . self::amountSql('i.id_difference') . " AS amount FROM n_shipping_issue i
-            LEFT JOIN document_order_shipping_difference_products p ON p.id_document_order_shipping_difference = i.id_difference
-            WHERE i.source = 'difference' AND i.decision IS NULL AND (i.status = 'open' OR (i.status = 'done' AND i.note = '" . OrderShippingDifferenceProductRepository::NOTHING_LEFT . "'))
-            GROUP BY i.id, i.status HAVING (i.status = 'open' AND ABS(amount) < 0.005) OR (i.status = 'done' AND ABS(amount) >= ?)", [$minAmount]);
+        $covered = self::ON_PROFORMA;
+        return $this->all("SELECT x.*, {$covered} AS on_proforma FROM (SELECT i.id, i.status, " . self::amountSql('i.id_difference') . " AS amount, " . self::unpaidSql('i.id_difference') . " AS unpaid FROM n_shipping_issue i
+                LEFT JOIN document_order_shipping_difference_products p ON p.id_document_order_shipping_difference = i.id_difference
+                WHERE i.source = 'difference' AND i.decision IS NULL AND (i.status = 'open' OR (i.status = 'done' AND " . OrderShippingDifferenceProductRepository::autoNoteSql('i.note') . "))
+                GROUP BY i.id, i.status, i.id_difference) x
+            WHERE (x.status = 'open' AND (ABS(amount) < 0.005 OR {$covered})) OR (x.status = 'done' AND ABS(amount) >= ? AND NOT {$covered})", [$minAmount]);
     }
 
     /** Compteurs de la file : à décider, en cours, en retard ; montants ouverts à rembourser / à encaisser. */

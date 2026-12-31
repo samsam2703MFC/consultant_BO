@@ -431,6 +431,22 @@ try {
     $c->get(App\Services\Document\ProformaPaidService::class)->unmark($pf, null, 'client_orders');
     $check($asked($s) === 115.0, 'retour à « wystawiona » : tout est de nouveau à payer (' . $asked($s) . ')');
 
+    // Tant que la proforma n'est pas payée, elle seule demande l'argent : aucun cas en double dans Płatności dnia.
+    $d = '2026-12-19';
+    $pf = $proforma(14, 'issued', [1 => [10, 115.0]]);
+    $order(14, $d, [1 => 10], ['id_proforma' => $pf]);
+    $paid($pf, 60.0);
+    $pallet(14, $d, 2, [1 => 5]); $s = (int) $try($input(14, $d));
+    $check($asked($s) === -2.5 && $case($s) === null, 'acompte 60 de 115, 57,50 partis : pas de remboursement tant que 55,00 restent dus ' . json_encode($case($s)));
+    $pallet(14, $d, 2, [1 => 4]); $try($input(14, $d));
+    $check($asked($s) === 43.5 && $case($s) === null, 'le reste part : la proforma demande les 55,00, pas la file ' . json_encode($case($s)));
+    $paid($pf, 55.0);
+    $check($case($s) === ['open', -11.5], 'proforma payée : l\'écart réel (un carton non parti) entre dans la file ' . json_encode($case($s)));
+    $pay->cancelPayment((int) $one("SELECT MAX(id) FROM n_proforma_payment WHERE id_proforma = {$pf}"), null);
+    $check(($case($s)[0] ?? null) === 'done' && str_contains((string) $one('SELECT note FROM n_shipping_issue WHERE id_difference = ' . $diffId($s)), 'proforma'), 'paiement annulé : le cas se ferme, la proforma attend de nouveau');
+    $paid($pf, 55.0);
+    $check($case($s) === ['open', -11.5], 'payée de nouveau : le cas revient ' . json_encode($case($s)));
+
     // Commande réduite sous la somme déjà payée : le trop-perçu suit la nouvelle proforma jusqu'au dokument różnic.
     $d = '2026-12-17';
     $old = $proforma(15, 'issued', [1 => [10, 115.0]]);
