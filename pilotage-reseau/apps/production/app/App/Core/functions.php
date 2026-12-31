@@ -104,14 +104,6 @@ function user($key = '')
     return '';
 }
 
-function get_image($filename = '')
-{
-    if(file_exists($filename))
-        return ROOT . '/assets/img/'.$filename;
-
-    return ROOT . '/assets/img/noimage.png';
-}
-
 function decoded_ajax_json($data)
 {
     return json_decode(json_encode(json_decode($data)), true);
