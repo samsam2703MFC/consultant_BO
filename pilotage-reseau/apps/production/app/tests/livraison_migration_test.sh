@@ -40,6 +40,7 @@ out="$(livrer)"; rc=$?
 check '[[ $rc == 0 && "$(cat "$C/App/version.txt")" == v2 && "$(table n_a)" == 1 && "$(sauv)" == 1 ]]' "mise à jour : sauvegarde, migration, puis code : $out"
 check '[[ ! -f "$T/cible/livraison_echec.txt" ]]' "livraison réussie : pas de motif d'échec"
 
+sleep 1 # rsync compare taille et date (à la seconde) : v2 et v3 ont la même taille
 echo v3 > "$S/App/version.txt"
 echo 'CREATE TABLE IF NOT EXISTS n_b (id INT);' > "$S/migrations/tfb/002_b.sql"
 printf 'CREATE TABLE IF NOT EXISTS n_c (id INT);\nALTER TABLE table_absente ADD x INT;\n' > "$S/migrations/tfb/003_c.sql"

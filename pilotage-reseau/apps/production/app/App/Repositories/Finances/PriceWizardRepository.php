@@ -306,8 +306,8 @@ final class PriceWizardRepository extends WorkshopRepository
     }
 
     /** Strona franczyzy do wysłania : publikacje zastosowane, klient z flagą strony, jeszcze niewysłane. @return list<array> */
-    /** @param list<int> $retryMinutes minuty do następnej próby, wg liczby nieudanych */
-    public function pendingSites(array $retryMinutes): array
+    /** @param list<int> $retryMinutes minuty do następnej próby, wg liczby nieudanych ; domyślnie od razu */
+    public function pendingSites(array $retryMinutes = [0]): array
     {
         $wait = 'ELT(LEAST(GREATEST(pc.site_attempts, 1), ' . count($retryMinutes) . '), ' . implode(', ', array_map('intval', $retryMinutes)) . ')';
         return $this->all("SELECT pc.id_publication, pc.id_customer, pc.site_attempts FROM n_price_publication_client pc
