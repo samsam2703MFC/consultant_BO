@@ -8,6 +8,7 @@ use App\Services\Document\WDTService;
 use App\Services\Employee\ProductionEmployeeService;
 use App\Services\Employee\Section\ProductionSectionService;
 use App\Services\Finances\ClientProductPriceService;
+use App\Services\Integration\FranchiseApplicationService;
 use App\Services\Organization\PageAccessService;
 use App\Services\Product\Category\ProductCategoryService;
 use App\Services\Product\ProductService;
@@ -29,7 +30,8 @@ class ProductController extends BaseController
         private ProductionEmployeeService $productionEmployeeService,
         private WDTService $wdtService,
         private ClientProductPriceService $clientProductPriceService,
-        private PageAccessService $access
+        private PageAccessService $access,
+        private FranchiseApplicationService $franchise
     )
     {
     }
@@ -40,6 +42,7 @@ class ProductController extends BaseController
     {
         $data['production_sections'] = $this->productionSectionService->getAll();
         $data['category_product'] = $this->productCategoryService->findAll();
+        $data['catalog_targets'] = array_column($this->franchise->autoPushTargets(), 'name');
         if(!is_null($idCategory)){
             $_POST['id_category'] = $idCategory;
         }
@@ -51,8 +54,9 @@ class ProductController extends BaseController
                 $this->handleAction(function () {
                     $id = $this->productService->insert($_POST);
                     if (!$id) return false;
-                    // Dalej w Karcie produktu (tryb, grupa, etapy i czasy) — jedyne miejsce edycji produktu
-                    header('Location: ' . ROOT . ($id && $id !== true ? '/workshop/products#/product/' . (int) $id : '/workshop/products#/?category=' . (int) $_POST['id_category']));
+                    // Dalej w Karcie produktu (tryb, grupa, etapy i czasy) — jedyne miejsce edycji produktu ; created = nowy :
+                    // karta wyśle go do katalogu sieci, gdy wysyłka po zapisie jest włączona
+                    header('Location: ' . ROOT . ($id && $id !== true ? '/workshop/products#/product/' . (int) $id . '?created=1' : '/workshop/products#/?category=' . (int) $_POST['id_category']));
                     exit;
                 }, default: false);
                 // Tu tylko po błędzie (sukces kończy się przekierowaniem) ; szczegóły błędu są w logu, nie na stronie.

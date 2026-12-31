@@ -7,6 +7,9 @@ use App\Core\Api\Workshop\Translator;
 use App\Core\Api\Workshop\WorkshopConfig;
 use App\Core\Routes\Api\WorkshopApiRoutes;
 use App\Core\Web\BaseController;
+use App\Core\Web\SessionCsrf;
+use App\Controllers\Web\Product\ProductSynchronizationController;
+use App\Services\Integration\FranchiseApplicationService;
 use App\Services\Workshop\Auth\AuthService;
 use App\Services\Organization\PageAccessService;
 use App\Services\Workshop\Execution\KioskAuthService;
@@ -17,9 +20,25 @@ use App\Services\Workshop\Execution\KioskAuthService;
  */
 class WorkshopUiController extends BaseController
 {
+    use SessionCsrf;
+
     public function __construct(private AuthService $auth, private WorkshopConfig $config,
-                                private KioskAuthService $kiosk, private PageAccessService $access)
+                                private KioskAuthService $kiosk, private PageAccessService $access, private FranchiseApplicationService $franchise)
     {
+    }
+
+    /**
+     * Katalog sieci franczyzowej na liście i w karcie produktu ; null = nic nie widać (brak aktywnej sieci, albo użytkownik
+     * bez prawa i wysyłka po zapisie wyłączona).
+     */
+    private function catalog(): ?array
+    {
+        $networks = $this->franchise->activeConnections();
+        if (!$networks) return null;
+        $user = (int) user('id');
+        $manual = $this->access->canSee($user, ProductSynchronizationController::RIGHT) && !$this->access->ceoView($user);
+        $auto = array_column($this->franchise->autoPushTargets(), 'name');
+        return $manual || $auto ? ['networks' => $manual ? $networks : [], 'auto' => $auto, 'csrf' => $this->csrfToken()] : null;
     }
 
     public function products()
@@ -27,7 +46,8 @@ class WorkshopUiController extends BaseController
         // [431] ?tablet=1 : la même fiche produit sur la tablette de la Kierownik produkcji (grandes cibles, sans menu,
         // retour vers /tablet/quality). Mêmes droits que la page (session ERP du navigateur, connexion par QR possible).
         $this->view('workshop/products', ['api_base' => $this->apiBase(), 'session_user' => (int) user('id'),
-            'can_toggle' => $this->access->canToggleProducts(user('id') ? (int) user('id') : null), 'tablet' => ($_GET['tablet'] ?? '') === '1']);
+            'can_toggle' => $this->access->canToggleProducts(user('id') ? (int) user('id') : null), 'tablet' => ($_GET['tablet'] ?? '') === '1',
+            'catalog' => $this->catalog()]);
     }
 
     /** Magazyn › Stan magazynu (zakładki Magazyn) : widok « levels » aplikacji kart produktów. */

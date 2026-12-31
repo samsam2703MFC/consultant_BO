@@ -132,6 +132,10 @@ final class PageAccess
         'execution' => ['Kto co zrobił i Zadania zespołu (wykonanie zadań stanowisk i grup, filtry, spóźnione, przypomnij osobie albo grupie)', 'Administracja', ['/organization/execution', '/organization/team-tasks'], false],
         'activity' => ['Aktywność w ERP (sesje, strony, kliknięcia, koszt czasu)', 'Administracja', ['/organization/activity'], true],
         'panel_api' => ['API cen w sklepach (konto panelu franczyzy)', 'Administracja', ['/settings/panel-api'], true],
+        // Aplikacja franczyzy : adres i sekret każdej sieci — tylko administrator. Porównanie i wysyłka produktu do katalogu
+        // sieci (z listy produktów) : osobne prawo, bo zapisuje poza ERP ; nikt poza administratorem go nie ma, dopóki go nie przyzna.
+        'franchise_app' => ['Aplikacja franczyzy (połączenia z sieciami, sekret, kontrola katalogu)', 'Administracja', ['/settings/franchise-applications'], true],
+        'franchise_catalog' => ['Katalog sieci franczyzowych : porównanie i wysyłka produktu z listy produktów', 'Produkt', ['/ajax/products/catalog-states'], false],
         // [271] HR : pracownicy, dokumenty, notatki — administrator, kierownik produkcji, administracja i fakturowanie.
         'hr' => ['HR (pracownicy : kontakt, staż, umowy, emerytura ; dokumenty ; notatki i podsumowanie miesiąca)', 'Administracja', ['/hr'], false],
         // [404] Asystent « Badania i szkolenia » (Kierownik produkcji, co miesiąc) : droit propre (page /hr/deadlines — le préfixe le

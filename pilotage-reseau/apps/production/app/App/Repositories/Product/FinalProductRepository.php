@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Product;
 use App\Core\Helpers\BaseRepository;
+use App\Repositories\Integration\FranchiseCatalogState;
 
 /**
  * User class
@@ -61,6 +62,13 @@ class FinalProductRepository extends BaseRepository
         'pre_calculated_raw_price_per_carton',
         'workload_points'
     ];
+
+    public function update(mixed $id, array $data, $id_column = "id"): bool
+    {
+        $result = parent::update($id, $data, $id_column);
+        if ($result && $id_column === 'id') FranchiseCatalogState::markProduct($this->db, (int) $id, $data);
+        return $result;
+    }
 
     public function getByIdCategory($idCategory)
     {

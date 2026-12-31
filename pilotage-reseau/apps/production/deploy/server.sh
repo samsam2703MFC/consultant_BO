@@ -398,6 +398,7 @@ UPDATE communication_email_account
 UPDATE ksef_integration_settings SET environment = 'test', token_encrypted = NULL;
 UPDATE customer SET credentials = NULL, franchisee_connection_password = NULL;
 SQL
+    "${ADMIN[@]}" "$ERP_DB_NAME" < "$SRC/deploy/franchise_cut.sql"
 
     # Mots de passe des comptes de la copie : aléatoires, lisibles par root seulement.
     pwfile="$ERP_IMPORT_DIR/MOTS_DE_PASSE_ERP.txt"
@@ -518,6 +519,10 @@ if [[ -f "$IMPORT_OK" ]]; then
     # réception des livraisons (statut 6, palettes) — Bin/shipments_retry.php --statuses ; system.auto_send = 0 : rien.
     poller_line="${poller_line}
 0 * * * * ${CRON_RUN} Bin/shipments_retry.php --statuses >> /var/log/production-erp-mail.log 2>&1"
+    # Catalogue des réseaux franchisés, toutes les heures : compare avec l'ERP, en lecture seule — Bin/franchise_checks.php ;
+    # aucune connexion active ou system.auto_send = 0 : rien.
+    poller_line="${poller_line}
+20 * * * * ${CRON_RUN} Bin/franchise_checks.php >> /var/log/production-erp-mail.log 2>&1"
   fi
   # E-mails : la copie contient de vraies adresses de clients, rien n'en part (log_only),
   # sauf choix explicite ERP_MAIL_MODE=redirect avec ERP_MAIL_REDIRECT_TO (recette).

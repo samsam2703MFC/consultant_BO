@@ -27,6 +27,7 @@ class SettingsHubController extends BaseController
             ['/settings/ksef', 'KSeF', 'bi-file-earmark-check', 'Certyfikat, środowisko, wysyłka faktur'],
             ['/devices', 'Urządzenia (dostęp API)', 'bi-display', 'Skanery i aplikacje z kluczem API'],
             ['/settings/panel-api', 'API cen w sklepach', 'bi-shop', 'Konto panelu franczyzy (ceny w sklepach w Belgii)'],
+            ['/settings/franchise-applications', 'Aplikacja franczyzy', 'bi-diagram-3', 'Połączenie z katalogiem produktów każdej sieci : adres, sekret, kontrola'],
             ['/settings/ai', 'Asystent AI', 'bi-stars', 'Klucz Anthropic, model i prompt karty technologicznej z filmu'],
         ]],
         'Organizacja' => ['bi-people', 'Kto co robi', [

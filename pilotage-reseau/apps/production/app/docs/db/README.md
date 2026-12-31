@@ -19,6 +19,7 @@ Sur une base ERP d'origine (copie de production) : `php Bin/tfb_migrate.php appl
 | `communication_template` | 84 modèles d'e-mails ajoutés (logistique, factures, proforma, rappels, avis de livraison, distribution ; fr, nl, pl) ; 4 modèles `buy_request` (demande d'offre des achats de la semaine : pl, fr, nl, en) | 006, 061–066, 118 |
 | `final_product` | `stock_minimum` aligné sur le stock min. des fiches MTS ; `pre_calculated_raw_price_per_carton` = coût de la recette | 034, 057 |
 | `raw_material` | catégories inexistantes corrigées (matières rattachées à une catégorie existante) | 021 |
+| `final_product` | colonne `soft_delete TINYINT(1) NOT NULL DEFAULT 0`, seulement si elle manque : un produit supprimé part « inactif » au catalogue du réseau | 288 |
 | `document_proforma` | statut `archived` pour les proformas de plus de 90 jours sans paiement ni annulation | 072 |
 
 ### Nettoyage du 24/10/2026 (migrations 074 → 080)
@@ -2007,6 +2008,19 @@ chaque enregistrement du client (`ClientService::assertLanguage`, 422).
 `n_order_collect_issue.kind` accepte quatre natures de plus, montrées dans Stan wysyłek › Sklepy : `ack` (la boutique n'a pas confirmé les commandes prises ou refusées), `complaint_pull`, `complaint_import`, `complaint_ack` (la même chose pour les réclamations ; `order_key` = clé CMP-… de la réclamation, uuid à défaut ; `done` ou `fail` pour les deux `ack`). Mêmes règles que la migration 090 : un cas par boutique et par objet, fermé seul au succès suivant. Sans la migration, l'import marche : le cas reste seulement dans le journal du serveur.
 
 `cron_runs` garde 90 jours des passages suivis (`orders_import`, `complaints_import`… et `poller`), purgés par `Bin/poller.php`.
+
+## Catalogue des réseaux franchisés (migrations 287, 288)
+
+| Table | Contenu |
+|---|---|
+| `n_franchise_connection` | une connexion par réseau : adresse, identifiant, langue des fiches, `is_active` (0 par défaut), dernier test |
+| `n_franchise_catalog_state` | par réseau et par produit : dernier envoi réussi (`synced_at`), code du dernier échec, résultat de la dernière comparaison (`check_status` : `matched`, `different`, `missing`, `error` ; NULL = à vérifier) |
+
+Le secret n'est dans aucune des deux : clé `franchise_app_<id>` de `erp_cles` (portail `commun` ou `pil`), sinon `n_app_secret`
+(chiffré, saisi dans Ustawienia › Aplikacja franczyzy). Code : `FranchiseApplicationService`. Un produit part à la main depuis la
+liste des produits (droit `franchise_catalog`), ou après son enregistrement si `franchise.auto_push` = 1 (0 par défaut) et
+`system.auto_send` = 1. Un enregistrement du produit remet `check_status` à NULL (`FranchiseCatalogState`). Comparaison horaire en
+lecture seule : `Bin/franchise_checks.php`. Copie de la base : `deploy/franchise_cut.sql` coupe tout.
 
 ## Conventions
 

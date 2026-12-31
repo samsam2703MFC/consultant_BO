@@ -3,6 +3,7 @@
 
 namespace App\Repositories\Product\Category;
 use App\Core\Helpers\BaseRepository;
+use App\Repositories\Integration\FranchiseCatalogState;
 
 /**
  * Categort model class
@@ -37,12 +38,16 @@ class CategoryProductRepository extends BaseRepository
     {
         $stmt = $this->db->prepare('UPDATE final_product SET active = ? WHERE id_category = ? AND active <> ?');
         $stmt->execute([$active ? 1 : 0, $categoryId, $active ? 1 : 0]);
-        return $stmt->rowCount();
+        $changed = $stmt->rowCount();
+        if ($changed) FranchiseCatalogState::markCategory($this->db, $categoryId);
+        return $changed;
     }
 
     public function updateCategory($id, array $data)
     {
-        return $this->update($id, $data);
+        $result = $this->update($id, $data);
+        if ($result && array_key_exists('name', $data)) FranchiseCatalogState::markCategory($this->db, (int) $id);
+        return $result;
     }
 
     public function createCategory(array $data)
