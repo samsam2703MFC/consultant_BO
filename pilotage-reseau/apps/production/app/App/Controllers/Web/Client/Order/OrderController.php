@@ -37,7 +37,8 @@ class OrderController extends BaseController
         private \App\Services\Client\Order\OrderPaymentService $payments,
         private \App\Services\Organization\PageAccessService $access,
         private \App\Services\Logistics\LogisticsService $logistics,
-        private \App\Repositories\Complaint\ComplaintRepository $complaints
+        private \App\Repositories\Complaint\ComplaintRepository $complaints,
+        private \App\Services\Client\Order\ShipmentSyncRuns $shipmentRuns
     )
     {
     }
@@ -135,6 +136,7 @@ class OrderController extends BaseController
         $data['shipmentLabels'] = CustomerOrderStatus::FRANCHISE;
         $data['shipmentLimit'] = \App\Services\Client\Order\ShipmentStatusPullService::LATEST_LIMIT;
         $data['lastStatusCheck'] = $this->orderService->lastFranchiseCheck();
+        $data['shipmentRuns'] = $this->shipmentRuns->summary();
         // Réclamations de livraison (palettes) des livraisons affichées ; une erreur n'empêche pas l'archive.
         try {
             $data['deliveryClaims'] = $this->complaints->deliveryClaims(array_filter(array_map(fn($g) => $g['orders'][0]['shipment_key'] ?? null, $data['groups'])));

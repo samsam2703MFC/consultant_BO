@@ -7,7 +7,7 @@
 //                                                        lecture des statuts des livraisons (ShipmentStatusPullService) ;
 //                                                        interrupteur system.auto_send, une seule passe à la fois
 use App\Repositories\Client\Order\ShipmentOutboxRepository;
-use App\Services\Client\Order\ShipmentOutboxDispatcher;
+use App\Services\Client\Order\ShipmentSyncRuns;
 use Dotenv\Dotenv;
 
 require __DIR__ . '/../public/vendor/autoload.php';
@@ -46,21 +46,18 @@ if ($option === '--statuses') {
         echo json_encode(['skipped' => 'already running']) . PHP_EOL;
         exit(0);
     }
-    $service = $container->get(App\Services\Client\Order\ShipmentStatusPullService::class);
-    // Étape d'abord (commandes encore en attente), puis réception des livraisons ; une erreur de l'une n'arrête pas l'autre.
+    // Historique du passage : cron_runs (« delivery_status_import »), montré dans l'archive des commandes.
     try {
-        $progress = $service->pushPreparing();
+        $report = $container->get(ShipmentSyncRuns::class)->statuses();
     } catch (Throwable $e) {
-        $progress = ['error' => 'SHIPMENT_PROGRESS_UNAVAILABLE'];
+        $report = ['progress' => null, 'statuses' => null];
     }
-    try {
-        $statuses = $service->run();
-    } catch (Throwable $e) {
-        echo json_encode(['progress' => $progress], JSON_UNESCAPED_UNICODE) . PHP_EOL;
+    if (array_key_exists('statuses', $report) && $report['statuses'] === null) {
+        echo json_encode(['progress' => $report['progress']], JSON_UNESCAPED_UNICODE) . PHP_EOL;
         fwrite(STDERR, "SHIPMENT_STATUS_UNAVAILABLE\n");
         exit(1);
     }
-    echo json_encode(['progress' => $progress, 'statuses' => $statuses], JSON_UNESCAPED_UNICODE) . PHP_EOL;
+    echo json_encode($report, JSON_UNESCAPED_UNICODE) . PHP_EOL;
     exit(0);
 }
-echo json_encode($container->get(ShipmentOutboxDispatcher::class)->dispatchDue(50)) . PHP_EOL;
+echo json_encode($container->get(ShipmentSyncRuns::class)->export(50)) . PHP_EOL;
