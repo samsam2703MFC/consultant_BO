@@ -45,6 +45,17 @@ $files = [
     'App/Controllers/_404.php', 'App/Views/pdf/requirement_list.template.php',
     'public/assets/tcpdf', 'public/assets/PHPMailer', 'public/assets/jspdf',
     'App/models',
+    'public/assets/vendors/apexcharts', 'public/assets/vendors/chartjs', 'public/assets/vendors/ckeditor',
+    'public/assets/vendors/dayjs', 'public/assets/vendors/dragula', 'public/assets/vendors/fontawesome',
+    'public/assets/vendors/iconly', 'public/assets/vendors/jquery', 'public/assets/vendors/jquery-datatables',
+    'public/assets/vendors/quill', 'public/assets/vendors/rater-js', 'public/assets/vendors/summernote',
+    'public/assets/vendors/svg-loaders', 'public/assets/vendors/tinymce', 'public/assets/vendors/toastify',
+    'public/assets/js/bootstrap.min.js', 'public/assets/js/bootstrap.min.js.map', 'public/assets/js/vendors.js',
+    'public/assets/js/extensions', 'public/assets/js/components/sidebar.js', 'public/assets/js/pages/ui-apexchart.js',
+    'public/assets/js/pages/ui-chartjs.js', 'public/assets/js/pages/dashboard.js', 'public/assets/js/pages/form-element-select.js',
+    'public/assets/js/pages/horizontal-layout.js', 'public/assets/js/pages/form-editor.js', 'public/assets/css/app.rtl.css',
+    'public/assets/css/bootstrap.rtl.css', 'public/assets/css/pages/dripicons.rtl.css', 'public/assets/css/pages/auth.rtl.css',
+    'public/assets/scss', 'public/assets/images/samples', 'public/assets/images/faces',
 ];
 
 $fail = 0;
