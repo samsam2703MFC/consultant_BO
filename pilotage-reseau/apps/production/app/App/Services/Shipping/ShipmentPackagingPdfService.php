@@ -82,7 +82,7 @@ class ShipmentPackagingPdfService
         $pdf->brandCallout(ShipmentPackagingReportService::SCOPE_NOTE);
 
         return [
-            'filename' => 'OPAKOWANIA_WDT_' . ($data['wz']['doc_num'] ?? $shipmentId) . '.pdf',
+            'filename' => DocumentLabels::fileName('OPAKOWANIA_WDT_' . ($data['wz']['doc_num'] ?? $shipmentId) . '.pdf'),
             'file_string' => $pdf->Output('', 'S'),
         ];
     }

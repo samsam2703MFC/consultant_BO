@@ -947,7 +947,7 @@ class CMRService implements IDocument
         $cmrPackageData = $this->cmrPackagesRepository->getByIdCMR($id) ?: throw new CustomException("CMR_PACKAGE_NOT_FOUND", 'errors', 404);
         $wzData = $this->wzRepository->first(['id' => $cmrData['id_document_wz']]) ?: throw new CustomException("WZ_NOT_FOUND", 'errors', 404);
         $this->renderDocument($pdf, ['cmrData' => $cmrData, 'cmrPackageData' => $cmrPackageData, 'wzData' => $wzData, 'receipt' => $receipt] + $this->partySignatures($id));
-        return ['file_string' => $pdf, 'filename' => 'CMR_' . $cmrData['doc_num'] . '_podpisany.pdf'];
+        return ['file_string' => $pdf, 'filename' => \App\Services\Utils\DocumentLabels::fileName('CMR_' . $cmrData['doc_num'] . '_podpisany.pdf')];
     }
 
     /** Pole 24 : miejscowość i data u góry, podpis odbiorcy i nazwisko w części « podpis i stempel odbiorcy ». */
@@ -1014,7 +1014,7 @@ class CMRService implements IDocument
             'cmrPackageData' => $cmrPackageData,
             'wzData' => $wzData] + $this->partySignatures($id));
 
-        return ['file_string' => $pdf, "filename" => 'CMR_' . $cmrData['doc_num'] . '.pdf'];
+        return ['file_string' => $pdf, 'filename' => \App\Services\Utils\DocumentLabels::fileName('CMR_' . $cmrData['doc_num'] . '.pdf')];
     }
 
     public function buildDocumentFromIdAsia(TCPDFService $pdf, int $id): array
@@ -1039,7 +1039,7 @@ class CMRService implements IDocument
             'cmrPackageData' => $cmrPackageData,
             'wzData' => $wzData]);
 
-        return ['file_string' => $pdf, "filename" => 'CMR_' . $cmrData['doc_num'] . '.pdf'];
+        return ['file_string' => $pdf, 'filename' => \App\Services\Utils\DocumentLabels::fileName('CMR_' . $cmrData['doc_num'] . '.pdf')];
     }
 
     public function generateDocumentPDF($id): array

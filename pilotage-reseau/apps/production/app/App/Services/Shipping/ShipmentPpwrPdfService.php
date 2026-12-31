@@ -65,7 +65,7 @@ class ShipmentPpwrPdfService
         $pdf->brandCallout(ShipmentPackagingReportService::SCOPE_NOTE);
 
         return [
-            'filename' => 'RAPORT_PPWR_WYSYLKA_' . ($data['wz']['doc_num'] ?? $shipmentId) . '.pdf',
+            'filename' => DocumentLabels::fileName('RAPORT_PPWR_WYSYLKA_' . ($data['wz']['doc_num'] ?? $shipmentId) . '.pdf'),
             'file_string' => $pdf,
         ];
     }
