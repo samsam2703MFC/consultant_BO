@@ -67,14 +67,17 @@ try {
     }
     $pdo->exec("USE {$db}");
     $pdo->exec("SET SESSION sql_mode = ''");
-    $pdo->exec("INSERT INTO document_proforma (id, doc_num, id_customer, uuid, status, established_date) VALUES (1, 'FP-00001/01/01/2026', 2, 'old-1', 'issued', '2026-01-01'), (2, 'FP-00002/01/01/2026', 2, 'old-2', 'cancelled', '2026-01-01')");
-    $dead = $pdo->prepare("INSERT INTO outbox (type, payload_json, status, dedup_key, attempts, last_error) VALUES ('proforma.upload', ?, 'dead', ?, 6, ?)");
-    foreach ([['old-1', 'Undefined property expectedShippingDate'], ['old-2', 'Undefined property expectedShippingDate'], ['old-1', 'HTTP 500']] as $i => [$u, $err]) $dead->execute([json_encode(['proforma_uuid' => $u]), "dead-$i", $err]);
+    $pdo->exec("INSERT INTO document_proforma (id, doc_num, id_customer, uuid, status, established_date) VALUES (1, 'FP-00001/01/01/2026', 2, 'old-1', 'issued', '2026-01-01'), (2, 'FP-00002/01/01/2026', 2, 'old-2', 'cancelled', '2026-01-01'),
+        (3, 'FP-00003/01/01/2026', 2, 'old-3', 'paid', '2026-01-01'), (4, 'FP-00004/01/01/2026', 2, 'old-4', 'issued', '2026-01-01')");
+    $pdo->exec("INSERT INTO customer_order (id, id_customer, status, id_proforma, expected_shipping_date, create_order_date) VALUES (1, 2, 1, 1, CURDATE(), NOW()), (3, 2, 1, 3, CURDATE(), NOW()), (4, 2, 2, 4, CURDATE(), NOW())");
+    $dead = $pdo->prepare("INSERT INTO outbox (type, payload_json, status, dedup_key, attempts, last_error, created_at) VALUES ('proforma.upload', ?, 'dead', ?, 6, ?, NOW() - INTERVAL ? DAY)");
+    $program = 'Undefined property expectedShippingDate';
+    foreach ([['old-1', $program, 2], ['old-2', $program, 2], ['old-1', 'HTTP 500', 2], ['old-1', $program, 90], ['old-3', $program, 2], ['old-4', $program, 2]] as $i => [$u, $err, $age]) $dead->execute([json_encode(['proforma_uuid' => $u]), "dead-$i", $err, $age]);
     foreach (['294_outbox_cancelled', '295_proforma_day_counter'] as $m) {
         for ($i = 0; $i < 2; $i++) foreach (MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . "/../migrations/tfb/{$m}.sql")) as $sql) $pdo->exec($sql);
     }
-    $check($pdo->query('SELECT status FROM outbox ORDER BY id')->fetchAll(PDO::FETCH_COLUMN) === ['pending', 'dead', 'dead'], 'migration : only the PDFs blocked by the corrected program error go back to the queue, not a cancelled proforma');
-    $pdo->exec('DELETE FROM outbox'); $pdo->exec('DELETE FROM document_proforma');
+    $check($pdo->query('SELECT status FROM outbox ORDER BY id')->fetchAll(PDO::FETCH_COLUMN) === ['pending', 'dead', 'dead', 'dead', 'dead', 'dead'], 'migration : only recent PDFs blocked by the corrected program error go back to the queue : not a cancelled or paid proforma, nor a closed order, nor an old row');
+    $pdo->exec('DELETE FROM outbox'); $pdo->exec('DELETE FROM customer_order'); $pdo->exec('DELETE FROM document_proforma');
     $pdo->exec("INSERT INTO erp_company_data (id, proforma_company_name, proforma_company_nip, proforma_company_bank, proforma_company_swift) VALUES (1, 'Piekarnia Test', 'PL000', 'PL00', 'TESTPLPW')");
     $secret = str_repeat('ab', 32);
     $creds = json_encode(['secret' => $secret, 'webhooks_base_url' => 'https://shop.example.invalid/api']);
