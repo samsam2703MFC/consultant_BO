@@ -1,6 +1,7 @@
 <?php
 namespace App\Services\Communication;
 
+use App\Domain\Client\Order\CustomerOrderStatus;
 use App\Domain\Client\Order\OpenOrders;
 
 use App\Exceptions\CustomException;
@@ -32,7 +33,7 @@ final class MailEventSource
     /** Événements sans point de départ (start_ref_id) : datés, ou détectés depuis l'activation de la règle. */
     public const DATED = ['delivery_planned', 'wdt_ksef_accepted', 'price_list_changed', 'month_start'];
     /** Commande sans proforma : on attend sa création avant d'envoyer (au plus ce délai). */
-    private const PROFORMA_WAIT_HOURS = 48;
+    public const PROFORMA_WAIT_HOURS = 48;
 
     public function __construct(
         private PDO $db,
@@ -121,10 +122,14 @@ final class MailEventSource
 
     private function orderContext(int $orderId): array
     {
-        $stmt = $this->db->prepare('SELECT co.*, (SELECT COALESCE(SUM(quantity_carton), 0) FROM customer_order_product WHERE id_order = co.id) AS cartons
+        $stmt = $this->db->prepare('SELECT co.*, (SELECT COALESCE(SUM(quantity_carton), 0) FROM customer_order_product WHERE id_order = co.id) AS cartons,
+                                           (SELECT dp.status FROM document_proforma dp WHERE dp.id = co.id_proforma) AS proforma_status
                                     FROM customer_order co WHERE co.id = ?');
         $stmt->execute([$orderId]);
         $order = $stmt->fetch(PDO::FETCH_ASSOC) ?: throw new CustomException('Nie znaleziono zamówienia.', 'errors', 404);
+        // Proforma annulée (commande archivée, proforma remplacée) : comme s'il n'y en avait pas, elle ne part jamais.
+        if ($order['proforma_status'] === 'cancelled') $order['id_proforma'] = null;
+        $recent = strtotime((string) $order['create_order_date']) > time() - self::PROFORMA_WAIT_HOURS * 3600;
         $client = $this->client((int) $order['id_customer']);
         return [
             'id_customer' => (int) $order['id_customer'],
@@ -144,7 +149,9 @@ final class MailEventSource
             'links' => ['id_proforma' => $order['id_proforma'] ? (int) $order['id_proforma'] : null],
             'docs' => $order['id_proforma'] ? ['proforma' => ['id' => (int) $order['id_proforma']]] : [],
             // proforma pas encore générée : on attend (commande récente)
-            'wait' => !$order['id_proforma'] && strtotime((string) $order['create_order_date']) > time() - self::PROFORMA_WAIT_HOURS * 3600,
+            'wait' => !$order['id_proforma'] && $recent,
+            // délai passé sans proforma : le client qui l'attendait est signalé (Stan wysyłek), jamais « nie dotyczy »
+            'late' => !$order['id_proforma'] && !$recent && (int) $order['status'] !== CustomerOrderStatus::ARCHIVED ? 'proforma' : null,
         ];
     }
 

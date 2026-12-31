@@ -29,6 +29,8 @@ final class MailAutomationService
     public const RECIPIENTS = ['client_head', 'client_accountant', 'client_salesman', 'fixed', 'distribution'];
     /** Cas sans rien à envoyer pour ce client (masqué dans l'historique). */
     public const NOT_APPLICABLE = 'Nie dotyczy klienta (dystrybucja dokumentów).';
+    /** Proforma attendue par le client mais jamais prête dans le délai : à traiter à la main (visible dans Stan wysyłek). */
+    public const NOT_READY = 'Dokument nie był gotowy przez ' . MailEventSource::PROFORMA_WAIT_HOURS . ' h. Wystaw proformę zamówienia i użyj « Ponów ».';
     public const LANGUAGES = ['client', 'fr', 'nl', 'pl', 'en'];
 
     public function __construct(
@@ -160,6 +162,10 @@ final class MailAutomationService
                 $problems[] = DocumentDistributionService::DOCS[$doc]['label'] . ' : klient nie ma adresu (' . $who . ').';
             }
             $wanted = $plan['client'] || $plan['accounting'] || $plan['sms'];
+            if (!$wanted && !empty($context['late'])) {
+                $missing = $this->distribution->plan($rule['event'], $customerId, $context['emails'], [$context['late']]);
+                if ($missing['client'] || $missing['accounting'] || $missing['unreachable']) $problems[] = self::NOT_READY;
+            }
             if (!$wanted) {
                 $this->rules->recordDispatch((int) $rule['id'], $key, null, 'skipped', $problems ? implode(' ', $problems) : self::NOT_APPLICABLE);
                 $this->events->acknowledge($rule['event'], $candidate['ref']);

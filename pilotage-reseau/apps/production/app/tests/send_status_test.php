@@ -74,12 +74,12 @@ try {
     $pdo->exec("INSERT INTO document_proforma (id, doc_num, id_customer, uuid) VALUES (7, 'FP-7', 51, 'uuid-7')");
     // « Maintenant » = 26.10.2026 12:00 ; délai « czeka » 30 min, fenêtre 30 jours.
     $now = new DateTimeImmutable('2026-10-26 12:00:00');
-    $pdo->exec("INSERT INTO communication_message (id, message_type, id_customer, id_proforma, recipient_email, subject_text, body_text, status, attempts, error_message, created_at, next_try_at) VALUES
-        (1, 'proforma', 51, 7, 'a@klient.test', 'Proforma FP-7', 'x', 'failed', 5, 'SMTP 550 mailbox unavailable', '2026-10-25 10:00:00', '2026-10-25 16:00:00'),
-        (2, 'wdt', 52, NULL, 'b@klient.test', 'WDT', 'x', 'queued', 0, NULL, '2026-10-26 09:00:00', '2026-10-26 10:00:00'),
-        (3, 'invoice', 52, NULL, 'b@klient.test', 'Faktura', 'x', 'queued', 0, NULL, '2026-10-26 11:40:00', '2026-10-26 11:50:00'),
-        (4, 'proforma', 51, 7, 'a@klient.test', 'Proforma', 'x', 'sent', 1, NULL, '2026-10-24 10:00:00', '2026-10-24 10:00:00'),
-        (5, 'proforma', 51, 7, 'a@klient.test', 'Stara', 'x', 'failed', 5, 'timeout', '2026-08-01 10:00:00', '2026-08-01 12:00:00')");
+    $pdo->exec("INSERT INTO communication_message (id, message_type, id_customer, id_proforma, recipient_email, subject_text, body_text, status, attempts, error_message, created_at, next_try_at, variables_json) VALUES
+        (1, 'proforma', 51, 7, 'a@klient.test', 'Proforma FP-7', 'x', 'failed', 5, 'SMTP 550 mailbox unavailable', '2026-10-25 10:00:00', '2026-10-25 16:00:00', '{}'),
+        (2, 'wdt', 52, NULL, 'b@klient.test', 'WDT', 'x', 'queued', 0, NULL, '2026-10-26 09:00:00', '2026-10-26 10:00:00', '{}'),
+        (3, 'invoice', 52, NULL, 'b@klient.test', 'Faktura', 'x', 'queued', 0, NULL, '2026-10-26 11:40:00', '2026-10-26 11:50:00', '{}'),
+        (4, 'proforma', 51, 7, 'a@klient.test', 'Proforma', 'x', 'sent', 1, NULL, '2026-10-24 10:00:00', '2026-10-24 10:00:00', '{}'),
+        (5, 'proforma', 51, 7, 'a@klient.test', 'Stara', 'x', 'failed', 5, 'timeout', '2026-08-01 10:00:00', '2026-08-01 12:00:00', '{}')");
     $pdo->exec("UPDATE communication_message SET sent_at = '2026-10-24 10:00:05' WHERE id = 4");
     $secretPayload = json_encode(['order_key' => 'ORD-1', 'franchisee_uid' => $shop, 'franchisee_code' => 'SHOPA', 'proforma_uuid' => 'uuid-7', 's3_key' => 'proformas/x.pdf',
         'secret' => 'deadbeefSECRET', 'auth_token' => 'TOKENVALUE', 'callback_url' => 'https://hook.test/cb?token=abc']);
@@ -212,11 +212,21 @@ try {
     expectSs(!in_array('unknown_product', array_column($status->overview('todo', 'shops', null, new DateTimeImmutable())['items'], 'kind'), true), 'resolved shop case leaves the list');
     $sup = $status->overview('todo', 'supplement', 0, $now);
     expectSs(count($sup['items']) === 1 && $sup['items'][0]['what'] === 'Domówienie #98', 'failed supplement listed');
-    expectSs($sup['items'][0]['error'] === 'missing_webhook_base_url' && $sup['items'][0]['url'] === '/client-orders/98/edit' && $sup['items'][0]['can_retry'], 'supplement: reason from the changelog');
+    expectSs($sup['items'][0]['error'] === 'missing_webhook_base_url — brak adresu API sklepu w karcie klienta' && $sup['items'][0]['url'] === '/client-orders/98/edit' && $sup['items'][0]['can_retry'], 'supplement: reason from the changelog');
     $status->retry('supplement', 98, 1);
     $d = $pdo->query("SELECT supplement_push_status AS s, supplement_push_at >= NOW() - INTERVAL 1 MINUTE AS fresh FROM customer_order WHERE id = 98")->fetch();
     expectSs($d['s'] === 'pending' && (int) $d['fresh'] === 1, 'supplement requeued: pushed once by the 5-minute task');
     refusedSs(fn() => $status->retry('supplement', 98, 1), 409, 'supplement already requeued');
+
+    // --- Pas de stockage de fichiers : les proformas en attente forment une seule ligne, avec la cause
+    $pdo->exec("DELETE FROM outbox WHERE type = 'proforma.upload'");
+    foreach ([61 => '2026-07-01 08:00:00', 62 => '2026-10-20 08:00:00', 63 => '2026-10-26 11:59:00'] as $id => $at) {
+        $ins->execute([$id, 'proforma.upload', $secretPayload, 'pending', 'd' . $id, 0, $at, null, $at, $at]);
+    }
+    $uploads = array_values(array_filter($status->overview('todo', 'franchise', null, $now)['items'], fn($i) => str_starts_with($i['what'], 'Proform')));
+    expectSs(count($uploads) === 1 && $uploads[0]['what'] === 'Proformy czekają : 3, najstarsza z 01.07.2026' && $uploads[0]['state'] === 'stuck'
+        && str_contains($uploads[0]['error'], 'klucze S3') && !$uploads[0]['can_retry'], 'proformas waiting for the file storage: one line, how many, since when, why');
+    $pdo->exec("DELETE FROM outbox WHERE type = 'proforma.upload'");
 
     // --- Dzisiaj et nettoyage des messages
     $todo = $status->todo($now);
