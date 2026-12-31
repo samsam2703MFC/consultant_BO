@@ -1017,5 +1017,21 @@
   "hala_g_temp": "Temperatura ✓",
   "hala_shift_validate": "Zatwierdź zmianę (gdy wszystkie grupy zielone)",
   "hala_shift_validated": "Zmiana zatwierdzona {time} · {name}",
-  "hala_shift_done": "Zmiana zatwierdzona."
+  "hala_shift_done": "Zmiana zatwierdzona.",
+  "photo_take": "Zrób zdjęcie",
+  "photo_title": "Zdjęcie w odzieży roboczej",
+  "photo_help": "Stań krok dalej : widać głowę, fartuch i — jeśli się da — buty.",
+  "photo_notice": "Zdjęcie służy tylko do sprawdzenia odzieży roboczej. Widzi je kierownik. Usuwane po {days} dniach.",
+  "photo_notice_ai": "Zdjęcie służy tylko do sprawdzenia odzieży roboczej : automatycznie (AI, Anthropic) i przez kierownika. Usuwane po {days} dniach.",
+  "photo_shot": "Zdjęcie za 3 sekundy",
+  "photo_use": "Użyj zdjęcia",
+  "photo_again": "Jeszcze raz",
+  "photo_cancel": "Anuluj",
+  "photo_off": "Aparat jest niedostępny. Zrób zdjęcie aplikacją aparatu albo przejdź dalej — kierownik zobaczy, że zdjęcia nie ma.",
+  "photo_file": "Otwórz aparat",
+  "photo_skip": "Dalej bez zdjęcia",
+  "photo_done": "zdjęcie zrobione",
+  "photo_none": "bez zdjęcia",
+  "photo_bad": "Nie udało się odczytać zdjęcia. Spróbuj jeszcze raz.",
+  "photo_hint": "dotknij, aby zrobić zdjęcie"
 }

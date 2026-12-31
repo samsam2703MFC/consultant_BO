@@ -236,6 +236,27 @@ final class TimeRepository extends WorkshopRepository
         return $out;
     }
 
+    // --- Godziny dnia e-mailem (311) ---------------------------------------------------------------------
+
+    /** Wiersz zatwierdzenia dnia, zablokowany do końca transakcji. */
+    public function lockValidatedDay(string $day): bool
+    {
+        return $this->all('SELECT day FROM n_time_day WHERE day = ? FOR UPDATE', [$day]) !== [];
+    }
+
+    public function insertDayMail(string $day, int $employeeId, string $hash, int $messageId, ?int $userId): void
+    {
+        $this->db->prepare('INSERT INTO n_time_day_mail (day, id_employee, content_hash, id_message, sent_by) VALUES (?, ?, ?, ?, ?)')->execute([$day, $employeeId, $hash, $messageId, $userId]);
+    }
+
+    /** Ostatnia wiadomość dnia na osobę ; nieudana albo anulowana się nie liczy (można wysłać jeszcze raz). @return array<int, array> */
+    public function dayMails(string $day): array
+    {
+        return array_column($this->all(
+            "SELECT m.id_employee, m.content_hash FROM n_time_day_mail m LEFT JOIN communication_message cm ON cm.id = m.id_message
+             WHERE m.day = ? AND COALESCE(cm.status, 'sent') NOT IN ('failed', 'cancelled') ORDER BY m.id", [$day]), null, 'id_employee');
+    }
+
     // --- Jours de récupération --------------------------------------------------------------------------
 
     /** Jours de récupération non annulés (une personne ou toutes). */

@@ -7,7 +7,7 @@ namespace App\Repositories\Workshop;
 final class ClockQuestionRepository extends WorkshopRepository
 {
     protected string $table = 'n_clock_question';
-    protected array $writable = ['text_pl', 'text_fr', 'direction', 'kind', 'picker', 'info_pl', 'info_fr', 'required', 'active', 'sort_order', 'updated_by'];
+    protected array $writable = ['text_pl', 'text_fr', 'direction', 'kind', 'picker', 'photo', 'info_pl', 'info_fr', 'required', 'active', 'sort_order', 'updated_by'];
 
     public function list(): array
     {

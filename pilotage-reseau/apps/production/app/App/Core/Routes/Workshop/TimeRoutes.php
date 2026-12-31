@@ -19,9 +19,16 @@ return function (RouteCollector $r) {
     $r->addRoute('GET', '/ajax/time/leave', ['controller' => $c, 'method' => 'leaveData']);
     $r->addRoute('GET', '/ajax/time/overtime', ['controller' => $c, 'method' => 'overtimeData']);
     $r->addRoute('GET', '/ajax/time/goods', ['controller' => $c, 'method' => 'goodsData']);
+    // Zdjęcie odzieży roboczej z odbicia : obraz i wynik AI, kontrola na żądanie, decyzja kierownika.
+    $r->addRoute('GET', '/ajax/time/photos/{id:\d+}', ['controller' => $c, 'method' => 'photo']);
+    $r->addRoute('POST', '/ajax/time/photos/{id:\d+}/check', ['controller' => $c, 'method' => 'checkPhoto']);
+    $r->addRoute('PUT', '/ajax/time/photos/{id:\d+}/decision', ['controller' => $c, 'method' => 'decidePhoto']);
     $r->addRoute('PUT', '/ajax/time/reasons', ['controller' => $c, 'method' => 'saveReason']);
     $r->addRoute('POST', '/ajax/time/days/{day:\d{4}-\d{2}-\d{2}}/validate', ['controller' => $c, 'method' => 'validateDay']);
     $r->addRoute('DELETE', '/ajax/time/days/{day:\d{4}-\d{2}-\d{2}}/validate', ['controller' => $c, 'method' => 'reopenDay']);
+    // Godziny zatwierdzonego dnia e-mailem : każdy swoje (stan dla okna, wysyłka).
+    $r->addRoute('GET', '/ajax/time/days/{day:\d{4}-\d{2}-\d{2}}/mail', ['controller' => $c, 'method' => 'dayMail']);
+    $r->addRoute('POST', '/ajax/time/days/{day:\d{4}-\d{2}-\d{2}}/mail', ['controller' => $c, 'method' => 'sendDayMail']);
     $r->addRoute('PATCH', '/ajax/time/clocks/{id:\d+}', ['controller' => $c, 'method' => 'correctClock']);
     $r->addRoute('POST', '/ajax/time/clocks', ['controller' => $c, 'method' => 'addClock']);
     $r->addRoute('POST', '/ajax/time/months/{month:\d{4}-\d{2}}/close', ['controller' => $c, 'method' => 'closeMonth']);

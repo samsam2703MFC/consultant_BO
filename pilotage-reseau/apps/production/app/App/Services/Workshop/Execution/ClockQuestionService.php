@@ -16,6 +16,7 @@ use App\Repositories\Workshop\ClockQuestionRepository;
  * « Tak » demande ce qui est pris (note obligatoire), par exemple la marchandise reprise à la sortie.
  * [264] picker « products » : au lieu du texte, choix rapide catégorie → produit → quantité (pièces, pavé numérique),
  * plusieurs lignes, « z braków » par ligne ; « Inne » garde un texte court. Lignes gardées dans n_clock_goods, résumé dans la note.
+ * photo : point à confirmer (confirm) qui demande une photo de la tenue de travail ; elle ne bloque jamais le pointage (ClockPhotoService).
  */
 final class ClockQuestionService
 {
@@ -23,7 +24,7 @@ final class ClockQuestionService
     private const MAX_GOODS_LINES = 30;
     private const MAX_GOODS_QUANTITY = 999;
 
-    public function __construct(private ClockQuestionRepository $repo)
+    public function __construct(private ClockQuestionRepository $repo, private ClockPhotoService $photos)
     {
     }
 
@@ -60,8 +61,10 @@ final class ClockQuestionService
         $pick = fn(array $q, string $field) => $fr && trim((string) ($q[$field . '_fr'] ?? '')) !== '' ? (string) $q[$field . '_fr'] : (string) ($q[$field . '_pl'] ?? '');
         $map = fn(array $rows) => array_map(fn($q) => ['id' => (int) $q['id'], 'text' => $pick($q, 'text'),
             'required' => (bool) $q['required'], 'kind' => (string) ($q['kind'] ?? 'confirm'), 'picker' => self::picker($q),
-            'info' => $pick($q, 'info') !== '' ? $pick($q, 'info') : null], $rows);
+            'info' => $pick($q, 'info') !== '' ? $pick($q, 'info') : null, 'photo' => self::photo($q)], $rows);
         $out = ['in' => $map($this->repo->active('in')), 'out' => $map($this->repo->active('out'))];
+        // Notice de l'écran de l'appareil photo, seulement si un point demande une photo.
+        if (in_array(true, array_column([...$out['in'], ...$out['out']], 'photo'), true)) $out['photo'] = $this->photos->notice();
         // Le catalogue n'est envoyé que si une question le demande.
         foreach ([...$out['in'], ...$out['out']] as $q) {
             if ($q['picker'] === 'products') { $out['catalog'] = $this->catalog(); break; }
@@ -82,9 +85,9 @@ final class ClockQuestionService
     }
 
     /**
-     * Réponses envoyées avec le pointage : [{question_id, yes, note?}]. Une question obligatoire non confirmée (confirm)
+     * Réponses envoyées avec le pointage : [{question_id, yes, note?, photo?}]. Une question obligatoire non confirmée (confirm)
      * ou sans réponse (yes_no), ou « Tak » sans préciser quoi (yes_no) → 422.
-     * @return list<array{id:int, text:string, answer:bool, note:?string}> réponses à garder
+     * @return list<array{id:int, text:string, answer:bool, note:?string, photo?:?string}> réponses à garder (photo : données brutes, null = pas de photo)
      */
     public function check(string $direction, mixed $answers, bool $fr): array
     {
@@ -93,7 +96,7 @@ final class ClockQuestionService
             if (!is_array($a) || !isset($a['question_id'])) continue;
             $note = isset($a['note']) && is_scalar($a['note']) ? trim((string) $a['note']) : '';
             $given[(int) $a['question_id']] = ['yes' => filter_var($a['yes'] ?? false, FILTER_VALIDATE_BOOLEAN), 'note' => $note === '' ? null : mb_substr($note, 0, 200),
-                'items' => isset($a['items']) && is_array($a['items']) ? $a['items'] : []];
+                'items' => isset($a['items']) && is_array($a['items']) ? $a['items'] : [], 'photo' => $a['photo'] ?? null];
         }
         $out = [];
         $missing = [];
@@ -115,7 +118,7 @@ final class ClockQuestionService
                 continue;
             }
             if ($q['required'] && !$yes) $missing[] = $text;
-            $out[] = ['id' => (int) $q['id'], 'text' => (string) $q['text_pl'], 'answer' => $yes, 'note' => null];
+            $out[] = ['id' => (int) $q['id'], 'text' => (string) $q['text_pl'], 'answer' => $yes, 'note' => null] + ($yes && self::photo($q) ? ['photo' => $g['photo']] : []);
         }
         if ($missing) throw new ApiException('CLOCK_QUESTIONS_REQUIRED', 422, [], ['questions' => implode(' · ', $missing)]);
         return $out;
@@ -152,6 +155,19 @@ final class ClockQuestionService
             : $l['quantity'] . ' × ' . $l['product'] . ($l['from_waste'] ? ' (braki)' : ''), $lines)), 0, 600);
     }
 
+    /** Photo demandée : seulement pour un point à confirmer. */
+    private static function photo(array $q): bool
+    {
+        return ($q['kind'] ?? 'confirm') === 'confirm' && (int) ($q['photo'] ?? 0) === 1;
+    }
+
+    /** Photos des réponses confirmées, après l'enregistrement du pointage (jamais d'erreur vers la tablette). */
+    public function savePhotos(int $clockId, string $direction, array $answers, string $at): void
+    {
+        $photos = array_map(fn($a) => ['id' => $a['id'], 'text' => $a['text'], 'image' => $a['photo']], array_values(array_filter($answers, fn($a) => array_key_exists('photo', $a))));
+        if ($photos) $this->photos->save($clockId, $direction, $photos, $at);
+    }
+
     private static function picker(array $q): ?string
     {
         return ($q['kind'] ?? 'confirm') === 'yes_no' && ($q['picker'] ?? 'text') === 'products' ? 'products' : null;
@@ -164,13 +180,13 @@ final class ClockQuestionService
 
     private function validate(array $body, bool $partial): array
     {
-        $v = (new Validator($body, $partial))->only(['text_pl', 'text_fr', 'direction', 'kind', 'picker', 'info_pl', 'info_fr', 'required', 'active', 'sort_order'])
+        $v = (new Validator($body, $partial))->only(['text_pl', 'text_fr', 'direction', 'kind', 'picker', 'photo', 'info_pl', 'info_fr', 'required', 'active', 'sort_order'])
             ->string('text_pl', 200)->string('text_fr', 200, false, true)->choice('direction', ['in', 'out', 'both'], false)
             ->choice('kind', ['confirm', 'yes_no'], false)->choice('picker', ['text', 'products'], false)->string('info_pl', 1000, false, true)->string('info_fr', 1000, false, true)
-            ->boolean('required')->boolean('active')->integer('sort_order', false, 0, 100000);
+            ->boolean('photo')->boolean('required')->boolean('active')->integer('sort_order', false, 0, 100000);
         $v->throwIfInvalid();
         $c = $v->clean();
-        foreach (['required', 'active'] as $k) if (array_key_exists($k, $c)) $c[$k] = (int) (bool) $c[$k];
+        foreach (['photo', 'required', 'active'] as $k) if (array_key_exists($k, $c)) $c[$k] = (int) (bool) $c[$k];
         foreach (['text_fr', 'info_pl', 'info_fr'] as $k) if (array_key_exists($k, $c) && ($c[$k] === null || trim((string) $c[$k]) === '')) $c[$k] = null;
         return $c;
     }
@@ -179,6 +195,6 @@ final class ClockQuestionService
     {
         return ['id' => (int) $q['id'], 'text_pl' => $q['text_pl'], 'text_fr' => $q['text_fr'], 'direction' => $q['direction'],
             'kind' => (string) ($q['kind'] ?? 'confirm'), 'picker' => (string) ($q['picker'] ?? 'text'), 'info_pl' => $q['info_pl'] ?? null, 'info_fr' => $q['info_fr'] ?? null,
-            'required' => (bool) $q['required'], 'active' => (bool) $q['active'], 'sort_order' => (int) $q['sort_order']];
+            'photo' => (bool) ($q['photo'] ?? false), 'required' => (bool) $q['required'], 'active' => (bool) $q['active'], 'sort_order' => (int) $q['sort_order']];
     }
 }

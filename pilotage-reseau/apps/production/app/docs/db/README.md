@@ -2218,6 +2218,20 @@ Quelle adresse vient de quelles pages : `App\Core\Web\AjaxAccess` (le droit à u
 listes, les filtres, les non-conformités et OTIF. L'ERP d'origine l'utilise sans qu'aucun fichier SQL ne la crée : 306 l'ajoute
 seulement si elle manque. Une colonne déjà là (forme et valeurs) n'est pas touchée ; les anciennes réclamations restent sans date.
 
+## Zdjęcie odzieży roboczej (310)
+
+- `n_clock_question.photo` : punkt do potwierdzenia, który otwiera aparat (tablet biurowy, tablet zespołu, telefon). Zdjęcie nigdy
+  nie blokuje odbicia ; bez aparatu : `n_clock_photo.missing`.
+- `n_clock_photo` : jedno zdjęcie na punkt i odbicie. `image_enc` = JPEG zaszyfrowany AES-256-GCM (klucz z sekretu serwera), usuwany
+  po `clock.photo_days` dniach przez `Bin/clock_photo_check.php` ; wynik AI i decyzja zostają.
+- Wynik AI (`ai_status`, `ai_items`) to podpowiedź : `decision` kierownika jest ważniejsza. Klucz : Ustawienia › Asystent AI ;
+  wyłącznik `clock.photo_ai` ; wymagany ubiór `clock.photo_outfit`. Do API idzie tylko obraz i opis ubioru.
+
+## Godziny dnia e-mailem (311)
+
+- `n_time_day_mail` : kto dostał godziny którego dnia ; `content_hash` = treść, więc ponowne zatwierdzenie wysyła tylko zmienione.
+  Wiadomość nieudana albo anulowana się nie liczy. Adresy : `n_time_contact` (zaszyfrowane).
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).

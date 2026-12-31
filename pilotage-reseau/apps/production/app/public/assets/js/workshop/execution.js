@@ -267,7 +267,8 @@
                 <td><select class="form-select form-select-sm" style="min-width:140px" name="direction" data-field="direction">${dirOptions(q.direction)}</select>
                     <select class="form-select form-select-sm mt-1" style="min-width:140px" name="kind" data-field="kind" aria-label="${esc(t('q.kind'))}">${kindOptions(kindOf(q))}</select></td>
                 <td class="text-nowrap small"><label class="d-block"><input type="checkbox" class="form-check-input me-1" name="required" ${q.required ? 'checked' : ''}>${esc(t('q.required'))}</label>
-                    <label class="d-block mt-1"><input type="checkbox" class="form-check-input me-1" name="active" ${q.active ? 'checked' : ''}>${esc(t('q.active'))}</label></td>
+                    <label class="d-block mt-1"><input type="checkbox" class="form-check-input me-1" name="active" ${q.active ? 'checked' : ''}>${esc(t('q.active'))}</label>
+                    ${q.kind === 'yes_no' ? '' : `<label class="d-block mt-1 text-wrap" style="max-width:190px"><input type="checkbox" class="form-check-input me-1" name="photo" ${q.photo ? 'checked' : ''}>${esc(t('q.photo'))}</label>`}</td>
                 <td class="text-end"><div class="d-flex flex-column align-items-end gap-1"><button type="button" class="btn btn-sm btn-primary" data-save>${esc(t('save'))}</button>
                     <button type="button" class="btn btn-sm btn-link text-danger p-0" data-delete>${esc(t('q.delete'))}</button></div></td></tr>`).join('')
                 || `<tr><td colspan="6" class="text-muted">${esc(t('q.none'))}</td></tr>`}</tbody></table></div>
@@ -299,7 +300,7 @@
                     const v = (n) => row.querySelector(`[name=${n}]`);
                     await api.patch(`/kiosk/clock-questions/${id}`, {sort_order: Number(v('sort_order').value) || 0, text_pl: v('text_pl').value.trim(),
                         text_fr: v('text_fr').value.trim() || null, direction: v('direction').value, ...kindFields(v('kind').value),
-                        info_pl: v('info_pl').value.trim() || null, info_fr: v('info_fr').value.trim() || null, required: v('required').checked, active: v('active').checked});
+                        info_pl: v('info_pl').value.trim() || null, info_fr: v('info_fr').value.trim() || null, required: v('required').checked, active: v('active').checked, ...(v('photo') ? {photo: v('photo').checked} : {})});
                 } else return;
                 ui.notify(true, t('saved'));
                 questions();

@@ -22,6 +22,7 @@ final class CronSchedule
         'user_mail_sync' => ['Poczta użytkowników', '*/5 * * * *', 30, false],
         'task_cron' => ['Zadania stanowisk i przypomnienia', '*/5 * * * *', 30, false],
         'hr_clock_reminder' => ['SMS « brak wejścia »', '* * * * *', 30, false],
+        'clock_photo_check' => ['Zdjęcia odzieży roboczej : kontrola AI i usuwanie starych', '* * * * *', 60, false],
         'ai_routines' => ['Rutyny poranne AI', '*/10 * * * *', 30, false],
         'hr_followups' => ['HR : przypomnienia o follow-upach', '10 7 * * *', 2940, false],
         'hr_month_summary' => ['HR : podsumowanie miesiąca', '5 18 * * *', 2940, false],

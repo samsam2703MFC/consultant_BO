@@ -6,13 +6,143 @@
  *               picker « products » [264] : szybki wybór kategoria → produkt → liczba sztuk na klawiaturze
  *               (kilka pozycji, « z braków » na pozycję) ; « Inne » = krótki tekst, gdy czegoś nie ma na liście ;
  *               bez pickera : krótki tekst (np. 2 tarty z braków).
- * Użycie : const cq = TfbClockQuestions(questions, {t, esc, catalog, onChange}) ; cq.html w ekranie, cq.bind(kontener),
- * cq.blocked() — czy czegoś brakuje, cq.answers() — [{question_id, yes, note?, items?}] do POST /kiosk/clock.
+ *   photo : punkt « confirm » ze zdjęciem odzieży roboczej — dotknięcie otwiera przedni aparat (odliczanie 3 s, podgląd,
+ *           « Jeszcze raz ») ; bez aparatu : aplikacja aparatu albo « Dalej bez zdjęcia » (odbicie nigdy nie czeka na zdjęcie).
+ * Użycie : const cq = TfbClockQuestions(questions, {t, esc, catalog, photo, onChange}) ; cq.html w ekranie, cq.bind(kontener),
+ * cq.blocked() — czy czegoś brakuje, cq.answers() — [{question_id, yes, note?, items?, photo?}] do POST /kiosk/clock.
+ * photo : {days, ai} z odpowiedzi serwera (questions.photo) — informacja, kto widzi zdjęcie i jak długo jest trzymane.
  * catalog : [{id, name, products: [{id, name}]}] z odpowiedzi serwera (questions.catalog).
  */
 (function () {
     'use strict';
     const MAX_QTY = 999;
+    const PHOTO_EDGE = 1024; // dłuższy bok zdjęcia (px) : dość do oceny ubioru, ok. 100–200 kB
+    const COUNTDOWN_S = 3;
+
+    // Pomniejszony JPEG z obrazu albo klatki wideo ; nowy plik nie niesie danych aparatu (miejsce, czas).
+    function jpegOf(source, width, height) {
+        const scale = Math.min(1, PHOTO_EDGE / Math.max(width, height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(width * scale));
+        c.height = Math.max(1, Math.round(height * scale));
+        c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
+        return c.toDataURL('image/jpeg', 0.8);
+    }
+
+    function jpegOfFile(file) {
+        return new Promise((resolve, reject) => {
+            const url = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => { try { resolve(jpegOf(img, img.naturalWidth, img.naturalHeight)); } catch (e) { reject(e); } finally { URL.revokeObjectURL(url); } };
+            img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
+            img.src = url;
+        });
+    }
+
+    /**
+     * Ekran aparatu. Wynik : data URL (zdjęcie), null (dalej bez zdjęcia — tylko gdy aparat nie działa), undefined (anulowane).
+     * owner : ekran odbicia ; gdy zniknie (powrót do PIN-u po bezczynności), aparat się wyłącza.
+     */
+    function takePhoto(owner, o) {
+        const {t, esc} = o;
+        return new Promise((resolve) => {
+            const box = document.createElement('div');
+            box.className = 'kiosk-gp-pad kiosk-photo';
+            box.setAttribute('role', 'dialog');
+            box.setAttribute('aria-modal', 'true');
+            box.setAttribute('aria-label', t('photo_title'));
+            box.innerHTML = `<div class="kiosk-photo-card">
+                    <h3>${esc(t('photo_title'))}</h3>
+                    <div class="kiosk-photo-view"><video playsinline muted autoplay></video><img alt="" hidden>
+                        <output class="kiosk-photo-count" aria-live="assertive" hidden></output><p class="kiosk-photo-off" hidden>${esc(t('photo_off'))}</p></div>
+                    <p class="kiosk-photo-help">${esc(t('photo_help'))}</p>
+                    <p class="kiosk-error" role="alert"></p>
+                    <div class="kiosk-photo-acts" data-live><button type="button" class="kiosk-btn" data-cancel>${esc(t('photo_cancel'))}</button>
+                        <button type="button" class="kiosk-btn is-ok" data-shot disabled>${esc(t('photo_shot'))}</button></div>
+                    <div class="kiosk-photo-acts" data-review hidden><button type="button" class="kiosk-btn" data-again>${esc(t('photo_again'))}</button>
+                        <button type="button" class="kiosk-btn is-ok" data-use>${esc(t('photo_use'))}</button></div>
+                    <div class="kiosk-photo-acts" data-nocam hidden><button type="button" class="kiosk-btn" data-cancel>${esc(t('photo_cancel'))}</button>
+                        <button type="button" class="kiosk-btn" data-skip>${esc(t('photo_skip'))}</button>
+                        <label class="kiosk-btn is-ok">${esc(t('photo_file'))}<input type="file" accept="image/*" capture="user" data-file></label></div>
+                    <p class="kiosk-photo-notice">${esc(t(o.photo.ai ? 'photo_notice_ai' : 'photo_notice', {days: o.photo.days}))}</p>
+                </div>`;
+            const $ = (s) => box.querySelector(s);
+            const video = $('video');
+            const img = $('img');
+            const count = $('.kiosk-photo-count');
+            const shot = $('[data-shot]');
+            let stream = null;
+            let photo = null;
+            let timer = null;
+            let closed = false;
+            let camera = true;
+            const watch = setInterval(() => { if (!document.contains(owner)) close(undefined); }, 1000);
+            const stop = () => { if (stream) stream.getTracks().forEach(tr => tr.stop()); stream = null; };
+            function close(value) {
+                if (closed) return;
+                closed = true;
+                clearInterval(watch);
+                clearInterval(timer);
+                document.removeEventListener('keydown', onKey);
+                stop();
+                box.remove();
+                resolve(value);
+            }
+            function onKey(e) { if (e.key === 'Escape') close(undefined); }
+            const step = (name) => {
+                box.querySelectorAll('.kiosk-photo-acts').forEach(d => { d.hidden = !(name in d.dataset); });
+                img.hidden = name !== 'review';
+                video.hidden = name !== 'live';
+                $('.kiosk-photo-off').hidden = name !== 'nocam';
+                $('.kiosk-error').textContent = '';
+                o.touch();
+            };
+            const review = (dataUrl) => { photo = dataUrl; img.src = dataUrl; step('review'); };
+            const noCamera = () => { if (closed) return; camera = false; stop(); step('nocam'); };
+            const start = () => {
+                step('live');
+                shot.disabled = true;
+                navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'user'}, width: {ideal: 1280}, height: {ideal: 960}}, audio: false}).then((s) => {
+                    if (closed) { s.getTracks().forEach(tr => tr.stop()); return; }
+                    stream = s;
+                    video.srcObject = s;
+                    s.getVideoTracks()[0]?.addEventListener('ended', noCamera);
+                }).catch(noCamera);
+            };
+            video.addEventListener('loadeddata', () => { shot.disabled = false; });
+            const countdown = () => {
+                let n = COUNTDOWN_S;
+                shot.disabled = true;
+                count.hidden = false;
+                count.textContent = n;
+                o.touch();
+                timer = setInterval(() => {
+                    if (--n > 0) { count.textContent = n; return; }
+                    clearInterval(timer);
+                    count.hidden = true;
+                    shot.disabled = false;
+                    if (video.videoWidth) review(jpegOf(video, video.videoWidth, video.videoHeight)); else noCamera();
+                }, 1000);
+            };
+            box.addEventListener('click', (e) => {
+                if (e.target.closest('[data-cancel]')) close(undefined);
+                else if (e.target.closest('[data-skip]')) close(null);
+                else if (e.target.closest('[data-use]')) close(photo);
+                else if (e.target.closest('[data-again]')) { photo = null; if (camera && stream) step('live'); else if (camera) start(); else step('nocam'); }
+                else if (e.target.closest('[data-shot]')) countdown();
+            });
+            $('[data-file]').addEventListener('change', async (e) => {
+                const file = e.target.files && e.target.files[0];
+                e.target.value = '';
+                if (!file) return;
+                try { review(await jpegOfFile(file)); } catch (err) { $('.kiosk-error').textContent = t('photo_bad'); }
+            });
+            document.addEventListener('keydown', onKey);
+            document.body.appendChild(box);
+            // Bez https przeglądarka nie daje podglądu z aparatu : zostaje aplikacja aparatu.
+            if (window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) start(); else noCamera();
+        });
+    }
 
     window.TfbClockQuestions = function (questions, opts) {
         const t = opts.t;
@@ -22,6 +152,7 @@
         const yesNo = questions.filter(q => q.kind === 'yes_no');
         const picks = (q) => q.picker === 'products' && catalog.length > 0;
         const checked = new Set();
+        const photos = {}; // id → data URL albo null (bez zdjęcia)
         const choice = {}; // id → true (Tak) / false (Nie)
         const notes = {};
         const items = {}; // id → [{product_id, name, quantity, waste}]
@@ -40,7 +171,7 @@
 
         const html = (confirm.length ? `<p class="kiosk-muted">${esc(t('confirm_help'))}</p>
             <div class="kiosk-checks">${confirm.map(q => `<button type="button" class="kiosk-check" data-q="${q.id}" aria-pressed="false">
-                <span class="kiosk-check-box" aria-hidden="true"></span><span>${esc(q.text)}${q.required ? '' : `<small>${esc(t('optional'))}</small>`}</span></button>`).join('')}</div>` : '')
+                <span class="kiosk-check-box" aria-hidden="true"></span><span>${esc(q.text)}${q.required ? '' : `<small>${esc(t('optional'))}</small>`}${q.photo ? `<small data-photo-state>${esc(t('photo_hint'))}</small>` : ''}</span>${q.photo ? '<img class="kiosk-check-photo" alt="" hidden>' : ''}</button>`).join('')}</div>` : '')
             + yesNo.map(q => `<div class="kiosk-yn" data-yn="${q.id}">
                 <div class="kiosk-yn-q"><span>${esc(q.text)}</span>${q.info ? `<button type="button" class="kiosk-yn-i" data-yn-info="${q.id}" aria-expanded="false" aria-label="${esc(t('yn_info'))}">i</button>` : ''}</div>
                 ${q.info ? `<p class="kiosk-yn-text" data-yn-text="${q.id}" hidden>${esc(q.info)}</p>` : ''}
@@ -141,10 +272,23 @@
         }
 
         function bind(root) {
-            root.querySelector('.kiosk-checks')?.addEventListener('click', (e) => {
+            root.querySelector('.kiosk-checks')?.addEventListener('click', async (e) => {
                 const b = e.target.closest('[data-q]');
-                if (!b) return;
+                if (!b || b.disabled) return;
                 const id = Number(b.dataset.q);
+                if (confirm.find(q => q.id === id)?.photo) {
+                    if (!checked.has(id)) {
+                        b.disabled = true; // jeden aparat naraz
+                        const p = await takePhoto(b, {t, esc, photo: opts.photo || {days: 14, ai: false}, touch: changed});
+                        b.disabled = false;
+                        if (p === undefined) return;
+                        photos[id] = p;
+                    } else delete photos[id];
+                    const img = b.querySelector('.kiosk-check-photo');
+                    img.hidden = !photos[id];
+                    if (photos[id]) img.src = photos[id]; else img.removeAttribute('src');
+                    b.querySelector('[data-photo-state]').textContent = t(photos[id] ? 'photo_done' : (id in photos ? 'photo_none' : 'photo_hint'));
+                }
                 if (checked.has(id)) checked.delete(id); else checked.add(id);
                 b.classList.toggle('is-on', checked.has(id));
                 b.setAttribute('aria-pressed', String(checked.has(id)));
@@ -187,7 +331,7 @@
             bind,
             blocked: () => confirm.some(q => q.required && !checked.has(q.id))
                 || yesNo.some(q => (q.required && choice[q.id] === undefined) || (choice[q.id] === true && !hasDetail(q))),
-            answers: () => confirm.map(q => ({question_id: q.id, yes: checked.has(q.id)}))
+            answers: () => confirm.map(q => ({question_id: q.id, yes: checked.has(q.id), ...(q.photo && checked.has(q.id) ? {photo: photos[q.id] || null} : {})}))
                 .concat(yesNo.filter(q => choice[q.id] !== undefined).map(q => {
                     const a = {question_id: q.id, yes: choice[q.id]};
                     if (!choice[q.id]) return a;

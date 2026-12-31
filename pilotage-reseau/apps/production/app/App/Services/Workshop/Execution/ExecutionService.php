@@ -166,6 +166,7 @@ final class ExecutionService
                 $this->audit->record($context, 'clock_out', 'clock', $id, null, ['employee_id' => $employeeId, 'device_id' => $context->deviceId]);
             });
         }
+        $this->questions->savePhotos($id, $direction, $answers, $at);
         // [365] Remarque du jour (facultative, en général à la sortie) : reprise sur la feuille de temps imprimée du mois.
         $note = trim((string) ($c['note'] ?? ''));
         if ($note !== '') $this->repo->setClockDayNote($id, mb_substr($note, 0, 500));

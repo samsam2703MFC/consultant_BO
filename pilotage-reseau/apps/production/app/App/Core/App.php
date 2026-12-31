@@ -157,6 +157,7 @@ class App
                         \App\Core\Web\PageAccess::$checker = fn(string $path) => $access->menuSees($userId, $path);
                         \App\Core\Web\ViewSession::$menu = fn() => $access->sessionMenu($userId);
                         \App\Core\Web\ErpDay::$state = fn() => $container->get(\App\Services\Organization\ErpEntryService::class)->state($userId);
+                        \App\Core\Web\RailUser::$mail = fn() => $container->get(\App\Services\Mail\UserMailService::class)->railState($userId);
                         // [460] C-15 : zakładka « Statusy → etapy », dopóki produkty mają tylko dawny status.
                         \App\Core\Web\PageTabs::$pending['/test-products/statuses'] = fn() => $container->get(\App\Services\Product\Test\StatusStageService::class)->pendingCount() > 0;
                         // [253] Menu stanowiska (rail) : pozycje i strony otwierane ; null = całe menu.

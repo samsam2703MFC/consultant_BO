@@ -19,6 +19,7 @@ final class EmailAccountService
         'shipment_shortage' => 'logistics', 'shipment_notice' => 'logistics',
         'supplier_nc' => 'production', 'buy_request' => 'production', 'supplier_order' => 'production',
         'tender_request' => 'production', 'tender_award' => 'production',
+        'time_day' => 'production', 'time_sheet' => 'production', // godziny i karty pracowników : od kierownika produkcji, nie z księgowości
     ];
 
     public function __construct(private EmailAccountRepository $accounts, private SmtpTransport $transport) {}

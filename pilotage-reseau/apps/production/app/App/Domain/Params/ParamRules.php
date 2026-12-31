@@ -42,6 +42,8 @@ final class ParamRules
         'prices.cost_up_pct' => [0.5, 50, false],
         'prices.cost_down_pct' => [0.5, 50, false],
         'prices.client_cut_pct' => [0.5, 50, false],
+        // Zdjęcie odzieży roboczej przy odbiciu : dni do usunięcia obrazu
+        'clock.photo_days' => [1, 90, true],
         // [369] Zamówienia dnia : délai minimal commande → expédition (jours ; 0 = pas de contrôle du délai)
         'orders.min_lead_days' => [0, 30, true],
         // [370] Klienci bez zamówienia : jours de commande sur 8 semaines pour être régulier, part des semaines pour un

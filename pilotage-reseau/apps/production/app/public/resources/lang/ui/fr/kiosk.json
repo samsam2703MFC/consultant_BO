@@ -1017,5 +1017,21 @@
   "hala_g_temp": "Température ✓",
   "hala_shift_validate": "Valider la journée (quand tous les groupes sont verts)",
   "hala_shift_validated": "Journée validée {time} · {name}",
-  "hala_shift_done": "Journée validée."
+  "hala_shift_done": "Journée validée.",
+  "photo_take": "Prendre la photo",
+  "photo_title": "Photo en tenue de travail",
+  "photo_help": "Reculez d'un pas : on doit voir la tête, la blouse et, si possible, les chaussures.",
+  "photo_notice": "La photo sert uniquement à vérifier la tenue de travail. Le responsable la voit. Supprimée après {days} jours.",
+  "photo_notice_ai": "La photo sert uniquement à vérifier la tenue de travail : automatiquement (IA, Anthropic) et par le responsable. Supprimée après {days} jours.",
+  "photo_shot": "Photo dans 3 secondes",
+  "photo_use": "Utiliser la photo",
+  "photo_again": "Recommencer",
+  "photo_cancel": "Annuler",
+  "photo_off": "L'appareil photo n'est pas disponible. Prenez la photo avec l'application photo ou continuez : le responsable verra qu'il n'y a pas de photo.",
+  "photo_file": "Ouvrir l'appareil photo",
+  "photo_skip": "Continuer sans photo",
+  "photo_done": "photo prise",
+  "photo_none": "sans photo",
+  "photo_bad": "Photo illisible. Réessayez.",
+  "photo_hint": "touchez pour prendre la photo"
 }

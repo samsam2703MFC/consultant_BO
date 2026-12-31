@@ -618,6 +618,8 @@ ${poller_line}
 10 7 * * * ${CRON_RUN} Bin/hr_followups.php >> /var/log/production-erp-mail.log 2>&1
 # HR : SMS « brak wejścia » (grafik tygodnia, karta pracownika) — chaque minute, un SMS par personne et par jour au plus
 * * * * * ${CRON_RUN} Bin/hr_clock_reminder.php >> /var/log/production-erp-mail.log 2>&1
+# Zdjęcia odzieży roboczej z odbić : kontrola AI (klucz Anthropic, wyłącznik clock.photo_ai) i usuwanie obrazów po clock.photo_days dniach
+* * * * * ${CRON_RUN} Bin/clock_photo_check.php >> /var/log/production-erp-mail.log 2>&1
 # [387] Rutyny poranne AI : propositions des assistants du pilote à leur heure (rien tant que ai.routines_enabled = 0 ; rien n'est envoyé)
 */10 * * * * ${CRON_RUN} Bin/ai_routines.php >> /var/log/production-erp-mail.log 2>&1
 # [438] Różnice kursowe : kursy średnie NBP (tabela A, 10 ostatnich dni ; adres API w ustawieniu fx.nbp_api_url) — po publikacji tabeli

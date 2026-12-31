@@ -73,6 +73,19 @@ final class UserMailService
         ];
     }
 
+    /** Stopka railu : adres operatora i stan jego skrzynki, bez haseł i bez połączenia z serwerem poczty. */
+    public function railState(int $userId): array
+    {
+        $box = $this->repo->mailbox($userId);
+        if ($box === null) return ['address' => null, 'tone' => 'warn', 'text' => 'Skrzynka nieustawiona', 'signature' => false];
+        $signature = trim((string) $box['signature']) !== '';
+        $out = ['address' => (string) $box['email'], 'signature' => $signature];
+        if ($this->repo->adminPolicy($userId)['stopped']) return $out + ['tone' => 'warn', 'text' => 'Poczta wstrzymana przez administratora'];
+        if (!empty($box['last_error'])) return $out + ['tone' => 'danger', 'text' => 'Błąd skrzynki — sprawdź ustawienia'];
+        if ((new MailDeliveryPolicy())->mode() !== 'live') return $out + ['tone' => 'warn', 'text' => 'Tryb testowy — nic nie wychodzi'];
+        return $out + ['tone' => $signature ? 'ok' : 'warn', 'text' => $signature ? 'Skrzynka i podpis gotowe' : 'Brak podpisu w e-mailach'];
+    }
+
     /** @param bool $byAdmin zapis przez administratora (Poczta › Skrzynki użytkowników) — także skrzynki, którą ustawia tylko on */
     public function saveMailbox(int $userId, array $in, bool $byAdmin = false): array
     {

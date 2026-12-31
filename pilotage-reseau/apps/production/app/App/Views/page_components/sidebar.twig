@@ -359,6 +359,23 @@
         </div>
 
         
+        {# Stopka railu : operator przy tym stanowisku (konto zalogowane), jego adres e-mail i stan skrzynki, wylogowanie. #}
+        {% set rail_vs = view_session() %}
+        {% set rm = can_see('/mail') ? rail_mail() : null %}
+        <div class="at-rail-user">
+            <div class="at-rail-user-top">
+                <i class="bi bi-person-workspace" aria-hidden="true"></i>
+                <span><b title="{{ user.displayName }}">{{ user.displayName ?: 'Operator' }}</b>{% if rail_vs.label %}<small>{{ rail_vs.label }}</small>{% endif %}</span>
+                <a class="at-rail-user-out" href="{{ root }}/logout" title="Zmień operatora (wyloguj)" aria-label="Zmień operatora (wyloguj)"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></a>
+            </div>
+            {% if rm %}
+            <a class="at-rail-mail is-{{ rm.tone }}" href="{{ root }}/mail/settings" title="Ustawienia skrzynki i podpisu : {{ rm.address ?: 'brak adresu' }} — {{ rm.text }}">
+                <i class="bi bi-{{ rm.tone == 'ok' ? 'envelope-check' : 'envelope-exclamation' }}" aria-hidden="true"></i>
+                <span><b>{{ rm.address ?: 'Ustaw swój e-mail' }}</b><small>{{ rm.text }}</small></span>
+                <i class="bi bi-gear" aria-hidden="true"></i>
+            </a>
+            {% endif %}
+        </div>
     </div>
 </div>
 

@@ -1232,3 +1232,22 @@ body:has(.kiosk-ipad) { background: radial-gradient(110% 70% at 0% 0%, var(--k-a
 .kiosk-week::after, .kiosk-plan-block::after {
   content: ""; position: absolute; top: 14px; right: 14px; width: 12px; height: 12px; border-radius: 3px; background: var(--team, var(--k-primary)); pointer-events: none;
 }
+
+/* Zdjęcie odzieży roboczej przy odbiciu (clock-questions.js) : aparat na cały ekran, miniatura przy punkcie. */
+.kiosk-check-photo { flex: 0 0 auto; width: 64px; height: 64px; margin-left: auto; border-radius: 10px; object-fit: cover; }
+.kiosk-photo-card { width: min(620px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 16px; background: var(--k-surface); }
+.kiosk-photo-card h3 { margin: 0; font-size: 21px; line-height: 1.25; text-align: center; }
+.kiosk-photo-view { position: relative; display: grid; place-items: center; height: min(56vh, 480px); border-radius: 12px; overflow: hidden; background: #1c1a17; }
+.kiosk-photo-view video, .kiosk-photo-view img { width: 100%; height: 100%; object-fit: contain; }
+.kiosk-photo-view video { transform: scaleX(-1); } /* jak w lustrze ; samo zdjęcie nie jest odwrócone */
+.kiosk-photo-view [hidden] { display: none; }
+.kiosk-photo-count { position: absolute; inset: auto auto 16px 16px; min-width: 84px; padding: 6px 20px; border-radius: 12px; background: rgba(28, 26, 23, .72); color: #fff; font-size: 56px; font-weight: 700; line-height: 1.1; text-align: center; }
+.kiosk-photo-off { margin: 0; padding: 24px; color: #fff; font-size: 18px; line-height: 1.4; text-align: center; }
+.kiosk-photo-help { margin: 0; font-size: 17px; text-align: center; }
+.kiosk-photo .kiosk-error { margin: 0; min-height: 0; text-align: center; }
+.kiosk-photo .kiosk-error:empty { display: none; }
+.kiosk-photo-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.kiosk-photo-acts[hidden] { display: none; }
+.kiosk-photo-acts .kiosk-btn { flex: 1 1 150px; min-height: 60px; font-size: 18px; display: flex; align-items: center; justify-content: center; text-align: center; cursor: pointer; }
+.kiosk-photo-acts input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.kiosk-photo-notice { margin: 0; font-size: 14px; line-height: 1.4; color: var(--k-muted); text-align: center; }

@@ -5,6 +5,7 @@ namespace App\Services\Workshop\Time;
 
 use App\Exceptions\CustomException;
 use App\Repositories\Workshop\AuditLogRepository;
+use App\Repositories\Workshop\ParamRepository;
 use App\Repositories\Workshop\TimeRepository;
 use App\Services\Communication\OutgoingMessageService;
 
@@ -22,7 +23,14 @@ final class TimeSheetMailService
         private OutgoingMessageService $outgoing,
         private StaffContactCipher $cipher,
         private AuditLogRepository $log,
+        private ParamRepository $params,
     ) {
+    }
+
+    /** Zamknij miesiąc : pole « wyślij karty » zaznaczone z góry (time.mail_month). */
+    public function checkedOnClose(): bool
+    {
+        return $this->params->get('time.mail_month', '1') === '1';
     }
 
     /**
@@ -105,7 +113,7 @@ final class TimeSheetMailService
     }
 
     /** @return array<int, string> salarié => adresse en clair (les adresses illisibles — autre secret du serveur — sont ignorées) */
-    private function emails(): array
+    public function emails(): array
     {
         $out = [];
         foreach ($this->repo->contacts() as $id => $enc) {

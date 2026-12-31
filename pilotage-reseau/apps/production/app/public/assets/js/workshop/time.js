@@ -3,6 +3,7 @@
  * i wysyła decyzje :
  *   Dzień      : odbicia dnia, plan, różnica ; powód nadgodzin / nieobecności (lista), wyjście do uzupełnienia,
  *                odbicie ręczne, zatwierdzenie dnia (zadanie nr 1 kierownika produkcji) ;
+ *                odzież robocza : zdjęcie z odbicia, wynik AI, decyzja kierownika (nie blokuje zatwierdzenia) ;
  *   Miesiąc    : wszyscy × dni (godziny, nadgodziny, U / L4 / WN, ?), sumy, bank, karty A4 (PDF), zamknięcie miesiąca ;
  *                [266] e-maile pracowników i karta miesiąca e-mailem (PDF w załączniku, kolejka wysyłki) ;
  *   Urlopy     : kalendarz zespołu (paski), pozostały urlop (26 dni), dodaj / usuń wpis, wymiar urlopu osoby ;
@@ -127,20 +128,23 @@
             <div class="tm-kpi ${c.open ? 'is-danger' : ''}"><small>Bez wyjścia</small><b>${c.open}</b><span>${c.open ? 'uzupełnij godzinę wyjścia' : 'wszystkie odbicia zamknięte'}</span></div>
             <div class="tm-kpi ${c.need_overtime ? 'is-warn' : ''}"><small>Nadgodziny do uzasadnienia</small><b>${c.need_overtime}</b><span>${hm(c.overtime, true)} razem</span></div>
             <div class="tm-kpi ${c.need_absence ? 'is-danger' : ''}"><small>Nieobecni</small><b>${c.absent}</b><span>${c.leave} w kalendarzu · ${c.need_absence} bez powodu</span></div>
+            ${D.clothes ? `<div class="tm-kpi ${D.clothes.open ? 'is-warn' : D.clothes.not_ok ? 'is-danger' : 'is-ok'}"><small>Odzież robocza</small><b>${D.clothes.ok} / ${D.clothes.total}</b>
+                <span>${D.clothes.open ? `${D.clothes.open} do sprawdzenia` : 'wszystkie sprawdzone'}${D.clothes.not_ok ? ` · ${D.clothes.not_ok} bez odzieży` : ''}</span></div>` : ''}
         </div>`;
         const noClock = D.people.filter(p => p.status === 'need_absence');
         const bulk = noClock.length >= 2 && !D.month_closed ? `<div class="tm-bulk"><span><b>${noClock.length}</b> ${pl(noClock.length, 'osoba', 'osoby', 'osób')} bez odbicia i bez powodu — jeden powód dla wszystkich :</span>
             <select class="form-select form-select-sm" data-bulk-reason aria-label="Powód nieobecności dla wszystkich bez odbicia"><option value="">— wybierz —</option>
             ${Object.entries(D.reasons.absence).map(([code, label]) => `<option value="${code}">${esc(label)}</option>`).join('')}</select></div>` : '';
-        const problems = D.people.filter(p => p.status !== 'ok' || p.overtime > 0 || p.absence || p.absence_reason || p.diff !== null && Math.abs(p.diff) > D.rules.tolerance);
+        const problems = D.people.filter(p => p.status !== 'ok' || p.overtime > 0 || p.absence || p.absence_reason || p.diff !== null && Math.abs(p.diff) > D.rules.tolerance
+            || p.photos.some(x => x.state !== 'ok'));
         const quiet = D.people.filter(p => !problems.includes(p));
         const rows = (showAll ? D.people : problems).map(dayRow).join('');
         const table = D.people.length ? `<div class="tm-card"><table class="table tm-table">
             <thead><tr><th>Pracownik</th><th>Grupa</th><th class="text-center">Wejście</th><th class="text-center">Wyjście</th><th class="text-end">Godziny</th>
-                <th class="text-end">Plan</th><th class="text-end">Różnica</th><th class="tm-col-reason">Powód nadgodzin / nieobecności</th><th>Stan</th></tr></thead>
+                <th class="text-end">Plan</th><th class="text-end">Różnica</th><th class="tm-col-reason">Powód nadgodzin / nieobecności</th>${D.clothes ? '<th>Odzież</th>' : ''}<th>Stan</th></tr></thead>
             <tbody>${rows || ''}
-            ${quiet.length && !showAll ? `<tr class="tm-quiet"><td colspan="9"><button type="button" class="btn btn-link btn-sm" data-show-all>+ ${quiet.length} ${pl(quiet.length, 'osoba', 'osoby', 'osób')} bez uwag (${hm(D.rules.day_plan)} ± ${D.rules.tolerance} min) — pokaż</button></td></tr>` : ''}
-            ${showAll && quiet.length ? `<tr class="tm-quiet"><td colspan="9"><button type="button" class="btn btn-link btn-sm" data-show-all>Ukryj osoby bez uwag</button></td></tr>` : ''}
+            ${quiet.length && !showAll ? `<tr class="tm-quiet"><td colspan="${D.clothes ? 10 : 9}"><button type="button" class="btn btn-link btn-sm" data-show-all>+ ${quiet.length} ${pl(quiet.length, 'osoba', 'osoby', 'osób')} bez uwag (${hm(D.rules.day_plan)} ± ${D.rules.tolerance} min) — pokaż</button></td></tr>` : ''}
+            ${showAll && quiet.length ? `<tr class="tm-quiet"><td colspan="${D.clothes ? 10 : 9}"><button type="button" class="btn btn-link btn-sm" data-show-all>Ukryj osoby bez uwag</button></td></tr>` : ''}
             </tbody></table></div>`
             : `<div class="tm-card"><p class="at-empty">${D.workday ? 'Brak osób z planem na ten dzień.' : 'Dzień wolny (weekend albo święto) — brak odbić.'}</p></div>`;
         const left = [];
@@ -152,7 +156,7 @@
                 : left.length ? `Zostało ${D.blocking} : ${left.join(', ')}. Zatwierdzony dzień trafia do karty miesiąca i do banku nadgodzin.` : D.future ? 'Zatwierdzenie po zakończeniu dnia.' : 'Wszystko sprawdzone — możesz zatwierdzić dzień.'}</span>
             <button type="button" class="btn btn-light" data-print><i class="bi bi-printer"></i> Drukuj listę dnia</button>
             <button type="button" class="btn btn-light" data-add-clock><i class="bi bi-plus-lg"></i> Odbicie ręczne</button>
-            ${D.validated ? (D.month_closed ? '' : `<button type="button" class="btn btn-outline-secondary" data-reopen>Cofnij zatwierdzenie</button>`)
+            ${D.validated ? `<button type="button" class="btn btn-light" data-day-mail><i class="bi bi-envelope"></i> Wyślij e-mailem…</button>` + (D.month_closed ? '' : `<button type="button" class="btn btn-outline-secondary" data-reopen>Cofnij zatwierdzenie</button>`)
                 : `<button type="button" class="btn btn-primary" data-validate ${D.can_validate ? '' : 'disabled'}><i class="bi bi-check2"></i> Zatwierdź dzień ${dm(D.day)}</button>`}
         </div>`;
         body.innerHTML = nav + kpis + bulk + table + foot;
@@ -186,7 +190,7 @@
             <td class="text-end tm-num">${p.open ? '—' : (p.clocks.length ? hm(p.worked) : '—')}</td>
             <td class="text-end tm-num">${p.plan ? hm(p.plan) : '—'}</td>
             <td class="text-end tm-num ${p.overtime > 0 ? 'tm-ot' : ''}">${p.diff === null ? '—' : hm(p.diff, true)}</td>
-            <td class="tm-col-reason">${reason}</td><td>${st}</td></tr>`;
+            <td class="tm-col-reason">${reason}</td>${D.clothes ? `<td>${p.photos.map(photoBadge).join('<br>') || '—'}</td>` : ''}<td>${st}</td></tr>`;
     }
 
     function reasonSelect(kind, p, current, options, hint) {
@@ -198,6 +202,110 @@
             <option value="">${kind === 'overtime' ? '— wybierz powód —' : '— nieobecność —'}</option>${opts}</select>
             ${needNote ? `<input class="form-control form-control-sm" data-reason-note="${kind}" data-emp="${p.employee_id}" value="${esc(current.note || '')}" maxlength="255" placeholder="opis" ${lock ? 'disabled' : ''}>` : ''}
             ${hint ? `<span class="tm-sub">${esc(hint)}</span>` : ''}${current && current.note && !needNote ? `<span class="tm-sub">${esc(current.note)}</span>` : ''}</div>`;
+    }
+
+    // --- Odzież robocza : zdjęcie zrobione przy odbiciu, wynik AI (podpowiedź) i decyzja kierownika (ważniejsza) ---------------
+    const PHOTO_STATES = {ok: ['OK', 'ok'], not_ok: ['Brak odzieży', 'danger'], no: ['AI : nie', 'danger'], unsure: ['Niepewne', 'warn'], missing: ['Brak zdjęcia', 'warn'],
+        pending: ['Czeka na AI', 'muted'], error: ['Błąd AI', 'warn'], unchecked: ['Do sprawdzenia', 'warn']};
+    function photoBadge(x) {
+        const [label, tone] = PHOTO_STATES[x.state] || [x.state, 'muted'];
+        const why = x.missing || (x.decision ? `decyzja : ${x.decision.by || ''}` : x.ai.reason) || x.question;
+        return `<button type="button" class="tm-photo at-pill at-pill-${tone}" data-photo="${x.id}" title="${esc(why)}" aria-label="Odzież robocza : ${esc(label)} — ${esc(why)}"><i class="bi bi-${x.has_image ? 'camera' : 'camera-video-off'}"></i> ${esc(label)}</button>`;
+    }
+
+    async function photoDialog(id) {
+        const p = D.people.find(x => x.photos.some(y => y.id === id));
+        let x;
+        try { x = (await call('GET', `/ajax/time/photos/${id}`)).data; } catch (e) { fail(e); return; }
+        const values = {yes: ['tak', 'ok'], no: ['nie', 'danger'], not_visible: ['niewidoczne', 'muted']};
+        const show = () => {
+            const ai = {yes: 'AI : odzież robocza widoczna', no: 'AI : brakuje elementu odzieży', unsure: 'AI : nie da się ocenić — sprawdź zdjęcie', pending: 'AI jeszcze nie sprawdziło zdjęcia',
+                error: 'AI nie sprawdziło zdjęcia', none: 'Zdjęcie bez kontroli AI'}[x.ai.status];
+            const [label, tone] = PHOTO_STATES[x.state];
+            const picture = x.src ? `<img class="tm-photo-img" src="${x.src}" alt="Zdjęcie z odbicia : ${esc(p.name)}">`
+                : `<p class="at-empty">${x.missing ? `Brak zdjęcia : ${esc(x.missing)}.` : x.unreadable ? 'Zdjęcia nie da się odczytać (zmieniony sekret serwera).' : `Zdjęcie usunięte ${full(x.purged_at)} (termin przechowywania).`}</p>`;
+            const html = `${picture}
+                <p class="tm-photo-line"><span class="at-pill at-pill-${tone}">${esc(label)}</span> <span class="tm-sub">${esc(x.question)} · ${full(x.taken_at)} ${time(x.taken_at)}</span></p>
+                ${x.missing ? '' : `<div class="tm-photo-ai"><b>${ai}</b>${x.ai.reason ? `<span>${esc(x.ai.reason)}</span>` : ''}
+                    ${x.ai.items.map(i => `<span class="tm-photo-item">${esc(i.label)}<span class="at-pill at-pill-${values[i.value][1]}">${values[i.value][0]}</span></span>`).join('')}
+                    ${x.src ? `<button type="button" class="btn btn-light btn-sm" data-photo-check>${x.ai.checked_at ? 'Sprawdź jeszcze raz' : 'Sprawdź teraz'}</button>` : ''}</div>`}
+                ${x.decision ? `<p class="tm-sub">Decyzja : ${x.decision.value === 'ok' ? 'w odzieży roboczej' : 'bez odzieży roboczej'} — ${esc(x.decision.by || '')} ${dm(x.decision.at)} ${time(x.decision.at)}
+                    <button type="button" class="btn btn-link btn-sm p-0" data-photo-undo>cofnij</button></p>` : ''}
+                <label>Uwaga (opcjonalnie)<input class="form-control" name="note" maxlength="255" value="${esc((x.decision && x.decision.note) || '')}"></label>`;
+            const decide = async (decision) => {
+                await call('PUT', `/ajax/time/photos/${id}/decision`, {decision, note: form.note.value.trim() || null});
+                await refresh();
+                render();
+            };
+            openDialog(`Odzież robocza — ${p.name}`, html, (which) => decide(which === 'not_ok' ? 'not_ok' : 'ok'), 'W odzieży roboczej',
+                '<button type="submit" class="btn btn-outline-danger" data-alt="not_ok">Bez odzieży roboczej</button>');
+            const run = (sel, busy, fn) => form.querySelector(sel)?.addEventListener('click', async (e) => {
+                const b = e.currentTarget;
+                const text = b.textContent;
+                b.disabled = true;
+                b.textContent = busy;
+                try { await fn(); } catch (err) { form.querySelector('[data-error]').textContent = err.message; b.disabled = false; b.textContent = text; }
+            });
+            run('[data-photo-check]', 'Sprawdzam…', async () => {
+                x = (await call('POST', `/ajax/time/photos/${id}/check`)).data;
+                await refresh();
+                render();
+                if (dialog.open) { dialog.close(); show(); }
+            });
+            run('[data-photo-undo]', 'cofam…', async () => { await decide(''); dialog.close(); });
+        };
+        show();
+    }
+
+    /** Zatwierdzenie dnia z nierozstrzygniętą odzieżą roboczą : pytanie, nie blokada (czas pracy trzeba zatwierdzić). */
+    async function validateDay(b) {
+        const n = D.clothes ? D.clothes.open : 0;
+        b.disabled = true;
+        let m;
+        try { m = (await call('GET', `/ajax/time/days/${D.day}/mail`)).data; } catch (e) { fail(e); return; } finally { b.disabled = false; }
+        const html = `${n ? `<p class="tm-warn">Odzież robocza : ${n} ${pl(n, 'zdjęcie', 'zdjęcia', 'zdjęć')} do sprawdzenia. Dzień można zatwierdzić mimo to.</p>` : ''}
+            <p>Zatwierdzony dzień trafia do karty miesiąca i do banku nadgodzin.</p>${mailChoice(m)}`;
+        openDialog(`Zatwierdź dzień ${dm(D.day)}`, html, async () => {
+            const res = await call('POST', `/ajax/time/days/${D.day}/validate`, {mail: !!(form.mail && form.mail.checked)});
+            D = res.data;
+            render();
+            ok(res.message);
+        }, 'Zatwierdź dzień');
+    }
+
+    /** Pole « wyślij e-mailem » w oknie zatwierdzenia : ilu osobom, kto nie ma adresu. */
+    function mailChoice(m) {
+        const missing = m.missing.length ? `<p class="tm-sub">Bez adresu e-mail (${m.missing.length}) : ${esc(m.missing.slice(0, 8).join(', '))}${m.missing.length > 8 ? '…' : ''} — adresy : zakładka Miesiąc › E-maile pracowników.</p>` : '';
+        const box = m.to_send ? `<label class="tm-check"><input type="checkbox" class="form-check-input" name="mail" ${m.checked ? 'checked' : ''}>
+                <span>Wyślij e-mailem każdemu jego godziny : ${m.to_send} ${pl(m.to_send, 'osoba', 'osoby', 'osób')}${m.changed ? ` (${m.changed} z poprawionymi godzinami)` : ''}</span></label>`
+            : `<p class="tm-sub">${m.already ? 'Wszyscy z adresem e-mail dostali już te godziny.' : 'E-mail : nikt z tego dnia nie ma adresu.'}</p>`;
+        return box + missing;
+    }
+
+    /** Dzień już zatwierdzony : wysyłka do osób, które nie dostały jeszcze tych godzin. */
+    async function dayMailDialog(b) {
+        b.disabled = true;
+        let m;
+        try { m = (await call('GET', `/ajax/time/days/${D.day}/mail`)).data; } catch (e) { fail(e); return; } finally { b.disabled = false; }
+        const html = mailChoice({...m, checked: true}) + (m.already && m.to_send ? `<p class="tm-sub">${m.already} ${pl(m.already, 'osoba dostała', 'osoby dostały', 'osób dostało')} już te godziny — bez drugiego e-maila.</p>` : '');
+        openDialog(`Godziny z dnia ${dm(D.day)} e-mailem`, html, async () => {
+            if (!form.mail.checked) return true;
+            ok((await call('POST', `/ajax/time/days/${D.day}/mail`)).message);
+        }, m.to_send ? 'Wyślij' : null);
+    }
+
+    function closeMonthDialog() {
+        const n = D.people.filter(p => mailOf(p.employee_id).email).length;
+        const left = D.people.length - n;
+        openDialog(`Zamknij ${D.label}`, `<p>Po zamknięciu nie można zmieniać odbić, powodów ani urlopów tego miesiąca. Karty A4 do podpisu : « Drukuj wszystkich (PDF) ».</p>
+            ${n ? `<label class="tm-check"><input type="checkbox" class="form-check-input" name="mail" ${D.mail_on_close ? 'checked' : ''}>
+                <span>Wyślij e-mailem każdemu jego kartę (PDF) : ${n} ${pl(n, 'osoba', 'osoby', 'osób')}</span></label>` : ''}
+            ${left ? `<p class="tm-sub">Bez adresu e-mail : ${left} ${pl(left, 'osoba', 'osoby', 'osób')} — « E-maile pracowników ».</p>` : ''}`, async () => {
+            const res = await call('POST', `/ajax/time/months/${D.month}/close`, {mail: !!(form.mail && form.mail.checked)});
+            D = {...D, ...res.data};
+            render();
+            ok(res.message);
+        }, 'Zamknij miesiąc');
     }
 
     async function saveBulk(reason) {
@@ -697,15 +805,14 @@
         if (!b) return;
         if (b.matches('[data-show-all]')) { showAll = !showAll; render(); return; }
         if (b.matches('[data-print]')) { showAll = true; render(); window.print(); return; }
-        if (b.matches('[data-validate]')) { act(b, 'POST', `/ajax/time/days/${D.day}/validate`); return; }
+        if (b.matches('[data-validate]')) { validateDay(b); return; }
+        if (b.matches('[data-photo]')) { photoDialog(Number(b.dataset.photo)); return; }
         if (b.matches('[data-reopen]')) { if (await confirmBox('Cofnąć zatwierdzenie dnia ?')) act(b, 'DELETE', `/ajax/time/days/${D.day}/validate`); return; }
         if (b.matches('[data-edit-clock]')) { clockDialog(Number(b.dataset.editClock)); return; }
         if (b.matches('[data-close-clock]')) { clockDialog(Number(b.dataset.closeClock)); return; }
         if (b.matches('[data-add-clock]')) { addClockDialog(b.dataset.addClock || null); return; }
-        if (b.matches('[data-close-month]')) {
-            if (await confirmBox(`Zamknąć ${D.label} ? Po zamknięciu nie można zmieniać odbić, powodów ani urlopów tego miesiąca. Karty A4 do podpisu : « Drukuj wszystkich (PDF) ».`)) act(b, 'POST', `/ajax/time/months/${D.month}/close`);
-            return;
-        }
+        if (b.matches('[data-day-mail]')) { dayMailDialog(b); return; }
+        if (b.matches('[data-close-month]')) { closeMonthDialog(); return; }
         if (b.matches('[data-goods]')) { goodsDialog(Number(b.dataset.goods), b.dataset.goodsDay); return; }
         if (b.matches('[data-toggle-group]')) { const id = Number(b.dataset.toggleGroup); if (openGroups.has(id)) openGroups.delete(id); else openGroups.add(id); render(); return; }
         if (b.matches('[data-contacts]')) { contactsDialog(b.dataset.contacts || null); return; }

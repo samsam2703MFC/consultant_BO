@@ -8,6 +8,7 @@ use App\Core\Web\JsonErrors;
 use App\Exceptions\CustomException;
 use App\Services\Organization\PageAccessService;
 use App\Services\Staff\TeamCostsService;
+use App\Services\Workshop\Time\TimeDayMailService;
 use App\Services\Workshop\Time\TimeService;
 use App\Services\Workshop\Time\TimeSheetMailService;
 use App\Services\Workshop\Time\TimeSheetPdf;
@@ -23,7 +24,9 @@ final class TimeController extends BaseController
     use JsonErrors;
 
     public function __construct(private TimeService $time, private TimeSheetPdf $pdf, private PageAccessService $access, private TimeSheetMailService $mail,
-        private TeamCostsService $teamCosts, private \App\Services\Workshop\Time\LeaveRequestService $leaveRequests)
+        private TeamCostsService $teamCosts, private \App\Services\Workshop\Time\LeaveRequestService $leaveRequests,
+        private \App\Services\Workshop\Execution\ClockPhotoService $photos, private \App\Services\Workshop\Execution\ClockPhotoCheckService $photoCheck,
+        private TimeDayMailService $dayMail)
     {
     }
 
@@ -154,7 +157,37 @@ final class TimeController extends BaseController
 
     public function validateDay($day)
     {
-        return $this->guarded(fn() => ['message' => 'Dzień ' . date('d.m.Y', strtotime((string) $day)) . ' zatwierdzony.', 'data' => $this->time->validateDay((string) $day, $this->userId())]);
+        return $this->guarded(function () use ($day) {
+            $data = $this->time->validateDay((string) $day, $this->userId());
+            return ['message' => 'Dzień ' . date('d.m.Y', strtotime((string) $day)) . ' zatwierdzony.' . $this->alsoMail(fn() => TimeDayMailService::sentence($this->dayMail->send((string) $day, $this->userId()))), 'data' => $data];
+        });
+    }
+
+    public function dayMail($day)
+    {
+        return $this->guarded(fn() => $this->dayMail->preview((string) $day));
+    }
+
+    public function sendDayMail($day)
+    {
+        return $this->guarded(fn() => ['message' => TimeDayMailService::sentence($r = $this->dayMail->send((string) $day, $this->userId())), 'data' => $r]);
+    }
+
+    /**
+     * E-maile zaraz po zatwierdzeniu (pole « wyślij » : {"mail": true}). Zatwierdzenie jest już zapisane : błąd wysyłki
+     * nie może go udawać nieudanego — trafia do komunikatu, a wysłać można jeszcze raz przyciskiem.
+     */
+    private function alsoMail(callable $send): string
+    {
+        if (($this->input()['mail'] ?? false) !== true) return '';
+        try {
+            return ' ' . $send();
+        } catch (CustomException $e) {
+            return ' E-maile nie wysłane : ' . $e->getMessage();
+        } catch (\Throwable $e) {
+            error_log('[time-mail] ' . get_class($e));
+            return ' E-maile nie wysłane (błąd serwera) — spróbuj przyciskiem « Wyślij e-mailem ».';
+        }
     }
 
     public function reopenDay($day)
@@ -185,7 +218,14 @@ final class TimeController extends BaseController
 
     public function closeMonth($month)
     {
-        return $this->guarded(fn() => ['message' => 'Miesiąc zamknięty.', 'data' => $this->time->closeMonth((string) $month, $this->userId())]);
+        return $this->guarded(function () use ($month) {
+            $data = $this->time->closeMonth((string) $month, $this->userId());
+            $mail = $this->alsoMail(function () use ($month) {
+                $r = $this->mail->send((string) $month, null, $this->userId());
+                return 'Karty e-mailem w kolejce : ' . $r['queued'] . '.' . ($r['missing'] ? ' Bez adresu : ' . implode(', ', array_slice($r['missing'], 0, 6)) . (count($r['missing']) > 6 ? '…' : '') . '.' : '');
+            });
+            return ['message' => 'Miesiąc zamknięty.' . $mail, 'data' => $data + ['mail' => $this->mail->summary((string) $month)]];
+        });
     }
 
     /** Ponowne otwarcie zamkniętego miesiąca : tylko administrator. */
@@ -257,6 +297,31 @@ final class TimeController extends BaseController
             $in = $this->input();
             $comp = $this->time->proposeComp((int) ($in['employee_id'] ?? 0), (string) ($in['day'] ?? ''), (int) ($in['minutes'] ?? 0), $this->userId());
             return ['message' => 'Dzień wolny zaproponowany — do podpisu pracownika (tutaj albo na tablecie biurowym).', 'data' => $comp];
+        });
+    }
+
+    // --- Zdjęcie odzieży roboczej z odbicia -------------------------------------------------------------------
+
+    public function photo($id)
+    {
+        return $this->guarded(fn() => $this->photos->detail((int) $id));
+    }
+
+    /** Kontrola AI od razu (zwykle robi ją zadanie w tle). Sesja zwolniona : wywołanie trwa kilka sekund. */
+    public function checkPhoto($id)
+    {
+        return $this->guarded(function () use ($id) {
+            if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+            return ['message' => 'Zdjęcie sprawdzone.', 'data' => $this->photoCheck->checkNow((int) $id)];
+        });
+    }
+
+    public function decidePhoto($id)
+    {
+        return $this->guarded(function () use ($id) {
+            $in = $this->input();
+            $note = $in['note'] ?? null;
+            return ['message' => 'Zapisano decyzję.', 'data' => $this->photos->decide((int) $id, (string) ($in['decision'] ?? ''), is_string($note) ? $note : null, $this->userId())];
         });
     }
 
@@ -350,7 +415,7 @@ final class TimeController extends BaseController
 
     private function monthWithMail(string $month): array
     {
-        return $this->time->month($month) + ['mail' => $this->mail->summary($month)];
+        return $this->time->month($month) + ['mail' => $this->mail->summary($month), 'mail_on_close' => $this->mail->checkedOnClose()];
     }
 
     private function input(): array

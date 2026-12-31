@@ -11,6 +11,7 @@ use App\Repositories\Workshop\AuditLogRepository;
 use App\Repositories\Workshop\ExecutionRepository;
 use App\Repositories\Workshop\ParamRepository;
 use App\Repositories\Workshop\TimeRepository;
+use App\Services\Workshop\Execution\ClockPhotoService;
 use App\Services\Workshop\Execution\ExecutionService;
 use App\Services\Workshop\Execution\SignatureStorage;
 
@@ -78,6 +79,7 @@ final class TimeService
         private AuditLogRepository $log,
         private SignatureStorage $storage,
         private HrClockRepository $hrClock,
+        private ClockPhotoService $photos,
     ) {
     }
 
@@ -236,6 +238,10 @@ final class TimeService
         // [348] SMS « brak wejścia » envoyés ce jour (HR › grafik tygodnia) ; base avant la migration 207 : aucun.
         try { $smsSent = $this->hrClock->remindersOn($day); } catch (\PDOException) { $smsSent = []; }
 
+        // Zdjęcia odzieży roboczej z odbić dnia : podpowiedź dla kierownika, nie blokują zatwierdzenia dnia.
+        $photos = $this->photos->forClocks(array_merge(...array_values(array_map(fn($p) => array_column($g['cells'][(int) $p['id']][$day]['clocks'], 'id'), $staff))));
+        $clothes = ['total' => 0, 'ok' => 0, 'not_ok' => 0, 'open' => 0];
+
         $people = [];
         $counts = ['total' => 0, 'present' => 0, 'open' => 0, 'need_overtime' => 0, 'overtime' => 0, 'absent' => 0, 'need_absence' => 0, 'leave' => 0, 'worked' => 0];
         foreach ($staff as $p) {
@@ -256,6 +262,11 @@ final class TimeService
             if ($c['absence'] !== null) $counts['leave']++;
             $counts['overtime'] += $c['overtime'];
             $counts['worked'] += $c['worked'];
+            $mine = array_merge([], ...array_values(array_map(fn($k) => $photos[(int) $k['id']] ?? [], $c['clocks'])));
+            foreach ($mine as $ph) {
+                $clothes['total']++;
+                $clothes[$ph['open'] ? 'open' : $ph['state']]++;
+            }
             $first = $c['clocks'][0]['in'] ?? null;
             $lastOut = null;
             foreach ($c['clocks'] as $k) if ($k['out'] !== null && ($lastOut === null || $k['out'] > $lastOut)) $lastOut = $k['out'];
@@ -274,6 +285,7 @@ final class TimeService
                 'took' => implode(' · ', array_filter(array_map(fn($k) => $k['took'] === null ? null : ($k['took'] !== '' ? $k['took'] : 'tak'), $c['clocks']))) ?: null,
                 'comp_proposed' => array_map(fn($x) => ['id' => (int) $x['id'], 'day' => $x['day'], 'minutes' => (int) $x['minutes']], $proposed[$id] ?? []),
                 'clock_sms' => $smsSent[$id] ?? null,
+                'photos' => $mine,
             ];
         }
         $rank = ['open' => 0, 'need_overtime' => 1, 'need_absence' => 2, 'ok' => 3];
@@ -291,7 +303,7 @@ final class TimeService
             'previous' => ['day' => $prev, 'label' => self::DOW_LONG[(int) date('N', strtotime($prev))] . ' ' . date('d.m', strtotime($prev)),
                 'validated' => $prevValidated ? ['at' => $prevValidated['validated_at'], 'by' => $prevValidated['by_name']] : null],
             'month_closed' => $closed !== null,
-            'people' => $people, 'counts' => $counts, 'blocking' => $blocking,
+            'people' => $people, 'counts' => $counts, 'clothes' => $clothes['total'] > 0 ? $clothes : null, 'blocking' => $blocking,
             'can_validate' => $blocking === 0 && $day <= $today && $closed === null,
             'reasons' => ['overtime' => self::OVERTIME_REASONS, 'absence' => self::ABSENCE_REASONS],
             'rules' => $this->rules(),
