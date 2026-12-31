@@ -2051,6 +2051,24 @@ n'est pas reliée à un réseau. L'assistant prix liste alors les prix à report
 - « Po terminie » : `App\Services\Finances\PaymentTerms` (date de la proforma + `customer.payment_termin`, sinon
   `liquidity.client_terms_days`), le même calcul partout. Les rappels 1–5 restent comptés depuis la date de la proforma.
 
+## Factures d'achat : devise et entrée en stock (migration 303)
+
+- `n_inv.fx_rate` / `fx_rate_date` / `fx_table_no` : cours moyen NBP du dernier jour ouvré avant la date de la facture (`n_fx_rate`,
+  même service que les Różnice kursowe). Les lignes restent dans la devise du document ; prix des matières, réceptions, historique,
+  comparaisons et valeur par fournisseur en zł (`App\Services\Workshop\Supply\InvoiceFx`, SQL : `InvoiceRepository::rateSql()`). Sans cours :
+  `INVOICE_NO_FX_RATE`, ni prix ni stock — jamais 1 pour 1. Les factures déjà traitées reçoivent leur cours s'il est connu ; leurs prix
+  enregistrés ne changent pas.
+- `n_inv.stock_at` : quantités de la facture entrées en stock. Pour la facture suivante d'une même commande, seules les réceptions
+  sans facture (page Dostawy, tablette) sont déduites ; celles déjà couvertes par une autre facture acceptée ou reçue ne le sont pas.
+
+À revoir par le propriétaire (lecture seule) — prix de matière venus d'une facture en devise avant ce correctif :
+
+```sql
+SELECT i.id, i.number, i.currency, i.issue_date, rm.id AS surowiec, rm.name, rm.price_per_unit, l.net_value / (l.quantity * COALESCE(NULLIF(l.factor, 0), 1)) AS cena_faktury, i.fx_rate
+FROM n_inv i JOIN n_inv_line l ON l.id_inv = i.id JOIN raw_material rm ON rm.id = l.id_raw_material
+WHERE i.currency <> 'PLN' AND i.kind = 'goods' AND (i.prices_imported_at IS NOT NULL OR i.id_po IS NOT NULL) ORDER BY i.issue_date;
+```
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).

@@ -101,6 +101,9 @@ $builder->addDefinitions([
     PDO::class => $pdo,
     WorkshopConfig::class => new WorkshopConfig(['PRODUCTION_JWT_SECRET' => str_repeat('s', 48), 'API_BASE_URL' => 'https://erp.test', 'R2_PUBLIC_BASE_URL' => 'https://photos.r2.test']),
     // KSeF jamais appelé pendant les tests : source de factures d'achat simulée (une facture, XML FA).
+    App\Services\Finances\Fx\NbpHttpClient::class => new class implements App\Services\Finances\Fx\NbpHttpClient {
+        public function get(string $url): array { throw new RuntimeException('no NBP in tests'); }
+    },
     App\Services\Workshop\Supply\KsefInvoiceSource::class => new class implements App\Services\Workshop\Supply\KsefInvoiceSource {
         public function search(string $from, string $to): array
         {
@@ -2090,7 +2093,7 @@ check($s === 200 && $q1['data']['decided'] === 1 && $q1['data']['price_ups'][0][
 $stock900 = (float) $pdo->query('SELECT COALESCE(SUM(r.quantity), 0) FROM n_po_receipt r JOIN n_po_line l ON l.id = r.id_po_line WHERE l.id_raw_material = 900')->fetchColumn();
 [$s, $q1] = $call('POST', "/supply/invoices/{$q1id}/process", [], $access);
 $received = (float) $pdo->query('SELECT COALESCE(SUM(r.quantity), 0) FROM n_po_receipt r JOIN n_po_line l ON l.id = r.id_po_line WHERE l.id_raw_material = 900')->fetchColumn() - $stock900;
-check($s === 200 && $q1['data']['status'] === 'accepted' && $q1['data']['processed'] === ['prices' => 1, 'prices_skipped' => [], 'prices_kept' => [], 'prices_held' => [], 'stock' => true, 'accepted' => true]
+check($s === 200 && $q1['data']['status'] === 'accepted' && $q1['data']['processed'] === ['prices' => 1, 'prices_skipped' => [], 'prices_kept' => [], 'prices_held' => [], 'stock' => true, 'stock_skipped' => null, 'accepted' => true]
     && abs((float) $pdo->query('SELECT price_per_unit FROM raw_material WHERE id = 900')->fetchColumn() - 0.004) < 1e-9 && abs($received - 50000) < 0.01
     && $q1['data']['order']['status'] === 'received' && $q1['data']['ready'] === null,
     'Zatwierdź fakturę (after the price decision): price 4 zł/kg into the file, 50 kg into stock (received order created), invoice accepted — one click');

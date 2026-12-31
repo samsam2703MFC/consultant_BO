@@ -36,14 +36,15 @@ final class InvoicePriceImpactRepository extends WorkshopRepository
         );
     }
 
-    /** Ostatnia inna faktura z tym surowcem : cena na jednostkę bazową (netto ÷ ilość × przelicznik). */
+    /** Ostatnia inna faktura z tym surowcem : cena w zł na jednostkę bazową (netto × kurs ÷ ilość × przelicznik). */
     public function lastInvoicePrice(int $materialId, int $exceptInvoice): ?array
     {
+        $fx = InvoiceRepository::rateSql();
         return $this->all(
             "SELECT i.id, i.number, i.issue_date, i.id_supplier, s.name AS supplier_name,
-                    l.net_value / NULLIF(l.quantity * COALESCE(NULLIF(l.factor, 0), 1), 0) AS price
+                    l.net_value * {$fx} / NULLIF(l.quantity * COALESCE(NULLIF(l.factor, 0), 1), 0) AS price
              FROM n_inv_line l JOIN n_inv i ON i.id = l.id_inv LEFT JOIN supplier s ON s.id = i.id_supplier
-             WHERE l.id_raw_material = ? AND i.id <> ? AND i.status <> 'rejected' AND l.net_value IS NOT NULL AND l.quantity > 0
+             WHERE l.id_raw_material = ? AND i.id <> ? AND i.status <> 'rejected' AND l.net_value IS NOT NULL AND l.quantity > 0 AND {$fx} IS NOT NULL
              ORDER BY COALESCE(i.issue_date, DATE(i.created_at)) DESC, i.id DESC LIMIT 1",
             [$materialId, $exceptInvoice]
         )[0] ?? null;
@@ -52,10 +53,11 @@ final class InvoicePriceImpactRepository extends WorkshopRepository
     /** Najniższa cena innego dostawcy w ostatnich $days dniach (faktury i dziennik cen bazowych). */
     public function otherSupplierBest(int $materialId, ?int $supplierId, int $days = 90): ?array
     {
+        $fx = InvoiceRepository::rateSql();
         $rows = $this->all(
             "SELECT * FROM (
                 SELECT i.id_supplier, s.name AS supplier_name, COALESCE(i.issue_date, DATE(i.created_at)) AS day,
-                       l.net_value / NULLIF(l.quantity * COALESCE(NULLIF(l.factor, 0), 1), 0) AS price
+                       l.net_value * {$fx} / NULLIF(l.quantity * COALESCE(NULLIF(l.factor, 0), 1), 0) AS price
                 FROM n_inv_line l JOIN n_inv i ON i.id = l.id_inv LEFT JOIN supplier s ON s.id = i.id_supplier
                 WHERE l.id_raw_material = ? AND i.status <> 'rejected' AND l.net_value IS NOT NULL AND l.quantity > 0
                   AND COALESCE(i.issue_date, DATE(i.created_at)) >= CURDATE() - INTERVAL ? DAY

@@ -82,7 +82,8 @@ final class FinanceWorkspaceService
         $sm = $this->services->month($month, $context);
         return [
             'map' => ['invoices' => $map, 'invoices_total' => count($toMap), 'lines_total' => $unmappedLines, 'suspects' => $suspects],
-            'validate' => ['ready' => array_map($row, $ready), 'ready_net' => round(array_sum(array_map(fn($i) => (float) ($i['total_net'] ?? 0), $ready)), 2),
+            'validate' => ['ready' => array_map($row, $ready), 'ready_net' => round(array_sum(array_map(fn($i) => ($i['currency'] ?: 'PLN') === 'PLN' ? (float) ($i['total_net'] ?? 0) : 0.0, $ready)), 2),
+                'ready_net_by_currency' => \App\Services\Workshop\Supply\InvoiceService::netByCurrency($ready),
                 'warnings' => array_map($row, $warn), 'blocked' => count($blocked), 'services_open' => $list['kpi']['services_open']],
             'price_ups' => ['items' => $ups, 'small_pct' => $small, 'small_count' => count(array_filter($ups, fn($u) => $u['small'])),
                 'monthly_total' => round(array_sum(array_column($ups, 'monthly_extra')), 2), 'days' => self::PURCHASE_DAYS],

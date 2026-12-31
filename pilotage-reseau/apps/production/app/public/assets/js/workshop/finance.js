@@ -105,7 +105,7 @@
             ${!IN_SUPPLY && map.invoices_total > map.invoices.length ? `<p class="small mb-0"><a href="${api.root}/workshop/supply#tab=invoices">${esc(t('fin.ws.more_invoices', {n: map.invoices_total - map.invoices.length}))}</a></p>` : ''}
             ${!map.suspects.length && !map.invoices.length ? `<p class="text-muted small mb-0">${esc(t('fin.ws.map_done'))}</p>` : ''}`;
         const v = d.validate;
-        const validateBody = `<div class="tfb-fin-big"><span class="tfb-num">${v.ready.length}</span><small>${esc(t('fin.ws.ready', {net: money(v.ready_net)}))}</small></div>
+        const validateBody = `<div class="tfb-fin-big"><span class="tfb-num">${v.ready.length}</span><small>${esc(t('fin.ws.ready', {net: (v.ready_net_by_currency || [{net: v.ready_net}]).map(x => money(x.net, x.currency)).join(' + ')}))}</small></div>
             ${IN_SUPPLY && v.ready.length ? `<a class="btn btn-sm btn-outline-primary mb-2" href="${supplyWizard(3)}">${esc(t('fin.ws.go_approve'))} ›</a>` : ''}
             ${!IN_SUPPLY && w && v.ready.length ? `<button type="button" class="btn btn-success w-100 mb-2" data-process-ready><i class="bi bi-check2-all"></i> ${esc(t('inv.act.process_ready', {n: v.ready.length}))}</button>` : ''}
             <ul class="tfb-fin-list">${v.ready.slice(0, 6).map(i => `<li><a href="${supplyLink(i.id)}">${esc(i.seller || '—')} · ${esc(i.number || '')}</a><span class="tfb-num">${esc(money(i.total_net, i.currency))}</span></li>`).join('')}</ul>
