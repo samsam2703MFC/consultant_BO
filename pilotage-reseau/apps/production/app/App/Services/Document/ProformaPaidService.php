@@ -50,6 +50,7 @@ final class ProformaPaidService
         private AuditLogRepository $log,
         private TransactionManager $tx,
         private PaymentsDayRepository $payments,
+        private DifferenceRebuildService $differences,
     ) {
     }
 
@@ -102,6 +103,18 @@ final class ProformaPaidService
         return $b['paid'] > 0 ? $b['balance'] : null;
     }
 
+    /** Nadpłata proformy opłaconej (0 = brak). */
+    public function surplus(int $id): float
+    {
+        $a = $this->payments->amounts($id);
+        return $a === null ? 0.0 : ProformaBalance::surplus($a['total'], $a['paid']);
+    }
+
+    public static function surplusText(float $surplus): string
+    {
+        return 'Klient wpłacił ' . number_format($surplus, 2, ',', ' ') . ' € za dużo : zwrot albo zaliczenie na następne zamówienie (Płatności dnia › Różnice dostaw).';
+    }
+
     /**
      * Nowa proforma w miejsce anulowanej (zmienione zamówienie) : wpłaty częściowe przechodzą na nową, a gdy pokrywają jej
      * kwotę, jest opłacona. Wpłata proformy cofniętej do « wystawiona » zostaje przy starej (historia).
@@ -126,6 +139,7 @@ final class ProformaPaidService
             $row = $this->repo->lockForPayment($id) ?? throw new CustomException('PROFORMA_NOT_FOUND', 'errors', 404);
             if (!ProformaSnapshotPolicy::isPaid($row)) return false;
             $this->repo->setStatus($id, 'issued');
+            $this->differences->afterPayment($id);
             $this->log->record($userId, 'unpaid', 'proforma', $id, ['status' => self::status($row['status'])], ['status' => 'issued', 'source' => $source], null);
             return true;
         });

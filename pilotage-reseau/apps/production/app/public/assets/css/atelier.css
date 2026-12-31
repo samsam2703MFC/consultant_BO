@@ -4437,3 +4437,21 @@ button.ct-cell.on { outline: 2px solid var(--ct-red); outline-offset: 1px; }
 .sp-dec li { border-left: 3px solid var(--at-line-2); padding-left: 10px; } .sp-dec li.bad { border-color: #9a1730; } .sp-dec li.warn { border-color: #c17a2a; } .sp-dec b { display: block; }
 @media (max-width: 1199.98px) { .sp-hyp { grid-template-columns: 1fr 1fr; } .sp-actions { margin-left: 0; } .sp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 767.98px) { .sp-hyp, .sp-two { grid-template-columns: 1fr; } .sp-name { max-width: 130px; } }
+
+/* === Telefon : strona nie przewija się w bok (tests/mobile_width_test.php) — przewija się tabela albo pasek kroków, przyciski i zakładki łamią się. */
+@media (max-width: 575.98px) {
+    /* Ukryte teksty dla czytników (position: absolute) liczą się w tym pudełku, a nie w szerokości strony. */
+    .table-responsive, .at-day-steps ol { position: relative; }
+    #main table.table:not(.table-responsive table) { display: block; position: relative; overflow-x: auto; }
+    .at-day-pick { display: flex; width: 100%; } .at-day-pick .form-select { min-width: 0; flex: 1 1 auto; }
+    .at-access-views { display: flex; flex-wrap: wrap; } .at-view-btn { flex: 1 1 auto; }
+    .at-seg, .tfb-buy-stepper, .kw-do, #main .btn-group, #main .card-header .d-flex, #main .page-title .d-flex { flex-wrap: wrap; }
+    #main .btn, #main .kw-badge, #main .kw-btn { white-space: normal; }
+    #main .d-flex.align-items-center:not(.flex-nowrap), #main .sp-search, #main .dc-seg { flex-wrap: wrap; }
+    #main .kw-do { flex: 1 1 100%; min-width: 0; }
+    #main .sa-two, #main .ul-grid, #main .dc-grid { grid-template-columns: minmax(0, 1fr); }
+    #main .dc-card table { display: block; overflow-x: auto; }
+    #main input[type="file"] { max-width: 100%; }
+    #main .rcv-steps { grid-template-columns: minmax(0, 1fr); }
+    #main .pr-kpis .ct-kpi { min-width: 0; overflow-wrap: anywhere; }
+}

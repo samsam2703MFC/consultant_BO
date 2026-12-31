@@ -25,13 +25,8 @@ class BaseController
 
     public function view($name, $data = [])
     {
-        $reflector = new \ReflectionClass($this);
-        $namespace = $reflector->getNamespaceName();
-
-        $baseViewPath = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR;
-        if (strpos($namespace, 'App\\Controllers') !== false) {
-            $baseViewPath .= "App/Views/";
-        }
+        // Zawsze App/Views : stronę błędu pokazuje też sam BaseController (App::failed), nie tylko klasy z App\Controllers.
+        $baseViewPath = dirname(__DIR__, 2) . '/Views/';
 
         $filename = $baseViewPath . $name . ".view.php";
 

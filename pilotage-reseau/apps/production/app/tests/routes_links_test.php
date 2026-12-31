@@ -263,6 +263,17 @@ foreach ($files as $p) {
         if ($matches($path, $open, $verb, 'web') || ($workshopFile && !$strict && $matches($path, $open, $verb, 'workshop'))) continue;
         $problem("{$where} : " . ($verb ? "{$verb} " : '') . str_replace(ANY, '…', $path) . ($open ? '…' : '') . ' ne mène à aucune route');
     }
+    // Adresse gardée dans une constante puis complétée plus loin : const url = '/ajax/x' … fetch(url + '/status').
+    preg_match_all('#\b(?:const|let|var)\s+(\w+)\s*=\s*[^;\n]*?["\'`]' . ROOT_MARK . '?(/[A-Za-z0-9' . ANY . '_./-]+)["\'`](?!\s*[+.~])[^;\n]*;#u', $text, $kept, PREG_SET_ORDER);
+    foreach ($kept as [, $name, $base]) {
+        if ($workshopFile || !isset($first[explode('/', $base)[1]])) continue;
+        preg_match_all('#(?<![\w.$])' . $name . '\s*\+\s*(["\'`])(/[A-Za-z0-9_./-]+)(["\'`?])\s*(\+)?#', $code, $ends, PREG_SET_ORDER);
+        foreach ($ends as $e) {
+            $count['liens']++;
+            $path = rtrim($base, '/') . $e[2];
+            if (!$matches($path, isset($e[4]), null, 'web')) $problem("{$p} : {$path} ({$name} + '{$e[2]}') ne mène à aucune route");
+        }
+    }
 }
 
 // Onglets, menu et adresses des tâches : listes de données, chaque entrée doit être une page.

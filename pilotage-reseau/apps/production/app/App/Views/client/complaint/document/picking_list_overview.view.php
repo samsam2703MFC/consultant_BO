@@ -57,7 +57,7 @@
     async function getShippingList() {
         const date = document.getElementById('shipping_date').value;
         if(!date) {
-            showSnack("Proszę wybrać datę dostawy");
+            showSnack(false, "Wybierz datę dostawy.");
             return;
         }
 

@@ -207,7 +207,7 @@
         if (!sel) return;
         const doc = M.docs.find(d => d.key === sel.dataset.moment);
         send('/ajax/communication/distribution/moment', 'PUT', {doc: doc.key, moment: sel.value}).then(res => {
-            showSnack(res.ok, res.message || 'Błąd');
+            showSnack(res.ok, res.message || (res.ok ? 'Zapisano.' : 'Nie zapisano. Spróbuj ponownie.'));
             if (res.ok) doc.moment = sel.value; else sel.value = doc.moment;
         });
     });

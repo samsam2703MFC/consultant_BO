@@ -197,6 +197,27 @@ try {
     $pdo->exec('UPDATE document_wdt_product SET id_palette=9 WHERE id_document_wdt=40');
     $check($fulfilment->notifyShop(9, 'x')['mode'] === 'first' && $col('SELECT shipment_key FROM customer_order WHERE id=9') === '800', 'palette ajoutée : « Wyślij dane z WDT » envoie le WDT');
 
+    // 6a. « Zrealizowane » (chauffeur) avant tout avis à la boutique : envoi encore possible, statut gardé.
+    $pdo->exec("INSERT INTO document_wdt VALUES (45, 9, 'WDT/45/2026'); INSERT INTO shipment_log (id, id_wdt, id_customer, shipment_date) VALUES (850, 45, 9, '2026-12-30')");
+    $pdo->exec("INSERT INTO document_wdt_product (id_document_wdt, id_palette, id_product, name, quantity, ppc, price_carton) VALUES (45, 9, 42, 'Croissant', 1, 8, 12.50)");
+    $pdo->exec("INSERT INTO customer_order (id, id_customer, reference, status, expected_shipping_date, id_wdt, update_status_date) VALUES (10, 9, 'ORD-10', 2, '2026-12-30', 45, '2026-12-30 08:00:00'), (11, 9, 'ORD-11', 2, '2026-12-30', 45, '2026-12-30 08:00:00')");
+    $page = new class { public function view(string $n): void {} public function render(array $vars): string { extract($vars); ob_start(); include dirname(__DIR__) . '/App/Views/client/order/archive.view.php'; return (string) ob_get_clean(); } };
+    defined('ROOT') || define('ROOT', '/erp');
+    $archive = fn() => $page->render(['groups' => [['wdt_id' => 45, 'weight' => 0, 'orders' => array_values(array_filter($orders->getArchived(), fn($o) => in_array((int) $o['id'], [10, 11], true)))]], 'clients' => [],
+        'filters' => ['client_id' => '', 'date_from' => '', 'date_to' => '', 'document' => '', 'sort' => 'shipping_date', 'direction' => 'desc']]);
+    $check(str_contains($archive(), 'data-resend-wdt="10"'), 'archive : « Wyślij dane z WDT » pour une commande terminée dont la boutique ne sait rien');
+    $check($fulfilment->notifyShop(10, 'x')['mode'] === 'first' && $status(10) === 2 && $status(11) === 2 && $col('SELECT update_status_date FROM customer_order WHERE id=10') === '2026-12-30 08:00:00'
+        && json_decode((string) $col('SELECT payload_json FROM webhook_outbox_shipments WHERE id_order=10'), true)['order_keys'] === ['ORD-10', 'ORD-11'], 'commande terminée : la boutique reçoit la livraison, le statut et sa date restent');
+    $check(!str_contains($archive(), 'data-resend-wdt="10"') && $refused(fn() => $fulfilment->notifyShop(10, 'x')) !== null, 'un seul envoi : plus de bouton, plus de second message');
+
+    // 6a bis. Prix corrigé sur le WDT après l'avis : la boutique a l'ancien prix jusqu'au nouvel envoi.
+    $check($wdt->orderWithOldShopPrices(40) === null, 'WDT inchangé : la boutique a les bons prix');
+    $pdo->exec('UPDATE document_wdt_product SET price_carton=13.10 WHERE id_document_wdt=40');
+    $check($wdt->orderWithOldShopPrices(40) === 9, 'prix corrigé : la page du WDT propose le nouvel envoi');
+    $check($fulfilment->notifyShop(9, 'x')['mode'] === 'resend' && $wdt->orderWithOldShopPrices(40) === null
+        && json_decode((string) $col('SELECT payload_json FROM webhook_outbox_shipments WHERE id_order=9 ORDER BY id DESC LIMIT 1'), true)['products'][0]['price_net'] === '13.10', 'nouvelle version en file : nouveau prix');
+    $check($wdt->orderWithOldShopPrices(99) === null, 'boutique jamais prévenue : rien à signaler');
+
     // 6b. Commande du jour décochée dans l'assistant : ni WDT, ni statut, ni avis ; elle part avec le WDT suivant.
     $pdo->exec("INSERT INTO customer_order (id, id_customer, reference, status, expected_shipping_date) VALUES
         (61, 9, 'ORD-61', 1, '2027-01-04 00:00:00'), (62, 9, 'ORD-62', 1, '2027-01-04 00:00:00'), (63, 8, 'H-63', 1, '2027-01-04 00:00:00'), (64, 9, 'ORD-64', 5, '2027-01-04 00:00:00')");

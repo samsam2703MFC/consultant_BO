@@ -153,6 +153,7 @@ class ProformaRepository extends BaseRepository
     /**
      * Następny numer proformy z dnia (FP-00012/31/12/2026). Wiersz dnia w n_proforma_day_counter jest zablokowany do końca
      * transakcji : dwie proformy wystawiane jednocześnie nie dostaną tego samego numeru. Wywołać w transakcji zapisu.
+     * CAST : MySQL 8 porównuje w GREATEST liczbę z parametrem jak tekst (9 > 10).
      */
     public function nextNumber(?string $day = null): string
     {
@@ -163,8 +164,8 @@ class ProformaRepository extends BaseRepository
         $st->execute(['FP-%' . $suffix]);
         $last = (int) $st->fetchColumn();
         $this->db->prepare('INSERT INTO n_proforma_day_counter (day, last_num) VALUES (?, ? + 1)
-            ON DUPLICATE KEY UPDATE last_num = GREATEST(last_num, ?) + 1')->execute([$day, $last, $last]);
-        $st = $this->db->prepare('SELECT last_num FROM n_proforma_day_counter WHERE day = ?');
+            ON DUPLICATE KEY UPDATE last_num = GREATEST(last_num, CAST(? AS UNSIGNED)) + 1')->execute([$day, $last, $last]);
+        $st = $this->db->prepare('SELECT last_num FROM n_proforma_day_counter WHERE day = ? FOR UPDATE');
         $st->execute([$day]);
         return 'FP-' . str_pad((string) (int) $st->fetchColumn(), 5, '0', STR_PAD_LEFT) . $suffix;
     }

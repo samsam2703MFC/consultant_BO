@@ -321,7 +321,8 @@ $pdo->exec('DELETE FROM document_wdt_product WHERE id_document_wdt IN (301, 302)
 $pdo->exec('DELETE FROM document_wdt WHERE id IN (301, 302)');
 
 // Faktura za usługi i faktura odrzucona nie są przywozem ; faktura mieszana « nie dotyczy » : tylko pozycje bez surowca wypadają.
-$pdo->exec("ALTER TABLE n_inv ADD COLUMN IF NOT EXISTS kind ENUM('goods','service') NOT NULL DEFAULT 'goods', MODIFY COLUMN status ENUM('open','accepted','disputed','rejected') NOT NULL DEFAULT 'open'"); // migration 116
+if (!$pdo->query("SHOW COLUMNS FROM n_inv LIKE 'kind'")->fetch()) $pdo->exec("ALTER TABLE n_inv ADD COLUMN kind ENUM('goods','service') NOT NULL DEFAULT 'goods'");
+$pdo->exec("ALTER TABLE n_inv MODIFY COLUMN status ENUM('open','accepted','disputed','rejected') NOT NULL DEFAULT 'open'"); // migration 116
 $a0 = array_column($make()->data($today)['declarations'], null, 'key')['decl:7770001112:arrival'];
 $pdo->exec("INSERT INTO n_inv (id, source, number, issue_date, currency, seller_nip, seller_name, kind, status) VALUES (211, 'pdf', 'TR-1', '2026-10-20', 'EUR', 'DE811111112', 'Transport Test GmbH', 'service', 'accepted'),
     (212, 'pdf', 'X-1', '2026-10-21', 'EUR', 'DE811111113', 'Obca Test GmbH', 'goods', 'rejected'), (213, 'pdf', 'M-1', '2026-10-22', 'EUR', 'DE811111111', 'Mühle Test GmbH', 'goods', 'accepted')");

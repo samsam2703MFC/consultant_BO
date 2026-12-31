@@ -118,7 +118,7 @@ foreach ([
         portail VARCHAR(20) NOT NULL DEFAULT 'commun', integration VARCHAR(60) NULL, maj_le DATETIME NOT NULL, maj_par VARCHAR(160) NULL)",
 ] as $sql) $pdo->exec($sql);
 foreach (['053_ksef_integration.sql', '054_ksef_event_log.sql', '055_ksef_submission_environment.sql'] as $f) {
-    foreach (MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . '/../migrations/' . $f)) as $sql) $pdo->exec($sql);
+    foreach (MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . '/../migrations/' . $f)) as $sql) $pdo->exec(str_replace('ADD COLUMN IF NOT EXISTS', 'ADD COLUMN', $sql)); // MySQL 8
 }
 $pdo->exec("INSERT INTO n_prod_param (code, value, default_value, value_type, description_pl, description_fr) VALUES ('week.production_days', '1,2,3,4,5,6,7', '1,2,3,4,5', 'string', 'dni', 'jours'),
     ('planning.default_departure_time', '20:00', '20:00', 'time', 'wyjazd', 'départ'), ('planning.loading_time_min', '60', '60', 'int', 'załadunek', 'chargement')");

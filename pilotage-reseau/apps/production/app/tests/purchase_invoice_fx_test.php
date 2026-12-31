@@ -54,7 +54,7 @@ try {
         $pdo->exec("CREATE TABLE {$testDb}.`{$table}` LIKE {$source}.`{$table}`");
     }
     $pdo->exec("USE {$testDb}");
-    foreach (MigrationRunner::splitStatements(file_get_contents(__DIR__ . '/../migrations/tfb/303_purchase_invoice_fx.sql')) as $sql) { $pdo->exec($sql); $pdo->exec($sql); }
+    foreach ([1, 2] as $run) foreach (MigrationRunner::splitStatements(file_get_contents(__DIR__ . '/../migrations/tfb/303_purchase_invoice_fx.sql')) as $sql) $pdo->exec($sql);
     $pdo->exec("SET SESSION sql_mode = ''");
     $pdo->exec("INSERT INTO user (id, name, surname, displayed_name, email, phone, permission, login, password) VALUES (1, 'Ola', 'F', 'Ola F.', 'o@example.invalid', '1', 0, 'ola', 'x')");
     $pdo->exec("INSERT INTO unit (id, name) VALUES (1, 'g')");

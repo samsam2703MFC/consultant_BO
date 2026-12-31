@@ -21,6 +21,8 @@ final class MigrationRunner
     /** Nom d'avant le préfixe n_ (migration 069) : renommée ici, avant de lire l'état des migrations. */
     private const LEGACY_TABLE = 'tfb_' . 'schema_migration';
     private const LOCK = 'tfb_migrate';
+    /** Migration qui renomme les tables tfb_* en n_*. */
+    private const PREFIX_RENAME = '069';
 
     /** @var array<string,string> numéro => raison (vide hors cohabitation) */
     private array $skip = [];
@@ -94,10 +96,12 @@ final class MigrationRunner
 
             $done = [];
             $files = $this->files();
+            $renamed = array_filter($status, static fn($r) => $r['version'] === self::PREFIX_RENAME && $r['state'] === 'applied') !== [];
             foreach ($status as $row) {
                 if ($row['state'] !== 'pending') continue;
                 $started = microtime(true);
                 $sql = (string) file_get_contents($files[$row['version']]);
+                if ($renamed && $row['version'] < self::PREFIX_RENAME) $sql = self::withCurrentPrefix($sql);
                 foreach (self::splitStatements($sql) as $i => $statement) {
                     try {
                         $this->exec($statement);
@@ -114,6 +118,15 @@ final class MigrationRunner
         } finally {
             $this->db->query("SELECT RELEASE_LOCK('" . self::LOCK . "')");
         }
+    }
+
+    /**
+     * Migration mise de côté en cohabitation puis appliquée à la bascule, après la 069 : les tables qu'elle nomme tfb_…
+     * s'appellent déjà n_… (034). Le fichier et son empreinte ne changent pas.
+     */
+    public static function withCurrentPrefix(string $sql): string
+    {
+        return (string) preg_replace('/\btfb_(?=[a-z])/', 'n_', $sql);
     }
 
     /**

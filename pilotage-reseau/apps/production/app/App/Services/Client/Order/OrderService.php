@@ -28,6 +28,8 @@ use DateTimeZone;
 
 class OrderService
 {
+    public const STALE_EDIT = 'Zamówienie zmienił w międzyczasie ktoś inny. Otwórz je ponownie i wprowadź swoje zmiany jeszcze raz.';
+
     private OrderRepository $orderRepository;
     private OrderProductRepository $orderProductRepository;
     private TransactionManager $transactionManager;
@@ -413,6 +415,30 @@ class OrderService
         return null;
     }
 
+    /** Odcisk tego, co zmienia formularz zamówienia (data, opis, pozycje) : inny przy zapisie = ktoś zmienił zamówienie w międzyczasie. */
+    public static function editVersion(array $order, array $products): string
+    {
+        $lines = array_map(static fn($p) => (int) $p['id_product'] . '|' . (int) $p['quantity_carton'] . '|' . number_format((float) $p['purchase_price'], 4, '.', ''), array_values($products));
+        sort($lines);
+        return md5(json_encode([substr((string) ($order['expected_shipping_date'] ?? ''), 0, 10), (string) ($order['order_description'] ?? ''), (int) ($order['standard_price_list'] ?? 0), (int) ($order['is_freebie'] ?? 0), $lines]));
+    }
+
+    /** Zamówienie przeniesione na inną datę, a palety zostały na starej : zdanie dla użytkownika, albo null. */
+    public function palletsLeftBehind(array $before, string $newDate): ?string
+    {
+        $old = substr((string) ($before['expected_shipping_date'] ?? ''), 0, 10);
+        if ($old === '' || $old === substr($newDate, 0, 10)) return null;
+        $pallets = $this->orderRepository->palletsWithoutOrder((int) $before['id_customer'], $old);
+        return $pallets ? 'Data wysyłki zmieniona, ale palety tego klienta (#' . implode(', #', $pallets) . ') są nadal na ' . date('d.m.Y', strtotime($old))
+            . ' : zmień im datę w « Stan ogólny » albo zaznacz to zamówienie w « Wyślij dzień ».' : null;
+    }
+
+    /** Wersja zapisana teraz w bazie (patrz editVersion). */
+    public function currentEditVersion(int $id): string
+    {
+        return self::editVersion($this->orderRepository->first(['id' => $id]), $this->orderProductRepository->getById($id) ?: []);
+    }
+
     public function updateOrderWithProducts($id, $data)
     {
         return $this->transactionManager->execute(function () use ($id, $data) {
@@ -422,6 +448,9 @@ class OrderService
                 throw new CustomException($blocked, 'errors', $orderBefore ? 409 : 404);
             }
             $productsBefore = $this->orderProductRepository->getById($id);
+            if (is_string($data['order_version'] ?? null) && $data['order_version'] !== '' && $data['order_version'] !== self::editVersion($orderBefore, $productsBefore ?: [])) {
+                throw new CustomException(self::STALE_EDIT, 'errors', 409);
+            }
 
             if (!isset($data['order_description'])) $data['order_description'] = "";
             if (!isset($data['standard_price_list'])) $data['standard_price_list'] = 0;
@@ -566,7 +595,7 @@ class OrderService
      * ceny) się różnią, stara jest anulowana i powstaje nowa ze wszystkimi pozycjami. Opłacona zostaje bez zmian
      * (różnice rozlicza dokument różnic). Zwraca numer nowej proformy albo null, gdy nic nie trzeba było robić.
      */
-    /** @return array{id:int, number:string}|null nowa proforma (id do wysyłki, numer) albo null */
+    /** @return array{id:int, number:string, surplus:float}|null nowa proforma (id do wysyłki, numer) albo null */
     public function refreshUnpaidProformaIfStale(int $idOrder): ?array
     {
         $order = $this->orderRepository->getById($idOrder);
@@ -574,7 +603,7 @@ class OrderService
         $context = $this->getProformaContext($order);
         if (!$context['has_proforma'] || $context['is_paid'] || !$context['is_stale']) return null;
         $newId = $this->regenerateUnpaidProforma($idOrder);
-        return ['id' => $newId, 'number' => (string) ($this->proformaRepository->first(['id' => $newId])['doc_num'] ?? $newId)];
+        return ['id' => $newId, 'number' => (string) ($this->proformaRepository->first(['id' => $newId])['doc_num'] ?? $newId), 'surplus' => $this->proformaPaid->surplus($newId)];
     }
 
     public function regenerateUnpaidProforma(int $idOrder): int

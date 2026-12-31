@@ -143,6 +143,12 @@ class WDTService implements IDocument
         }, fn(int $differenceId): ?string => $this->differences->refresh($differenceId));
     }
 
+    /** Zamówienie, z którego trzeba wysłać sklepowi nowe ceny (null = sklep ma aktualne albo nic nie dostał). */
+    public function orderWithOldShopPrices(int $wdtId): ?int
+    {
+        return $this->wdtProductRepository->isReceivedByShop($wdtId) ? null : $this->wdtProductRepository->orderWithOldShopPrices($wdtId);
+    }
+
     public function isLockedForEditing(int $wdtId): bool
     {
         // Reçu par la boutique du franchisé : lignes figées (comme après KSeF).

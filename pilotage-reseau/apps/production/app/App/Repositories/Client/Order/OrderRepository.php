@@ -443,7 +443,7 @@ class OrderRepository extends BaseRepository
      */
     public function getStatusTimelineFacts(int $id): ?array
     {
-        $sql = "SELECT co.id, co.status, co.create_order_date, co.expected_shipping_date,
+        $sql = "SELECT co.id, co.status, (SELECT fs.id_invoice FROM franchise_shipment fs WHERE fs.shipment_key = co.shipment_key LIMIT 1) AS id_invoice, co.create_order_date, co.expected_shipping_date,
                        co.id_customer, co.id_proforma, co.id_wdt,
                        dp.doc_num   AS proforma_num,
                        dp.status    AS proforma_status,
@@ -536,12 +536,12 @@ class OrderRepository extends BaseRepository
     }
 
     /**
-     * Zamówienia zaległe, których towar jedzie z tą wysyłką : dołączone do jej WDT (te same zabezpieczenia co WDT_ORDERS).
+     * Zamówienia zaległe ($later : z późniejszą datą), których towar jedzie z tą wysyłką : dołączone do jej WDT (te same zabezpieczenia co WDT_ORDERS).
      * @return list<int> dołączone
      */
-    public function attachLateToWdt(int $wdtId, array $ids, string $before, int $customerId): array
+    public function attachLateToWdt(int $wdtId, array $ids, string $before, int $customerId, bool $later = false): array
     {
-        $late = $this->lateOpenIds($ids, $before, $customerId);
+        $late = $this->lateOpenIds($ids, $before, $customerId, $later);
         if ($late === []) return [];
         $in = implode(',', $late);
         $this->customUpdate("UPDATE customer_order SET id_wdt = :wdt WHERE id IN ({$in}) AND status = :pending AND id_wdt IS NULL AND shipment_key IS NULL
@@ -566,6 +566,14 @@ class OrderRepository extends BaseRepository
                 (SELECT COALESCE(SUM(cop.quantity_carton), 0) FROM customer_order_product cop WHERE cop.id_order = customer_order.id) AS cartons
             FROM customer_order WHERE ' . self::WDT_ORDERS . ' ORDER BY id', self::wdtOrdersParams($shippingDate, $customerId));
         return is_array($rows) ? $rows : [];
+    }
+
+    /** Palety w przygotowaniu albo gotowe na ten dzień, dla których klient nie ma już żadnego zamówienia (przeniesione na inną datę). @return list<int> */
+    public function palletsWithoutOrder(int $customerId, string $day): array
+    {
+        if ($this->ordersForWdt($customerId, $day)) return [];
+        $rows = $this->query('SELECT id_palet FROM palets_delivery WHERE id_customer = :c AND delivery_date = :d AND status IN (1, 2) ORDER BY id_palet', ['c' => $customerId, 'd' => $day]);
+        return array_map('intval', array_column(is_array($rows) ? $rows : [], 'id_palet'));
     }
 
     /** Commandes rattachées à ce WDT (id). */
@@ -604,23 +612,23 @@ class OrderRepository extends BaseRepository
      * [442] Zamówienia zaległe klienta : otwarte (« Oczekujące », bez WDT) z datą wysyłki przed $before — do zamknięcia
      * przy wysyłce (Wyślij dzień) albo z Stan ogólny. Kartony z pozycji, gratis, referencja.
      */
-    public function lateOpenOrders(int $customerId, string $before): array
+    public function lateOpenOrders(int $customerId, string $before, bool $later = false): array
     {
         $rows = $this->query("SELECT co.id, co.id_customer, DATE(co.expected_shipping_date) AS shipping_date, COALESCE(co.is_freebie, 0) AS is_freebie, co.reference,
                     COALESCE(co.order_type, 'STANDARD') AS order_type, (SELECT COALESCE(SUM(cop.quantity_carton), 0) FROM customer_order_product cop WHERE cop.id_order = co.id) AS cartons
                 FROM customer_order co
-                WHERE co.id_customer = :c AND " . OpenOrders::sql('co') . " AND co.expected_shipping_date IS NOT NULL AND DATE(co.expected_shipping_date) < :before
+                WHERE co.id_customer = :c AND " . OpenOrders::sql('co') . " AND co.expected_shipping_date IS NOT NULL AND DATE(co.expected_shipping_date) " . ($later ? '>' : '<') . " :before
                 ORDER BY co.expected_shipping_date, co.id", ['c' => $customerId, 'before' => $before]);
         return is_array($rows) ? $rows : [];
     }
 
     /** [442] Parmi $ids : celles encore ouvertes et en retard (date de départ avant $before), du client si donné. @return list<int> */
-    public function lateOpenIds(array $ids, string $before, ?int $customerId = null): array
+    public function lateOpenIds(array $ids, string $before, ?int $customerId = null, bool $later = false): array
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($i) => $i > 0)));
         if ($ids === []) return [];
         $sql = 'SELECT co.id FROM customer_order co WHERE co.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') AND ' . OpenOrders::sql('co')
-            . ' AND co.expected_shipping_date IS NOT NULL AND DATE(co.expected_shipping_date) < ?' . ($customerId !== null ? ' AND co.id_customer = ?' : '') . ' ORDER BY co.id';
+            . ' AND co.expected_shipping_date IS NOT NULL AND DATE(co.expected_shipping_date) ' . ($later ? '>' : '<') . ' ?' . ($customerId !== null ? ' AND co.id_customer = ?' : '') . ' ORDER BY co.id';
         $stmt = $this->db->prepare($sql);
         $stmt->execute(array_merge($ids, [$before], $customerId !== null ? [$customerId] : []));
         return array_map('intval', $stmt->fetchAll(\PDO::FETCH_COLUMN));

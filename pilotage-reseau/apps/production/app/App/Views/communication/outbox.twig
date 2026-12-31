@@ -82,7 +82,7 @@
                         <td>{{ i.kind_label }}<div class="ss-sub">{{ i.what }}</div></td>
                         <td>{% if i.customer_id %}<a href="{{ root }}/clients/{{ i.customer_id }}/edit">{{ i.customer }}</a>{% else %}{{ i.customer ?? '—' }}{% endif %}
                             {% if i.recipient %}<div class="ss-sub">{{ i.recipient }}</div>{% endif %}</td>
-                        <td><div class="ss-error">{{ i.error ?: '—' }}</div>{% if i.attempts is not null %}<div class="ss-sub">{{ i.attempts|plural_pl('próba', 'próby', 'prób') }}</div>{% endif %}</td>
+                        <td>{% if i.error_text|default(null) %}{{ i.error_text }}<details class="ss-sub"><summary>szczegóły</summary><div class="ss-error">{{ i.error }}</div></details>{% else %}<div class="ss-error">{{ i.error ?: '—' }}</div>{% endif %}{% if i.attempts is not null %}<div class="ss-sub">{{ i.attempts|plural_pl('próba', 'próby', 'prób') }}</div>{% endif %}</td>
                         <td>
                             {% if i.state == 'error' %}<span class="at-pill at-pill-danger">Błąd</span>{% if i.retry_at %}<div class="ss-sub">następna próba {{ i.retry_at|date('d.m H:i') }}</div>{% endif %}
                             {% elseif i.state == 'stuck' %}<span class="at-pill at-pill-warn">{% if i.retry_at %}Następna próba {{ i.retry_at|date('d.m H:i') }}{% else %}Czeka {{ i.waiting_minutes >= 2880 ? (i.waiting_minutes // 1440) ~ ' dni' : (i.waiting_minutes >= 120 ? (i.waiting_minutes // 60) ~ ' h' : i.waiting_minutes ~ ' min') }}{% endif %}</span>

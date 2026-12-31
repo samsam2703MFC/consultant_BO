@@ -51,7 +51,7 @@ final class DifferenceRebuildService
             }
             $plan = $this->plan((int)$differenceId);
             $summary = $this->summarize($plan);
-            $this->applyPlan($plan);
+            $this->applyWithLead($plan);
             $db->commit();
             return ['summary' => $summary, 'difference_id' => (int)$differenceId];
         } catch (Throwable $e) {
@@ -72,7 +72,7 @@ final class DifferenceRebuildService
         $db = $this->db;
         $db->exec('SAVEPOINT difference_refresh');
         try {
-            $this->applyPlan($this->plan($differenceId));
+            $this->applyWithLead($this->plan($differenceId));
             $db->exec('RELEASE SAVEPOINT difference_refresh');
             return null;
         } catch (Throwable $e) {
@@ -83,16 +83,23 @@ final class DifferenceRebuildService
         }
     }
 
+    /** Drugi odjazd dnia : jego produkty liczą się w dokumencie pierwszego, który trzeba przeliczyć razem z nim. */
+    private function applyWithLead(array $plan): void
+    {
+        $this->applyPlan($plan);
+        foreach (array_unique(array_filter([$plan['settled_before'], $plan['settled_in']])) as $lead) $this->applyPlan($this->plan((int) $lead));
+    }
+
     /**
-     * Proforma payée après l'expédition : ses dokumenty różnic comptent maintenant la somme payée. Les écarts déjà réglés
-     * dans la file (n_shipping_issue « done ») ne bougent plus. Transaction de l'appelant ouverte.
+     * Wpłata zapisana albo cofnięta po wysyłce (także częściowa) : dokumenty różnic tej proformy liczą teraz to, co wpłacono.
+     * Les écarts déjà réglés dans la file (n_shipping_issue « done ») ne bougent plus. Transaction de l'appelant ouverte.
      */
     public function afterPayment(int $proformaId): void
     {
         try {
             $st = $this->db->prepare("SELECT l.id_diff FROM shipment_log l WHERE l.id_diff > 0
                 AND EXISTS (SELECT 1 FROM customer_order o WHERE o.id_wdt = l.id_wdt AND o.id_proforma = ?)
-                AND NOT EXISTS (SELECT 1 FROM n_shipping_issue i WHERE i.id_difference = l.id_diff AND i.status = 'done')");
+                AND NOT " . RebuildDifferenceProducts::settledCaseSql('l.id_diff'));
             $st->execute([$proformaId]);
             $ids = $st->fetchAll(PDO::FETCH_COLUMN);
         } catch (\PDOException $e) {
@@ -147,7 +154,8 @@ final class DifferenceRebuildService
             throw new RuntimeException('Brak WDT lub niezgodność klienta dokumentów.');
         }
         $orders = $read('SELECT * FROM customer_order WHERE id_wdt = ?' . $lock, [$wdtId]);
-        if (!$orders) {
+        $products = new RebuildDifferenceProducts($db);
+        if (!$orders && $products->leadDifferenceOfWdt($wdtId) === null) {
             throw new RuntimeException('Brak zamówień przypisanych do WDT; wymagana weryfikacja historycznych powiązań.');
         }
         foreach ($orders as $order) {
@@ -176,7 +184,7 @@ final class DifferenceRebuildService
             }
             $seen[$row['id_product']] = $row;
         }
-        $products = new RebuildDifferenceProducts($db);
+        $settledBefore = $products->settlementOf($differenceId)['settled_in'];
         (new DifferenceSettlementService($products))->storeForWdt($differenceId, $wdtId);
         $after = [];
         foreach ($products->calculated as $row) {
@@ -190,12 +198,14 @@ final class DifferenceRebuildService
         }
         return ['difference_id' => $differenceId, 'wdt_id' => $wdtId, 'currency' => $wdt[0]['currency'] ?? '',
             'header' => $header[0], 'orders' => $orders, 'proformas' => $proformas,
-            'before' => $before, 'after' => $after];
+            'before' => $before, 'after' => $after,
+            'received' => $products->received, 'settled_in' => $products->settledIn, 'settled_before' => $settledBefore];
     }
 
     public function applyPlan(array $plan): void
     {
         $db = $this->db;
+        (new RebuildDifferenceProducts($db))->saveSettlement($plan['difference_id'], $plan['received'], $plan['settled_in']);
         $existing = [];
         foreach ($plan['before'] as $row) {
             $existing[$row['id_product']] = $row;

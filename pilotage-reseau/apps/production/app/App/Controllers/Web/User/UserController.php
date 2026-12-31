@@ -99,10 +99,13 @@ class UserController extends BaseController
     public function deleteUser($id)
     {
         $data['row'] = $this->userService->getById($id);
+        $actor = user('id') ? (int) user('id') : null;
+        $data['refusal'] = $data['row'] ? $this->userService->deleteRefusal((int) $id, $actor) : null;
 
         if ($_SERVER['REQUEST_METHOD'] == "POST") {
-            $this->handleAction(function () use ($id) {
-                $this->userService->delete($id);
+            if ($data['refusal'] !== null) http_response_code(409);
+            $this->handleAction(function () use ($id, $actor) {
+                $this->userService->delete($id, $actor);
                 header('Location: ' . ROOT . '/users');
                 exit;
             }, default: false);

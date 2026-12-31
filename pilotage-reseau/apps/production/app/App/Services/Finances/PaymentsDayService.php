@@ -12,6 +12,7 @@ use App\Repositories\Shipping\Difference\ShippingIssueRepository;
 use App\Repositories\Workshop\AuditLogRepository;
 use App\Services\Communication\CommunicationService;
 use App\Services\Communication\PaymentReminderAutoService;
+use App\Services\Document\DifferenceRebuildService;
 use App\Services\Document\ProformaPaidService;
 use App\Services\Document\ProformaService;
 
@@ -39,6 +40,7 @@ final class PaymentsDayService
         private AuditLogRepository $log,
         private TransactionManager $tx,
         private PaymentTerms $terms,
+        private DifferenceRebuildService $differences,
     ) {
     }
 
@@ -79,6 +81,11 @@ final class PaymentsDayService
                     'opened_on' => $i['opened_on'], 'due_on' => $i['due_on'], 'owner' => $i['owner_name'], 'wdt' => $i['wdt_number'], 'reason' => $i['reason']];
             }
         }
+        foreach ($this->repo->surpluses($day) as $s) {
+            $diffs[] = ['id' => (int) $s['id'], 'source' => 'surplus', 'client' => $s['company'], 'status' => 'open', 'decision' => null,
+                'amount' => -round((float) $s['paid'] - (float) $s['total'], 2), 'currency' => 'EUR', 'kind' => 'surplus', 'opened_on' => $s['paid_on'], 'due_on' => null, 'owner' => null, 'wdt' => null,
+                'reason' => 'Nadpłata ' . $s['doc_num'] . ' : zwrot albo zaliczenie na następne zamówienie ; po rozliczeniu cofnij wpłatę i zapisz właściwą kwotę'];
+        }
         $done = $this->repo->done(self::CODE, $day);
         return [
             'day' => $day, 'proformas' => $proformas, 'reminders' => $reminders, 'auto_levels' => $autoLevels, 'differences' => $diffs,
@@ -86,7 +93,7 @@ final class PaymentsDayService
                 'amount' => $p['amount'] !== null ? (float) $p['amount'] : null], $paid),
             'totals' => ['unpaid' => round($unpaid, 2), 'count' => count($proformas), 'overdue' => round($overdue, 2), 'paid_today' => round($paidSum, 2),
                 'avg_days' => $this->repo->averageDaysToPay($day), 'reminders_due' => count($reminders), 'reminders_sent' => $this->repo->remindersSent($day),
-                'extra' => count(array_filter($diffs, fn($d) => $d['kind'] === 'extra')), 'refund' => count(array_filter($diffs, fn($d) => $d['kind'] === 'refund')),
+                'extra' => count(array_filter($diffs, fn($d) => $d['kind'] === 'extra')), 'refund' => count(array_filter($diffs, fn($d) => in_array($d['kind'], ['refund', 'surplus'], true))),
                 'delivery' => count(array_filter($diffs, fn($d) => $d['kind'] === 'delivery'))],
             'done' => $done ? ['summary' => $done['summary'], 'at' => substr((string) $done['done_at'], 11, 5)] : null,
             'default_terms' => $defaultTerms, 'reminder_days' => CommunicationService::PROFORMA_REMINDER_DAYS,
@@ -156,6 +163,8 @@ final class PaymentsDayService
         $paymentId = $this->repo->addPayment($id, $c['paid_on'], $amount, $userId, $requestKey);
         $full = ProformaBalance::covers($a['total'], $b['paid'] + $amount);
         if ($full && !$this->proformas->markPaid($id)) throw new CustomException('PROFORMA_UPDATE_FAILED', 'errors', 500);
+        // markPaid przelicza dokument różnic po pełnej wpłacie ; częściowa też zmienia kwotę, o którą prosimy klienta.
+        if (!$full) $this->differences->afterPayment($id);
         $left = $full ? null : round($b['balance'] - $amount, 2);
         $this->log->record($userId, $full ? 'paid' : 'part_paid', 'proforma', $id, ['status' => $row['status'], 'paid' => $b['paid']],
             ['status' => $full ? 'paid' : $row['status'], 'source' => 'payments_day', 'payment' => $paymentId, 'amount' => $amount, 'left' => $left ?? 0.0], null);
@@ -179,6 +188,7 @@ final class PaymentsDayService
                 $this->states->setStatus($id, 'issued');
                 $reopened = true;
             }
+            $this->differences->afterPayment($id);
             $this->log->record($userId, 'cancel', 'proforma_payment', $paymentId, ['paid_on' => $p['paid_on'], 'amount' => $p['amount'], 'status' => $row['status'] ?? null],
                 ['id_proforma' => $id, 'reopened' => $reopened], null);
             $left = $a !== null ? number_format(max(0.0, $a['total'] - $a['paid']), 2, ',', ' ') . ' €' : null;

@@ -11,6 +11,7 @@
  * 6. Commandes en retard : « jedzie teraz » dans le WDT, « już wyjechało » seulement fermées.
  * 9. Prix corrigé sur le WDT : ligne, en-tête et dokument różnic ; KSeF rejeté modifiable, accepté non.
  * 10. Gratuits jamais réclamés dans le dokument różnic ; proforma payée après l'expédition : document recalculé, sauf écart déjà réglé.
+ * 12. Second départ du jour : compté dans le dokument różnic du premier ; proforma payée en partie, trop-perçu, paiement annulé.
  * 11. Montant des e-mails (WDT et facture) = total du PDF.
  * 7. Retours : même clé, rien à envoyer, cartons partis une seule fois ; zamiennik planifié une seule fois. 8. Poids au gramme sur le WZ.
  *
@@ -124,7 +125,7 @@ try {
     $shop = new ShopPriceStub();
     $c = $container($pdo, $shop);
     $service = $c->get(ShippingService::class);
-    $input = fn(int $customer, string $day, array $more = []) => $more + ['id_customer' => $customer, 'shipping_date' => $day, 'id_carrier' => 1, 'id_carrier_vehicle' => 1, 'id_carrier_sec' => '-1'];
+    $input = fn(int $customer, string $day, array $more = []) => $more + ['allow_no_order' => true, 'id_customer' => $customer, 'shipping_date' => $day, 'id_carrier' => 1, 'id_carrier_vehicle' => 1, 'id_carrier_sec' => '-1'];
     $try = function (array $data) use ($service) { try { return (int) $service->insertNewShipping($data); } catch (CustomException $e) { return $e; } };
     $said = fn($r) => $r instanceof CustomException ? $r->getMessage() : 'id ' . $r;
     $docs = fn() => $one('SELECT COUNT(*) FROM document_wz') . '/' . $one('SELECT COUNT(*) FROM document_cmr') . '/' . $one('SELECT COUNT(*) FROM document_wdt') . '/' . $one('SELECT COUNT(*) FROM shipment_log');
@@ -310,7 +311,8 @@ try {
     $r = $fix($wid, 1, ['price_carton' => '12,345', 'old_price' => '11.50', 'quantity' => 99, 'id_product' => 2, 'total_net' => 1]);
     $check(is_array($r) && $r['total_net'] === '62.05' && $r['warning'] === null && $lines($wid)[1]['total_net'] . '|' . $lines($wid)[1]['quantity'] !== '1|99' && $sum($wid) === '62.05' && $one("SELECT total_net FROM document_wdt WHERE id = {$wid}") === '62.05',
         'prix 12,345 → 12,35 × 3 + 25 = 62,05 : lignes et en-tête, rien d\'autre ne change ' . json_encode($lines($wid)));
-    $check($one("SELECT invoiced_total_amount FROM document_order_shipping_difference_products WHERE id_document_order_shipping_difference = {$log['id_diff']} AND id_product = 1") === '37.05', 'dokument różnic recalculé');
+    $check($one("SELECT invoiced_total_amount FROM document_order_shipping_difference_products WHERE id_document_order_shipping_difference = {$log['id_diff']} AND id_product = 1") === '94.55',
+        'dokument różnic recalculé : 3 cartons à 12,35 et les 5 du second départ du jour à 11,50');
     $check(($r = $fix($wid, 1, ['price_carton' => '9', 'old_price' => '11.50'])) instanceof CustomException && $r->getCode() === 409, 'ancien prix périmé (second onglet) : refus');
     foreach (['', 'abc', '-1', null, [1], '1e5'] as $bad) $check($fix($wid, 1, ['price_carton' => $bad]) instanceof CustomException, 'prix refusé : ' . json_encode($bad));
     foreach (['ready' => true, 'failed' => true, 'rejected' => true, 'submitted' => false, 'processing' => false, 'accepted' => false] as $status => $open) {
@@ -360,6 +362,97 @@ try {
     $pdo->exec("UPDATE document_order_shipping_difference_products SET ordered_total_amount = 7 WHERE id_document_order_shipping_difference = (SELECT id_diff FROM shipment_log WHERE id = {$u})");
     $row('n_shipping_issue', ['source' => 'difference', 'id_difference' => (int) $one("SELECT id_diff FROM shipment_log WHERE id = {$u}"), 'id_customer' => 13, 'status' => 'done']);
     $check($c->get(App\Services\Document\ProformaService::class)->markPaid($late) && $diffOf($u)[0]['ordered_total_amount'] === '7.00', 'écart déjà réglé dans la file : inchangé');
+
+    // 12. Second départ du jour, sommes reçues
+    $issues = $c->get(App\Services\Shipping\ShippingIssueService::class);
+    $repo = $c->get(App\Repositories\Shipping\Difference\OrderShippingDifferenceProductRepository::class);
+    $pay = $c->get(App\Services\Finances\PaymentsDayService::class);
+    $context = $c->get(App\Services\Communication\PaymentReminderContextService::class);
+    $diffId = fn(int $shipment) => (int) $one("SELECT id_diff FROM shipment_log WHERE id = {$shipment}");
+    $case = function (int $shipment) use ($all, $issues, $diffId, $one) {
+        $issues->sync(new DateTimeImmutable('2026-12-20'));
+        $id = $one('SELECT id FROM n_shipping_issue WHERE id_difference = ' . $diffId($shipment));
+        foreach ($issues->overview('all', false, null)['items'] as $i) if ($i['id'] === (int) $id) return [$i['status'], $i['amount']];
+        return null;
+    };
+    $d = '2026-12-14';
+    $order(15, $d, [1 => 4, 2 => 3], ['id_proforma' => $proforma(15, 'paid', [1 => [4, 46.0], 2 => [3, 75.0]])]);
+    $pallet(15, $d, 2, [1 => 4]);
+    $s1 = (int) $try($input(15, $d));
+    $check($due($s1) === -75.0 && $case($s1) === ['open', -75.0], 'premier départ : le pain manque, 75,00 à rendre');
+    $pallet(15, $d, 2, [2 => 3]);
+    $s2 = (int) $try($input(15, $d));
+    $check($due($s1) === 0.0 && $diffOf($s2) === [], 'second départ du jour : compté dans le premier document ' . json_encode([$diffOf($s1), $diffOf($s2)]));
+    $check($case($s1) === ['done', 0.0] && $case($s2) === null, 'file : plus rien à rendre, cas fermé tout seul');
+    $n1 = $wdtOf($s1)['doc_num']; $n2 = $wdtOf($s2)['doc_num'];
+    if ($hasText) $check(str_contains($text($s1), 'aussi les produits de la facture ' . $n2) && str_contains($text($s2), 'document d\'écarts de la facture ' . $n1) && str_contains($text($s2), 'Aucun montant'), 'PDF : les deux lettres renvoient l\'une à l\'autre, aucune ne demande d\'argent');
+    $r = $fix((int) $wdtOf($s2)['id'], 2, ['price_carton' => '26', 'old_price' => '25.00']);
+    $check(is_array($r) && $r['warning'] === null && $due($s1) === 3.0 && $case($s1) === ['open', 3.0], 'prix corrigé sur le second WDT : le premier document suit, le cas revient ' . json_encode($r));
+    // Écart du premier déjà réglé : le second départ garde son propre montant, et il est dans la file.
+    $d = '2026-12-15';
+    $order(15, $d, [2 => 2], ['id_proforma' => $proforma(15, 'paid', [2 => [2, 50.0]])]);
+    $pallet(15, $d, 2, [2 => 1]);
+    $s1 = (int) $try($input(15, $d));
+    $check($case($s1) === ['open', -25.0], 'un carton manque');
+    $pdo->exec("UPDATE n_shipping_issue SET status = 'done', decision = 'refund' WHERE id_difference = " . $diffId($s1));
+    $pallet(15, $d, 2, [2 => 1]);
+    $s2 = (int) $try($input(15, $d));
+    $check($due($s1) === -25.0 && $case($s2) === ['open', 25.0], 'remboursement déjà fait : le carton parti ensuite est à payer ' . json_encode($case($s2)));
+
+    // Proforma payée en partie : PDF, e-mail et file demandent le reste.
+    $paid = fn(int $id, float $amount, bool $over = false) => $pay->markPaid([['id' => $id, 'amount' => $amount, 'paid_on' => '2026-12-16', 'over' => $over]], '2026-12-16', null);
+    $d = '2026-12-16';
+    $pf = $proforma(15, 'issued', [1 => [10, 115.0]]);
+    $order(15, $d, [1 => 10], ['id_proforma' => $pf]);
+    $pallet(15, $d, 2, [1 => 10]);
+    $check($paid($pf, 100.0)['partial'] === [$pf => 15.0], 'wpłata częściowa 100 z 115');
+    $s = (int) $try($input(15, $d));
+    $asked = fn(int $shipment) => $context->forDifference($diffId($shipment))['difference_amount'];
+    $check($asked($s) === 15.0 && $case($s) === null, 'e-mail : 15,00 et non 115,00 (' . $asked($s) . ') ; la proforma elle-même porte la relance');
+    if ($hasText) $check(str_contains($text($s), '100,00 €') && str_contains($text($s), 'différence de 15,00 €'), 'PDF : reçu 100,00, reste 15,00');
+    $check($paid($pf, 5.0)['partial'] === [$pf => 10.0] && $asked($s) === 10.0, 'nouvel acompte après le départ : le document suit');
+    $last = (int) $one("SELECT MAX(id) FROM n_proforma_payment WHERE id_proforma = {$pf}");
+    $pay->cancelPayment($last, null);
+    $check($asked($s) === 15.0, 'acompte annulé : le document suit aussi');
+    $check($paid($pf, 15.0)['paid'] === 1 && $asked($s) === 0.0 && $repo->settlementOf($diffId($s))['received'] === 0.0, 'payée en entier : rien à demander');
+    $c->get(App\Services\Document\ProformaPaidService::class)->unmark($pf, null, 'client_orders');
+    $check($asked($s) === 115.0, 'retour à « wystawiona » : tout est de nouveau à payer (' . $asked($s) . ')');
+
+    // Commande réduite sous la somme déjà payée : le trop-perçu suit la nouvelle proforma jusqu'au dokument różnic.
+    $d = '2026-12-17';
+    $old = $proforma(15, 'issued', [1 => [10, 115.0]]);
+    $paid($old, 80.0);
+    $new = $proforma(15, 'issued', [1 => [4, 46.0]]);
+    $order(15, $d, [1 => 4], ['id_proforma' => $new]);
+    $ps = $c->get(App\Services\Document\ProformaPaidService::class);
+    $ps->movePayments($old, $new);
+    $check($ps->surplus($new) === 34.0 && str_contains($ps::surplusText(34.0), '34,00 €'), 'trop-perçu calculé : ' . $ps->surplus($new));
+    $row34 = array_values(array_filter($pay->data('2026-12-17')['differences'], fn($x) => $x['kind'] === 'surplus'));
+    $check(count($row34) === 1 && $row34[0]['amount'] === -34.0, 'Płatności dnia : le trop-perçu est montré avant le départ ' . json_encode($row34));
+    $pallet(15, $d, 2, [1 => 4]);
+    $s = (int) $try($input(15, $d));
+    $check($case($s) === ['open', -34.0] && $asked($s) === -34.0, 'après le départ : 34,00 à rendre dans la file ' . json_encode($case($s)));
+    $check(!array_filter($pay->data('2026-12-17')['differences'], fn($x) => $x['kind'] === 'surplus'), 'compté une seule fois dans Płatności dnia');
+    if ($hasText) $check(str_contains($text($s), 'remboursons le montant suivant : 34,00 €'), 'PDF : 34,00 à rendre');
+
+    // 13. Palettes d'un jour sans commande (déplacée après la palettisation) : rien sans confirmation, ou la commande déplacée part maintenant.
+    $orderRepo = $c->get(App\Repositories\Client\Order\OrderRepository::class);
+    $moved = $order(13, '2026-12-30', [1 => 3]); $stray = $pallet(13, '2026-12-28', 2, [1 => 3]); $gratis = $order(13, '2026-12-31', [3 => 1], ['is_freebie' => 1]);
+    $check($orderRepo->palletsWithoutOrder(13, '2026-12-28') === [$stray], 'palettes restées à l\'ancienne date : trouvées pour l\'avertissement');
+    $orderService = $c->get(App\Services\Client\Order\OrderService::class);
+    $check(str_contains((string) $orderService->palletsLeftBehind(['id_customer' => 13, 'expected_shipping_date' => '2026-12-28'], '2026-12-30'), '#' . $stray)
+        && $orderService->palletsLeftBehind(['id_customer' => 13, 'expected_shipping_date' => '2026-12-28'], '2026-12-28') === null, 'commande déplacée : l\'écran dit que les palettes ne le sont pas');
+    $before = $docs();
+    $r = $try($input(13, '2026-12-28', ['allow_no_order' => false]));
+    $check($r instanceof CustomException && ($r->getErrors()['code'] ?? '') === 'NO_ORDER' && $docs() === $before && (int) $one("SELECT status FROM palets_delivery WHERE id_palet = {$stray}") === 2, 'aucune commande ce jour : refus, rien d\'écrit (' . $said($r) . ')');
+    $r = $try($input(13, '2026-12-28', ['allow_no_order' => false, 'early_ship_ids' => [$moved, 999999]]));
+    $check(is_int($r) && $service->ordersInShipment($r) === 1 && (int) $one("SELECT status FROM customer_order WHERE id = {$moved}") === 3 && $one("SELECT DATE(expected_shipping_date) FROM customer_order WHERE id = {$moved}") === '2026-12-30'
+        && (int) $one("SELECT status FROM customer_order WHERE id = {$gratis}") === 1, 'commande prévue plus tard : dans ce WDT, « W transporcie » ; l\'autre reste ouverte (' . $said($r) . ')');
+    $pallet(13, '2026-12-28', 2, [1 => 1]);
+    $r = $try($input(13, '2026-12-28', ['allow_no_order' => false]));
+    $check(is_int($r) && $service->ordersInShipment($r) === 0, 'second départ du jour : pas de question (' . $said($r) . ')');
+    $pallet(14, '2026-12-28', 2, [1 => 1]);
+    $check(is_int($try($input(14, '2026-12-28'))), 'confirmé à l\'écran : WDT sans commande');
 
     // 11. Montants des e-mails
     $mail = $c->get(App\Services\Communication\DocumentEmailContextService::class);

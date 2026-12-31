@@ -50,9 +50,9 @@ foreach ([
     'CREATE TABLE n_user_position (id_user INT PRIMARY KEY, id_position INT)',
     'CREATE TABLE n_page_access (id_position INT, page_key VARCHAR(40), updated_by INT NULL, PRIMARY KEY (id_position, page_key))',
 ] as $sql) $pdo->exec($sql);
-// Tables KSeF de l'ERP (migrations 053 à 055, telles quelles).
+// Tables KSeF de l'ERP (migrations 053 à 055).
 foreach (['053_ksef_integration.sql', '054_ksef_event_log.sql', '055_ksef_submission_environment.sql'] as $f) {
-    foreach (MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . '/../migrations/' . $f)) as $sql) $pdo->exec($sql);
+    foreach (MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . '/../migrations/' . $f)) as $sql) $pdo->exec(str_replace('ADD COLUMN IF NOT EXISTS', 'ADD COLUMN', $sql)); // MySQL 8
 }
 $pdo->exec("INSERT INTO n_prod_param (code, value, default_value, value_type, description_pl, description_fr) VALUES ('week.production_days', '1,2,3,4,5', '1,2,3,4,5', 'string', 'dni', 'jours')");
 $pdo->exec("INSERT INTO n_position (id, code, name_pl, sort_order, active) VALUES (1, 'ADMINISTRACJA', 'Administracja i fakturowanie', 2, 1), (2, 'PIEKARZ', 'Piekarz', 7, 1)");

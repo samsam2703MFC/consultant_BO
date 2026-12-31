@@ -156,7 +156,9 @@ class InTransitPusher
                     throw new DomainException('WDT jest już przypisany do wysłanej dostawy.');
                 }
                 // Cet ERP : « W transporcie » posé par Wyślij dzień, jamais envoyé (contrôlé ci-dessus et par hasShipment).
-                if (!in_array((int) $row['status'], [CustomerOrderStatus::PENDING, CustomerOrderStatus::IN_TRANSIT], true)
+                // « Zrealizowane » (chauffeur, délai de clôture) avant le premier avis, p. ex. clé de la boutique absente : la boutique
+                // doit encore l'apprendre ; le statut de la commande ne change pas (queueSnapshot).
+                if (!in_array((int) $row['status'], [CustomerOrderStatus::PENDING, CustomerOrderStatus::IN_TRANSIT, CustomerOrderStatus::COMPLETED], true)
                     || trim((string) $row['reference']) === '') { continue; }
             }
             if ($row['franchise_receipt_locked'] || $row['franchise_delivered_at'] || (int) $row['status'] === CustomerOrderStatus::DELIVERED) {

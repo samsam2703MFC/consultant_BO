@@ -104,7 +104,7 @@
     }
 
     function stepDiffs() {
-        const label = {extra: ['dopłata', 'warn'], refund: ['zwrot', 'bad'], delivery: ['dostawa', 'new']};
+        const label = {extra: ['dopłata', 'warn'], refund: ['zwrot', 'bad'], delivery: ['dostawa', 'new'], surplus: ['nadpłata', 'bad']};
         const rows = D.differences.map(d => `<tr><td><span class="kw-badge ${label[d.kind][1]}">${label[d.kind][0]}</span></td><td><b>${esc(d.client || '—')}</b><small>${esc(d.wdt || d.reason || '')}</small></td>
             <td class="r">${d.amount === null ? '—' : money(d.amount)}</td><td>${d.status === 'open' ? '<span class="kw-badge bad">do decyzji</span>' : '<span class="kw-badge warn">w realizacji</span>'}</td>
             <td>${d.due_on ? dm(d.due_on) : '—'}</td><td class="at-sub">${esc(d.owner || '—')}</td></tr>`).join('');

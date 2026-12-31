@@ -338,7 +338,7 @@ $added = array_values(array_filter((array) ($old[$sub['key']] ?? []), fn($item) 
             fetch('<?= ROOT ?>/ajax/recipes/' + e.target.dataset.producer + '/producer', {
                 method: 'PUT', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
                 body: JSON.stringify({group_id: e.target.value || null}),
-            }).then(r => r.json().then(b => showSnack(r.ok, b.message || 'Błąd')));
+            }).then(r => r.json().then(b => showSnack(r.ok, b.message || (r.ok ? 'Zapisano.' : 'Nie zapisano. Spróbuj ponownie.'))));
         });
         // Kompozycja w składzie : która grupa ją robi (tablet zamawia u niej) — zapis od razu, karta półproduktu tej grupy.
         form.addEventListener('change', (e) => {
@@ -350,7 +350,7 @@ $added = array_values(array_filter((array) ($old[$sub['key']] ?? []), fn($item) 
                 body: JSON.stringify({group_id: sel.value || null}),
             }).then(r => r.json().then(b => {
                 if (r.ok) { if (sel.value) childMap[id] = parseInt(sel.value, 10); else delete childMap[id]; }
-                showSnack(r.ok, b.message || 'Błąd');
+                showSnack(r.ok, b.message || (r.ok ? 'Zapisano.' : 'Nie zapisano. Spróbuj ponownie.'));
             }));
         });
     })();

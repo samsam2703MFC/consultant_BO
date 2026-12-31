@@ -68,6 +68,9 @@ class ShippingController extends BaseController
                 'freebie' => (int) $o['is_freebie'] === 1, 'reference' => $o['reference'],
                 // Zamówienie sklepu franczyzy : bez dokumentów i informacji dla sklepu nie można go zamknąć.
                 'shop' => $this->inTransit->shopOrder($o)], $this->orders->lateOpenOrders($clientId, (string) $shippingDate)),
+            // Zamówienia z późniejszą datą : ich towar może już stać na paletach tego dnia (zamówienie przeniesione po spakowaniu).
+            'next_orders'   => array_map(fn($o) => ['id' => (int) $o['id'], 'shipping_date' => $o['shipping_date'], 'cartons' => (float) $o['cartons'],
+                'freebie' => (int) $o['is_freebie'] === 1, 'reference' => $o['reference']], $this->orders->lateOpenOrders($clientId, (string) $shippingDate, true)),
         ]);
     }
 
@@ -101,7 +104,7 @@ class ShippingController extends BaseController
             return $this->creationRefused($e);
         }
 
-        return $this->json(['id' => $idShippingLog, 'shop_notices' => $this->shippingService->lastShopNotices(),
+        return $this->json(['id' => $idShippingLog, 'orders' => $this->shippingService->ordersInShipment((int) $idShippingLog), 'shop_notices' => $this->shippingService->lastShopNotices(),
             'shipment_mail' => $this->shippingService->lastShipmentMail()]);
     }
 

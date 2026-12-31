@@ -14,7 +14,7 @@ const root = path.resolve(__dirname, '..');
 const body = execFileSync('php', [path.join(__dirname, 'support/shipping_wizard_fixture.php')], { encoding: 'utf8' });
 const html = `<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="/assets/css/bootstrap.css"><link rel="stylesheet" href="/assets/css/app.css"><link rel="stylesheet" href="/assets/css/atelier.css"><link rel="stylesheet" href="/assets/css/ds.css">
-<script>window.API_BASE_URL='';</script><script type="module">import { api } from '/assets/js/modules/api.js'; window.api = api; window.pdfs = []; window.downloadPDF = async (u) => { window.pdfs.push(u); };</script></head><body><div id="main">${body}</div></body></html>`;
+<script>window.API_BASE_URL='';</script><script type="module">import { api } from '/assets/js/modules/api.js'; window.api = api; window.pdfs = []; window.downloadPDF = async (u) => { window.pdfs.push(u); };</script></head><body><div id="main"><nav class="at-day-steps">0 / 3 klientów</nav>${body}</div></body></html>`;
 let failed = 0;
 const check = (ok, label, detail) => { if (!ok) failed++; console.log((ok ? 'ok   ' : 'FAIL ') + label + (ok ? '' : ' — ' + JSON.stringify(detail))); };
 const json = (route, status, data) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
@@ -35,11 +35,12 @@ const json = (route, status, data) => route.fulfill({ status, contentType: 'appl
         const url = new URL(route.request().url());
         const q = url.searchParams;
         if (url.host !== 'erp.test') return route.abort();
+        if (url.pathname === '/' && q.get('date')) return route.fulfill({ contentType: 'text/html', body: '<nav class="at-day-steps">1 / 3 klientów</nav>' });
         if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
         if (url.pathname === '/ajax/shipments/clients') return json(route, 200, [1, 2, 3].map((id) => ({ id_customer: id, company: 'Klient ' + id })));
         if (url.pathname === '/ajax/shipments/pending-products') return json(route, 200, { products: [{ id_product: 1, product_name: 'Bułka', quantity_ordered: 2, quantity_scanned: 2, quantity_diff: 0 }],
-            has_pallets: true, all_complete: true, other_dates: [], open_pallets: q.get('client_id') === '3' ? [44] : [], day_orders: [], shipped_today: q.get('client_id') === '2' ? [{ id: 90, wdt: '2026512' }] : [],
-            late_orders: q.get('client_id') === '1' ? [{ id: 71, shipping_date: '2026-12-10', cartons: 1, reference: '' }, { id: 72, shipping_date: '2026-12-09', cartons: 2, reference: '' }] : [] });
+            has_pallets: true, all_complete: true, other_dates: [], open_pallets: q.get('client_id') === '3' ? [44] : [], day_orders: q.get('client_id') === '1' ? [{ id: 70, cartons: 2, reference: '' }] : [], next_orders: q.get('client_id') === '3' ? [{ id: 80, shipping_date: '2026-12-20', cartons: 2, reference: '' }] : [], shipped_today: q.get('client_id') === '2' ? [{ id: 90, wdt: '2026512' }] : [],
+            late_orders: q.get('client_id') === '1' ? [{ id: 71, shipping_date: '2026-12-10', cartons: 1, reference: '' }, { id: 72, shipping_date: '2026-12-09', cartons: 2, reference: '' }] : q.get('client_id') === '2' ? [{ id: 73, shipping_date: '2026-12-10', cartons: 1, reference: 'S', shop: true }] : [] });
         if (url.pathname === '/ajax/shipments/planned-vehicles') return json(route, 200, { data: { 1: { id_carrier: 1, id_vehicle: 5 }, 2: { id_carrier: 1, id_vehicle: 5 }, 3: { id_carrier: 1, id_vehicle: 5 } } });
         if (url.pathname === '/ajax/shipments/last-carrier') return json(route, 200, { data: null });
         if (url.pathname.endsWith('/vehicles')) return json(route, 200, [{ id: 5, regis_num: 'TEST 001' }]);
@@ -72,8 +73,14 @@ const json = (route, status, data) => route.fulfill({ status, contentType: 'appl
     await page.waitForSelector('[data-late="1:71"]');
     check((await page.innerText('#swClients')).includes('ma już wysyłkę na ten dzień (#90, WDT 2026512)'), 'wcześniejsza wysyłka dnia pokazana');
     check((await page.innerText('#swClients')).includes('Paleta w przygotowaniu (#44)'), 'paleta w przygotowaniu : ostrzeżenie');
+    const orphan = (id) => page.$eval(`[data-orphan="${id}"]`, (e) => !e.hidden);
+    check(await orphan(3) && !(await orphan(1)) && !(await orphan(2)), 'brak zamówienia na ten dzień : ostrzeżenie, ale nie przy drugim odjeździe');
+    await page.check('[data-early="3:80"]');
+    check(!(await orphan(3)), 'zamówienie z późniejszą datą dołączone : ostrzeżenie znika');
+    await page.uncheck('[data-early="3:80"]');
     await page.selectOption('[data-late="1:71"]', 'now');
     await page.selectOption('[data-late="1:72"]', 'past');
+    check((await page.innerText('[data-client="1"]')).includes('« Już wyjechało »') && !(await page.innerText('[data-client="2"]')).includes('« Już wyjechało »'), 'wyjaśnienie « już wyjechało » tylko tam, gdzie jest ten wybór');
     if (process.argv[2]) await page.screenshot({ path: process.argv[2].replace('.png', '-1.png'), fullPage: true });
     await next();
     await page.waitForSelector('[data-carrier-row="1"]');
@@ -92,14 +99,22 @@ const json = (route, status, data) => route.fulfill({ status, contentType: 'appl
     check((await row(1)).includes('Dokumenty już istnieją · wysyłka #501'), 'zerwane po zapisie : istniejące dokumenty, nie « błąd »', await row(1));
     check((await row(2)).includes('dokumenty nie powstały') && !(await row(2)).includes('istnieją'), 'zerwane przed zapisem : serwer potwierdza, że nic nie powstało', await row(2));
     check((await row(3)).includes('Ceny do potwierdzenia') && (await row(3)).includes('Tarta') && (await row(3)).includes('12,50'), 'cennik niedostępny : produkty i ceny do potwierdzenia', await row(3));
+    await page.waitForFunction(() => document.querySelector('.at-day-steps').textContent === '1 / 3 klientów', null, { timeout: 5000 }).catch(() => {});
+    check((await page.innerText('.at-day-steps')) === '1 / 3 klientów', 'pasek etapów dnia odświeżony po utworzeniu dokumentów');
     check(posts.length === 4 && posts[0].request_key === posts[1].request_key && new Set(posts.map((p) => p.request_key)).size === 3, 'jeden klucz na klienta, także przy ponowieniu i podwójnym kliknięciu', posts.map((p) => p.id_customer));
     check(JSON.stringify([posts[0].late_ship_ids, posts[0].late_order_ids]) === '[[71],[72]]', 'zaległe : jadące i zamykane wysłane osobno');
     check(await page.innerText('#swRetry').then((t) => t.includes('(1)')), 'ponowienie obejmuje tylko pewną porażkę');
     if (process.argv[2]) await page.screenshot({ path: process.argv[2], fullPage: true });
 
-    answers = { 3: [[200, { id: 503, shop_notices: [] }]] };
+    answers = { 3: [[409, { message: 'Klient nie ma otwartego zamówienia na ten dzień.', code: 'NO_ORDER' }]] };
     await page.click('[data-stored="3"]');
     await done();
+    check((await row(3)).includes('Brak zamówienia') && posts[4].allow_no_order === false && (await page.innerText('#swRunDone')).includes('Bez zamówienia, czekają na decyzję : Klient 3'), 'bez zamówienia : pytanie przed utworzeniem', await row(3));
+    posts.splice(4, 1);
+    answers = { 3: [[200, { id: 503, orders: 0, shop_notices: [] }]] };
+    await page.click('[data-no-order="3"]');
+    await done();
+    check(posts[4].allow_no_order === true && (await row(3)).includes('WDT bez zamówienia') && !(await row(3)).includes('W transporcie'), 'po potwierdzeniu : WDT bez zamówienia, nigdy « W transporcie »', await row(3));
     check(JSON.stringify(posts[4].confirm_stored_prices) === '[7]' && posts[4].request_key === posts[3].request_key && (await row(3)).includes('Utworzono · wysyłka #503'), 'ceny z kartoteki dopiero po potwierdzeniu', posts[4]);
 
     // Serwer nie odpowiada wcale : nie wiadomo, brak ponowienia, przycisk « Sprawdź ».

@@ -242,10 +242,10 @@ class OrderController extends BaseController
         return md5(serialize(array_diff_key($_POST, ['form_token' => 1])));
     }
 
-    private function rememberForm(int $orderId, string $hash): void
+    private function rememberForm(int $orderId, string $hash, ?string $version = null): void
     {
         $token = $_POST['form_token'] ?? '';
-        if (is_string($token) && $token !== '') $_SESSION['order_forms'] = array_slice([$token => ['id' => $orderId, 'hash' => $hash]] + ($_SESSION['order_forms'] ?? []), 0, 20, true);
+        if (is_string($token) && $token !== '') $_SESSION['order_forms'] = array_slice([$token => ['id' => $orderId, 'hash' => $hash, 'version' => $version]] + ($_SESSION['order_forms'] ?? []), 0, 20, true);
     }
 
     /** Przekierowanie po zapisie (chronione : zastępowane w testach). */
@@ -295,7 +295,7 @@ class OrderController extends BaseController
                 // Bez połączenia z systemem franczyzy (np. kopia testowa bez danych dostępowych) zamówienie
                 // ma się otworzyć: cennik zostaje pusty, a użytkownik widzi dlaczego.
                 $data['price_list'] = [];
-                $this->errors[] = 'Cennik franczyzobiorcy jest niedostępny (' . $e->getMessage() . '): nie można teraz dodać produktów do zamówienia.';
+                $this->errors[] = self::priceListDown($e->getMessage());
             }
         } else {
             $data['price_list'] = $this->clientProductPriceService->getActiveByClient($data['client']['id']);
@@ -397,7 +397,7 @@ class OrderController extends BaseController
                 // Bez połączenia z systemem franczyzy (np. kopia testowa bez danych dostępowych) zamówienie
                 // ma się otworzyć: cennik zostaje pusty, a użytkownik widzi dlaczego.
                 $data['price_list'] = [];
-                $this->errors[] = 'Cennik franczyzobiorcy jest niedostępny (' . $e->getMessage() . '): nie można teraz dodać produktów do zamówienia.';
+                $this->errors[] = self::priceListDown($e->getMessage());
             }
         } else {
             $data['price_list'] = $this->clientProductPriceService->getActiveByClient($data['client']['id']);
@@ -410,13 +410,17 @@ class OrderController extends BaseController
             if ($this->orderService->validate($_POST)) {
                 $postData = $_POST;
                 $postData['id_customer'] = $data['client']['id'];
+                // Ten sam formularz zapisany już raz (powrót w przeglądarce) : porównanie z własnym zapisem, nie z pierwszym otwarciem.
+                $own = $_SESSION['order_forms'][$this->formToken()]['version'] ?? null;
+                if ($own !== null) $postData['order_version'] = $own;
 
                 try {
                     $result = $this->orderService->updateOrderWithProducts($id, $postData);
-                    $this->rememberForm((int) $id, $hash);
+                    $this->rememberForm((int) $id, $hash, $this->orderService->currentEditVersion((int) $id));
                 } catch (\Throwable $e) {
                     $result = null;
                     $code = $e instanceof CustomException ? (int) $e->getCode() : 500;
+                    $data['stale'] = $e->getMessage() === OrderService::STALE_EDIT;
                     http_response_code($code >= 400 && $code < 600 ? $code : 500);
                     $this->errors[] = 'Zmiany nie zostały zapisane. ' . match (true) {
                         $e->getMessage() === 'SUPPLEMENT_REQUIRES_POSITIVE_CHANGE' => 'Domówienie wymaga nowego produktu albo większej ilości.',
@@ -439,13 +443,14 @@ class OrderController extends BaseController
                     try {
                         $new = $this->orderService->refreshUnpaidProformaIfStale((int) $id);
                         if ($new !== null) {
-                            array_unshift($problems, "Proforma zaktualizowana do zamówienia #" . (int) $id . " : nowa proforma {$new['number']} (poprzednia anulowana).");
+                            array_unshift($problems, "Proforma zaktualizowana do zamówienia #" . (int) $id . " : nowa proforma {$new['number']} (poprzednia anulowana)." . ($new['surplus'] > 0 ? ' ' . \App\Services\Document\ProformaPaidService::surplusText($new['surplus']) : ''));
                             // [344] Od razu : wyślij nową proformę klientowi.
                             $_SESSION['order_notice_link'] = ['label' => 'Wyślij nową proformę klientowi', 'url' => '/communication/compose/proforma/' . (int) $new['id']];
                         }
                     } catch (\Throwable $e) {
                         $problems[] = "Zamówienie #" . (int) $id . " zapisane, ale proforma nie została zaktualizowana : " . ProformaService::reasonText($e) . " Użyj « Wygeneruj nową proformę » na liście zamówień.";
                     }
+                    if ($left = $this->orderService->palletsLeftBehind($row, (string) ($postData['expected_shipping_date'] ?? ''))) $problems[] = $left;
                     if ($problems) $_SESSION['order_notice'] = implode(' ', $problems);
                     $this->redirect('/client-orders');
                 }
@@ -456,6 +461,8 @@ class OrderController extends BaseController
         }
 
         $data['form_token'] = $this->formToken();
+        // Po odmowie formularz zachowuje wersję, na której pracował użytkownik.
+        $data['order_version'] = is_string($_POST['order_version'] ?? null) ? $_POST['order_version'] : $this->orderService->currentEditVersion((int) $id);
         $this->view("client/order/edit", $data);
     }
 
@@ -505,6 +512,14 @@ class OrderController extends BaseController
         } catch (\Throwable $e) {
             return $this->shipmentError($e, (int) $id);
         }
+    }
+
+    /** Cennik sklepu nieodczytany : zdanie bez kodu technicznego (kod jest w dzienniku serwera, ExternalPriceListService). */
+    private static function priceListDown(string $code): string
+    {
+        return (in_array($code, ['INVALID_WEBHOOK_URL', 'INVALID_SECRET', 'MISSING_CLIENT_CREDENTIALS', 'CLIENT_NOT_INTEGRATED'], true)
+            ? 'Brak danych połączenia ze sklepem w karcie klienta.' : 'Sklep nie odpowiada, spróbuj za kilka minut.')
+            . ' Bez jego cennika nie można dodać produktów do zamówienia.';
     }
 
     /** Cena 0 poza zamówieniem darmowym : powód odmowy z nazwami produktów (przeglądarka pyta już przed wysłaniem). */

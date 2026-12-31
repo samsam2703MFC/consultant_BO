@@ -41,6 +41,25 @@ class WDTProductRepository extends BaseRepository
     }
 
     /** Modification des lignes seulement avant la réception par la boutique (commandes du WDT verrouillées pendant l'écriture). */
+    /**
+     * Sklep zna inne ceny niż WDT : ostatnie dane dostawy (wysłane albo w kolejce) mają stare ceny. Zwraca zamówienie, z którego
+     * wysyła się nową wersję (« Wyślij ponownie dane z WDT »), albo null.
+     */
+    public function orderWithOldShopPrices(int $idWdt): ?int
+    {
+        $q = $this->db->prepare('SELECT s.id_order, s.payload_json FROM webhook_outbox_shipments s JOIN customer_order o ON o.id = s.id_order
+            WHERE o.id_wdt = ? ORDER BY s.id DESC LIMIT 1');
+        $q->execute([$idWdt]);
+        $last = $q->fetch(\PDO::FETCH_ASSOC);
+        $products = $last ? (json_decode((string) $last['payload_json'], true)['products'] ?? null) : null;
+        if (!is_array($products)) return null;
+        $prices = static function (array $rows, string $sku, string $price): array {
+            $out = array_map(static fn(array $r) => (int) ($r[$sku] ?? 0) . '|' . number_format((float) ($r[$price] ?? 0), 2, '.', '') . '|' . (int) ($r['quantity'] ?? 0), $rows);
+            sort($out);
+            return $out;
+        };
+        return $prices($products, 'sku', 'price_net') === $prices($this->getShipmentRows($idWdt), 'id_product', 'price_carton') ? null : (int) $last['id_order'];
+    }
     private function editBeforeReceipt(int $idWdt, callable $edit): mixed
     {
         $own = !$this->db->inTransaction();

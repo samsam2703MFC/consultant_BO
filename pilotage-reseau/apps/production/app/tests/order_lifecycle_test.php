@@ -67,14 +67,17 @@ try {
     }
     $pdo->exec("USE {$db}");
     $pdo->exec("SET SESSION sql_mode = ''");
-    $pdo->exec("INSERT INTO document_proforma (id, doc_num, id_customer, uuid, status, established_date) VALUES (1, 'FP-00001/01/01/2026', 2, 'old-1', 'issued', '2026-01-01'), (2, 'FP-00002/01/01/2026', 2, 'old-2', 'cancelled', '2026-01-01')");
-    $dead = $pdo->prepare("INSERT INTO outbox (type, payload_json, status, dedup_key, attempts, last_error) VALUES ('proforma.upload', ?, 'dead', ?, 6, ?)");
-    foreach ([['old-1', 'Undefined property expectedShippingDate'], ['old-2', 'Undefined property expectedShippingDate'], ['old-1', 'HTTP 500']] as $i => [$u, $err]) $dead->execute([json_encode(['proforma_uuid' => $u]), "dead-$i", $err]);
+    $pdo->exec("INSERT INTO document_proforma (id, doc_num, id_customer, uuid, status, established_date) VALUES (1, 'FP-00001/01/01/2026', 2, 'old-1', 'issued', '2026-01-01'), (2, 'FP-00002/01/01/2026', 2, 'old-2', 'cancelled', '2026-01-01'),
+        (3, 'FP-00003/01/01/2026', 2, 'old-3', 'paid', '2026-01-01'), (4, 'FP-00004/01/01/2026', 2, 'old-4', 'issued', '2026-01-01')");
+    $pdo->exec("INSERT INTO customer_order (id, id_customer, status, id_proforma, expected_shipping_date, create_order_date) VALUES (1, 2, 1, 1, CURDATE(), NOW()), (3, 2, 1, 3, CURDATE(), NOW()), (4, 2, 2, 4, CURDATE(), NOW())");
+    $dead = $pdo->prepare("INSERT INTO outbox (type, payload_json, status, dedup_key, attempts, last_error, created_at) VALUES ('proforma.upload', ?, 'dead', ?, 6, ?, NOW() - INTERVAL ? DAY)");
+    $program = 'Undefined property expectedShippingDate';
+    foreach ([['old-1', $program, 2], ['old-2', $program, 2], ['old-1', 'HTTP 500', 2], ['old-1', $program, 90], ['old-3', $program, 2], ['old-4', $program, 2]] as $i => [$u, $err, $age]) $dead->execute([json_encode(['proforma_uuid' => $u]), "dead-$i", $err, $age]);
     foreach (['294_outbox_cancelled', '295_proforma_day_counter'] as $m) {
         for ($i = 0; $i < 2; $i++) foreach (MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . "/../migrations/tfb/{$m}.sql")) as $sql) $pdo->exec($sql);
     }
-    $check($pdo->query('SELECT status FROM outbox ORDER BY id')->fetchAll(PDO::FETCH_COLUMN) === ['pending', 'dead', 'dead'], 'migration : only the PDFs blocked by the corrected program error go back to the queue, not a cancelled proforma');
-    $pdo->exec('DELETE FROM outbox'); $pdo->exec('DELETE FROM document_proforma');
+    $check($pdo->query('SELECT status FROM outbox ORDER BY id')->fetchAll(PDO::FETCH_COLUMN) === ['pending', 'dead', 'dead', 'dead', 'dead', 'dead'], 'migration : only recent PDFs blocked by the corrected program error go back to the queue : not a cancelled or paid proforma, nor a closed order, nor an old row');
+    $pdo->exec('DELETE FROM outbox'); $pdo->exec('DELETE FROM customer_order'); $pdo->exec('DELETE FROM document_proforma');
     $pdo->exec("INSERT INTO erp_company_data (id, proforma_company_name, proforma_company_nip, proforma_company_bank, proforma_company_swift) VALUES (1, 'Piekarnia Test', 'PL000', 'PL00', 'TESTPLPW')");
     $secret = str_repeat('ab', 32);
     $creds = json_encode(['secret' => $secret, 'webhooks_base_url' => 'https://shop.example.invalid/api']);
@@ -224,7 +227,12 @@ try {
     $check(array_key_exists('row', $web->seen) && $web->seen['row'] === null && str_contains($web->html(), 'Zamówienie nie istnieje'), 'edit of a missing order : page with the message');
     $order(97, 2, '', ['status' => 3]);
     $web->open('editOrder', 97); $check(str_contains($web->html(), '/client-orders/97/delivered') && str_contains($web->html(), '/client-orders/97/restore'), 'order left without a WDT : « Dostarczone » and « Przywróć » on its page');
+    $stages = fn(int $id) => array_column($container->get(App\Services\Client\Order\OrderTimelineService::class)->forOrder($id), null, 'label');
+    $t = $stages(97);
+    $check($t['Wysłane']['state'] === 'done' && str_contains($t['Wysłane']['meta'], 'ręcznie') && $t['Wysłane']['action'] === null && $t['Dostarczone']['state'] !== 'done', 'marked as sent without documents : the timeline says so, no « Wyślij dzień »');
+    $order(96, 2); $check($stages(96)['Wysłane']['state'] !== 'done' && $stages(96)['Wysłane']['action']['label'] === 'Wyślij dzień', 'open order : still to send');
     $r1 = $web->ajaxCompleteOrder(97); $r2 = $web->ajaxCompleteOrder(97);
+    $check($stages(97)['Dostarczone']['state'] === 'done' && $stages(97)['Wysłane']['state'] === 'done', '« Dostarczone » by hand : both stages done');
     $check($r1->getStatusCode() === 200 && $status(97) === 2 && $r2->getStatusCode() >= 400 && str_contains((string) json_decode($r2->getContent(), true)['message'], 'nie jest w transporcie'), '« Dostarczone » : completed ; twice : clear refusal');
     $web->open('editOrder', 106);
     $check(!str_contains($web->html(), '/client-orders/106/delivered'), 'order with a WDT : the driver confirms, no button');
@@ -242,6 +250,16 @@ try {
     $check(str_contains($html, 'id="orderForm"') && str_contains($html, 'Usuń zamówienie') && str_contains($html, 'Historia zmian') && preg_match('/name="form_token" value="[0-9a-f]{32}"/', $html) === 1, 'open order : form, discreet delete, history');
     $go = $web->open('editOrder', 107, 'POST', $post + ['form_token' => str_repeat('a', 32)]);
     $check($go === 'REDIRECT /client-orders' && (int) $col('SELECT quantity_carton FROM customer_order_product WHERE id_order = 107') === 9, 'open order : saved');
+    // Dwie osoby z tym samym zamówieniem otwartym : druga nie nadpisuje pierwszej.
+    $web->open('editOrder', 107); $v = $web->seen['order_version'];
+    $edit = fn(string $token, int $qty, string $text) => ['form_token' => str_repeat($token, 32), 'order_version' => $v, 'expected_shipping_date' => $day, 'order_description' => $text, 'products' => [['id_product' => 10, 'quantity' => $qty, 'price' => 25]]];
+    $qty = fn() => (int) $col('SELECT quantity_carton FROM customer_order_product WHERE id_order = 107');
+    $check($web->open('editOrder', 107, 'POST', $edit('e', 12, 'nowy opis')) === 'REDIRECT /client-orders' && $qty() === 12, 'first person : saved');
+    $check($web->open('editOrder', 107, 'POST', $edit('f', 3, 'dzwonić przed dostawą')) === '' && $qty() === 12 && str_contains(implode(' ', $web->seen['errors']), 'w międzyczasie'), 'second person : refused, the first change stays');
+    $_POST = $edit('f', 3, 'dzwonić przed dostawą'); $html = $web->html();
+    $check(str_contains($html, 'dzwonić przed dostawą') && str_contains($html, 'Otwórz aktualne zamówienie') && str_contains($html, 'name="order_version" value="' . $v . '"'), 'what was typed stays on the page, with a link to the current order');
+    $check($web->open('editOrder', 107, 'POST', $edit('f', 3, 'dzwonić przed dostawą')) === '' && $qty() === 12, 'saving again : still refused');
+    $check($web->open('editOrder', 107, 'POST', $edit('e', 9, 'nowy opis')) === 'REDIRECT /client-orders' && $qty() === 9, 'first person, back in the browser : her own save is not a conflict');
     $web->open('editOrder', 107, 'POST', ['expected_shipping_date' => $day, 'products' => [['id_product' => 10, 'quantity' => 0, 'price' => 25]]]);
     $check($web->seen['errors'] !== [] && str_contains($web->html(), 'nie zostało zapisane') , 'incomplete order : message, data kept on the page');
     $check(count($web->seen['old_products']) === 1 && $web->seen['old_products'][0]['product_name'] === 'Croissant', 'a line outside the price list is kept too');
@@ -302,6 +320,8 @@ try {
     $order(120, 1, '', ['order_type' => 'SUPPLEMENT', 'is_freebie' => 1, 'supplement_push_status' => 'pending']); $proformas->insertFromOrder(120);
     $check($jobs($pfOf(120)['uuid']) === [], 'supplement not known by the shop yet : its proforma waits');
     $check($push->push(120) && $push->sent[0]['products'][0]['name'] === 'Croissant' && (float) $push->sent[0]['products'][0]['pack_price_net'] === 0.0, 'free supplement : product name and price 0');
+    $check((float) $push->sent[0]['products'][0]['pack_size_in_base_unit'] === (float) $col('SELECT p.ppc FROM customer_order_product c JOIN final_product p ON p.id = c.id_product WHERE c.id_order = 120 LIMIT 1')
+        && (float) $push->sent[0]['products'][0]['pack_size_in_base_unit'] > 1, 'pieces per carton, as the shop counts its order (cartons × pack size), never 1');
     $check(json_decode($jobs($pfOf(120)['uuid'])[0]['payload_json'] ?? '{}', true)['order_key'] === $push->sent[0]['order_key'], 'accepted supplement : its proforma is queued under the same key');
     $order(121, 1, '', ['order_type' => 'SUPPLEMENT']); $push->push(121);
     $check((float) $push->sent[1]['products'][0]['pack_price_net'] === 25.0, 'paid supplement : its price');

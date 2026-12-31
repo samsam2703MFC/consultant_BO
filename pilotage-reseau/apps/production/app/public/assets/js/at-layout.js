@@ -26,7 +26,8 @@
 
 /**
  * Message bref en bas de l'écran (D-40) : fond blanc bordé (succès) ou fond d'erreur, un mot, annoncé aux lecteurs
- * d'écran (role=status, aria-live). showSnack(ok, messageErreur, messageSucces).
+ * d'écran (role=status, aria-live). showSnack(ok, messageErreur, messageSucces) ; avec deux arguments, le message vaut
+ * pour les deux cas. Un message long reste plus longtemps.
  */
 function showSnack(resp, error_message, success_message) {
     var x = document.getElementById('snackbar');
@@ -36,8 +37,8 @@ function showSnack(resp, error_message, success_message) {
     x.style.backgroundColor = '';
     x.classList.remove('is-ok', 'is-err');
     x.classList.add(resp ? 'is-ok' : 'is-err');
-    x.textContent = resp ? (success_message || 'Zapisano.') : (error_message || 'Nie udało się. Spróbuj ponownie.');
+    x.textContent = resp ? (success_message || (arguments.length < 3 ? error_message : '') || 'Zapisano.') : (error_message || 'Nie udało się. Spróbuj ponownie.');
     x.classList.add('show');
     clearTimeout(showSnack._timer);
-    showSnack._timer = setTimeout(function () { x.classList.remove('show'); }, 3000);
+    showSnack._timer = setTimeout(function () { x.classList.remove('show'); }, Math.max(3000, x.textContent.length * 60));
 }

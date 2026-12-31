@@ -2,6 +2,7 @@
 declare(strict_types=1);
 // Przelicz różnice (port de ProductionApp 3795081) : base SQLite en mémoire, sans Composer ni identifiants.
 require __DIR__ . '/../App/Core/Helpers/BaseRepository.php';
+require __DIR__ . '/../App/Domain/Payments/ProformaBalance.php';
 require __DIR__ . '/../App/Repositories/Shipping/Difference/OrderShippingDifferenceProductRepository.php';
 require __DIR__ . '/../App/Services/Document/DifferenceSettlementService.php';
 require __DIR__ . '/../App/Services/Document/RebuildDifferenceProducts.php';
@@ -30,9 +31,13 @@ $db->exec("CREATE TABLE document_order_shipping_difference (id INTEGER PRIMARY K
         id_product INTEGER, product_name TEXT, quantity_ordered NUMERIC, price_during_ordering NUMERIC,
         ordered_total_amount NUMERIC, invoiced_quantity NUMERIC, price_during_invoicing NUMERIC,
         invoiced_total_amount NUMERIC, difference_reason TEXT);
+    ALTER TABLE document_wdt ADD COLUMN doc_num TEXT; ALTER TABLE document_wdt ADD COLUMN shipping_date TEXT;
+    CREATE TABLE n_proforma_payment (id_proforma INTEGER, amount NUMERIC, cancelled_at TEXT);
+    CREATE TABLE n_shipping_issue (id_difference INTEGER, status TEXT, decision TEXT, note TEXT);
+    CREATE TABLE n_shipping_difference_settlement (id_difference INTEGER PRIMARY KEY, received NUMERIC, id_settled_in INTEGER);
     INSERT INTO document_order_shipping_difference VALUES (1, 7);
     INSERT INTO shipment_log VALUES (1, 1, 10, 7);
-    INSERT INTO document_wdt VALUES (10, 7);
+    INSERT INTO document_wdt (id, id_customer) VALUES (10, 7);
     INSERT INTO customer_order VALUES (1,10,100,7,0),(2,10,101,7,0),(3,10,102,7,0),
         (4,10,103,7,0),(5,10,104,7,1),(6,10,100,7,0),(7,99,105,7,0);
     INSERT INTO document_proforma VALUES (100,'paid',7),(101,'PAID',7),(102,'issued',7),

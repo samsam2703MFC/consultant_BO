@@ -75,7 +75,7 @@ $users = new class extends \App\Repositories\User\UserRepository {
     public function insert(array $data): int|bool { $this->saved[] = $data; return 1; }
     public function update(mixed $id, array $data, $id_column = 'id'): bool { $this->saved[] = $data; return true; }
 };
-$svc = new \App\Services\User\UserService($users);
+$svc = new \App\Services\User\UserService($users, (new ReflectionClass(\App\Services\Organization\PageAccessService::class))->newInstanceWithoutConstructor());
 $svc->insert(['login' => 'a', 'password' => 'Sekret-1']);
 $svc->update(1, ['login' => 'a', 'password' => '']);
 $hashed = \App\Core\Security\Passwords::hash('x');

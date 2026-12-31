@@ -592,7 +592,7 @@ $conflicts = array_column($b['data']['conflicts'], 'reason', 'code');
 check(($conflicts[$orders['MTO']['code']] ?? '') === 'NO_ROUTING', 'an order without routing is reported, not placed');
 $late = (int) $pdo->query("SELECT COUNT(*) FROM n_prod_operation op JOIN n_prod_order o ON o.id = op.id_order WHERE op.planned_end > o.due_at")->fetchColumn();
 check($late === 0, 'acceptance: no operation ends after its order is due (truck departure)');
-$outsideShift = (int) $pdo->query("SELECT COUNT(*) FROM n_prod_operation WHERE kind <> 'delay' AND (TIME(planned_start) < '06:00' OR TIME(planned_end) > '14:00' OR DATE(planned_end) <> DATE(planned_start))")->fetchColumn();
+$outsideShift = (int) $pdo->query("SELECT COUNT(*) FROM n_prod_operation WHERE kind <> 'delay' AND (TIME(planned_start) < '06:00:00' OR TIME(planned_end) > '14:00:00' OR DATE(planned_end) <> DATE(planned_start))")->fetchColumn();
 check($outsideShift === 0, 'work only on the staffed day shift (no afternoon or night team in this group)');
 $semiEnd = $pdo->query("SELECT MAX(planned_end) FROM n_prod_operation WHERE id_order = {$orders['SEMI']['id']}")->fetchColumn();
 $parentStart = $pdo->query("SELECT MIN(planned_start) FROM n_prod_operation WHERE id_order = {$orders['MTS']['id']}")->fetchColumn();
@@ -791,8 +791,8 @@ check($s === 401 && $b['description'] === 'EMPLOYEE_UNAUTHENTICATED', 'personal 
 
 // Opérations du jour : la tablette montre de maintenant − 6 h à + 24 h ; on place deux opérations du groupe de la
 // tablette dans cette fenêtre (le plan de test est daté, l'heure d'exécution du test ne doit pas compter).
-$pdo->exec("UPDATE n_prod_operation op JOIN n_prod_workstation w ON w.id = op.id_workstation SET op.planned_start = NOW() + INTERVAL 1 HOUR, op.planned_end = NOW() + INTERVAL 2 HOUR
-            WHERE w.id_group = 1 AND op.status = 'planned' ORDER BY op.id LIMIT 2");
+$pdo->exec("UPDATE n_prod_operation SET planned_start = NOW() + INTERVAL 1 HOUR, planned_end = NOW() + INTERVAL 2 HOUR
+            WHERE status = 'planned' AND id_workstation IN (SELECT id FROM n_prod_workstation WHERE id_group = 1) ORDER BY id LIMIT 2");
 [$s, $me] = $kiosk('GET', '/kiosk/me', null, $device, $emp);
 check($s === 200 && !$me['data']['clocked_in'] && count($me['data']['operations']) > 0, 'my day: not clocked in, operations of my group');
 $opId = $me['data']['operations'][0]['id'];

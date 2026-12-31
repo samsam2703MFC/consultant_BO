@@ -2,14 +2,17 @@
 namespace App\Services\User;
 
 use App\Core\Security\Passwords;
+use App\Exceptions\CustomException;
 use App\Repositories\User\UserRepository;
+use App\Services\Organization\PageAccessService;
 
 class UserService
 {
     private UserRepository $userRepository;
     
     public function __construct(
-        UserRepository $userRepository
+        UserRepository $userRepository,
+        private PageAccessService $access
     )
     {
         $this->userRepository = $userRepository;
@@ -104,8 +107,21 @@ class UserService
         return $data;
     }
 
-    public function delete($id)
+    /** Dlaczego tego konta nie można usunąć (null = można) : własne konto, ostatni administrator. */
+    public function deleteRefusal(int $id, ?int $actorId): ?string
     {
+        if ($actorId !== null && $id === $actorId) return 'Nie można usunąć własnego konta. Poproś innego administratora.';
+        if (!$this->access->isAdmin($id)) return null;
+        foreach ($this->getAll() as $u) {
+            if ((int) $u['id'] !== $id && $this->access->isAdmin((int) $u['id'])) return null;
+        }
+        return 'To jedyny administrator ERP : bez niego nikt nie zmieni ustawień ani dostępów. Najpierw nadaj rolę administratora innej osobie.';
+    }
+
+    public function delete($id, ?int $actorId = null)
+    {
+        $refusal = $this->deleteRefusal((int) $id, $actorId);
+        if ($refusal !== null) throw new CustomException($refusal, 'errors', 409);
         return $this->userRepository->delete($id);
     }
 }

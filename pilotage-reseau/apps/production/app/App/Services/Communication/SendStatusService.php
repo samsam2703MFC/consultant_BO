@@ -25,6 +25,7 @@ final class SendStatusService
         'email' => ['label' => 'E-maile do klientów', 'icon' => 'bi-envelope', 'worker' => 'Bin/mail_dispatch.php'],
         'franchise' => ['label' => 'Sklepy franczyzy (proformy, reklamacje)', 'icon' => 'bi-shop', 'worker' => 'Bin/worker_outbox.php'],
         'shipment' => ['label' => 'Sklepy franczyzy (wysyłki)', 'icon' => 'bi-truck', 'worker' => 'Bin/mail_dispatch.php'],
+        'departure' => ['label' => 'Wysyłki, o których sklep nie wie', 'icon' => 'bi-truck-front', 'worker' => 'powiadom sklep ręcznie'],
         'automation' => ['label' => 'E-maile automatyczne (reguły)', 'icon' => 'bi-lightning-charge', 'worker' => 'Bin/mail_dispatch.php'],
         'complaint' => ['label' => 'Reklamacje → sklep (decyzje)', 'icon' => 'bi-chat-left-text', 'worker' => 'Bin/mail_dispatch.php'],
         'shops' => ['label' => 'Zamówienia i reklamacje ze sklepów (pobieranie)', 'icon' => 'bi-cloud-download', 'worker' => 'Bin/poller.php'],
@@ -35,7 +36,7 @@ final class SendStatusService
     public const FILTERS = ['todo' => 'Do obsłużenia', 'error' => 'Błędy', 'stuck' => 'Czeka', 'resolved' => 'Rozwiązane'];
     private const KINDS = [
         'proforma.upload' => 'Proforma → sklep (plik PDF)', 'proforma.notify' => 'Proforma → sklep (powiadomienie)',
-        'complaint.update' => 'Reklamacja → sklep (decyzja)', 'shipment.sent' => 'Wysyłka → sklep',
+        'complaint.update' => 'Reklamacja → sklep (decyzja)', 'shipment.sent' => 'Wysyłka → sklep', 'shipment.unannounced' => 'Wysyłka bez zamówienia',
         'config' => 'Sklep : konfiguracja', 'pull' => 'Sklep : pobieranie zamówień', 'import' => 'Sklep : zamówienie odrzucone',
         'ack' => 'Sklep : brak potwierdzenia zamówień', 'complaint_pull' => 'Sklep : pobieranie reklamacji',
         'complaint_import' => 'Sklep : reklamacja odrzucona', 'complaint_ack' => 'Sklep : brak potwierdzenia reklamacji',
@@ -117,6 +118,7 @@ final class SendStatusService
         if ($source === 'shops') {
             throw new CustomException('Sklep jest odpytywany automatycznie ' . CronSchedule::every('poller') . ' — popraw przyczynę (karta klienta, produkt) albo oznacz jako rozwiązane.', 'errors', 409);
         }
+        if ($source === 'departure') throw new CustomException('Tej wysyłki nie można powiadomić automatycznie : sklep przyjmuje tylko dostawę do zamówienia. Powiadom sklep sam, potem oznacz jako rozwiązane.', 'errors', 409);
         if ($source === 'automation') return $this->retryAutomation($id, $userId);
         if ($source === 'complaint' && $this->repo->complaintQueued($id)) return $this->resendQueued($id, $userId);
         $this->repo->inTransaction(function () use ($source, $id, $userId) {
@@ -299,6 +301,14 @@ final class SendStatusService
             ], $now);
         }
 
+        // Drugi odjazd dnia bez zamówienia : sklep zna tylko dostawy do swoich zamówień, więc musi mu o tym powiedzieć człowiek.
+        foreach ($this->repo->unannouncedDepartures($since) as $w) {
+            $out[] = $this->item('departure', $w, [
+                'kind_label' => self::KINDS['shipment.unannounced'], 'what' => 'WDT ' . $w['doc_num'] . ' z ' . date('d.m.Y', strtotime((string) $w['shipment_date'])) . ' · kartonów : ' . (int) $w['cartons'],
+                'customer' => $w['customer'], 'customer_id' => (int) $w['id_customer'], 'url' => '/shipments', 'error_state' => true,
+            ], $now);
+        }
+
         foreach ($this->repo->automation($since, self::IGNORED_SKIPS) as $a) {
             $out[] = $this->item('automation', $a, [
                 'kind_label' => \App\Services\Communication\CommunicationService::TEMPLATE_TYPES[$a['kind']] ?? self::humanize((string) $a['kind']),
@@ -371,14 +381,21 @@ final class SendStatusService
             'id' => (int) $row['id'], 'kind' => (string) $row['kind'], 'status' => (string) $row['status'],
             'state' => $error ? 'error' : 'stuck',
             'attempts' => $row['attempts'] === null ? null : (int) $row['attempts'],
-            'error' => self::sanitize((string) ($row['error'] ?? '')),
+            'error' => self::sanitize((string) ($row['error'] ?? '')), 'error_text' => self::networkText($source, (string) ($row['error'] ?? '')),
             'created_at' => $row['created_at'], 'last_at' => (string) $row['last_at'],
             // Réessayé tout seul plus tard (plusieurs refus déjà) : quand.
             'retry_at' => $next && strtotime((string) $next) > $now->getTimestamp() ? (string) $next : null,
             'waiting_minutes' => !$error && $next ? max(0, (int) floor(($now->getTimestamp() - strtotime((string) $next)) / 60)) : null,
             'customer' => $extra['customer'] ?? null, 'customer_id' => $extra['customer_id'] ?? null, 'recipient' => $extra['recipient'] ?? null,
-            'can_retry' => $source !== 'shops' && ($error || ($next && strtotime((string) $next) > $now->getTimestamp())), 'can_resolve' => $error, 'last_action' => null,
+            'can_retry' => !in_array($source, ['shops', 'departure'], true) && ($error || ($next && strtotime((string) $next) > $now->getTimestamp())), 'can_resolve' => $error, 'last_action' => null,
         ];
+    }
+
+    /** Brak połączenia (tekst curl po angielsku) : zdanie po polsku, oryginał zostaje w « szczegóły ». Inny błąd : null. */
+    public static function networkText(string $source, string $error): ?string
+    {
+        if (!preg_match('/failed to connect|could not resolve|couldn\'t connect|connection (refused|reset|timed out)|timed? ?out|empty reply from server|ssl (connect|certificate)|network is unreachable/i', $error)) return null;
+        return (in_array($source, [...self::TO_SHOP, 'shops'], true) ? 'Sklep nie odpowiada' : 'Serwer odbiorcy nie odpowiada') . ', spróbuj za kilka minut.';
     }
 
     /** Message d'erreur montrable : sans jetons, signatures ni paramètres de requête, 300 caractères au plus. */

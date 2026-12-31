@@ -98,15 +98,24 @@ class FranchiseNetworkService
     public function delete($id)
     {
         return $this->transactionManager->execute(function () use ($id) {
+            // Bez sieci klient staje się zwykłym klientem (inne ceny, dokumenty i e-maile) : odłączenie musi być świadome, sklep po sklepie.
+            $refusal = $this->deleteRefusal((int) $id);
+            if ($refusal !== null) throw new CustomException($refusal, 'errors', 409);
 
             $deleted = $this->franchiseNetworkRepository->delete($id);
             if(!$deleted) throw new CustomException("NETWORK_DELETE_FAILED", 'errors', 500);
-
-            $resUpdateClients = $this->clientRepository->update($id, ['franchise_network_id' => null], 'franchise_network_id');
-            if(!$resUpdateClients) throw new CustomException("NETWORK_UNSET_FAILED", 'errors', 500);
-
             return true;
         });
+    }
+
+    /** Dlaczego sieci nie można usunąć (null = można) : ma jeszcze sklepy. */
+    public function deleteRefusal(int $id): ?string
+    {
+        $shops = $this->clientRepository->getByFranchiseNetwork($id);
+        if (!is_array($shops)) return 'Nie udało się sprawdzić sklepów tej sieci. Spróbuj ponownie.';
+        if (!$shops) return null;
+        $names = array_column(array_slice($shops, 0, 5), 'company');
+        return 'Sieć ma przypisanych klientów : ' . count($shops) . ' (' . implode(', ', $names) . (count($shops) > 5 ? '…' : '') . '). Najpierw odłącz ich od sieci.';
     }
 
 

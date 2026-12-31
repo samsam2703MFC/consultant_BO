@@ -88,7 +88,8 @@ class OrderProductRepository extends BaseRepository
                     fp.name,
                     cop.quantity_carton,
                     cop.expected_quantity_carton,
-                    cop.purchase_price
+                    cop.purchase_price,
+                    GREATEST(COALESCE(fp.ppc, 1), 1) AS pack_size_in_base_unit
                 FROM customer_order_product cop
                 INNER JOIN final_product fp
                 ON cop.id_product = fp.id

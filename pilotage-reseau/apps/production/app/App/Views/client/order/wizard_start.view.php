@@ -40,6 +40,7 @@ $wizardStep = 1;
                                     <option value="<?= $c['id'] ?>" <?= $selected === $c['id'] ? 'selected' : '' ?>><?= $e($c['company']) ?><?= $c['franchise'] ? ' · franczyza' : '' ?></option>
                                 <?php endforeach; ?>
                             </select>
+                            <div class="text-danger small mt-1" id="clientMissing" role="alert" hidden>Wybierz klienta.</div>
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="form-label fw-bold" for="date">Data wysyłki *</label>
@@ -89,7 +90,15 @@ $wizardStep = 1;
         // Karta zaznaczona (is-checked) jak w innych kreatorach.
         const mark = () => document.querySelectorAll('.at-choice').forEach((c) => c.classList.toggle('is-checked', c.querySelector('input').checked));
         document.querySelectorAll('input[name=type]').forEach((r) => r.addEventListener('change', mark));
-        client.addEventListener('change', () => { sync(); mark(); });
+        // Pole wymagane schowane przez choices.js : przeglądarka nie pokazuje przy nim komunikatu, więc robi to strona.
+        const missing = document.getElementById('clientMissing');
+        client.addEventListener('invalid', (ev) => {
+            ev.preventDefault();
+            missing.hidden = false;
+            const list = client.closest('.choices');
+            (list && list.getAttribute('tabindex') !== null ? list : client).focus();
+        });
+        client.addEventListener('change', () => { sync(); mark(); missing.hidden = true; });
         sync();
         mark();
     })();

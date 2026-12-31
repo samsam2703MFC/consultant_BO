@@ -73,7 +73,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 data
             })
                 .then(data => {
-                    showSnack(data.ok, window.translations?.save_was_successful || 'Saved!');
+                    showSnack(data.ok, window.translations?.error_saving_alias || 'Nie zapisano. Spróbuj ponownie.', window.translations?.save_was_successful || 'Zapisano.');
                     row.querySelector('.alias-text').textContent = newAlias;
                     row.querySelector('.alias-text').classList.remove('d-none');
                     row.querySelector('.alias-input').classList.add('d-none');

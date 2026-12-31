@@ -6,13 +6,31 @@
 --     quantités sur la commande liée ; la suivante n'en déduit plus rien.
 -- Factures déjà traitées en devise : cours repris de n_fx_rate quand il y est (colonnes nouvelles seulement — prix, statuts et
 -- stocks déjà enregistrés ne changent pas).
--- Rejouable : ADD COLUMN IF NOT EXISTS, UPDATE limité aux cours encore vides.
+-- Rejouable : colonnes ajoutées si elles manquent (information_schema : MySQL 8 ne connaît pas ADD COLUMN IF NOT EXISTS), UPDATE limité aux cours encore vides.
 
-ALTER TABLE n_inv
-    ADD COLUMN IF NOT EXISTS fx_rate DECIMAL(14,8) NULL COMMENT 'kurs średni NBP : zł za 1 jednostkę waluty faktury ; NULL = PLN albo brak kursu',
-    ADD COLUMN IF NOT EXISTS fx_rate_date DATE NULL COMMENT 'dzień tabeli NBP (ostatni roboczy przed datą faktury)',
-    ADD COLUMN IF NOT EXISTS fx_table_no VARCHAR(32) NULL COMMENT 'numer tabeli NBP',
-    ADD COLUMN IF NOT EXISTS stock_at DATETIME NULL COMMENT 'ilości z tej faktury przyjęte na stan';
+SET @has := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'n_inv' AND COLUMN_NAME = 'fx_rate');
+SET @sql := IF(@has = 0, 'ALTER TABLE n_inv ADD COLUMN fx_rate DECIMAL(14,8) NULL COMMENT ''kurs średni NBP : zł za 1 jednostkę waluty faktury ; NULL = PLN albo brak kursu''', 'DO 0');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @has := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'n_inv' AND COLUMN_NAME = 'fx_rate_date');
+SET @sql := IF(@has = 0, 'ALTER TABLE n_inv ADD COLUMN fx_rate_date DATE NULL COMMENT ''dzień tabeli NBP (ostatni roboczy przed datą faktury)''', 'DO 0');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @has := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'n_inv' AND COLUMN_NAME = 'fx_table_no');
+SET @sql := IF(@has = 0, 'ALTER TABLE n_inv ADD COLUMN fx_table_no VARCHAR(32) NULL COMMENT ''numer tabeli NBP''', 'DO 0');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @has := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'n_inv' AND COLUMN_NAME = 'stock_at');
+SET @sql := IF(@has = 0, 'ALTER TABLE n_inv ADD COLUMN stock_at DATETIME NULL COMMENT ''ilości z tej faktury przyjęte na stan''', 'DO 0');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 UPDATE n_inv i
   JOIN n_fx_rate r ON r.currency = i.currency

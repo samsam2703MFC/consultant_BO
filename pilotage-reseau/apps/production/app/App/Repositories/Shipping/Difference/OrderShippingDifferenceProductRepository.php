@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Shipping\Difference;
 use App\Core\Helpers\BaseRepository;
+use App\Domain\Payments\ProformaBalance;
 
 /**
  * ShipmentLogModel class
@@ -71,6 +72,83 @@ class OrderShippingDifferenceProductRepository extends BaseRepository
             WHERE LOWER(TRIM(COALESCE(d.status, 'issued'))) NOT IN ('paid', 'cancelled', 'archived')
               AND EXISTS (SELECT 1 FROM customer_order o WHERE o.id_proforma = d.id AND o.id_wdt = :id_wdt AND IFNULL(o.is_freebie, 0) = 0)
             ORDER BY d.id", $wdtId), 'doc_num'));
+    }
+
+    /** Notatka sprawy zamkniętej automatycznie przy kwocie 0 (ShippingIssueService::sync). */
+    public const NOTHING_LEFT = 'Zamknięte automatycznie : po przeliczeniu nic nie zostało do rozliczenia.';
+
+    /** Wpłaty poza kwotami z tabeli różnic (podzapytanie) ; $id = kolumna z numerem dokumentu różnic. */
+    public static function receivedSql(string $id): string
+    {
+        return "COALESCE((SELECT st.received FROM n_shipping_difference_settlement st WHERE st.id_difference = {$id}), 0)";
+    }
+
+    /** Sprawa różnic rozliczona przez człowieka : jej dokument już się nie zmienia (zamknięta sama przy kwocie 0 : zmienia się). */
+    public static function settledCaseSql(string $id): string
+    {
+        return "EXISTS (SELECT 1 FROM n_shipping_issue si WHERE si.id_difference = {$id} AND si.status = 'done' AND NOT (si.decision IS NULL AND COALESCE(si.note, '') = '" . self::NOTHING_LEFT . "'))";
+    }
+
+    /**
+     * Wpłaty klienta, których tabela nie pokazuje : część nieopłaconej proformy albo nadpłata opłaconej. Proforma wspólna
+     * dla kilku WDT liczy się raz, przy pierwszym.
+     */
+    public function getReceivedByWdt(int $wdtId): float
+    {
+        $sum = 0.0;
+        foreach ($this->rows("SELECT d.id, LOWER(TRIM(COALESCE(d.status, 'issued'))) AS status,
+                (SELECT COALESCE(SUM(p.total_price_net), 0) FROM document_proforma_product p WHERE p.id_proforma = d.id) AS total,
+                " . ProformaBalance::paidSql('d.id') . " AS paid
+            FROM document_proforma d
+            WHERE (SELECT MIN(o.id_wdt) FROM customer_order o WHERE o.id_proforma = d.id AND o.id_wdt > 0 AND IFNULL(o.is_freebie, 0) = 0) = :id_wdt", $wdtId) as $r) {
+            $sum += match ($r['status']) {
+                'paid' => ProformaBalance::surplus((float) $r['total'], (float) $r['paid']),
+                'cancelled', 'archived' => 0.0,
+                default => ProformaBalance::of((float) $r['total'], (float) $r['paid'])['paid'],
+            };
+        }
+        return round($sum, 2);
+    }
+
+    /**
+     * Drugi odjazd tego samego dnia bez własnych zamówień : jego produkty należą do zamówień pierwszego WDT klienta z tego dnia
+     * i liczą się w jego dokumencie różnic, chyba że ta sprawa jest już rozliczona.
+     * @return ?int dokument różnic pierwszego odjazdu
+     */
+    public function leadDifferenceOfWdt(int $wdtId): ?int
+    {
+        if ($this->rows('SELECT id FROM customer_order WHERE id_wdt = :id_wdt LIMIT 1', $wdtId)) return null;
+        $rows = $this->rows('SELECT l.id_diff FROM document_wdt w
+            JOIN document_wdt f ON f.id_customer = w.id_customer AND f.shipping_date = w.shipping_date AND f.id < w.id
+            JOIN shipment_log l ON l.id_wdt = f.id AND l.id_diff > 0
+            WHERE w.id = :id_wdt AND EXISTS (SELECT 1 FROM customer_order o WHERE o.id_wdt = f.id)
+              AND NOT ' . self::settledCaseSql('l.id_diff') . ' ORDER BY f.id LIMIT 1', $wdtId);
+        return $rows ? (int) $rows[0]['id_diff'] : null;
+    }
+
+    /** WDT drugich odjazdów rozliczonych w dokumencie różnic tego WDT. @return array<int, string> id => numer */
+    public function companionsOfWdt(int $wdtId): array
+    {
+        return array_column($this->rows('SELECT w.id, w.doc_num FROM shipment_log f
+            JOIN n_shipping_difference_settlement s ON s.id_settled_in = f.id_diff
+            JOIN shipment_log l ON l.id_diff = s.id_difference
+            JOIN document_wdt w ON w.id = l.id_wdt WHERE f.id_wdt = :id_wdt ORDER BY w.id', $wdtId), 'doc_num', 'id');
+    }
+
+    /** @return array{received: float, settled_in: ?int, settled_wdt: ?string} */
+    public function settlementOf(int $differenceId): array
+    {
+        $r = $this->rows('SELECT s.received, s.id_settled_in, (SELECT MAX(w.doc_num) FROM shipment_log l JOIN document_wdt w ON w.id = l.id_wdt WHERE l.id_diff = s.id_settled_in) AS wdt
+            FROM n_shipping_difference_settlement s WHERE s.id_difference = :id_wdt', $differenceId)[0] ?? null;
+        return ['received' => (float) ($r['received'] ?? 0), 'settled_in' => isset($r['id_settled_in']) ? (int) $r['id_settled_in'] : null, 'settled_wdt' => $r['wdt'] ?? null];
+    }
+
+    public function storeSettlement(int $differenceId, float $received, ?int $settledIn): void
+    {
+        $this->db->prepare('DELETE FROM n_shipping_difference_settlement WHERE id_difference = ?')->execute([$differenceId]);
+        if ($received == 0.0 && $settledIn === null) return;
+        $this->db->prepare('INSERT INTO n_shipping_difference_settlement (id_difference, received, id_settled_in) VALUES (?, ?, ?)')
+            ->execute([$differenceId, number_format($received, 2, '.', ''), $settledIn]);
     }
 
     /** Une lecture ratée n'est jamais « aucune ligne » : le document réclamerait un faux montant. */

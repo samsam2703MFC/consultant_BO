@@ -53,8 +53,13 @@ class App
 	 */
 	private function failed($container, \Throwable $e, string $request): void
 	{
-		$message = \App\Core\Web\ErrorReference::message(\App\Core\Web\ErrorReference::log($e, $request));
-		if (!headers_sent()) http_response_code(500);
+		// Odmowa z powodem (« Nie znaleziono protokołu. », 404…) : ten powód i jego kod, nie « błąd ERP » z numerem.
+		$code = (int) $e->getCode();
+		$known = ($e instanceof \App\Exceptions\CustomException || $e instanceof \App\Exceptions\DataNotFoundException)
+			&& $code >= 400 && $code <= 499 && preg_match('/^(\w+|Error)$/D', trim($e->getMessage())) !== 1 && trim($e->getMessage()) !== '';
+		if (!$known) $code = 500;
+		$message = $known ? strip_tags($e->getMessage()) : \App\Core\Web\ErrorReference::message(\App\Core\Web\ErrorReference::log($e, $request));
+		if (!headers_sent()) http_response_code($code);
 		if (str_contains($request, ' /ajax/') && !str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'text/html')) {
 			if (!headers_sent()) header('Content-Type: application/json; charset=utf-8');
 			echo json_encode(['message' => $message], JSON_UNESCAPED_UNICODE);
@@ -66,11 +71,27 @@ class App
 			return;
 		}
 		try {
-			$container->get(\App\Core\Web\BaseController::class)->view('errors/failed', ['message' => $message]);
+			$container->get(\App\Core\Web\BaseController::class)->view($code === 404 ? 'errors/not_found' : 'errors/failed', ['message' => $message, 'back' => null]);
 		} catch (\Throwable $view) {
 			\App\Core\Web\ErrorReference::log($view, 'errors/failed');
 			echo '<!DOCTYPE html><html lang="pl"><head><meta charset="UTF-8"><title>Nie udało się</title></head><body><h1>Nie udało się</h1><p>' . htmlspecialchars($message) . '</p></body></html>';
 		}
+	}
+
+	/** Menu widziane przez tę osobę (rail, linki, stan dnia) : także na stronie « nie znaleziono ». */
+	private function prepareMenu($container, int $userId): void
+	{
+		$access = $container->get(\App\Services\Organization\PageAccessService::class);
+		\App\Core\Web\PageAccess::$rail = $access->railPrefixes($userId);
+		// Menu (rail, linki) : w sesji administratora [239] — jak u wybranego stanowiska ; dostęp bez zmian.
+		\App\Core\Web\PageAccess::$checker = fn(string $path) => $access->menuSees($userId, $path);
+		\App\Core\Web\ViewSession::$menu = fn() => $access->sessionMenu($userId);
+		\App\Core\Web\ErpDay::$state = fn() => $container->get(\App\Services\Organization\ErpEntryService::class)->state($userId);
+		\App\Core\Web\RailUser::$mail = fn() => $container->get(\App\Services\Mail\UserMailService::class)->railState($userId);
+		// [460] C-15 : zakładka « Statusy → etapy », dopóki produkty mają tylko dawny status.
+		\App\Core\Web\PageTabs::$pending['/test-products/statuses'] = fn() => $container->get(\App\Services\Product\Test\StatusStageService::class)->pendingCount() > 0;
+		// [253] Menu stanowiska (rail) : pozycje i strony otwierane ; null = całe menu.
+		\App\Core\Web\Rail::$only = $access->railMenu($userId);
 	}
 
 	private function splitURL()
@@ -152,16 +173,7 @@ class App
                     try {
                         $access = $container->get(\App\Services\Organization\PageAccessService::class);
                         $userId = (int) (user('id') ?? 0);
-                        \App\Core\Web\PageAccess::$rail = $access->railPrefixes($userId);
-                        // Menu (rail, linki) : w sesji administratora [239] — jak u wybranego stanowiska ; dostęp bez zmian.
-                        \App\Core\Web\PageAccess::$checker = fn(string $path) => $access->menuSees($userId, $path);
-                        \App\Core\Web\ViewSession::$menu = fn() => $access->sessionMenu($userId);
-                        \App\Core\Web\ErpDay::$state = fn() => $container->get(\App\Services\Organization\ErpEntryService::class)->state($userId);
-                        \App\Core\Web\RailUser::$mail = fn() => $container->get(\App\Services\Mail\UserMailService::class)->railState($userId);
-                        // [460] C-15 : zakładka « Statusy → etapy », dopóki produkty mają tylko dawny status.
-                        \App\Core\Web\PageTabs::$pending['/test-products/statuses'] = fn() => $container->get(\App\Services\Product\Test\StatusStageService::class)->pendingCount() > 0;
-                        // [253] Menu stanowiska (rail) : pozycje i strony otwierane ; null = całe menu.
-                        \App\Core\Web\Rail::$only = $access->railMenu($userId);
+                        $this->prepareMenu($container, $userId);
                         $denied = !str_starts_with($uri, '/ajax/') && !$access->canSee($userId, $uri);
                         // [281] Konto CEO : widzi wszystko, zapisuje tylko decyzje (odblokuj, przypomnij), profil i powiadomienia.
                         $ceoReadOnly = $method !== 'GET' && $access->isCeo($userId) && !\App\Core\Web\PageAccess::ceoMayWrite($uri);
@@ -293,14 +305,20 @@ class App
             }
 
 
-            // Nieznany adres (użytkownik jest zalogowany) — strona startowa stanowiska
-            header('Location: ' . ROOT . '/home');
+            // Nieznany adres (użytkownik jest zalogowany) : strona « nie znaleziono » z menu, nie strona startowa bez słowa.
+            http_response_code(404);
+            if ($method !== 'GET' || (($_SERVER['HTTP_ACCEPT'] ?? '') !== '' && !preg_match('#text/html|\*/\*#', (string) $_SERVER['HTTP_ACCEPT'])) || preg_match('/\.[a-z0-9]{2,5}$/i', $uri)) {
+                header('Content-Type: text/plain; charset=utf-8');
+                echo 'Tej strony nie ma.';
+                return;
+            }
+            try {
+                $this->prepareMenu($container, (int) (user('id') ?? 0));
+            } catch (\Throwable $e) {
+                error_log('[page-access] ' . $e->getMessage());
+            }
+            $container->get(\App\Core\Web\BaseController::class)->view('errors/not_found', ['message' => 'Tej strony nie ma. Mogła zostać przeniesiona : poszukaj jej w menu albo w wyszukiwarce.', 'back' => null]);
             return;
-
-//            http_response_code(404);
-//            echo "404 Not Found";
-            return;
-                break;
         }
 
 //        // Starszy mechanizm: fallback, np. Home/index
