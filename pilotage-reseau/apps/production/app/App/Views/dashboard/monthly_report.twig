@@ -15,7 +15,7 @@
             <h3>Raport miesięczny : {{ r.label[0] }}</h3>
             <p class="text-subtitle text-muted">
                 Rentowność, marża, reklamacje · {{ r.from|date('d.m.Y') }} – {{ r.to|date('d.m.Y') }}{% if r.current %} · miesiąc w toku ({{ (r.elapsed * 100)|round }} %){% endif %}
-                · porównanie z {{ L.prev[0] }} (M-1) i {{ L.ly[0] }} (N-1)
+                · porównanie z {{ L.prev[0] }} (M-1) i {{ L.ly[0] }} (N-1). {% include 'finances/_wdt_only.twig' %}
             </p>
         </div>
         <div class="d-flex gap-2 flex-wrap align-items-center">

@@ -7,7 +7,7 @@
         <div class="page-title">
             <h1>Rentowność grup : tydzień</h1>
             <p class="text-subtitle text-muted mb-0">
-                Tydzień {{ week.label }} (do {{ week.to|date('d.m') }}) · {{ month.label }} (do {{ month.to|date('d.m') }}) — kliknij grupę : 12 tygodni na wykresie.
+                Tydzień {{ week.label }} (do {{ week.to|date('d.m') }}) · {{ month.label }} (do {{ month.to|date('d.m') }}) — kliknij grupę : 12 tygodni na wykresie. {% include 'finances/_wdt_only.twig' %}
             </p>
         </div>
         {# [457] D-26 : bez przycisku do sąsiedniej zakładki (Wynik i produkcja grup jest w zakładkach). #}

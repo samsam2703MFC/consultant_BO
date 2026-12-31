@@ -514,6 +514,7 @@ final class MonthlyReportService
         ], $t('Rentowność, marża, reklamacje', 'Rentabilité, marge, réclamations'));
 
         foreach ($d['notes'] as $n) $pdf->brandNote($n[$i]);
+        $pdf->brandNote($t('Sprzedaż tylko z WDT : zwykłe faktury (FAC) nie są wliczone.', 'Ventes des WDT seulement : les factures ordinaires (FAC) ne sont pas comptées.'));
         $pdf->brandSection($t('Najważniejsze', 'L’essentiel'));
         $pdf->brandText(implode("\n", array_map(fn($h) => '•  ' . $h[$i], $d['highlights'])));
 

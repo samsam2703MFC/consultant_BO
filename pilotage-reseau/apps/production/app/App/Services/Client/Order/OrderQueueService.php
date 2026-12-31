@@ -179,7 +179,8 @@ final class OrderQueueService
             $out[] = $this->item('reminder_due', 'proforma:' . (int) $p['id'], $due, [
                 'customer' => $p['company'], 'customer_id' => (int) $p['id_customer'],
                 'title' => 'Proforma ' . $p['doc_num'] . ' nieopłacona od ' . $p['days'] . ' dni',
-                'detail' => number_format((float) $p['total_price_net'], 2, ',', ' ') . ' netto · przypomnienia wysłane : ' . (int) $p['level'] . '/5',
+                'detail' => ((float) ($p['paid_amount'] ?? 0) > 0 ? 'zostało ' . number_format((float) $p['balance'], 2, ',', ' ') . ' z ' : '')
+                    . number_format((float) $p['total_price_net'], 2, ',', ' ') . ' netto · przypomnienia wysłane : ' . (int) $p['level'] . '/5',
                 'note' => 'następne : ' . $p['next_level'] . '/5',
             ], [
                 ['label' => 'Przypomnienie ' . $p['next_level'] . '/5', 'url' => '/communication/compose/reminder/proforma/' . (int) $p['id'], 'primary' => true],

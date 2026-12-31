@@ -168,7 +168,7 @@ class ClientSalesSummaryService
             ['label' => self::PDF_LABELS['avg_month']['pl'], 'sub' => $sub('avg_month'), 'w' => 14, 'align' => 'R'],
         ], $rows, ['font' => 8.5, 'head_font' => 7.5]);
 
-        $pdf->brandNote('Śr./mies. = kartony ÷ liczba miesięcy, w których produkt był kupowany (jak w Analizie sprzedaży). Dokumenty WDT zastąpione korektą nie są liczone.');
+        $pdf->brandNote('Śr./mies. = kartony ÷ liczba miesięcy, w których produkt był kupowany (jak w Analizie sprzedaży). Dokumenty WDT zastąpione korektą nie są liczone. Tylko WDT : zwykłe faktury (FAC) nie są wliczone.');
 
         $filename = 'sprzedaz_wdt_' . $summary['customer']['id'] . '_' . $dateFrom . '_' . $dateTo . '.pdf';
 
@@ -191,7 +191,7 @@ class ClientSalesSummaryService
         fwrite($handle, "\xEF\xBB\xBF");
 
         // ── Metadane ────────────────────────────────────────────────────
-        fputcsv($handle, ['Podsumowanie sprzedaży WDT'], ';');
+        fputcsv($handle, ['Podsumowanie sprzedaży WDT (bez zwykłych faktur FAC)'], ';');
         fputcsv($handle, [$summary['customer']['company']], ';');
         fputcsv($handle, ['Okres: ' . $dateFrom . ' – ' . $dateTo . '  (' . $summary['period']['months_in_period'] . ' mies.)'], ';');
         fputcsv($handle, [], ';');

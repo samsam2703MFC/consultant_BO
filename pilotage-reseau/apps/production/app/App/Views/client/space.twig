@@ -210,7 +210,7 @@
     {% endif %}
         <p class="cs-note mb-0">Cena sprzedaży / szt. = cena zakupu / szt. × współczynnik ; obrót do osiągnięcia = zakupy netto × współczynnik (ceny w sklepie brutto).
             Współczynnik : kategorii (dla wszystkich klientów) → klienta (karta klienta : {{ settings.coefficient is not null ? '× ' ~ settings.coefficient|number_format(2, ',', ' ') : 'domyślny' }}) → domyślny z Ustawień (× {{ settings.default_coefficient|number_format(2, ',', ' ') }}).
-            Zakupy z faktur WDT liczone jak w Analizie sprzedaży (linie faktur, bez dokumentów zastąpionych).</p>
+            Zakupy z faktur WDT liczone jak w Analizie sprzedaży (linie faktur, bez dokumentów zastąpionych). {% include 'finances/_wdt_only.twig' %}</p>
     </div></div>
 </section>
 
