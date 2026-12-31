@@ -69,6 +69,16 @@ $db->exec("UPDATE n_clock_question SET text_pl = 'Mam na sobie strój roboczy', 
 $migrate();
 $check('310 : question reformulée par l\'administrateur reconnue aussi', $db->query('SELECT photo FROM n_clock_question ORDER BY id')->fetchAll(PDO::FETCH_COLUMN) == [1, 0]);
 $db->exec("UPDATE n_clock_question SET text_pl = 'Jestem w odzieży roboczej (czepek, fartuch, obuwie)', direction = 'in' WHERE id = 1");
+// Coupure après chaque instruction, puis reprise depuis le début : même résultat, et le choix de l'administrateur survit.
+$column = fn() => $db->query("SELECT CONCAT(IS_NULLABLE, '/', COLUMN_DEFAULT) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'n_clock_question' AND COLUMN_NAME = 'photo'")->fetchColumn();
+$wrong = [];
+foreach (array_keys($sql) as $stop) {
+    $db->exec('ALTER TABLE n_clock_question DROP COLUMN photo');
+    foreach (array_slice($sql, 0, $stop + 1) as $s) $db->exec($s);
+    $migrate();
+    if ($db->query('SELECT photo FROM n_clock_question ORDER BY id')->fetchAll(PDO::FETCH_COLUMN) != [1, 0] || $column() !== 'NO/0') $wrong[] = $stop + 1;
+}
+$check('310 coupée puis reprise : photo activée quand même', $wrong === [], $wrong);
 // Tout libellé de l'écran photo existe sur les trois écrans (bureau : office.json ; équipe et téléphone : kiosk.json), en pl et fr.
 preg_match_all("/'(photo_[a-z_]+)'/", (string) file_get_contents(__DIR__ . '/../public/assets/js/workshop/clock-questions.js'), $used);
 $lost = [];

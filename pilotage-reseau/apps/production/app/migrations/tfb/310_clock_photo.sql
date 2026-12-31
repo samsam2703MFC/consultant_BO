@@ -4,12 +4,18 @@
 -- clock.photo_days dniach ; wynik AI (na każdy element ubioru) i decyzja kierownika zostają bez obrazu.
 -- Włączone od razu dla pytania o odzież roboczą przy wejściu (068, także po zmianie tekstu) ; inaczej : pole « zdjęcie » w pytaniach przy odbiciu. Warunkowa i powtarzalna (MySQL 8 / MariaDB).
 
+-- Trzy kroki, żeby przerwana migracja dokończyła się przy ponowieniu : kolumna pusta (NULL = jeszcze nieustawione), wartość
+-- tylko tam, gdzie jej brak (zdjęcie wyłączone przez administratora zostaje wyłączone), dopiero potem NOT NULL.
 SET @has := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'n_clock_question' AND COLUMN_NAME = 'photo');
-SET @sql := IF(@has = 0, 'ALTER TABLE n_clock_question ADD COLUMN photo TINYINT(1) NOT NULL DEFAULT 0 COMMENT ''zdjęcie odzieży roboczej przy potwierdzeniu''', 'DO 0');
+SET @sql := IF(@has = 0, 'ALTER TABLE n_clock_question ADD COLUMN photo TINYINT(1) NULL COMMENT ''zdjęcie odzieży roboczej przy potwierdzeniu''', 'DO 0');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
--- Tylko przy dodaniu kolumny : ponowne wykonanie nie włącza zdjęcia, które administrator wyłączył.
-SET @sql := IF(@has = 0, 'UPDATE n_clock_question SET photo = 1 WHERE kind = ''confirm'' AND direction IN (''in'', ''both'') AND (text_pl LIKE ''%odzież%'' OR text_pl LIKE ''%odzieży%'' OR text_pl LIKE ''%strój%'' OR text_pl LIKE ''%stroju%'' OR text_pl LIKE ''%fartuch%'')', 'DO 0');
+UPDATE n_clock_question SET photo = IF(kind = 'confirm' AND direction IN ('in', 'both')
+    AND (text_pl LIKE '%odzież%' OR text_pl LIKE '%odzieży%' OR text_pl LIKE '%strój%' OR text_pl LIKE '%stroju%' OR text_pl LIKE '%fartuch%'), 1, 0)
+WHERE photo IS NULL;
+
+SET @open := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'n_clock_question' AND COLUMN_NAME = 'photo' AND IS_NULLABLE = 'YES');
+SET @sql := IF(@open > 0, 'ALTER TABLE n_clock_question MODIFY COLUMN photo TINYINT(1) NOT NULL DEFAULT 0 COMMENT ''zdjęcie odzieży roboczej przy potwierdzeniu''', 'DO 0');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 CREATE TABLE IF NOT EXISTS n_clock_photo (
