@@ -302,8 +302,9 @@ class RecipeController extends BaseController
     #[Route('GET', '/ajax/settings/rewrite-all-labels')]
     public function ajaxRewriteAllLabels()
     {
-        $res = $this->predefinedRecipeLabelService->buildForAllRecipes();
-        return $this->json($res);
+        $count = $this->predefinedRecipeLabelService->buildForAllRecipes();
+        return $this->json(['warning' => true, 'message' => 'Skład i alergeny etykiet zapisane na nowo, liczba receptur: ' . $count
+            . '. Wartości odżywcze są puste: ERP nie ma wartości gotowych wyrobów. Uzupełnij je przed drukiem w programie etykiet.']);
     }
 
     /** Zakładki Przygotowanie i Grupa i kompetencje (instrukcja, kompetencje, grupa) po zapisie składu ; wynik na kalkulacji. */

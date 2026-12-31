@@ -80,6 +80,7 @@
             <i class="bi bi-check-circle"></i>
             <div><strong>{{ saved.new ? (kind == 'product' ? 'Receptura utworzona.' : (kind == 'semi' ? 'Półprodukt utworzony.' : 'Kompozycja utworzona.')) : 'Zapisano.' }}</strong> Skład, przygotowanie, instrukcja i kompetencje są zapisane ; koszt poniżej.
                 {% if saved.problems %}<div class="text-danger mt-1">{% for p in saved.problems %}{{ p }}{% if not loop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
+                {% if kind == 'product' %}<div class="mt-1">Etykieta : skład i alergeny zapisane, wartości odżywcze puste (ERP nie ma wartości gotowego wyrobu) — uzupełnij je przed drukiem w programie etykiet.</div>{% endif %}
                 {% if saved.new %}<div class="mt-1">Do uzupełnienia :
                     {% if missing %}<a href="{{ root }}/materials/{{ missing[0].id }}/edit">ceny surowców bez ceny ({{ missing|length }})</a> · {% endif %}
                     <a href="{{ root }}/recipe-instructions/{{ recipe.id }}">instrukcja : etapy ze zdjęciami</a>

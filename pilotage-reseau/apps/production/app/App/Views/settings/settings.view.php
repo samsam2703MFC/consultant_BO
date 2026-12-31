@@ -349,7 +349,7 @@
 
             if (data?.ok) {
                 if (hasSwal) {
-                    await Swal.fire('Sukces', data.message || 'Etykiety zostały przeładowane.', 'success');
+                    await Swal.fire('Etykiety przeładowane', data.message || 'Etykiety zostały przeładowane.', data.warning ? 'warning' : 'success');
                 } else {
                     alert(data.message || 'Etykiety zostały przeładowane.');
                 }
@@ -387,7 +387,7 @@
                 <td class="text-end"><button type="button" class="btn btn-outline-primary" onclick="flatAllRecipes()">Odśwież składniki</button></td></tr>
             <tr><td>Przelicz koszty receptur</td><td class="small text-muted">Przelicza koszt surowców wszystkich receptur według aktualnych cen bazowych. Kilka minut.</td>
                 <td class="text-end"><button type="button" class="btn btn-outline-primary" onclick="recalcAllRecipes()">Przelicz koszty</button></td></tr>
-            <tr><td>Przeładuj treść etykiet</td><td class="small text-muted">Na nowo składa skład i alergeny na etykietach wszystkich produktów, we wszystkich językach. Kilka minut.</td>
+            <tr><td>Przeładuj treść etykiet</td><td class="small text-muted">Na nowo składa skład i alergeny na etykietach wszystkich produktów, we wszystkich językach. Wartości odżywcze zostają puste (ERP nie ma wartości gotowych wyrobów). Kilka minut.</td>
                 <td class="text-end"><button type="button" class="btn btn-outline-primary" onclick="rewriteAllLabels()">Przeładuj etykiety</button></td></tr>
         </tbody>
     </table></div>
