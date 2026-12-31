@@ -1,8 +1,8 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "874f16f1b18edc8eb82dd50edcc0c8a0905b6b93",
-  "dernierCommitLuLe": "2026-12-30T05:01:21+01:00",
-  "passeLe": "2026-12-30",
+  "dernierCommitLu": "42a20d907f4dc94805be30c9817369b059928afb",
+  "dernierCommitLuLe": "2026-12-31T04:20:49+00:00",
+  "passeLe": "2026-12-31",
   "prochainNumero": 33,
   "themes": [
     {
@@ -662,6 +662,11 @@
           "le": "2026-12-30",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 30/12 vers 04:27 UTC, puis délais dépassés à 04:29) ; les livraisons du 29/12 19:34 (run 52597729690) et du 30/12 (run 52675577087) échouent aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2026-12-31",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 31/12 vers 04:28 UTC ; le port 80 accepte la connexion TCP mais la réponse reste le 503 du relais) ; la livraison du 31/12 (run 52900646610) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -749,6 +754,11 @@
           "le": "2026-12-30",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 30/12 vers 04:27 UTC, puis délais dépassés à 04:29) ; les livraisons du 29/12 19:34 (run 52597729690) et du 30/12 (run 52675577087) échouent aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2026-12-31",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 31/12 vers 04:28 UTC ; le port 80 accepte la connexion TCP mais la réponse reste le 503 du relais) ; la livraison du 31/12 (run 52900646610) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -821,6 +831,11 @@
           "le": "2026-12-30",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 30/12 vers 04:27 UTC, puis délais dépassés à 04:29) ; les livraisons du 29/12 19:34 (run 52597729690) et du 30/12 (run 52675577087) échouent aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2026-12-31",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 31/12 vers 04:28 UTC ; le port 80 accepte la connexion TCP mais la réponse reste le 503 du relais) ; la livraison du 31/12 (run 52900646610) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -901,6 +916,11 @@
           "le": "2026-12-30",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 30/12 vers 04:27 UTC, puis délais dépassés à 04:29) ; les livraisons du 29/12 19:34 (run 52597729690) et du 30/12 (run 52675577087) échouent aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2026-12-31",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 31/12 vers 04:28 UTC ; le port 80 accepte la connexion TCP mais la réponse reste le 503 du relais) ; la livraison du 31/12 (run 52900646610) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
         }
       ]
     },
@@ -914,7 +934,7 @@
       ],
       "etat": "a_rediger",
       "proposeLe": "2026-12-23",
-      "note": "À rédiger quand les promotions existent dans TF Buddy : l'action « Promotions — créer une promotion dans TF Buddy » (creer-promotion.yml) n'a encore jamais tourné au 23/12, et l'arrondi reste à vérifier sur des paniers d'essai à Corbais (consultant/docs/promotions/LISEZMOI.md). Vérifier d'abord au module qu'aucun document ne couvre déjà le sujet."
+      "note": "À rédiger quand les promotions existent dans TF Buddy : l'action « Promotions — créer une promotion dans TF Buddy » (creer-promotion.yml) n'a encore jamais tourné au 31/12, et l'arrondi reste à vérifier sur des paniers d'essai à Corbais (consultant/docs/promotions/LISEZMOI.md). Vérifier d'abord au module qu'aucun document ne couvre déjà le sujet — impossible depuis le 20/12, le module et son API sont injoignables."
     }
   ],
   "ecartes": [
@@ -2231,6 +2251,15 @@
       ],
       "raison": "documentation des routines",
       "le": "2026-12-30"
+    },
+    {
+      "sujet": "SOP du dashboard magasin : article v1.22 (la page Concurrence resserrée, parties 36 et 40), SOP v1.12 inchangée",
+      "sources": [
+        "42a20d90 Mise en ligne : SOP du dashboard magasin, la page Concurrence resserrée dans l'article",
+        "2026-12-31T04:20:49Z SOP du dashboard magasin : article v1.22 (la page Concurrence resserrée, parties 36 et 40), SOP v1.12 inchangée"
+      ],
+      "raison": "mise en ligne de documentation d'une routine (Routine SOP du dashboard magasin) : hors Manuel opératoire",
+      "le": "2026-12-31"
     }
   ],
   "misesAJourSignalees": [

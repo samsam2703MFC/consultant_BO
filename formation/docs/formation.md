@@ -1906,6 +1906,20 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
   pas encore livrée au serveur).
 - Thème 32 toujours « à rédiger » : l'action qui crée les promotions n'a pas encore tourné.
 
+### Passe du 31/12/2026 (publication automatique impossible : serveur injoignable)
+
+- Thèmes 28, 29, 30 et 31 toujours « rédigés », non encodés : 503 « upstream connect error or disconnect/reset before
+  headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard (vers 04:28
+  UTC), douzième passe de suite. Le port 80 accepte la connexion TCP, mais la réponse reste le 503 du relais.
+- La livraison du 31/12 (run 52900646610) a échoué : « ssh: connect to host 185.180.206.46 port 22: Connection timed
+  out ». Dernière livraison réussie du cockpit : 19/12 04:03 UTC.
+- Une seule mise en ligne depuis la passe du 30/12 (42a20d90) : l'article v1.22 de la routine SOP du dashboard
+  magasin — documentation d'une routine, écartée. Aucun nouveau thème.
+- Mise à jour toujours signalée : 0.0.46 « Le dashboard : l’onglet Concurrence » (page resserrée le 29/12, code sur la
+  branche de déploiement mais jamais reçu par le serveur).
+- Thème 32 toujours « à rédiger » : l'action « Promotions — créer une promotion dans TF Buddy » n'a toujours jamais
+  tourné au 31/12.
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,
