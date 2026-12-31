@@ -19,6 +19,7 @@ $redirects = [
     '/compositions/7/preparation-steps' => '/recipe-instructions/7',
     '/material-suppliers/7/delete' => '/material-suppliers/7/edit',
     '/product-categories/4/products/new' => '/products/new',
+    '/price-lists/clients' => '/clients',
 ];
 // Adresses d'écriture ou de données sans écran : plus aucune réponse.
 $gone = [
@@ -34,12 +35,14 @@ $files = [
     'App/Repositories/Product/Test/TestProductStageRepository.php', 'App/Views/product/test_product_stage',
     'App/Controllers/Web/Recipe/PreparationStepController.php', 'App/Services/Recipe/PreparationStepService.php', 'App/Views/recipe/recipe/preparation-steps.view.php',
     'App/Views/supplier/material/delete.view.php',
+    'App/Views/product/price/client_overview.view.php',
 ];
 // Noms qui ne doivent plus être cités dans App, Bin et public/assets (expressions régulières).
 $names = [
     'TestProductStage(Controller|Service|Repository)', 'product/test_product_stage',
     'PreparationStep(Controller|Service)', 'recipe/recipe/preparation-steps',
     'supplier/material/delete',
+    'product/price/client_overview',
 ];
 
 $fail = 0;

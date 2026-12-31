@@ -42,13 +42,6 @@ class PriceListController extends BaseController
         $this->generalPriceListPdfService = $generalPriceListPdfService;
     }
 
-    public function clientOverview()
-    {
-        $data['rows'] = $this->clientService->getActive();
-
-        $this->view("product/price/client_overview", $data);
-    }
-
     public function clientPriceList($id)
     {
         $data['id_customer'] = $id;
