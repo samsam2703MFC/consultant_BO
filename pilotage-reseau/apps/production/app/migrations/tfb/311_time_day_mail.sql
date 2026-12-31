@@ -14,6 +14,11 @@ CREATE TABLE IF NOT EXISTS n_time_day_mail (
     KEY ix_n_time_day_mail (day, id_employee)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- Karta miesiąca (164) : treść wysłanej karty — zamknięcie miesiąca nie wysyła drugi raz tej samej.
+SET @has := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'n_time_sheet_mail' AND COLUMN_NAME = 'content_hash');
+SET @sql := IF(@has = 0, 'ALTER TABLE n_time_sheet_mail ADD COLUMN content_hash CHAR(64) NULL COMMENT ''SHA-256 treści karty''', 'DO 0');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
 INSERT INTO n_prod_param (code, value, default_value, value_type, unit, description_pl, description_fr)
 SELECT 'time.mail_day', '1', '1', 'bool', NULL,
     'Zatwierdzenie dnia (Czas pracy) : pole « wyślij każdemu jego godziny e-mailem » zaznaczone z góry',

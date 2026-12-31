@@ -84,11 +84,17 @@ $db->exec("UPDATE communication_message SET status = 'failed' WHERE message_type
 $r = $erp->request('POST', $u . '/mail', $chief);
 $check('envoi échoué : peut repartir', $r['json']['data']['queued'] === 1 && count($mails()) === 5, $r['body']);
 
+$db->prepare('UPDATE n_time_contact SET email_enc = ? WHERE id_employee = 901')->execute([$cipher->encrypt('ania.nowa@example.invalid')]);
+$r = $erp->request('POST', $u . '/mail', $chief);
+$all = $mails();
+$check('adresse corrigée : les heures repartent à la bonne, comme un premier envoi', $r['json']['data']['queued'] === 1 && end($all)['recipient_email'] === 'ania.nowa@example.invalid' && str_starts_with(end($all)['subject_text'], 'Twoje godziny'), end($all));
+$check('personne sans adresse : le message reste à l\'écran', ($r['json']['warning'] ?? null) === true);
+
 // Envoi impossible : la validation reste.
 $erp->request('DELETE', $u . '/validate', $chief);
 $db->exec('RENAME TABLE n_time_day_mail TO n_time_day_mail_x');
 $r = $erp->request('POST', $u . '/validate', $chief, ['mail' => true]);
-$check('envoi en panne : jour validé quand même, dit dans le message', $r['status'] === 200 && str_contains($r['json']['message'], 'nie wysłane') && $db->query("SELECT COUNT(*) FROM n_time_day WHERE day = '{$day}'")->fetchColumn() == 1 && count($mails()) === 5, $r['body']);
+$check('envoi en panne : jour validé quand même, dit dans le message', $r['status'] === 200 && str_contains($r['json']['message'], 'nie wysłane') && $db->query("SELECT COUNT(*) FROM n_time_day WHERE day = '{$day}'")->fetchColumn() == 1 && count($mails()) === 6 && $r['json']['warning'] === true, $r['body']);
 $db->exec('RENAME TABLE n_time_day_mail_x TO n_time_day_mail');
 
 // Mois : page avec la case ; clôture avec envoi des fiches (PDF).
@@ -99,6 +105,25 @@ foreach ($r['json']['data']['pending'] ?? [] as $d) $db->exec("INSERT INTO n_tim
 $r = $erp->request('POST', "/ajax/time/months/{$month}/close", $chief, ['mail' => true]);
 $sheets = $db->query("SELECT m.recipient_email, a.mime_type FROM communication_message m JOIN communication_message_attachment a ON a.id_message = m.id WHERE m.message_type = 'time_sheet' ORDER BY m.id")->fetchAll();
 $check('clôture : une fiche PDF par personne avec adresse', $r['status'] === 200 && count($sheets) === 3 && array_unique(array_column($sheets, 'mime_type')) === ['application/pdf'] && !empty($r['json']['data']['closed']), [$r['json']['message'] ?? $r['body'], count($sheets)]);
+
+$m = $r['json']['data'];
+$check('après la clôture : état des e-mails et case toujours là', isset($m['mail']) && ($m['mail_on_close'] ?? null) === true);
+// Texte des PDF : L4 et remarques seulement sur la carte imprimée.
+$text = function (string $pdf): string { $f = tempnam(sys_get_temp_dir(), 'k'); file_put_contents($f, $pdf); $t = (string) shell_exec('pdftotext -layout ' . escapeshellarg($f) . ' - 2>/dev/null'); unlink($f); return $t; };
+$svc = (function () use ($db, $env) { $b = new DI\ContainerBuilder(); $b->addDefinitions([PDO::class => $db, WorkshopConfig::class => new WorkshopConfig(['PRODUCTION_JWT_SECRET' => (string) ($env['PRODUCTION_JWT_SECRET'] ?? '')])]); return $b->build(); })();
+$pdf = $svc->get(App\Services\Workshop\Time\TimeSheetPdf::class);
+$db->exec("INSERT INTO n_time_note (id_employee, day, kind, reason, note) VALUES (904, '" . date('Y-m-d', $ts - 86400 * ((int) date('N', $ts) === 1 ? 3 : 1)) . "', 'absence', 'inna', 'pobyt w szpitalu')");
+$paper = $text($pdf->render([903, 904], $month)['content']);
+$sent = $text($pdf->render([903, 904], $month, true)['content']);
+$check('carte imprimée : L4 et motif écrits', str_contains($paper, 'Chorobowe') && str_contains($paper, 'szpitalu'), mb_substr($paper, 0, 300));
+$check('carte par e-mail : ni L4 ni motif libre', str_contains($sent, 'Nieobecność zapisana') && !preg_match('/L4|horobow|szpital/', $sent), $sent);
+$sheetCount = fn() => (int) $db->query("SELECT COUNT(*) FROM communication_message WHERE message_type = 'time_sheet'")->fetchColumn();
+$check('mois déjà clôturé : 409, aucun envoi', $erp->request('POST', "/ajax/time/months/{$month}/close", $chief, ['mail' => true])['status'] === 409 && $sheetCount() === 3);
+$r = $erp->request('DELETE', "/ajax/time/months/{$month}/close", $chief);
+$check('rouvert : la fenêtre de clôture garde sa case', $r['status'] === 200 && ($r['json']['data']['mail_on_close'] ?? null) === true, $r['body']);
+$db->exec("UPDATE n_prod_clock SET clock_out = '{$day} 15:20:00' WHERE id = 2");
+$r = $erp->request('POST', "/ajax/time/months/{$month}/close", $chief, ['mail' => true]);
+$check('reclôturé : seule la carte changée repart', $r['status'] === 200 && $sheetCount() === 4 && $db->query("SELECT recipient_email FROM communication_message WHERE message_type = 'time_sheet' ORDER BY id DESC LIMIT 1")->fetchColumn() === 'bartek@example.invalid', $r['json']['message'] ?? $r['body']);
 
 // Pied du rail.
 $page = $erp->request('GET', '/time', $chief)['body'];

@@ -45,7 +45,12 @@
         return data;
     }
     const fail = (err) => window.Swal ? Swal.fire({icon: 'error', title: 'Nie zapisano', text: err.message}) : alert(err.message);
-    const ok = (msg) => { if (msg && window.Swal) Swal.fire({icon: 'success', title: msg, timer: 1700, showConfirmButton: false}); };
+    /** warn : zapisane, ale jest coś do przeczytania (e-maile nie wysłane, brak adresów) — zostaje do kliknięcia « OK ». */
+    const ok = (msg, warn) => {
+        if (!msg || !window.Swal) return;
+        if (warn) Swal.fire({icon: 'warning', text: msg, confirmButtonText: 'OK'});
+        else Swal.fire({icon: 'success', title: msg, timer: 1700, showConfirmButton: false});
+    };
     const confirmBox = async (text) => window.Swal ? (await Swal.fire({icon: 'question', text, showCancelButton: true, confirmButtonText: 'Tak', cancelButtonText: 'Nie'})).isConfirmed : confirm(text);
 
     /** Zapis, potem odświeżenie danych zakładki (odpowiedź z danymi albo ponowne pobranie). */
@@ -77,9 +82,7 @@
             <footer class="tm-dialog-foot">${extra || ''}<button type="button" class="btn btn-light" data-close>${submitLabel ? 'Anuluj' : 'Zamknij'}</button>
                 ${submitLabel ? `<button type="submit" class="btn btn-primary" data-submit>${esc(submitLabel)}</button>` : ''}</footer>`;
         form.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
-        form.onsubmit = async (e) => {
-            e.preventDefault();
-            const btn = e.submitter && e.submitter.matches('[data-alt]') ? e.submitter : form.querySelector('[data-submit]');
+        const send = async (btn) => {
             const err = form.querySelector('[data-error]');
             err.textContent = '';
             if (btn) btn.disabled = true;
@@ -88,6 +91,9 @@
                 if (done !== false) dialog.close();
             } catch (x) { err.textContent = x.message; } finally { if (btn) btn.disabled = false; }
         };
+        form.onsubmit = (e) => { e.preventDefault(); send(form.querySelector('[data-submit]')); };
+        // Drugi przycisk decyzji działa tylko po kliknięciu : Enter w polu to zawsze przycisk główny.
+        form.querySelectorAll('[data-alt]').forEach(b => b.addEventListener('click', () => { if (form.reportValidity()) send(b); }));
         dialog.showModal();
         const first = form.querySelector('input:not([type=hidden]), select, textarea');
         if (first) first.focus();
@@ -129,7 +135,7 @@
             <div class="tm-kpi ${c.need_overtime ? 'is-warn' : ''}"><small>Nadgodziny do uzasadnienia</small><b>${c.need_overtime}</b><span>${hm(c.overtime, true)} razem</span></div>
             <div class="tm-kpi ${c.need_absence ? 'is-danger' : ''}"><small>Nieobecni</small><b>${c.absent}</b><span>${c.leave} w kalendarzu · ${c.need_absence} bez powodu</span></div>
             ${D.clothes ? `<div class="tm-kpi ${D.clothes.open ? 'is-warn' : D.clothes.not_ok ? 'is-danger' : 'is-ok'}"><small>Odzież robocza</small><b>${D.clothes.ok} / ${D.clothes.total}</b>
-                <span>${D.clothes.open ? `${D.clothes.open} do sprawdzenia` : 'wszystkie sprawdzone'}${D.clothes.not_ok ? ` · ${D.clothes.not_ok} bez odzieży` : ''}</span></div>` : ''}
+                <span>${D.clothes.open ? `${D.clothes.open} do sprawdzenia` : 'wszystkie sprawdzone'}${D.clothes.not_ok ? ` · ${D.clothes.not_ok} bez odzieży roboczej` : ''}</span></div>` : ''}
         </div>`;
         const noClock = D.people.filter(p => p.status === 'need_absence');
         const bulk = noClock.length >= 2 && !D.month_closed ? `<div class="tm-bulk"><span><b>${noClock.length}</b> ${pl(noClock.length, 'osoba', 'osoby', 'osób')} bez odbicia i bez powodu — jeden powód dla wszystkich :</span>
@@ -139,7 +145,7 @@
             || p.photos.some(x => x.state !== 'ok'));
         const quiet = D.people.filter(p => !problems.includes(p));
         const rows = (showAll ? D.people : problems).map(dayRow).join('');
-        const table = D.people.length ? `<div class="tm-card"><table class="table tm-table">
+        const table = D.people.length ? `<div class="tm-card tm-scroll"><table class="table tm-table">
             <thead><tr><th>Pracownik</th><th>Grupa</th><th class="text-center">Wejście</th><th class="text-center">Wyjście</th><th class="text-end">Godziny</th>
                 <th class="text-end">Plan</th><th class="text-end">Różnica</th><th class="tm-col-reason">Powód nadgodzin / nieobecności</th>${D.clothes ? '<th>Odzież</th>' : ''}<th>Stan</th></tr></thead>
             <tbody>${rows || ''}
@@ -205,7 +211,7 @@
     }
 
     // --- Odzież robocza : zdjęcie zrobione przy odbiciu, wynik AI (podpowiedź) i decyzja kierownika (ważniejsza) ---------------
-    const PHOTO_STATES = {ok: ['OK', 'ok'], not_ok: ['Brak odzieży', 'danger'], no: ['AI : nie', 'danger'], unsure: ['Niepewne', 'warn'], missing: ['Brak zdjęcia', 'warn'],
+    const PHOTO_STATES = {ok: ['OK', 'ok'], not_ok: ['Bez odzieży rob.', 'danger'], no: ['AI : nie', 'danger'], unsure: ['Niepewne', 'warn'], missing: ['Brak zdjęcia', 'warn'],
         pending: ['Czeka na AI', 'muted'], error: ['Błąd AI', 'warn'], unchecked: ['Do sprawdzenia', 'warn']};
     function photoBadge(x) {
         const [label, tone] = PHOTO_STATES[x.state] || [x.state, 'muted'];
@@ -238,19 +244,22 @@
                 render();
             };
             openDialog(`Odzież robocza — ${p.name}`, html, (which) => decide(which === 'not_ok' ? 'not_ok' : 'ok'), 'W odzieży roboczej',
-                '<button type="submit" class="btn btn-outline-danger" data-alt="not_ok">Bez odzieży roboczej</button>');
+                '<button type="button" class="btn btn-outline-danger" data-alt="not_ok">Bez odzieży roboczej</button>');
+            // Uwaga + Enter nie zapisuje decyzji : zawsze kliknięcie.
+            form.note.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+            const mine = form.firstElementChild; // to okno, dopóki inne go nie zastąpi
             const run = (sel, busy, fn) => form.querySelector(sel)?.addEventListener('click', async (e) => {
                 const b = e.currentTarget;
                 const text = b.textContent;
                 b.disabled = true;
                 b.textContent = busy;
-                try { await fn(); } catch (err) { form.querySelector('[data-error]').textContent = err.message; b.disabled = false; b.textContent = text; }
+                try { await fn(); } catch (err) { if (form.firstElementChild !== mine) return; form.querySelector('[data-error]').textContent = err.message; b.disabled = false; b.textContent = text; }
             });
             run('[data-photo-check]', 'Sprawdzam…', async () => {
                 x = (await call('POST', `/ajax/time/photos/${id}/check`)).data;
                 await refresh();
                 render();
-                if (dialog.open) { dialog.close(); show(); }
+                if (dialog.open && form.firstElementChild === mine) { dialog.close(); show(); }
             });
             run('[data-photo-undo]', 'cofam…', async () => { await decide(''); dialog.close(); });
         };
@@ -269,7 +278,7 @@
             const res = await call('POST', `/ajax/time/days/${D.day}/validate`, {mail: !!(form.mail && form.mail.checked)});
             D = res.data;
             render();
-            ok(res.message);
+            ok(res.message, res.warning);
         }, 'Zatwierdź dzień');
     }
 
@@ -290,7 +299,8 @@
         const html = mailChoice({...m, checked: true}) + (m.already && m.to_send ? `<p class="tm-sub">${m.already} ${pl(m.already, 'osoba dostała', 'osoby dostały', 'osób dostało')} już te godziny — bez drugiego e-maila.</p>` : '');
         openDialog(`Godziny z dnia ${dm(D.day)} e-mailem`, html, async () => {
             if (!form.mail.checked) return true;
-            ok((await call('POST', `/ajax/time/days/${D.day}/mail`)).message);
+            const res = await call('POST', `/ajax/time/days/${D.day}/mail`);
+            ok(res.message, res.warning);
         }, m.to_send ? 'Wyślij' : null);
     }
 
@@ -299,12 +309,12 @@
         const left = D.people.length - n;
         openDialog(`Zamknij ${D.label}`, `<p>Po zamknięciu nie można zmieniać odbić, powodów ani urlopów tego miesiąca. Karty A4 do podpisu : « Drukuj wszystkich (PDF) ».</p>
             ${n ? `<label class="tm-check"><input type="checkbox" class="form-check-input" name="mail" ${D.mail_on_close ? 'checked' : ''}>
-                <span>Wyślij e-mailem każdemu jego kartę (PDF) : ${n} ${pl(n, 'osoba', 'osoby', 'osób')}</span></label>` : ''}
+                <span>Wyślij e-mailem każdemu jego kartę (PDF) : ${n} ${pl(n, 'osoba', 'osoby', 'osób')}. Kto dostał już tę samą kartę, nie dostanie jej drugi raz.</span></label>` : ''}
             ${left ? `<p class="tm-sub">Bez adresu e-mail : ${left} ${pl(left, 'osoba', 'osoby', 'osób')} — « E-maile pracowników ».</p>` : ''}`, async () => {
             const res = await call('POST', `/ajax/time/months/${D.month}/close`, {mail: !!(form.mail && form.mail.checked)});
-            D = {...D, ...res.data};
+            D = res.data;
             render();
-            ok(res.message);
+            ok(res.message, res.warning);
         }, 'Zamknij miesiąc');
     }
 
@@ -616,7 +626,7 @@
                     return act(null, 'POST', `/ajax/time/leave-requests/${id}/reject`, {reason}, 'fetch');
                 }
                 return act(null, 'POST', `/ajax/time/leave-requests/${id}/approve`, {}, 'fetch');
-            }, 'Zatwierdź', '<button type="submit" class="btn btn-outline-danger me-auto" data-alt="reject">Odrzuć (powód)</button>');
+            }, 'Zatwierdź', '<button type="button" class="btn btn-outline-danger me-auto" data-alt="reject">Odrzuć (powód)</button>');
     }
 
     function pendingList() {
@@ -710,7 +720,7 @@
                 if (which === 'main') await call('POST', `/ajax/time/comps/${res.data.id}/sign`, {image: pad.image()});
                 await refresh(); render();
                 ok(which === 'main' ? 'Podpisane — dzień wolny w kalendarzu.' : 'Wysłane : pracownik podpisze przy następnym odbiciu PIN-em na tablecie biurowym.');
-            }, 'Podpisane — zapisz', '<button type="submit" class="btn btn-outline-primary" data-alt="tablet">Wyślij do podpisu na tablet</button>');
+            }, 'Podpisane — zapisz', '<button type="button" class="btn btn-outline-primary" data-alt="tablet">Wyślij do podpisu na tablet</button>');
         const pad = signaturePad(form.querySelector('[data-pad]'));
         form.querySelector('[data-clear-pad]').addEventListener('click', () => pad.clear());
         const txt = () => { const f = new FormData(form); form.querySelector('[data-balance]').textContent = balance(parseHm(f.get('hours'))); form.querySelector('[data-confirm-text]').textContent = `Pracownik potwierdza : « Odbieram ${f.get('hours')} nadgodzin jako dzień wolny ${full(String(f.get('day')))} ». Podpis z datą i skrótem SHA-256, jak przy odbiciach.`; };

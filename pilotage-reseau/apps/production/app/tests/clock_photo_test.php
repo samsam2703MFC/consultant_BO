@@ -64,15 +64,29 @@ $check('310 : photo activée pour la question de tenue seulement', $db->query('S
 $db->exec('UPDATE n_clock_question SET photo = 0');
 $migrate();
 $check('310 rejouée : photo désactivée par l\'administrateur, elle le reste', (int) $one('SELECT SUM(photo) FROM n_clock_question') === 0);
-$db->exec('UPDATE n_clock_question SET photo = 1 WHERE id = 1');
+$db->exec('ALTER TABLE n_clock_question DROP COLUMN photo');
+$db->exec("UPDATE n_clock_question SET text_pl = 'Mam na sobie strój roboczy', direction = 'both' WHERE id = 1");
+$migrate();
+$check('310 : question reformulée par l\'administrateur reconnue aussi', $db->query('SELECT photo FROM n_clock_question ORDER BY id')->fetchAll(PDO::FETCH_COLUMN) == [1, 0]);
+$db->exec("UPDATE n_clock_question SET text_pl = 'Jestem w odzieży roboczej (czepek, fartuch, obuwie)', direction = 'in' WHERE id = 1");
+// Tout libellé de l'écran photo existe sur les trois écrans (bureau : office.json ; équipe et téléphone : kiosk.json), en pl et fr.
+preg_match_all("/'(photo_[a-z_]+)'/", (string) file_get_contents(__DIR__ . '/../public/assets/js/workshop/clock-questions.js'), $used);
+$lost = [];
+foreach (['pl', 'fr'] as $l) foreach (['kiosk', 'office'] as $f) {
+    $have = json_decode((string) file_get_contents(__DIR__ . "/../public/resources/lang/ui/{$l}/{$f}.json"), true);
+    foreach (array_unique($used[1]) as $k) if (!isset($have[$k])) $lost[] = "{$l}/{$f} {$k}";
+}
+$check('libellés de l\'écran photo présents partout', count(array_unique($used[1])) >= 14 && $lost === [], $lost);
 
 // --- Personnes et services
 $db->exec("INSERT INTO n_prod_group (id, code, name_pl, name_fr, color, sort_order, active) VALUES (901, 'T1', 'Piekarnia', 'Boulangerie', '#C17A2A', 1, 1)");
 $db->exec("INSERT INTO production_employee (id, name, surname, cost, id_section) VALUES (901, 'Zdzisława', 'Tajnowska', 0, 1)");
 $db->exec('INSERT INTO n_prod_employee (id, id_production_employee, active, id_primary_group) VALUES (901, 901, 1, 901)');
 $db->exec("UPDATE n_prod_param SET value = '0' WHERE code LIKE 'kiosk.signature_on_clock%'");
+// Même secret que le serveur de test : il doit pouvoir relire l'image.
+$env = is_file(__DIR__ . '/../.env') ? parse_ini_file(__DIR__ . '/../.env', false, INI_SCANNER_RAW) : [];
 $b = new DI\ContainerBuilder();
-$b->addDefinitions([PDO::class => $db, WorkshopConfig::class => new WorkshopConfig(['PRODUCTION_JWT_SECRET' => str_repeat('p', 48)])]);
+$b->addDefinitions([PDO::class => $db, WorkshopConfig::class => new WorkshopConfig(['PRODUCTION_JWT_SECRET' => (string) ($env['PRODUCTION_JWT_SECRET'] ?? '')])]);
 $di = $b->build();
 $exec = $di->get(ExecutionService::class);
 $photos = $di->get(ClockPhotoService::class);
@@ -171,7 +185,7 @@ foreach ([['yes', 'yes', 'not_visible', true, 'yes'], ['no', 'yes', 'yes', true,
 }
 
 $bad = ['refus' => $msg('', 'refusal'), 'réponse coupée' => $msg('{"person_visible":true,"headwear":"yes","clothing":"yes","shoes":"yes","reason":"x"}', 'max_tokens'), 'pas de JSON' => $msg('tak'),
-    'valeur inconnue' => $msg('{"person_visible":true,"headwear":"maybe","clothing":"yes","shoes":"yes","reason":"x"}'), 'image refusée (400)' => $http(400, 'invalid_request_error')];
+    'valeur inconnue' => $msg('{"person_visible":true,"headwear":"maybe","clothing":"yes","shoes":"yes","reason":"x"}'), 'image refusée (400)' => fn() => new Response(400, ['Content-Type' => 'application/json'], '{"type":"error","error":{"type":"invalid_request_error","message":"Could not process image"}}')];
 foreach ($bad as $label => $rep) {
     $reply = $rep;
     $db->exec("UPDATE n_clock_photo SET ai_status = 'pending', ai_items = NULL, ai_attempts = 0, ai_next_at = NULL WHERE id = {$id}");
@@ -191,7 +205,9 @@ $check('le bouton essaie encore', $d['state'] === 'ok' && $d['ai']['status'] ===
 
 $p2 = $clock(['photo' => $url]);
 $p3 = $clock(['photo' => $url]);
-foreach (['clé refusée' => $http(401, 'authentication_error'), 'limite' => $http(429, 'rate_limit_error'), 'service en panne' => $http(529, 'overloaded_error')] as $label => $rep) {
+foreach (['clé refusée' => $http(401, 'authentication_error'), 'limite' => $http(429, 'rate_limit_error'), 'service en panne' => $http(529, 'overloaded_error'),
+    'crédit épuisé (400 du compte, pas de la photo)' => fn() => new Response(400, ['Content-Type' => 'application/json'], '{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}'),
+    'page d\'un intermédiaire au lieu de l\'API' => fn() => new Response(200, ['Content-Type' => 'text/html'], '<html>portal</html>')] as $label => $rep) {
     $reply = $rep;
     $db->exec('UPDATE n_clock_photo SET ai_status = \'pending\', ai_attempts = 0, ai_next_at = NULL WHERE id IN (' . $p2['id'] . ',' . $p3['id'] . ')');
     $count = count($history);
@@ -226,9 +242,16 @@ $u = '/ajax/time/photos/' . $p2['id'];
 $r = $erp->request('GET', $u, $none);
 $check('sans droit « Czas pracy » : photo refusée', $r['status'] === 403 && !str_contains($r['body'], 'base64'), $r['status']);
 $check('sans droit : décision refusée', $erp->request('PUT', $u . '/decision', $none, ['decision' => 'ok'])['status'] === 403 && $row((int) $p2['id'])['decision'] === null);
-$check('sans session : rien', !str_contains($erp->request('GET', $u)['body'], 'base64'));
+$r = $erp->request('GET', $u);
+$check('sans session : refusé, rien', $r['status'] !== 200 && !str_contains($r['body'], 'base64'), $r['status']);
 $r = $erp->request('GET', $u, $chief);
-$check('responsable : détail (image d\'un autre secret : dit illisible, pas d\'erreur 500)', $r['status'] === 200 && $r['json']['data']['unreadable'] === true && $r['json']['data']['src'] === null, $r);
+$check('responsable : l\'image exacte', $r['status'] === 200 && $r['json']['data']['src'] === $url, $r['status']);
+$check('réponse avec l\'image : jamais mise en cache', str_contains(strtolower($r['headers'] ?? ''), 'no-store'), $r['headers'] ?? 'pas d\'en-têtes');
+$enc = $row((int) $p2['id'])['image_enc'];
+$db->prepare('UPDATE n_clock_photo SET image_enc = ? WHERE id = ?')->execute([strrev($enc), $p2['id']]);
+$r = $erp->request('GET', $u, $chief);
+$check('image illisible (secret changé) : dit, pas d\'erreur 500', $r['status'] === 200 && $r['json']['data']['unreadable'] === true && $r['json']['data']['src'] === null, $r['status']);
+$db->prepare('UPDATE n_clock_photo SET image_enc = ? WHERE id = ?')->execute([$enc, $p2['id']]);
 $r = $erp->request('POST', $u . '/check', $chief);
 $check('contrôle sans clé : 409 avec le chemin du réglage', $r['status'] === 409 && str_contains($r['json']['message'] ?? '', 'Asystent AI'), $r);
 $check('photo inconnue : 404', $erp->request('GET', '/ajax/time/photos/999999', $chief)['status'] === 404);

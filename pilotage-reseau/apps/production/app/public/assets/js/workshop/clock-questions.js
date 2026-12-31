@@ -10,6 +10,7 @@
  *           « Jeszcze raz ») ; bez aparatu : aplikacja aparatu albo « Dalej bez zdjęcia » (odbicie nigdy nie czeka na zdjęcie).
  * Użycie : const cq = TfbClockQuestions(questions, {t, esc, catalog, photo, onChange}) ; cq.html w ekranie, cq.bind(kontener),
  * cq.blocked() — czy czegoś brakuje, cq.answers() — [{question_id, yes, note?, items?, photo?}] do POST /kiosk/clock.
+ * onCamera(true / false) : aplikacja aparatu urządzenia na wierzchu — ekran odbicia nie może wtedy wygasnąć.
  * photo : {days, ai} z odpowiedzi serwera (questions.photo) — informacja, kto widzi zdjęcie i jak długo jest trzymane.
  * catalog : [{id, name, products: [{id, name}]}] z odpowiedzi serwera (questions.catalog).
  */
@@ -18,6 +19,7 @@
     const MAX_QTY = 999;
     const PHOTO_EDGE = 1024; // dłuższy bok zdjęcia (px) : dość do oceny ubioru, ok. 100–200 kB
     const COUNTDOWN_S = 3;
+    const CAMERA_WAIT_MS = 12000; // aparat bez obrazu ani błędu (np. pytanie o zgodę bez odpowiedzi) : dalej bez niego
 
     // Pomniejszony JPEG z obrazu albo klatki wideo ; nowy plik nie niesie danych aparatu (miejsce, czas).
     function jpegOf(source, width, height) {
@@ -51,7 +53,7 @@
             box.setAttribute('role', 'dialog');
             box.setAttribute('aria-modal', 'true');
             box.setAttribute('aria-label', t('photo_title'));
-            box.innerHTML = `<div class="kiosk-photo-card">
+            box.innerHTML = `<div class="kiosk-photo-card" tabindex="-1">
                     <h3>${esc(t('photo_title'))}</h3>
                     <div class="kiosk-photo-view"><video playsinline muted autoplay></video><img alt="" hidden>
                         <output class="kiosk-photo-count" aria-live="assertive" hidden></output><p class="kiosk-photo-off" hidden>${esc(t('photo_off'))}</p></div>
@@ -74,6 +76,7 @@
             let stream = null;
             let photo = null;
             let timer = null;
+            let waiting = null;
             let closed = false;
             let camera = true;
             const watch = setInterval(() => { if (!document.contains(owner)) close(undefined); }, 1000);
@@ -83,33 +86,39 @@
                 closed = true;
                 clearInterval(watch);
                 clearInterval(timer);
+                clearTimeout(waiting);
+                window.removeEventListener('focus', back);
                 document.removeEventListener('keydown', onKey);
                 stop();
                 box.remove();
                 resolve(value);
             }
             function onKey(e) { if (e.key === 'Escape') close(undefined); }
+            const back = () => { window.removeEventListener('focus', back); o.onCamera(false); };
             const step = (name) => {
                 box.querySelectorAll('.kiosk-photo-acts').forEach(d => { d.hidden = !(name in d.dataset); });
                 img.hidden = name !== 'review';
                 video.hidden = name !== 'live';
                 $('.kiosk-photo-off').hidden = name !== 'nocam';
                 $('.kiosk-error').textContent = '';
+                const main = {live: shot, review: $('[data-use]'), nocam: $('[data-skip]')}[name];
+                (main.disabled ? $('.kiosk-photo-card') : main).focus({preventScroll: true});
                 o.touch();
             };
             const review = (dataUrl) => { photo = dataUrl; img.src = dataUrl; step('review'); };
-            const noCamera = () => { if (closed) return; camera = false; stop(); step('nocam'); };
+            const noCamera = () => { if (closed || !camera) return; camera = false; clearTimeout(waiting); clearInterval(timer); count.hidden = true; stop(); if (img.hidden) step('nocam'); };
             const start = () => {
                 step('live');
                 shot.disabled = true;
+                waiting = setTimeout(noCamera, CAMERA_WAIT_MS);
                 navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'user'}, width: {ideal: 1280}, height: {ideal: 960}}, audio: false}).then((s) => {
-                    if (closed) { s.getTracks().forEach(tr => tr.stop()); return; }
+                    if (closed || !camera) { s.getTracks().forEach(tr => tr.stop()); return; }
                     stream = s;
                     video.srcObject = s;
                     s.getVideoTracks()[0]?.addEventListener('ended', noCamera);
                 }).catch(noCamera);
             };
-            video.addEventListener('loadeddata', () => { shot.disabled = false; });
+            video.addEventListener('loadeddata', () => { clearTimeout(waiting); shot.disabled = false; });
             const countdown = () => {
                 let n = COUNTDOWN_S;
                 shot.disabled = true;
@@ -131,9 +140,11 @@
                 else if (e.target.closest('[data-again]')) { photo = null; if (camera && stream) step('live'); else if (camera) start(); else step('nocam'); }
                 else if (e.target.closest('[data-shot]')) countdown();
             });
+            $('[data-file]').addEventListener('click', () => { o.onCamera(true); window.addEventListener('focus', back); });
             $('[data-file]').addEventListener('change', async (e) => {
                 const file = e.target.files && e.target.files[0];
                 e.target.value = '';
+                back();
                 if (!file) return;
                 try { review(await jpegOfFile(file)); } catch (err) { $('.kiosk-error').textContent = t('photo_bad'); }
             });
@@ -279,8 +290,9 @@
                 if (confirm.find(q => q.id === id)?.photo) {
                     if (!checked.has(id)) {
                         b.disabled = true; // jeden aparat naraz
-                        const p = await takePhoto(b, {t, esc, photo: opts.photo || {days: 14, ai: false}, touch: changed});
+                        const p = await takePhoto(b, {t, esc, photo: opts.photo || {days: 14, ai: false}, touch: changed, onCamera: opts.onCamera || (() => {})});
                         b.disabled = false;
+                        b.focus({preventScroll: true});
                         if (p === undefined) return;
                         photos[id] = p;
                     } else delete photos[id];

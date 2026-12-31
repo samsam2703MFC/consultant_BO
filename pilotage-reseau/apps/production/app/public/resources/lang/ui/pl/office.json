@@ -99,5 +99,20 @@
   "search_none": "Nikogo nie znaleziono — sprawdź pisownię albo poproś kierownika.",
   "pin_forgot": "{name} ma już PIN. Jeśli go nie pamiętasz, poproś kierownika o nowy (Tablety › Zarządzanie).",
   "day_note": "Uwagi do dzisiejszego dnia (jeśli trzeba)",
-  "day_note_ph": "np. wyszedłem wcześniej — wizyta u lekarza"
+  "day_note_ph": "np. wyszedłem wcześniej — wizyta u lekarza",
+  "photo_title": "Zdjęcie w odzieży roboczej",
+  "photo_help": "Stań krok dalej : widać głowę, fartuch i — jeśli się da — buty.",
+  "photo_notice": "Zdjęcie służy tylko do sprawdzenia odzieży roboczej. Widzi je kierownik. Usuwane automatycznie (liczba dni : {days}).",
+  "photo_notice_ai": "Zdjęcie służy tylko do sprawdzenia odzieży roboczej : automatycznie (AI, Anthropic) i przez kierownika. Usuwane automatycznie (liczba dni : {days}).",
+  "photo_shot": "Zdjęcie za 3 sekundy",
+  "photo_use": "Użyj zdjęcia",
+  "photo_again": "Jeszcze raz",
+  "photo_cancel": "Anuluj",
+  "photo_off": "Aparat jest niedostępny. Zrób zdjęcie aplikacją aparatu albo przejdź dalej — kierownik zobaczy, że zdjęcia nie ma.",
+  "photo_file": "Otwórz aparat",
+  "photo_skip": "Dalej bez zdjęcia",
+  "photo_done": "zdjęcie zrobione",
+  "photo_none": "bez zdjęcia",
+  "photo_bad": "Nie udało się odczytać zdjęcia. Spróbuj jeszcze raz.",
+  "photo_hint": "dotknij, aby zrobić zdjęcie"
 }

@@ -2,14 +2,14 @@
 -- n_clock_question.photo : punkt do potwierdzenia, który otwiera aparat (tablet biurowy, tablet zespołu, telefon).
 -- n_clock_photo : jedno zdjęcie na punkt i odbicie ; obraz zaszyfrowany (AES-256-GCM, klucz z sekretu serwera), usuwany po
 -- clock.photo_days dniach ; wynik AI (na każdy element ubioru) i decyzja kierownika zostają bez obrazu.
--- Włączone od razu dla pytania o odzież roboczą przy wejściu (068). Warunkowa i powtarzalna (MySQL 8 / MariaDB).
+-- Włączone od razu dla pytania o odzież roboczą przy wejściu (068, także po zmianie tekstu) ; inaczej : pole « zdjęcie » w pytaniach przy odbiciu. Warunkowa i powtarzalna (MySQL 8 / MariaDB).
 
 SET @has := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'n_clock_question' AND COLUMN_NAME = 'photo');
 SET @sql := IF(@has = 0, 'ALTER TABLE n_clock_question ADD COLUMN photo TINYINT(1) NOT NULL DEFAULT 0 COMMENT ''zdjęcie odzieży roboczej przy potwierdzeniu''', 'DO 0');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 -- Tylko przy dodaniu kolumny : ponowne wykonanie nie włącza zdjęcia, które administrator wyłączył.
-SET @sql := IF(@has = 0, 'UPDATE n_clock_question SET photo = 1 WHERE kind = ''confirm'' AND direction = ''in'' AND text_pl LIKE ''%odzieży roboczej%''', 'DO 0');
+SET @sql := IF(@has = 0, 'UPDATE n_clock_question SET photo = 1 WHERE kind = ''confirm'' AND direction IN (''in'', ''both'') AND (text_pl LIKE ''%odzież%'' OR text_pl LIKE ''%odzieży%'' OR text_pl LIKE ''%strój%'' OR text_pl LIKE ''%stroju%'' OR text_pl LIKE ''%fartuch%'')', 'DO 0');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 CREATE TABLE IF NOT EXISTS n_clock_photo (

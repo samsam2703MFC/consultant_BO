@@ -66,6 +66,8 @@ final class TimeService
 
     private const CALENDAR_REASONS = ['urlop', 'na_zadanie', 'l4'];
     private const LEAVE_TYPES = ['urlop', 'na_zadanie'];
+    /** Motifs d'absence qu'un e-mail peut nommer ; les autres (L4, injustifiée…) : « Nieobecność zapisana ». */
+    public const MAIL_ABSENCES = ['urlop', 'na_zadanie', 'wn'];
     private const DOW = [1 => 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.', 'niedz.'];
     private const DOW_LONG = [1 => 'Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota', 'Niedziela'];
 
@@ -529,7 +531,7 @@ final class TimeService
         if ($m['closed'] !== null) throw new CustomException('Miesiąc jest już zamknięty.', 'errors', 409);
         if ($m['month'] . '-' . date('t', strtotime($month . '-01')) > date('Y-m-d', $now ?? time())) throw new CustomException('Miesiąc jeszcze trwa — zamknięcie po ostatnim dniu.', 'errors', 422);
         if ($m['pending']) throw new CustomException('Najpierw zatwierdź dni : ' . implode(', ', array_map(fn($d) => date('d.m', strtotime($d)), $m['pending'])) . '.', 'errors', 422);
-        $this->repo->closeMonth($month, $userId);
+        if (!$this->repo->closeMonth($month, $userId)) throw new CustomException('Miesiąc jest już zamknięty.', 'errors', 409);
         $this->log->record($userId, 'close', 'time_month', $month, null, ['people' => count($m['people'])], null);
         return $this->month($month, $now);
     }
@@ -543,9 +545,9 @@ final class TimeService
 
     /**
      * Karta czasu pracy d'une personne pour le mois (fiche A4) : jours, entrées / sorties, heures, heures sup., motif,
-     * validation ; totaux, absences, banque à la fin du mois.
+     * validation ; totaux, absences, banque à la fin du mois. $forMail : sans le motif des absences sensibles (L4…) ni les remarques.
      */
-    public function sheet(int $employeeId, string $month, ?int $now = null): array
+    public function sheet(int $employeeId, string $month, ?int $now = null, bool $forMail = false): array
     {
         $this->checkMonth($month);
         $now ??= time();
@@ -573,8 +575,10 @@ final class TimeService
             if ($v !== null) $tot['overtime'] += $c['overtime'];
             $reason = [];
             if ($c['overtime'] > 0 && $ot) $reason[] = (self::OVERTIME_REASONS[$ot['reason']] ?? $ot['reason']) . ($ot['note'] ? ' — ' . $ot['note'] : '');
-            if ($a !== null) $reason[] = self::ABSENCE_TYPES[$a] . ($a === 'wn' ? ' (' . self::hm((int) $c['absence']['minutes']) . ')' : '');
-            elseif ($ab) $reason[] = (self::ABSENCE_REASONS[$ab['reason']] ?? $ab['reason']) . ($ab['note'] ? ' — ' . $ab['note'] : '');
+            $code = $a ?? $ab['reason'] ?? null;
+            if ($forMail && $code !== null && !in_array($code, self::MAIL_ABSENCES, true)) $reason[] = 'Nieobecność zapisana';
+            elseif ($a !== null) $reason[] = self::ABSENCE_TYPES[$a] . ($a === 'wn' ? ' (' . self::hm((int) $c['absence']['minutes']) . ')' : '');
+            elseif ($ab) $reason[] = (self::ABSENCE_REASONS[$ab['reason']] ?? $ab['reason']) . ($ab['note'] && !$forMail ? ' — ' . $ab['note'] : '');
             if ($c['holiday'] && $c['clocks'] === []) $reason[] = $c['holiday'];
             $rows[] = [
                 'date' => $d, 'dow' => self::DOW[(int) date('N', strtotime($d))], 'workday' => $c['workday'], 'holiday' => $c['holiday'],

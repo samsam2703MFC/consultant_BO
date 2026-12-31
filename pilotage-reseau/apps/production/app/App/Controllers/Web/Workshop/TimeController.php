@@ -159,7 +159,11 @@ final class TimeController extends BaseController
     {
         return $this->guarded(function () use ($day) {
             $data = $this->time->validateDay((string) $day, $this->userId());
-            return ['message' => 'Dzień ' . date('d.m.Y', strtotime((string) $day)) . ' zatwierdzony.' . $this->alsoMail(fn() => TimeDayMailService::sentence($this->dayMail->send((string) $day, $this->userId()))), 'data' => $data];
+            $mail = $this->alsoMail(function () use ($day) {
+                $r = $this->dayMail->send((string) $day, $this->userId());
+                return [TimeDayMailService::sentence($r), $r['missing'] !== []];
+            });
+            return ['message' => 'Dzień ' . date('d.m.Y', strtotime((string) $day)) . ' zatwierdzony.' . $mail[0], 'warning' => $mail[1], 'data' => $data];
         });
     }
 
@@ -170,23 +174,25 @@ final class TimeController extends BaseController
 
     public function sendDayMail($day)
     {
-        return $this->guarded(fn() => ['message' => TimeDayMailService::sentence($r = $this->dayMail->send((string) $day, $this->userId())), 'data' => $r]);
+        return $this->guarded(fn() => ['message' => TimeDayMailService::sentence($r = $this->dayMail->send((string) $day, $this->userId())), 'warning' => $r['missing'] !== [], 'data' => $r]);
     }
 
     /**
      * E-maile zaraz po zatwierdzeniu (pole « wyślij » : {"mail": true}). Zatwierdzenie jest już zapisane : błąd wysyłki
      * nie może go udawać nieudanego — trafia do komunikatu, a wysłać można jeszcze raz przyciskiem.
+     * @param callable():array{0:string, 1:bool} $send @return array{0:string, 1:bool} zdanie i « do przeczytania » (błąd, brak adresów)
      */
-    private function alsoMail(callable $send): string
+    private function alsoMail(callable $send): array
     {
-        if (($this->input()['mail'] ?? false) !== true) return '';
+        if (($this->input()['mail'] ?? false) !== true) return ['', false];
         try {
-            return ' ' . $send();
+            [$text, $warning] = $send();
+            return [' ' . $text, $warning];
         } catch (CustomException $e) {
-            return ' E-maile nie wysłane : ' . $e->getMessage();
+            return [' E-maile nie wysłane : ' . $e->getMessage(), true];
         } catch (\Throwable $e) {
             error_log('[time-mail] ' . get_class($e));
-            return ' E-maile nie wysłane (błąd serwera) — spróbuj przyciskiem « Wyślij e-mailem ».';
+            return [' E-maile nie wysłane (błąd serwera) — wyślij je jeszcze raz przyciskiem.', true];
         }
     }
 
@@ -219,12 +225,12 @@ final class TimeController extends BaseController
     public function closeMonth($month)
     {
         return $this->guarded(function () use ($month) {
-            $data = $this->time->closeMonth((string) $month, $this->userId());
+            $this->time->closeMonth((string) $month, $this->userId());
             $mail = $this->alsoMail(function () use ($month) {
-                $r = $this->mail->send((string) $month, null, $this->userId());
-                return 'Karty e-mailem w kolejce : ' . $r['queued'] . '.' . ($r['missing'] ? ' Bez adresu : ' . implode(', ', array_slice($r['missing'], 0, 6)) . (count($r['missing']) > 6 ? '…' : '') . '.' : '');
+                $r = $this->mail->send((string) $month, null, $this->userId(), null, true);
+                return ['Karty e-mailem w kolejce : ' . $r['queued'] . '.' . ($r['already'] ? ' Ta sama karta już wysłana : ' . $r['already'] . '.' : '') . ($r['missing'] ? ' Bez adresu : ' . implode(', ', array_slice($r['missing'], 0, 6)) . (count($r['missing']) > 6 ? '…' : '') . '.' : ''), $r['missing'] !== []];
             });
-            return ['message' => 'Miesiąc zamknięty.' . $mail, 'data' => $data + ['mail' => $this->mail->summary((string) $month)]];
+            return ['message' => 'Miesiąc zamknięty.' . $mail[0], 'warning' => $mail[1], 'data' => $this->monthWithMail((string) $month)];
         });
     }
 
@@ -234,7 +240,7 @@ final class TimeController extends BaseController
         return $this->guarded(function () use ($month) {
             if (!$this->access->isAdmin($this->userId())) throw new CustomException('Zamknięty miesiąc otwiera ponownie tylko administrator.', 'errors', 403);
             $this->time->reopenMonth((string) $month, $this->userId());
-            return ['message' => 'Miesiąc otwarty ponownie.', 'data' => $this->time->month((string) $month)];
+            return ['message' => 'Miesiąc otwarty ponownie.', 'data' => $this->monthWithMail((string) $month)];
         });
     }
 

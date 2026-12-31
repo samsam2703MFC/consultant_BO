@@ -100,7 +100,7 @@ final class WorkshopApiKernel
             // Téléphone personnel (pointage par QR code) : QR frais de la tablette, et pour pointer le jeton du téléphone.
             $qr = trim((string) $request->headers->get('X-Qr-Token', ''));
             $context = $permission === 'phone'
-                ? $this->kiosk->phoneContext(trim((string) $request->headers->get('X-Phone-Token', '')), $qr, $context->requestId, $context->translator)
+                ? $this->kiosk->phoneContext(trim((string) $request->headers->get('X-Phone-Token', '')), $qr, $context->requestId, $context->translator, $route === '/kiosk/phone/clock')
                 : $this->kiosk->qrContext($qr, $context->requestId, $context->translator);
         } elseif ($permission !== null) {
             $context = $this->auth->authenticate($this->accessToken($request), $context->requestId, $context->translator);

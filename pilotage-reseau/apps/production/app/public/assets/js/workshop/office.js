@@ -386,7 +386,15 @@
         const questions = (me.questions && me.questions[direction]) || [];
         // [263] Punkty do potwierdzenia i pytania Tak / Nie (np. towar przy wyjściu, (i) z zasadą firmy).
         let refresh = () => {};
-        const cq = window.TfbClockQuestions(questions, {t, esc, catalog: (me.questions && me.questions.catalog) || [], photo: me.questions && me.questions.photo, onChange: () => refresh()});
+        // Zdjęcie i pytania trwają dłużej niż żeton PIN-u (kiosk.employee_token_ttl_s) : przedłużany w trakcie, najwyżej co 30 s.
+        let renewed = Date.now();
+        const keep = async () => {
+            if (Date.now() - renewed < 30000) return;
+            renewed = Date.now();
+            try { token = (await api('POST', '/kiosk/refresh', undefined, token)).employee_token; } catch (e) { /* zapis powie, czy żeton jeszcze działa */ }
+        };
+        const cq = window.TfbClockQuestions(questions, {t, esc, catalog: (me.questions && me.questions.catalog) || [], photo: me.questions && me.questions.photo, onChange: () => { keep(); idle(IDLE_MS * 2); refresh(); },
+            onCamera: (on) => idle(on ? IDLE_MS * 6 : IDLE_MS * 2)});
         el.innerHTML = header(`<button type="button" class="kiosk-btn is-small" data-home>‹ ${esc(t('back'))}</button>`) + `<section class="kiosk-card kiosk-confirm office-confirm">
                 <div class="office-confirm-main"><div class="office-qr-who">${avatar(p.name, 'is-lg')}<div><h2>${esc(t('hello', {name: p.name}))}</h2>
                     <span class="office-action is-${direction}">${esc(t(direction === 'in' ? 'confirm_in' : 'confirm_out'))}${since ? ` · ${esc(t('state_in', {time: since}))}` : ''}</span></div></div>
@@ -404,7 +412,7 @@
             </section>`;
         el.querySelector('[data-change-pin]')?.addEventListener('click', () => renderChangePin(p, token, me, extra.pin));
         const ok = el.querySelector('[data-confirm]');
-        const pad = signaturePad(el.querySelector('[data-pad]'), () => refresh());
+        const pad = signaturePad(el.querySelector('[data-pad]'), () => { keep(); refresh(); });
         refresh = () => { ok.disabled = cq.blocked() || pad.empty(); };
         refresh();
         cq.bind(el);

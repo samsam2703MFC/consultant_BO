@@ -32,6 +32,8 @@ final class KioskAuthService
 {
     public const AUDIENCE = 'tfb-kiosk';
     public const QR_AUDIENCE = 'tfb-clock-qr';
+    /** Temps pour finir l'écran de pointage du téléphone après l'expiration du QR (s). */
+    private const FINISH_S = 300;
     /** atelier : tablette d'un groupe ; driver : tablette chauffeur ; office : tablette de bureau (section → nom → QR personnel). */
     public const MODES = ['atelier', 'driver', 'office'];
     /** Poste des chauffeurs (n_position.code) : liste de la tablette chauffeur. */
@@ -595,16 +597,20 @@ final class KioskAuthService
     }
 
     /** Contexte d'un appel avec un QR frais de la tablette (preuve de présence sur place). */
-    public function qrContext(string $qr, string $requestId, Translator $translator): ApiContext
+    public function qrContext(string $qr, string $requestId, Translator $translator, bool $late = false): ApiContext
     {
-        [$device, $qrEmployee, $qrGroup] = $this->deviceFromQr($qr);
+        [$device, $qrEmployee, $qrGroup] = $this->deviceFromQr($qr, $late);
         // QR personnel (tablette de bureau) : la personne du QR porte le contexte (liste et enregistrement limités à elle).
         return new ApiContext($requestId, $translator, null, [], ['prod.kiosk' => true], [],
             deviceId: (int) $device['id'], employeeId: $qrEmployee, deviceGroupId: $qrGroup ?? ($device['id_group'] !== null ? (int) $device['id_group'] : null));
     }
 
     /** Appel d'un téléphone enregistré, avec un QR frais de la tablette. */
-    public function phoneContext(string $phoneToken, string $qr, string $requestId, Translator $translator): ApiContext
+    /**
+     * $finishing : enregistrement d'une entrée / sortie (questions, photo, signature prennent du temps) — un QR expiré depuis
+     * moins de FINISH_S passe si ce téléphone a ouvert l'écran quand le QR était encore valable. Tout le reste : QR frais.
+     */
+    public function phoneContext(string $phoneToken, string $qr, string $requestId, Translator $translator, bool $finishing = false): ApiContext
     {
         if ($phoneToken === '') throw new ApiException('PHONE_UNAUTHENTICATED', 401);
         $phone = $this->repo->phoneByHash(hash('sha256', $phoneToken)) ?? throw new ApiException('PHONE_UNAUTHENTICATED', 401);
@@ -612,9 +618,10 @@ final class KioskAuthService
         if ($phone['revoked_at'] !== null || strtotime($phone['created_at']) < time() - $days * 86400) throw new ApiException('PHONE_REVOKED', 401);
         $employee = $this->repo->employee((int) $phone['id_employee']);
         if ($employee === null || !(int) $employee['active']) throw new ApiException('PHONE_REVOKED', 401);
-        $context = $this->qrContext($qr, $requestId, $translator);
+        $late = $finishing && $this->finishingInTime($qr, $phone['last_used_at']);
+        $context = $this->qrContext($qr, $requestId, $translator, $late);
         if ($context->employeeId !== null && $context->employeeId !== (int) $employee['id']) $this->otherPerson($context->employeeId);
-        $this->repo->touchPhone((int) $phone['id']);
+        if (!$late) $this->repo->touchPhone((int) $phone['id']); // un passage tardif ne prolonge pas le délai
         return new ApiContext($requestId, $translator, null, [], ['prod.kiosk' => true], [],
             deviceId: $context->deviceId, employeeId: (int) $employee['id'], deviceGroupId: $context->deviceGroupId);
     }
@@ -655,12 +662,12 @@ final class KioskAuthService
     }
 
     /** @return array{0: array, 1: ?int} tablette du QR et personne du QR personnel (null : QR de groupe) */
-    private function deviceFromQr(string $qr): array
+    private function deviceFromQr(string $qr, bool $late = false): array
     {
         if ($qr === '') throw new ApiException('QR_INVALID', 401);
         $qr = $this->qrJwt($qr);
         try {
-            $claims = $this->jwt()->decode($qr, self::QR_AUDIENCE);
+            $claims = $this->jwt()->decode($qr, self::QR_AUDIENCE, $late ? self::expiry($qr) : null);
         } catch (JwtException $e) {
             throw new ApiException($e->getMessage() === 'expired' ? 'QR_EXPIRED' : 'QR_INVALID', 401);
         }
@@ -670,6 +677,28 @@ final class KioskAuthService
         if (isset($claims['day']) && $claims['day'] !== date('Y-m-d')) throw new ApiException('QR_EXPIRED', 401);
         $group = isset($claims['grp']) && (int) $claims['grp'] > 0 && $this->repo->groupActive((int) $claims['grp']) ? (int) $claims['grp'] : null;
         return [$device, isset($claims['emp']) ? (int) $claims['emp'] : null, $group];
+    }
+
+    /** QR expiré depuis peu, et ce téléphone s'en est servi (écran ouvert) pendant qu'il était valable. */
+    private function finishingInTime(string $qr, ?string $lastUsedAt): bool
+    {
+        if ($qr === '' || $lastUsedAt === null) return false;
+        $exp = self::expiry($jwt = $this->qrJwt($qr));
+        if ($exp === null || time() <= $exp || time() > $exp + self::FINISH_S) return false;
+        try {
+            $claims = $this->jwt()->decode($jwt, self::QR_AUDIENCE, $exp);
+        } catch (JwtException) {
+            return false;
+        }
+        $used = strtotime($lastUsedAt);
+        return $used >= (int) ($claims['iat'] ?? $exp) && $used <= $exp;
+    }
+
+    /** Fin de validité écrite dans le jeton (la signature est vérifiée par decode). */
+    private static function expiry(string $jwt): ?int
+    {
+        $claims = json_decode((string) base64_decode(strtr(explode('.', $jwt)[1] ?? '', '-_', '+/')), true);
+        return is_int($claims['exp'] ?? null) ? $claims['exp'] : null;
     }
 
     /** [355] Code court du QR → jeton signé gardé sur le serveur ; un jeton complet (QR affiché avant la mise à jour) passe tel quel. */

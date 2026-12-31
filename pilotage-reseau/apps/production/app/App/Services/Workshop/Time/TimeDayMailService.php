@@ -20,9 +20,6 @@ use App\Services\Communication\OutgoingMessageService;
  */
 final class TimeDayMailService
 {
-    /** Powody nieobecności, które można nazwać w e-mailu ; reszta (L4, nieusprawiedliwiona…) : samo « nieobecność ». */
-    private const NAMED_ABSENCES = ['urlop', 'na_zadanie', 'wn'];
-
     public function __construct(private TimeRepository $repo, private TimeService $time, private TimeSheetMailService $sheets, private OutgoingMessageService $outgoing,
         private ParamRepository $params, private TransactionManager $tx, private AuditLogRepository $log)
     {
@@ -74,13 +71,16 @@ final class TimeDayMailService
             $lines = self::lines($p);
             $hash = hash('sha256', implode("\n", $lines));
             $prev = $last[$p['employee_id']] ?? null;
-            if ($prev !== null && $prev['content_hash'] === $hash) { $out['already']++; continue; }
+            $same = $prev !== null && $prev['content_hash'] === $hash;
+            // Te same godziny pod ten sam adres : bez drugiego e-maila. Poprawiony adres : wysyłka jak pierwsza.
+            if ($same && ($prev['recipient_email'] === null || strcasecmp($prev['recipient_email'], $to) === 0)) { $out['already']++; continue; }
+            $corrected = $prev !== null && !$same;
             $date = date('d.m.Y', strtotime($view['day']));
             $first = trim((string) strtok($p['name'], ' '));
-            $out['send'][] = ['employee_id' => $p['employee_id'], 'to' => $to, 'hash' => $hash, 'corrected' => $prev !== null,
-                'subject' => ($prev !== null ? 'Poprawione godziny pracy — ' : 'Twoje godziny pracy — ') . $date,
+            $out['send'][] = ['employee_id' => $p['employee_id'], 'to' => $to, 'hash' => $hash, 'corrected' => $corrected,
+                'subject' => ($corrected ? 'Poprawione godziny pracy — ' : 'Twoje godziny pracy — ') . $date,
                 'body' => 'Dzień dobry' . ($first !== '' ? ' ' . $first : '') . ",\n\n"
-                    . ($prev !== null ? 'godziny z dnia ' . $date . " zostały poprawione i ponownie zatwierdzone :\n\n" : 'Twoje godziny z dnia ' . $date . " zostały sprawdzone i zatwierdzone :\n\n")
+                    . ($corrected ? 'godziny z dnia ' . $date . " zostały poprawione i ponownie zatwierdzone :\n\n" : 'Twoje godziny z dnia ' . $date . " zostały sprawdzone i zatwierdzone :\n\n")
                     . implode("\n", $lines) . "\n\nJeśli coś się nie zgadza, zgłoś to kierownikowi produkcji.\n\n" . $company . "\n"];
         }
         return $out;
@@ -96,7 +96,7 @@ final class TimeDayMailService
             if ($p['overtime'] > 0) $lines[] = 'Nadgodziny : ' . TimeService::hm($p['overtime']) . ' h' . ($p['overtime_reason'] ? ' — ' . $p['overtime_reason']['label'] : '');
         }
         $code = $p['absence']['type'] ?? $p['absence_reason']['code'] ?? null;
-        if ($code !== null) $lines[] = in_array($code, self::NAMED_ABSENCES, true) ? ($p['absence']['label'] ?? $p['absence_reason']['label']) : 'Nieobecność zapisana';
+        if ($code !== null) $lines[] = in_array($code, TimeService::MAIL_ABSENCES, true) ? ($p['absence']['label'] ?? $p['absence_reason']['label']) : 'Nieobecność zapisana';
         return $lines ?: ['Brak odbić'];
     }
 }

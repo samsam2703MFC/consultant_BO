@@ -1496,7 +1496,7 @@ button.at-skill-level:focus-visible { outline: 2px solid var(--at-primary); outl
 .at-page-tab-open:first-of-type, .at-page-tab:not(.at-page-tab-open) + .at-page-tab-open { margin-left: auto; }
 /* [253] Rail : « Więcej : szukaj strony » (strony spoza menu stanowiska) na końcu menu. */
 /* Stopka railu : operator przy tym stanowisku i jego e-mail, zawsze widoczna na dole. */
-.sidebar-wrapper { display: flex; flex-direction: column; }
+.sidebar-wrapper { display: flex; flex-direction: column; scroll-padding-bottom: 124px; } /* aktywna pozycja menu nad stopką */
 .sidebar-wrapper .sidebar-menu { flex: 1 1 auto; }
 .at-rail-user { position: sticky; bottom: 0; z-index: 2; padding: 10px 12px 12px; border-top: 1px solid var(--at-line); background: var(--at-bg-2); font-size: 12px; }
 .at-rail-user-top { display: flex; align-items: center; gap: 8px; }
@@ -1504,6 +1504,7 @@ button.at-skill-level:focus-visible { outline: 2px solid var(--at-primary); outl
 .at-rail-user b, .at-rail-user small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .at-rail-user b { font-size: 13px; font-weight: 500; }
 .at-rail-user small { color: var(--at-muted); }
+.at-rail-mail small { white-space: normal; }
 .at-rail-user a { color: var(--at-text); }
 .at-rail-user a:hover { color: var(--at-primary); }
 .at-rail-user-out { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; }
@@ -3863,13 +3864,12 @@ button.rk-bar { cursor: pointer; } button.rk-bar:hover { background: #faf6f2; } 
 .tm-dialog-body { display: grid; gap: 10px; padding: 6px 20px; }
 .tm-dialog-body label { display: grid; gap: 4px; font-size: 12.5px; color: var(--at-muted); }
 /* Okno zatwierdzenia : e-mail do pracowników */
-.tm-check { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--at-line); border-radius: 12px; cursor: pointer; }
-.tm-check input { flex: none; margin-top: 2px; }
-.tm-warn { padding: 10px 14px; border-radius: 12px; background: rgba(242, 201, 160, 0.45); color: var(--at-on-abricot); }
+.tm-dialog-body label.tm-check { display: flex; align-items: flex-start; gap: 12px; font-size: 14px; color: var(--at-text); padding: 12px 14px; border: 1px solid var(--at-line); border-radius: 12px; cursor: pointer; }
+.tm-dialog-body .tm-check input { flex: none; margin-top: 2px; }
 /* Zdjęcie odzieży roboczej z odbicia (Dzień) */
 button.tm-photo { border: 0; cursor: pointer; }
 button.tm-photo:hover { text-decoration: underline; }
-.tm-photo-img { width: 100%; max-height: 46vh; object-fit: contain; border-radius: 12px; background: #1c1a17; }
+.tm-photo-img { width: 100%; max-height: 32vh; object-fit: contain; border-radius: 12px; background: #1c1a17; }
 .tm-photo-line { margin: 0; }
 .tm-photo-ai { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--at-line); border-radius: 12px; font-size: 13px; }
 .tm-photo-ai .btn { justify-self: start; }

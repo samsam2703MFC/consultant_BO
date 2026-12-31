@@ -1312,6 +1312,21 @@ check($s === 422 && $codes($b) === ['signature:SIGNATURE_REQUIRED'], 'phone: no 
 [$s, $pin] = $phone('POST', '/kiosk/phone/clock', ['client_uuid' => '8e9f0c2e-1a2b-4c3d-8e9f-0a1b2c3d4e5f', 'answers' => $yes($pm['data']['questions']['in']), 'signature' => $signature], $qr, $phoneToken);
 check($s === 200 && $pin['data']['clock']['clock_out'] === null && $pin['data']['signed']
     && (int) $pdo->query("SELECT id_device FROM n_prod_clock WHERE id = {$pin['data']['clock']['id']}")->fetchColumn() === $dev['data']['id'], 'one tap on the phone: clock in, recorded at the tablet of the QR');
+// Écran ouvert à temps, puis questions, photo et signature : le QR expiré depuis peu passe pour ce pointage, et seulement là.
+$jwt = new Jwt(str_repeat('s', 48));
+$oldQr = fn(int $iat, int $exp) => $jwt->encode(['aud' => KioskAuthService::QR_AUDIENCE, 'dev' => $dev['data']['id'], 'iat' => time() - $iat, 'nbf' => time() - $iat, 'exp' => time() - $exp]);
+$used = fn(int $ago) => $pdo->exec("UPDATE n_prod_phone SET last_used_at = '" . date('Y-m-d H:i:s', time() - $ago) . "' WHERE id_employee = {$jan}");
+$used(170);
+[$s, $b] = $phone('POST', '/kiosk/phone/clock', [], $oldQr(200, 100), $phoneToken);
+check($s === 422, 'phone: a QR that expired while the person was finishing still reaches the clock');
+[$s, $b] = $phone('GET', '/kiosk/phone/me', null, $oldQr(200, 100), $phoneToken);
+check($s === 401 && $b['description'] === 'QR_EXPIRED', 'phone: the expired QR opens nothing else');
+$used(50);
+[$s, $b] = $phone('POST', '/kiosk/phone/clock', [], $oldQr(200, 100), $phoneToken);
+check($s === 401 && $b['description'] === 'QR_EXPIRED', 'phone: expired QR never opened in time is refused');
+$used(480);
+[$s, $b] = $phone('POST', '/kiosk/phone/clock', [], $oldQr(500, 400), $phoneToken);
+check($s === 401 && $b['description'] === 'QR_EXPIRED', 'phone: no more than five minutes to finish');
 [$s, $pout] = $phone('POST', '/kiosk/phone/clock', ['answers' => $yes($pm['data']['questions']['out']), 'signature' => $signature], $qr, $phoneToken);
 check($s === 200 && $pout['data']['clock']['clock_out'] !== null && $pout['data']['signed'], 'second tap: clock out signed on the phone');
 check((int) $pdo->query("SELECT COUNT(*) FROM n_prod_signature WHERE ref IN ('{$pin['data']['clock']['id']}', '{$pout['data']['clock']['id']}') AND purpose IN ('clock_in', 'clock_out')")->fetchColumn() === 2, 'phone signatures kept with the clocks');

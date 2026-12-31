@@ -75,8 +75,10 @@ final class HttpErp
             curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
         }
         curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h, CURLOPT_TIMEOUT => 60, CURLOPT_PROXY => '']);
+        $head = '';
+        curl_setopt($ch, CURLOPT_HEADERFUNCTION, function ($c, string $line) use (&$head): int { $head .= $line; return strlen($line); });
         $out = (string) curl_exec($ch);
-        $r = ['status' => (int) curl_getinfo($ch, CURLINFO_HTTP_CODE), 'body' => $out, 'json' => json_decode($out, true), 'location' => curl_getinfo($ch, CURLINFO_REDIRECT_URL) ?: null];
+        $r = ['headers' => $head, 'status' => (int) curl_getinfo($ch, CURLINFO_HTTP_CODE), 'body' => $out, 'json' => json_decode($out, true), 'location' => curl_getinfo($ch, CURLINFO_REDIRECT_URL) ?: null];
         curl_close($ch);
         return $r;
     }

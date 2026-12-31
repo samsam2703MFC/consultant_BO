@@ -20,15 +20,15 @@ final class TimeSheetPdf
     {
     }
 
-    /** @param list<int> $employeeIds @return array{filename:string, content:string} */
-    public function render(array $employeeIds, string $month): array
+    /** @param list<int> $employeeIds @param bool $forMail karta wysyłana e-mailem : bez powodu choroby i bez uwag @return array{filename:string, content:string} */
+    public function render(array $employeeIds, string $month, bool $forMail = false): array
     {
         $pdf = new TCPDFService('P', 'mm', 'A4', true, 'UTF-8', false);
         $pdf->SetTitle('Karta czasu pracy ' . $month);
         $last = null;
         foreach ($employeeIds as $id) {
-            $s = $this->time->sheet($id, $month);
-            $this->page($pdf, $s, $this->tabletSheet($id, $month));
+            $s = $this->time->sheet($id, $month, null, $forMail);
+            $this->page($pdf, $s, $this->tabletSheet($id, $month), $forMail);
             $last = $s;
         }
         $name = count($employeeIds) === 1 && $last
@@ -79,7 +79,7 @@ final class TimeSheetPdf
         return $h > 0 ? number_format($h, 2, ',', '') : '';
     }
 
-    private function page(TCPDFService $pdf, array $s, ?array $tab = null): void
+    private function page(TCPDFService $pdf, array $s, ?array $tab = null, bool $forMail = false): void
     {
         $r = $s['rules'];
         $hm = fn(int $m) => $m > 0 ? TimeService::hm($m) : '';
@@ -101,13 +101,14 @@ final class TimeSheetPdf
                 $d['worked'] > 0 ? TimeService::hm($d['worked']) : ($weekend ? '—' : ''),
                 $hm($d['overtime']),
                 self::hours($tab['night'][$d['date']] ?? 0.0),
-                implode(' · ', array_filter([$d['reason'], ...array_map(fn($n) => 'uwaga : ' . $n, $tab['notes'][$d['date']] ?? [])], fn($v) => $v !== '' && $v !== null)),
+                implode(' · ', array_filter([$d['reason'], ...array_map(fn($n) => 'uwaga : ' . $n, $forMail ? [] : ($tab['notes'][$d['date']] ?? []))], fn($v) => $v !== '' && $v !== null)),
                 $d['validated'] ? 'kier. ' . date('d.m', strtotime($d['validated']['at'])) : ($weekend ? '' : ($d['date'] <= date('Y-m-d') ? 'niezatw.' : '')),
             ];
         }
         $t = $s['totals'];
         $rows[] = ['_total' => ['Razem', '', '', '', TimeService::hm($t['worked']), $hm($t['overtime']), self::hours($tab['night_total'] ?? 0.0),
-            sprintf('urlop %d d · L4 %d d · wolne za nadgodziny %d d%s', $t['leave'], $t['l4'], $t['wn'], $t['wn'] ? ' (' . TimeService::hm($t['wn_minutes']) . ')' : ''), '']];
+            sprintf($forMail ? 'urlop %d d · inne nieobecności %d d · wolne za nadgodziny %d d%s' : 'urlop %d d · L4 %d d · wolne za nadgodziny %d d%s', $t['leave'],
+                $forMail ? $t['l4'] + $t['other'] : $t['l4'], $t['wn'], $t['wn'] ? ' (' . TimeService::hm($t['wn_minutes']) . ')' : ''), '']];
         $pdf->brandTable([
             // [265] Jour et date dans deux colonnes alignées (le jour à gauche, la date complète à côté).
             ['label' => 'Dzień', 'w' => 0.7],

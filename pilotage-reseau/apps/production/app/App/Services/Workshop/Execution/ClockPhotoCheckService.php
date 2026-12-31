@@ -137,12 +137,19 @@ TXT;
             throw new CustomException('Anthropic odrzucił klucz API — administrator sprawdza go w Ustawieniach › Asystent AI.', 'errors', 503);
         } catch (RateLimitException) {
             throw new CustomException('Limit zapytań Anthropic przekroczony — następna próba za kilka minut.', 'errors', 503);
-        } catch (BadRequestException) {
-            throw new CustomException('Anthropic odrzucił to zdjęcie (400).', 'errors', 422);
+        } catch (BadRequestException $e) {
+            // Tylko błąd o obrazie dotyczy zdjęcia ; brak środków, limit wydatków, wycofany model… zatrzymują przebieg i nie zużywają prób.
+            if (preg_match('/image/i', $e->getMessage())) throw new CustomException('Anthropic odrzucił to zdjęcie (400).', 'errors', 422);
+            throw new CustomException(preg_match('/credit|billing|usage limit/i', $e->getMessage())
+                ? 'Brak środków albo limit wydatków na koncie Anthropic — sprawdza administrator.' : 'Anthropic odrzucił zapytanie (400) — administrator sprawdza Ustawienia › Asystent AI.', 'errors', 503);
         } catch (APIStatusException $e) {
             throw new CustomException('Usługa Anthropic chwilowo niedostępna (HTTP ' . ($e->status ?? '?') . ').', 'errors', 503);
         } catch (APIConnectionException) {
             throw new CustomException('Brak odpowiedzi z api.anthropic.com.', 'errors', 503);
+        } catch (\Throwable $e) {
+            // Np. strona pośrednika zamiast odpowiedzi API : SDK rzuca TypeError / JsonException.
+            error_log('[clock-photo] ' . get_class($e));
+            throw new CustomException('Nieczytelna odpowiedź Anthropic.', 'errors', 503);
         }
     }
 

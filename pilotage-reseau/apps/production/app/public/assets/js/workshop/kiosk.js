@@ -863,7 +863,8 @@
         resetIdle();
         // [263] Punkty do potwierdzenia i pytania Tak / Nie (np. towar przy wyjściu, (i) z zasadą firmy).
         let refresh = () => {};
-        const cq = window.TfbClockQuestions(questions, {t, esc, catalog: catalog || [], photo, onChange: () => { resetIdle(); refresh(); }});
+        const cq = window.TfbClockQuestions(questions, {t, esc, catalog: catalog || [], photo, onChange: () => { resetIdle(); keepSession(); refresh(); },
+            onCamera: (on) => { busy = on; resetIdle(); }});
         el.innerHTML = personHeader() + `<section class="kiosk-card kiosk-confirm">
                 <h2>${icon(direction === 'in' ? 'log-in' : 'log-out')} ${esc(t(direction === 'in' ? 'confirm_in' : 'confirm_out'))}</h2>
                 ${cq.html}

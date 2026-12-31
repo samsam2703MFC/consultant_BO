@@ -114,9 +114,12 @@ final class TimeRepository extends WorkshopRepository
         )[0] ?? null;
     }
 
-    public function closeMonth(string $month, ?int $userId): void
+    /** false = déjà clôturé (par une autre personne au même moment). */
+    public function closeMonth(string $month, ?int $userId): bool
     {
-        $this->db->prepare('INSERT IGNORE INTO n_time_month (month, closed_by) VALUES (?, ?)')->execute([$month, $userId]);
+        $s = $this->db->prepare('INSERT IGNORE INTO n_time_month (month, closed_by) VALUES (?, ?)');
+        $s->execute([$month, $userId]);
+        return $s->rowCount() === 1;
     }
 
     public function reopenMonth(string $month): void
@@ -219,9 +222,17 @@ final class TimeRepository extends WorkshopRepository
         $this->db->prepare('DELETE FROM n_time_contact WHERE id_employee = ?')->execute([$employeeId]);
     }
 
-    public function insertSheetMail(int $employeeId, string $month, int $messageId, ?int $userId): void
+    public function insertSheetMail(int $employeeId, string $month, int $messageId, ?int $userId, ?string $hash = null): void
     {
-        $this->db->prepare('INSERT INTO n_time_sheet_mail (id_employee, month, id_message, sent_by) VALUES (?, ?, ?, ?)')->execute([$employeeId, $month, $messageId, $userId]);
+        $this->db->prepare('INSERT INTO n_time_sheet_mail (id_employee, month, id_message, sent_by, content_hash) VALUES (?, ?, ?, ?, ?)')->execute([$employeeId, $month, $messageId, $userId, $hash]);
+    }
+
+    /** Dernière karta du mois arrivée (ou en route) par salarié : contenu et adresse. @return array<int, array{content_hash:?string, recipient_email:?string}> */
+    public function sheetMailContents(string $month): array
+    {
+        return array_column($this->all(
+            "SELECT m.id_employee, m.content_hash, cm.recipient_email FROM n_time_sheet_mail m LEFT JOIN communication_message cm ON cm.id = m.id_message
+             WHERE m.month = ? AND COALESCE(cm.status, 'sent') NOT IN ('failed', 'cancelled') ORDER BY m.id", [$month]), null, 'id_employee');
     }
 
     /** Dernier envoi de la karta du mois par salarié, avec le statut du message dans la file. @return array<int, array> */
@@ -253,7 +264,7 @@ final class TimeRepository extends WorkshopRepository
     public function dayMails(string $day): array
     {
         return array_column($this->all(
-            "SELECT m.id_employee, m.content_hash FROM n_time_day_mail m LEFT JOIN communication_message cm ON cm.id = m.id_message
+            "SELECT m.id_employee, m.content_hash, cm.recipient_email FROM n_time_day_mail m LEFT JOIN communication_message cm ON cm.id = m.id_message
              WHERE m.day = ? AND COALESCE(cm.status, 'sent') NOT IN ('failed', 'cancelled') ORDER BY m.id", [$day]), null, 'id_employee');
     }
 

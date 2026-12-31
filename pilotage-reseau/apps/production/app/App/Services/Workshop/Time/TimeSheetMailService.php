@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services\Workshop\Time;
 
+use App\Core\TransactionManager;
 use App\Exceptions\CustomException;
 use App\Repositories\Workshop\AuditLogRepository;
 use App\Repositories\Workshop\ParamRepository;
@@ -24,6 +25,7 @@ final class TimeSheetMailService
         private StaffContactCipher $cipher,
         private AuditLogRepository $log,
         private ParamRepository $params,
+        private TransactionManager $tx,
     ) {
     }
 
@@ -71,12 +73,17 @@ final class TimeSheetMailService
     }
 
     /**
-     * Envoie la karta du mois : $employeeIds null = toutes les personnes du mois qui ont une adresse.
-     * @return array{queued:int, month:string, missing:list<string>}
+     * Envoie la karta du mois : $employeeIds null = toutes les personnes du mois qui ont une adresse. Tout ou rien (transaction).
+     * $onlyNew (clôture) : pas de deuxième e-mail à qui a déjà reçu la même carte à la même adresse.
+     * @return array{queued:int, already:int, month:string, missing:list<string>}
      */
-    public function send(string $month, ?array $employeeIds, ?int $userId, ?int $now = null): array
+    public function send(string $month, ?array $employeeIds, ?int $userId, ?int $now = null, bool $onlyNew = false): array
     {
-        $now ??= time();
+        return $this->tx->execute(fn() => $this->sendAll($month, $employeeIds, $userId, $now ?? time(), $onlyNew));
+    }
+
+    private function sendAll(string $month, ?array $employeeIds, ?int $userId, int $now, bool $onlyNew): array
+    {
         if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) throw new CustomException('Nieprawidłowy miesiąc.', 'errors', 422);
         if ($month > date('Y-m', $now)) throw new CustomException('Ten miesiąc jeszcze się nie zaczął.', 'errors', 422);
         $people = array_column($this->time->month($month, $now)['people'], null, 'employee_id');
@@ -85,7 +92,9 @@ final class TimeSheetMailService
         $emails = $this->emails();
         $rules = $this->time->rules();
         $label = TimeService::monthLabel($month);
+        $last = $onlyNew ? $this->repo->sheetMailContents($month) : [];
         $queued = 0;
+        $already = 0;
         $missing = [];
         foreach ($ids as $id) {
             $p = $people[$id] ?? null;
@@ -95,7 +104,10 @@ final class TimeSheetMailService
             }
             $to = $emails[$id] ?? null;
             if ($to === null) { $missing[] = $p['name']; continue; }
-            $file = $this->pdf->render([$id], $month);
+            $hash = $this->contentHash($id, $month, $now);
+            $prev = $last[$id] ?? null;
+            if ($prev !== null && $prev['content_hash'] === $hash && ($prev['recipient_email'] === null || strcasecmp($prev['recipient_email'], $to) === 0)) { $already++; continue; }
+            $file = $this->pdf->render([$id], $month, true);
             $first = trim((string) strtok($p['name'], ' '));
             $body = 'Dzień dobry' . ($first !== '' ? ' ' . $first : '') . ",\n\n"
                 . 'w załączniku Twoja karta czasu pracy za ' . $label . " : godziny wejścia i wyjścia, nadgodziny, urlopy i bank nadgodzin.\n"
@@ -104,12 +116,19 @@ final class TimeSheetMailService
                 'message_type' => 'time_sheet', 'template' => [], 'recipient' => $to, 'subject' => 'Karta czasu pracy — ' . $label, 'body' => $body,
                 'variables' => ['employee_id' => $id, 'month' => $month], 'created_by' => 'time_sheet:' . ($userId ?? 0),
             ], [['filename' => $file['filename'], 'mime_type' => 'application/pdf', 'content' => $file['content']]]);
-            $this->repo->insertSheetMail($id, $month, $messageId, $userId);
+            $this->repo->insertSheetMail($id, $month, $messageId, $userId, $hash);
             $queued++;
         }
-        if ($queued === 0) throw new CustomException('Nic nie wysłano : brak adresu e-mail (' . implode(', ', array_slice($missing, 0, 8)) . (count($missing) > 8 ? '…' : '') . ').', 'errors', 422);
-        $this->log->record($userId, 'time.sheet.mail', 'n_time_sheet_mail', $month, null, ['queued' => $queued, 'missing' => count($missing)], null);
-        return ['queued' => $queued, 'month' => $month, 'missing' => $missing];
+        if ($queued === 0 && $already === 0) throw new CustomException('Nic nie wysłano : brak adresu e-mail (' . implode(', ', array_slice($missing, 0, 8)) . (count($missing) > 8 ? '…' : '') . ').', 'errors', 422);
+        if ($queued > 0) $this->log->record($userId, 'time.sheet.mail', 'n_time_sheet_mail', $month, null, ['queued' => $queued, 'missing' => count($missing)], null);
+        return ['queued' => $queued, 'already' => $already, 'month' => $month, 'missing' => $missing];
+    }
+
+    /** Contenu de la carte (heures, motifs, totaux, banque), sans la date de validation : une revalidation sans changement n'est pas une nouvelle carte. */
+    private function contentHash(int $employeeId, string $month, int $now): string
+    {
+        $s = $this->time->sheet($employeeId, $month, $now, true);
+        return hash('sha256', (string) json_encode([array_map(fn($r) => array_diff_key($r, ['validated' => 1]), $s['rows']), $s['totals'], $s['bank']['bank'] ?? 0]));
     }
 
     /** @return array<int, string> salarié => adresse en clair (les adresses illisibles — autre secret du serveur — sont ignorées) */
