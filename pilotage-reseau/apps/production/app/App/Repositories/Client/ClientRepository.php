@@ -58,6 +58,17 @@ class ClientRepository extends BaseRepository
         return $this->query($sql);
     }
 
+    /**
+     * Boutiques reliées (identifiant et accès) que getFranchisee() écarte : fiche inactive ou sans réseau. Leurs commandes
+     * restent en attente à la boutique ; le bilan du collecteur les nomme.
+     */
+    public function disconnectedShops(): array
+    {
+        return $this->query("SELECT id, company, active, franchise_network_id FROM `customer`
+            WHERE COALESCE(franchisee_uid, '') <> '' AND COALESCE(credentials, '') NOT IN ('', '[]', '{}', 'null')
+              AND (COALESCE(active, 0) <> 1 OR franchise_network_id IS NULL) ORDER BY company") ?: [];
+    }
+
     /** [445] Verrou de la fiche client pendant l'import d'une commande de sa boutique (deux imports du même client à la suite, jamais ensemble). */
     public function lockForImport(int $id): void
     {

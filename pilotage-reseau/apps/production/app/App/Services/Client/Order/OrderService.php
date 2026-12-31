@@ -16,7 +16,6 @@ use App\Repositories\Document\Proforma\ProformaProductRepository;
 use App\Repositories\Document\Proforma\ProformaRepository;
 use App\Repositories\Product\FinalProductRepository;
 use App\Repositories\Product\Price\FinalProductCustomerPriceRepository;
-use App\Repositories\Utils\OutboxRepository;
 use App\Repositories\Client\Order\OrderChangelogRepository;
 use App\Services\Document\ProformaService;
 use App\Services\Document\ProformaContentComparator;
@@ -38,7 +37,6 @@ class OrderService
     private FinalProductRepository $productRepository;
     private ProformaRepository $proformaRepository;
     private ProformaService $proformaService;
-    private OutboxRepository $outboxRepository;
     private OrderChangelogRepository $orderChangelogRepository;
 
     public function __construct(
@@ -51,7 +49,6 @@ class OrderService
         ClientRepository          $clientRepository,
         FinalProductRepository    $finalProductRepository,
         ProformaService           $proformaService,
-        OutboxRepository          $outboxRepository,
         private OrderFulfilmentService $fulfilment,
         private FinalProductCustomerPriceRepository $finalProductCustomerPriceRepository,
         OrderChangelogRepository $orderChangelogRepository,
@@ -69,7 +66,6 @@ class OrderService
         $this->clientRepository = $clientRepository;
         $this->productRepository = $finalProductRepository;
         $this->proformaService = $proformaService;
-        $this->outboxRepository = $outboxRepository;
         $this->orderChangelogRepository = $orderChangelogRepository;
     }
 
@@ -143,8 +139,16 @@ class OrderService
 
             [$lines, $unknown] = $this->collectorLines($data['products']);
 
-            $clientCredentials = json_decode($client['credentials'] ?? '', true);
-            $webhookBaseUrl = $clientCredentials['webhooks_base_url'] ?? "";
+            // Rien de reconnu : une commande vide serait confirmée à la boutique et personne ne la préparerait.
+            if ($lines === []) {
+                throw new CustomException('UNKNOWN_ORDER_PRODUCTS: ' . self::skuList($unknown), 'errors', 422);
+            }
+            if (($client['tax_number'] ?? null) === null) {
+                throw new CustomException('MISSING_CLIENT_TAX_NUMBER', 'errors', 422);
+            }
+            if (empty($data['expected_date'])) {
+                throw new CustomException('MISSING_DELIVERY_DATE', 'errors', 422);
+            }
 
             $idOrder = $this->orderRepository->insert([
                 'id_customer' => $client['id'],
@@ -191,26 +195,6 @@ class OrderService
             if (!$idProforma) {
                 throw new CustomException('INSERT_PROFORMA_ERROR', 'errors', 500);
             }
-
-
-            $proforma = $this->proformaService->getById($idProforma);
-            $s3Key = sprintf('proformas/%s/%s/%s/%s.pdf', $data['franchisee_uid'], date('Y'), date('m'), $proforma['uuid']);
-
-            $dedup = $data['order_key'].'|'.$proforma['uuid'];
-
-            $this->outboxRepository->insert([
-                'type'         => 'proforma.upload',
-                'payload_json' => json_encode([
-                    'order_key'       => $data['order_key'],
-                    'franchisee_uid' => $client['franchisee_uid'],
-                    'franchisee_code' => $client['franchisee_code'],
-                    'proforma_uuid'   => $proforma['uuid'],
-                    's3_key'          => $s3Key,
-                    'secret'          => $data['secret'] ?? '',
-                    'callback_url'    => $webhookBaseUrl . $data['callback_url']
-                ], JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE),
-                'dedup_key'    => $dedup
-            ]);
 
             $this->appNotificationService->publish(
                 'new_order',
@@ -263,6 +247,13 @@ class OrderService
             ];
         }
         return [$lines, $unknown];
+    }
+
+    /** « SKU 12, 15 (+3) » : produits inconnus d'une commande refusée. */
+    private static function skuList(array $products): string
+    {
+        $skus = array_values(array_unique(array_map(static fn($p) => is_scalar($p['sku'] ?? null) && trim((string) $p['sku']) !== '' ? mb_substr(trim((string) $p['sku']), 0, 20) : '?', $products)));
+        return 'SKU ' . implode(', ', array_slice($skus, 0, 5)) . (count($skus) > 5 ? ' (+' . (count($skus) - 5) . ')' : '');
     }
 
     private static function collectorNumber(mixed $value): ?float
@@ -542,7 +533,7 @@ class OrderService
     public function regenerateUnpaidProforma(int $idOrder): int
     {
         return $this->transactionManager->execute(function () use ($idOrder): int {
-            $order = $this->orderRepository->getById($idOrder);
+            $order = $this->orderRepository->lockForShipment($idOrder);
             if (!$order || empty($order['id_proforma'])) {
                 throw new CustomException("PROFORMA_NOT_FOUND", 'errors', 404);
             }
@@ -553,13 +544,8 @@ class OrderService
             if (!$context['is_stale']) {
                 throw new CustomException("PROFORMA_NOT_STALE", 'errors', 422);
             }
-            $oldProformaId = (int) $order['id_proforma'];
-            if (!$this->proformaRepository->update($oldProformaId, ['status' => 'cancelled'])) {
-                throw new CustomException("PROFORMA_CANCELLATION_FAILED", 'errors', 500);
-            }
-            if (!$this->orderRepository->update($idOrder, ['id_proforma' => null])) {
-                throw new CustomException("ORDER_UPDATE_FAILED", 'errors', 500);
-            }
+            // Stara proforma nie trafi już do sklepu ani do przypomnień ; nowa idzie do sklepu (insertFromOrder).
+            $this->proformaService->cancelUnpaid((int) $order['id_proforma'], 'Proforma zastąpiona nową po zmianie zamówienia.');
             return (int) $this->proformaService->insertFromOrder($idOrder);
         });
     }

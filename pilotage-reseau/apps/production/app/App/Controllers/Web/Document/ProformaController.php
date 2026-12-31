@@ -29,15 +29,14 @@ class ProformaController extends BaseController
 
     public function ajaxInsertProformaFromOrder($idOrder)
     {
-        if (empty($idOrder)) {
-            return $this->json(['message' => 'Brak danych wejściowych'], 400);
+        try {
+            $id = (int) $this->proformaService->insertFromOrder((int) $idOrder);
+            $number = (string) ($this->proformaService->getById($id)['doc_num'] ?? '');
+            return $this->json(['ok' => true, 'id' => $id, 'doc_num' => $number, 'message' => 'Proforma ' . $number . ' została wystawiona.']);
+        } catch (\Throwable $e) {
+            $code = $e instanceof CustomException ? (int) $e->getCode() : 500;
+            return $this->json(['ok' => false, 'message' => ProformaService::reasonText($e)], $code >= 400 && $code < 600 ? $code : 500);
         }
-
-        $result = $this->handleAction(function () use ($idOrder) {
-            return $this->proformaService->insertFromOrder($idOrder);
-        }, default: false);
-
-        return $this->json($result, $result ? 200 : 500);
     }
 
     public function ajaxGenerateProformaDocument($id)
@@ -47,7 +46,8 @@ class ProformaController extends BaseController
         }, default: false);
 
         if (!$respDoc || !isset($respDoc['file_string'], $respDoc['filename'])) {
-            return $this->json(['message' => $this->errors], 500);
+            return $this->json(['message' => in_array($respDoc['error'] ?? '', ['PROFORMA_NOT_FOUND', 'PROFORMA_PRODUCTS_NOT_FOUND'], true)
+                ? 'Proforma nie istnieje albo nie ma pozycji.' : 'Nie udało się przygotować PDF proformy. Spróbuj ponownie.'], (int) ($respDoc['code'] ?? 500));
         }
 
         $pdfData  = $respDoc['file_string'];
@@ -90,11 +90,9 @@ class ProformaController extends BaseController
                 'data' => $newProformaId,
                 'message' => 'Poprzednia proforma została anulowana, a nowa została wygenerowana z aktualnego zamówienia.'
             ], 200);
-        } catch (CustomException $exception) {
-            return $this->json(['message' => $exception->getMessage()], $exception->getCode() ?: 422);
         } catch (\Throwable $exception) {
-            error_log((string) $exception);
-            return $this->json(['message' => 'Nie udało się wygenerować nowej proformy.'], 500);
+            $code = $exception instanceof CustomException ? (int) $exception->getCode() : 500;
+            return $this->json(['message' => ProformaService::reasonText($exception)], $code >= 400 && $code < 600 ? $code : 500);
         }
     }
 }

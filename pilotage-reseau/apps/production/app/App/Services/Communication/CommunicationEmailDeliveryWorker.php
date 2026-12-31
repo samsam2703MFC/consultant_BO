@@ -61,9 +61,11 @@ final class CommunicationEmailDeliveryWorker
         $attempt = (int)$message['attempts'];
         $lost = ['status' => 'failed', 'message' => 'Próba wysyłki straciła ważność. Sprawdź historię wiadomości.'];
         // [462] Rappel de paiement d'une proforma payée entre-temps : il ne part pas (décision du 04.12.2026).
-        if ($this->paidReminder($message)) {
-            $this->messages->markCancelled((int)$message['id'], CommunicationMessageRepository::CANCEL_PAID);
-            return ['status' => 'cancelled', 'message' => CommunicationMessageRepository::CANCEL_PAID];
+        // Ni celui d'une proforma annulée (commande archivée, supprimée ou proforma remplacée).
+        $stop = $this->uselessReminder($message);
+        if ($stop !== null) {
+            $this->messages->markCancelled((int)$message['id'], $stop);
+            return ['status' => 'cancelled', 'message' => $stop];
         }
         try {
             $account = $message['id_email_account'] ? $this->accounts->find((int)$message['id_email_account']) : [];
@@ -128,10 +130,14 @@ final class CommunicationEmailDeliveryWorker
             && hash_equals((string) ($a['content_sha256'] ?? ''), hash('sha256', $content));
     }
 
-    private function paidReminder(array $message): bool
+    private function uselessReminder(array $message): ?string
     {
-        if (empty($message['id_proforma']) || !CommunicationMessageRepository::isProformaReminder((string)($message['message_type'] ?? ''))) return false;
+        if (empty($message['id_proforma']) || !CommunicationMessageRepository::isProformaReminder((string)($message['message_type'] ?? ''))) return null;
         $proforma = $this->proformas->first(['id' => (int)$message['id_proforma']]);
-        return $proforma && strtolower(trim((string)($proforma['status'] ?? ''))) === 'paid';
+        return match ($proforma ? strtolower(trim((string)($proforma['status'] ?? ''))) : '') {
+            'paid' => CommunicationMessageRepository::CANCEL_PAID,
+            'cancelled' => CommunicationMessageRepository::CANCEL_VOID,
+            default => null,
+        };
     }
 }

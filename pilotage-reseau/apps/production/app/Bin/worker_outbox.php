@@ -56,6 +56,11 @@ $complaintService = app_service('App\Services\Client\Complaint\ComplaintService'
 $jobs = lockBatch($pdo, BATCH_SIZE, $workerId, $storage === null ? S3_TYPES : []);
 foreach ($jobs as $job) {
     try {
+        $void = cancelledProforma($pdo, $job);
+        if ($void !== null) {
+            markCancelled($pdo, (int)$job['id'], $void);
+            continue;
+        }
         processJob($job);
         markDone($pdo, (int)$job['id']);
     } catch (Throwable $e) {
@@ -125,7 +130,7 @@ function processJob(array $job): void
                     's3_bucket' => $bucket,
                     'checksum_sha256' => $sha256Hex,
                     'size_bytes' => strlen($pdfBytes),
-                ], $payload['order_key'] . '|' . $uuid . '|notify');
+                ], App\Repositories\Utils\OutboxRepository::dedupKey($payload['order_key'] . '|' . $uuid . '|notify'));
 
             logMsg("Uploaded proforma to S3: $s3Key, sha256=$sha256Hex");
             break;
@@ -159,8 +164,12 @@ function processJob(array $job): void
             if (!$ok) {
                 throw new RuntimeException('callback_failed');
             } else {
-                // statusy w Twoich tabelach
-                $proformaRepo->markNotified($payload['proforma_uuid']);
+                // Sklep już potwierdził : błąd zapisu u nas nie może wysłać mu tego samego drugi raz.
+                try {
+                    $proformaRepo->markNotified($payload['proforma_uuid']);
+                } catch (Throwable $e) {
+                    logMsg("Proforma " . $payload['proforma_uuid'] . " accepted by the shop but not marked here: " . $e->getMessage());
+                }
                 logMsg("Notified franchise for order " . $payload['order_key'] . " proforma " . $payload['proforma_uuid']);
             }
 
@@ -238,6 +247,22 @@ function lockBatch(PDO $pdo, int $limit, string $workerId, array $skipTypes = []
     $stmt->bindValue(':lim', $limit, PDO::PARAM_INT);
     $stmt->execute();
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/** Proforma anulowana po wejściu do kolejki : sklep nie może jej dostać (raison), null = wysyłamy. */
+function cancelledProforma(PDO $pdo, array $job): ?string
+{
+    if (!in_array($job['type'], ['proforma.upload', 'proforma.notify'], true)) return null;
+    $payload = array_change_key_case((array) json_decode((string) $job['payload_json'], true), CASE_LOWER);
+    $stmt = $pdo->prepare('SELECT status FROM document_proforma WHERE uuid = ?');
+    $stmt->execute([(string) ($payload['proforma_uuid'] ?? '')]);
+    return strtolower(trim((string) $stmt->fetchColumn())) === 'cancelled' ? 'Proforma anulowana — nie wysłano do sklepu.' : null;
+}
+
+function markCancelled(PDO $pdo, int $id, string $why): void
+{
+    $pdo->prepare("UPDATE outbox SET status='cancelled', last_error=?, locked_at=NULL, locked_by=NULL, updated_at=NOW() WHERE id=?")->execute([$why, $id]);
+    logMsg("Job $id cancelled: $why");
 }
 
 function markDone(PDO $pdo, int $id): void
