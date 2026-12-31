@@ -15,6 +15,9 @@
         <div class="alert alert-danger"><?= implode('<br>', array_map(fn($error) => htmlspecialchars($error, ENT_QUOTES, 'UTF-8'), $errors)) ?></div>
     <?php endif; ?>
 
+    <?php if (!empty($ksef_warning)): ?>
+        <div class="alert alert-warning" role="alert"><i class="bi bi-exclamation-triangle"></i> <?= htmlspecialchars($ksef_warning, ENT_QUOTES, 'UTF-8') ?></div>
+    <?php endif; ?>
     <?php if (!empty($document)): ?>
         <div class="card mb-4">
             <div class="card-body">

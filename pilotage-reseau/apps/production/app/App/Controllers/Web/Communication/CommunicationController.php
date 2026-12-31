@@ -14,7 +14,8 @@ class CommunicationController extends BaseController
                                 private \App\Repositories\Client\ClientRepository $clients, private \App\Services\Communication\PaymentReminderAutoService $autoReminders,
                                 private \App\Services\Communication\CommunicationImapSyncWorker $imapSync,
                                 private \App\Services\Mail\PositionMailboxService $positionBoxes,
-                                private \App\Services\Client\ClientMessageLogService $journal) {}
+                                private \App\Services\Client\ClientMessageLogService $journal,
+                                private \App\Repositories\Ksef\KsefSubmissionRepository $ksef) {}
     private function author(): ?string { $user = GlobalRegistry::get('user'); return $user ? $user->getDisplayName() : null; }
     public function templates() { $this->view('communication/templates', ['templates' => $this->service->templates(), 'languages' => $this->service->languages(), 'templateTypes' => $this->service->templateTypes()]); }
     /** [341] Un compte d'envoi par usage : finance (accounting@), logistyka@, produkcja@. */
@@ -64,6 +65,18 @@ class CommunicationController extends BaseController
     public function composeReminderProforma(int $id) { $this->compose('proforma', $id, $this->proformaReminderType((string)($_GET['type'] ?? 'payment_reminder')), ROOT . '/communication/payment-reminders'); }
     public function composeReminderDifference(int $id) { $this->compose('difference', $id, $_GET['type'] ?? 'payment_reminder', ROOT . '/communication/payment-reminders'); }
 
+    /** Faktura WDT bez numeru KSeF : e-mail można przygotować, ale osoba ma to wiedzieć przed wysłaniem. null = przyjęta. */
+    private function ksefWarning(int $idWdt): ?string
+    {
+        $status = $this->ksef->findByWdtId($idWdt)['status'] ?? null;
+        return match ($status) {
+            'accepted' => null,
+            'rejected' => 'KSeF odrzucił tę fakturę. Popraw ją i wyślij ponownie (Wysyłki i dokumenty), zanim wyślesz ją klientowi.',
+            'submitted', 'processing' => 'KSeF jeszcze sprawdza tę fakturę. Poczekaj na przyjęcie, zanim wyślesz ją klientowi.',
+            default => 'Ta faktura nie została jeszcze przyjęta w KSeF. Wyślij ją najpierw do KSeF (Wysyłki i dokumenty), a potem klientowi.',
+        };
+    }
+
     private function compose(string $source, int $id, string $messageType, string $backUrl, array $params = []): void
     {
         try {
@@ -85,6 +98,7 @@ class CommunicationController extends BaseController
                 default => $source,
             };
             $this->view('communication/compose', array_merge($prepared, [
+                'ksef_warning' => $source === 'wdt' ? $this->ksefWarning($id) : null,
                 'languages' => $this->service->languages(),
                 // język z karty klienta (można zmienić w formularzu)
                 'selected_language' => $_GET['language'] ?? $this->clients->communicationLang((int) ($prepared['id_customer'] ?? 0)),
