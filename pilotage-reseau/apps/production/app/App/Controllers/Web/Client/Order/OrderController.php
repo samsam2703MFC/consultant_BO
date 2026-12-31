@@ -37,7 +37,9 @@ class OrderController extends BaseController
         private \App\Services\Client\Order\OrderPaymentService $payments,
         private \App\Services\Organization\PageAccessService $access,
         private \App\Services\Logistics\LogisticsService $logistics,
-        private \App\Repositories\Complaint\ComplaintRepository $complaints
+        private \App\Repositories\Complaint\ComplaintRepository $complaints,
+        private \App\Services\Client\CollectorSynchronizationService $synchronization,
+        private \App\Services\Cron\SynchronizationStatusService $syncStatus
     )
     {
     }
@@ -519,13 +521,15 @@ class OrderController extends BaseController
         });
 
         try {
-            $report = $this->orderCollectorService->runManualCollector();
-        } catch (\App\Exceptions\CustomException $e) {
+            $run = $this->synchronization->orders(user('id') ? (int) user('id') : null);
             // [445] Un passage (automatique toutes les 5 min ou un autre clic) est déjà en cours : pas un échec.
-            if ($e->getMessage() === 'COLLECTOR_BUSY') {
+            if (!empty($run['result']['busy'])) {
                 return $this->json(['message' => 'Pobieranie zamówień już trwa (automatyczne co 5 minut albo inny użytkownik) — odśwież stronę za minutę.', 'busy' => true], 409);
             }
-            return $this->json(['message' => $e->getMessage() === 'MISSING_FRANCHISE' ? 'Brak klientów franczyzowych (sklepów) w ERP.' : $e->getMessage()], 500);
+            $report = $run['report'];
+            if (!$report['shops']) {
+                return $this->json(['message' => $run['ok'] ? 'Brak klientów franczyzowych (sklepów) w ERP.' : 'Nie można odczytać listy sklepów w ERP — nic nie pobrano.'], 500);
+            }
         } catch (\Throwable $e) {
             error_log(date('Y-m-d H:i:s') . ' [order_manual_collector] ' . $e->getMessage());
             return $this->json(['message' => 'Pobieranie zamówień przerwane : ' . \App\Services\Client\Order\OrderCollectorService::reasonText($e->getMessage())], 500);
@@ -533,6 +537,17 @@ class OrderController extends BaseController
         // [261] Bilan réel : sans boutique configurée ni réponse, ce n'est pas un succès.
         $ok = $report['answered'] > 0;
         return $this->json(['message' => \App\Services\Client\Order\OrderCollectorService::reportMessage($report), 'report' => $report], $ok ? 200 : 502);
+    }
+
+    /** Ostatnie pobranie zamówień ze sklepów (page_components/synchronization_status) : liczniki i kody, bez danych połączeń. */
+    public function ajaxSynchronizationStatus()
+    {
+        if (!$this->access->canSee(user('id') ? (int) user('id') : null, '/client-orders')) {
+            return $this->json(['message' => 'Brak uprawnień.'], 403);
+        }
+        $response = $this->json($this->syncStatus->latest('orders_import'));
+        $response->headers->set('Cache-Control', 'no-store');
+        return $response;
     }
 
     public function ajaxGetPickingList()

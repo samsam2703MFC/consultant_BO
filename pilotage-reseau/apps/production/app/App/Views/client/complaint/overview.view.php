@@ -58,6 +58,7 @@ $nextShipping = $next_shipping ?? [];
                 </div>
             </div>
 
+            <?php $this->view('page_components/synchronization_status', ['sync_kind' => 'complaints']); ?>
             <div class="card-body">
 
                 <?php if (!empty($errors)): ?>
@@ -928,7 +929,8 @@ $nextShipping = $next_shipping ?? [];
                             icon: data.problems ? 'warning' : 'success',
                         }).then(() => location.reload());
                     } else {
-                        Swal.fire('Błąd', data.message || 'Wystąpił błąd podczas pobierania reklamacji.', 'error');
+                        Swal.fire(data.busy ? 'Pobieranie trwa' : 'Błąd', data.message || 'Wystąpił błąd podczas pobierania reklamacji.', data.busy ? 'info' : 'error');
+                        document.dispatchEvent(new Event('synchronization:refresh'));
                     }
                 })
                 .catch(error => {

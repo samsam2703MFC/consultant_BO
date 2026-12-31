@@ -46,6 +46,7 @@
                 </div>
             </div>
 
+            <?php $this->view('page_components/synchronization_status', ['sync_kind' => 'orders']); ?>
             <div class="card-body px-0 pb-0">
                 <form method="POST">
 
@@ -456,6 +457,7 @@
                         icon: data.busy ? 'info' : (data.ok ? (warn ? 'warning' : 'success') : 'error'),
                     }).then(() => {
                         if (data.ok) location.reload(); // Odświeżenie strony
+                        else document.dispatchEvent(new Event('synchronization:refresh'));
                     });
                 })
                 .catch(error => {
