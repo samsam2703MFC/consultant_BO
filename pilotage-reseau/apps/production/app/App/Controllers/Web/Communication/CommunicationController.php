@@ -195,8 +195,6 @@ class CommunicationController extends BaseController
         $this->view('communication/reminder', ['differences' => $this->service->selectableDifferences(), 'proformas' => $this->service->selectableUnpaidProformas(), 'languages' => $this->service->languages(),
             'messages' => $this->service->messages(), 'auto_levels' => $levels, 'auto_plan' => $plan, 'auto_author' => \App\Services\Communication\PaymentReminderAutoService::AUTHOR]);
     }
-    public function ajaxComposeReminder(int $idDifference) { try { return $this->json($this->service->composeReminder($idDifference, $_GET['type'] ?? 'payment_reminder', $_GET['language'] ?? 'fr')); } catch (\Throwable $e) { return $this->json(['message' => $e->getMessage()], 422); } }
-    public function saveReminderDraft() { try { $id = $this->service->saveDraft(Request::createFromGlobals()->request->all(), $this->author()); return $this->json(['id' => $id, 'message' => 'Wiadomość zapisana w audycie jako szkic.']); } catch (\Throwable $e) { return $this->json(['message' => $e->getMessage()], 422); } }
 
     private function proformaReminderType(string $type): string
     {
