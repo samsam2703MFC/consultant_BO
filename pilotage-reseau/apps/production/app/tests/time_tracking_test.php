@@ -361,6 +361,7 @@ try {
     // --- [266] E-mail du salarié (chiffré) et karta du mois par e-mail (file d'envoi, aucun envoi réel)
     $m164 = (string) file_get_contents(__DIR__ . '/../migrations/tfb/164_time_sheet_mail.sql');
     foreach ([1, 2] as $run) foreach (MigrationRunner::splitStatements($m164) as $sql) $pdo->exec($sql);
+    foreach (MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . '/../migrations/tfb/311_time_day_mail.sql')) as $sql) $pdo->exec($sql); // treść wysłanej karty (content_hash)
     expectTm($count("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('n_time_contact', 'n_time_sheet_mail')") === 2, 'migration 164 (replayed twice): contact and sheet mail tables');
     $mail = $c->get(TimeSheetMailService::class);
     expectTm(str_starts_with(refusal(fn() => $mail->setEmail(11, 'adam-at-example', 3)), '422') && str_starts_with(refusal(fn() => $mail->setEmail(999, 'x@example.invalid', 3)), '404'), 'invalid address and unknown person refused');
