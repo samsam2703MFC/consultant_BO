@@ -199,6 +199,10 @@ check(DemandCalculator::netStock(['a' => ['due_date' => '2026-11-24', 'qty' => 4
 check(DemandCalculator::roundBatch(2400, null, 240) / 240 === 10.0, 'refill 2400 with batches of 240 = 10 batches');
 $cap = DemandCalculator::capFreezer([['key' => 'a', 'qty' => 600, 'ppc' => 60, 'multiple' => 60], ['key' => 'b', 'qty' => 240, 'ppc' => 24, 'multiple' => 24]], 1010, 1000);
 check($cap['limited'] && ($cap['lines']['a'] / 60 + $cap['lines']['b'] / 24) <= 10, 'freezer: proposed cartons fit the free space');
+$cap = DemandCalculator::capFreezer([['key' => 'a', 'qty' => 60, 'ppc' => 60, 'multiple' => 160, 'load' => 160]], 1001, 1000);
+check($cap['limited'] && $cap['lines']['a'] == 0.0, 'freezer: 1 carton missing but a whole batch of 2.7 cartons made → does not fit 1 free place');
+$cap = DemandCalculator::capFreezer([['key' => 'a', 'qty' => 60, 'ppc' => 60, 'multiple' => 160, 'load' => 160]], 1003, 1000);
+check(!$cap['limited'] && $cap['lines']['a'] == 60.0, 'freezer: the whole batch fits 3 free places → need unchanged');
 check(DemandCalculator::capFreezer([['key' => 'a', 'qty' => 600, 'ppc' => 60, 'multiple' => null]], 0, 99999)['limited'] === false, 'freezer capacity not set: no limit');
 check(PlanningService::convert(4800, 'g', 'kg') === 4.8 && PlanningService::convert(3, 'szt', 'kg') === 3.0, 'unit conversion');
 

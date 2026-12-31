@@ -56,7 +56,9 @@ final class DemandCalculator
     /**
      * Plafond du surgélateur : si l'occupation actuelle plus les cartons MTS proposés dépassent la
      * capacité, les quantités MTS sont réduites (au prorata, arrondies au multiple de lot inférieur).
-     * @param list<array{key:string|int, qty:float, ppc:int, multiple:?float}> $lines
+     * « load » : ce qui sera réellement produit pour cette ligne (partie entière), quand c'est plus que « qty » — sous le
+     * stock min., le plan ne demande souvent qu'une fraction de partie, mais c'est la partie entière qui entre au surgélateur.
+     * @param list<array{key:string|int, qty:float, ppc:int, multiple:?float, load?:float}> $lines
      * @return array{lines:array<string|int,float>, limited:bool, free_cartons:float}
      */
     public static function capFreezer(array $lines, int $capacityCartons, int $occupancyCartons): array
@@ -66,12 +68,12 @@ final class DemandCalculator
         if ($capacityCartons <= 0) return ['lines' => $out, 'limited' => false, 'free_cartons' => INF];
         $free = max(0, $capacityCartons - $occupancyCartons);
         $wanted = 0.0;
-        foreach ($lines as $l) $wanted += $l['ppc'] > 0 ? $l['qty'] / $l['ppc'] : 0.0;
+        foreach ($lines as $l) $wanted += $l['ppc'] > 0 ? ($l['load'] ?? $l['qty']) / $l['ppc'] : 0.0;
         if ($wanted <= $free) return ['lines' => $out, 'limited' => false, 'free_cartons' => (float) $free];
         $ratio = $wanted > 0 ? $free / $wanted : 0.0;
         foreach ($lines as $l) {
             $step = $l['multiple'] !== null && $l['multiple'] > 0 ? $l['multiple'] : (float) max(1, $l['ppc']);
-            $out[$l['key']] = floor(round($l['qty'] * $ratio / $step, 6)) * $step;
+            $out[$l['key']] = min($l['qty'], floor(round(($l['load'] ?? $l['qty']) * $ratio / $step, 6)) * $step);
         }
         return ['lines' => $out, 'limited' => true, 'free_cartons' => (float) $free];
     }

@@ -133,7 +133,9 @@ final class PlanningService
             $key = $line($it, $from);
             $lines[$key]['qty_mts'] = $r['qty'];
             $lines[$key]['mts'] = $r + ['free_stock' => $free, 'made' => $made];
-            $freezerLines[] = ['key' => $key, 'qty' => $r['qty'], 'ppc' => $ppc, 'multiple' => $this->num($it['batch_multiple'])];
+            $multiple = $this->num($it['batch_multiple']);
+            $freezerLines[] = ['key' => $key, 'qty' => $r['qty'], 'ppc' => $ppc, 'multiple' => $multiple]
+                + ($roundBatches ? ['load' => DemandCalculator::roundBatch($r['qty'], null, $multiple)] : []);
         }
         $cap = DemandCalculator::capFreezer($freezerLines, $capacity, $capacity > 0 ? $this->planning->freezerOccupancy() : 0);
         foreach ($cap['lines'] as $key => $qty) $lines[$key]['qty_mts'] = $qty;
