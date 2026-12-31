@@ -12,6 +12,12 @@ $palletLabel = static fn(?string $p): string => $p === 'loose' ? 'bez palet (fak
 $archiveUrl = static fn(string $key): string => ROOT . '/client-orders/archive?shipment=' . rawurlencode($key) . '#shipment-' . rawurlencode($key);
 $statusCounts = array_count_values(array_map(fn($c) => $c['acceptance_status'] ?: 'NEW', $complaints ?? []));
 $nextShipping = $next_shipping ?? [];
+$complaintDate = static function (mixed $v): ?\DateTimeImmutable {
+    if (!is_string($v) || $v === '' || str_starts_with($v, '0000-00-00')) return null;
+    try { return new \DateTimeImmutable($v); } catch (\Exception) { return null; }
+};
+$showDate = static fn(?\DateTimeImmutable $d): string => $d ? $d->format('d.m.Y H:i') : '—';
+$dateKinds = ['received' => 'wpłynięcia do ERP', 'reported' => 'zgłoszenia w sklepie', 'decided' => 'decyzji'];
 ?>
 
 <div class="page-heading">
@@ -88,6 +94,42 @@ $nextShipping = $next_shipping ?? [];
                     <?php endforeach; ?>
                 </div>
 
+                <?php if (!empty($complaints)): ?>
+                <?php /* Tri et période (repris de l'ERP d'origine) : complaints-filters.js, sur la liste déjà chargée. */ ?>
+                <div class="row gy-2 gx-3 align-items-end mt-1" id="complaints-filters" role="group" aria-label="Sortowanie i okres">
+                    <div class="col-12 col-md-4 col-xl-3">
+                        <label class="form-label small" for="complaints-sort">Sortowanie</label>
+                        <select class="form-select form-select-sm" id="complaints-sort" autocomplete="off">
+                            <option value="default">Ostatnio pobrane na górze</option>
+                            <?php foreach ($dateKinds as $kind => $label): ?>
+                                <option value="<?= $kind ?>:asc">Data <?= $label ?> — od najstarszej</option>
+                                <option value="<?= $kind ?>:desc">Data <?= $label ?> — od najnowszej</option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small" for="complaints-date-kind">Okres według daty</label>
+                        <select class="form-select form-select-sm" id="complaints-date-kind" autocomplete="off">
+                            <?php foreach ($dateKinds as $kind => $label): ?>
+                                <option value="<?= $kind ?>"><?= $label ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small" for="complaints-date-from">Od</label>
+                        <input type="date" class="form-control form-control-sm" id="complaints-date-from" autocomplete="off" aria-describedby="complaints-date-error">
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small" for="complaints-date-to">Do</label>
+                        <input type="date" class="form-control form-control-sm" id="complaints-date-to" autocomplete="off" aria-describedby="complaints-date-error">
+                    </div>
+                    <div class="col-12 col-md-auto">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="complaints-reset"><i class="bi bi-x"></i> Wyczyść filtry</button>
+                    </div>
+                </div>
+                <div class="alert alert-danger mt-3 mb-0" id="complaints-date-error" role="alert" hidden>Data « Od » nie może być późniejsza niż data « Do ».</div>
+                <?php endif; ?>
+
                 <hr class="my-4">
 
                 <?php if (empty($complaints)): ?>
@@ -98,9 +140,11 @@ $nextShipping = $next_shipping ?? [];
 
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <div class="text-muted small">
-                            Widoczne: <span id="complaints-visible-count">0</span>
+                            Widoczne: <span id="complaints-visible-count" aria-live="polite">0</span> z <?= count($complaints) ?>
+                            <span id="complaints-undated" hidden></span>
                         </div>
                     </div>
+                    <p class="at-empty" id="complaints-empty" role="status" hidden>Brak reklamacji dla wybranego statusu i okresu.</p>
                     <div class="accordion" id="complaintsAccordion">
                         <?php foreach ($complaints as $idx => $complaint): ?>
                             <?php
@@ -124,7 +168,6 @@ $nextShipping = $next_shipping ?? [];
                             $fmtQty = fn($v) => is_numeric($v) ? rtrim(rtrim(number_format((float) $v, 3, ',', ' '), '0'), ',') : (string) $v;
                             $comment      = $complaint['client_comment'] ?? '';
                             $incidentAt   = $complaint['acceptance_timestamp'] ?? '-';
-                            $reportedAt   = $complaint['reported_at'] ?? '-';
 
                             $attachments  = $complaint['attachments'] ?? [];
                             $hasAtt       = !empty($attachments);
@@ -163,6 +206,12 @@ $nextShipping = $next_shipping ?? [];
                             $shopFailed = $shopSync && !(int) $shopSync['sent'];
                             $shopWhen = $shopSync && strtotime((string) $shopSync['attempted_at']) ? date('d.m.Y H:i', strtotime($shopSync['attempted_at'])) : '';
                             $isDecided = in_array($accStatus, ['ACCEPTED', 'REJECTED'], true);
+                            // Date de la décision (migration 285) : inconnue pour une réclamation acceptée avant.
+                            $dates = [
+                                'received' => $complaintDate($complaint['acceptance_timestamp'] ?? null),
+                                'reported' => $complaintDate($complaint['reported_at'] ?? null),
+                                'decided'  => $isDecided ? $complaintDate($complaint[$accStatus === 'ACCEPTED' ? 'accepted_at' : 'closed_on'] ?? null) : null,
+                            ];
                             $quick = [
                                 'id' => $cid,
                                 'status' => $accStatus ?: 'NEW',
@@ -178,6 +227,8 @@ $nextShipping = $next_shipping ?? [];
                             ?>
 
                             <div class="accordion-item mb-2 border rounded-3 complaint-item" id="complaint-<?= $cid ?>"
+                                 <?php foreach ($dates as $kind => $date): ?>data-<?= $kind ?>="<?= $date ? $date->format('Y-m-d H:i:s') : '' ?>" <?php endforeach; ?>
+
                                  data-status="<?= htmlspecialchars($accStatus ?: 'NEW') ?>">
                                 <h2 class="accordion-header" id="heading-<?= $cid ?>">
                                     <button class="accordion-button collapsed"
@@ -351,11 +402,15 @@ $nextShipping = $next_shipping ?? [];
                                                                 </dd>
                                                             <?php endif; ?>
 
-                                                            <dt class="col-sm-5 text-muted fw-normal">Data wpłynięcia</dt>
-                                                            <dd class="col-sm-7"><?= htmlspecialchars($incidentAt) ?></dd>
+                                                            <dt class="col-sm-5 text-muted fw-normal">Data wpłynięcia do ERP</dt>
+                                                            <dd class="col-sm-7"><?= $showDate($dates['received']) ?></dd>
 
                                                             <dt class="col-sm-5 text-muted fw-normal">Data zgłoszenia</dt>
-                                                            <dd class="col-sm-7"><?= htmlspecialchars($reportedAt) ?></dd>
+                                                            <dd class="col-sm-7"><?= $showDate($dates['reported']) ?></dd>
+                                                            <?php if ($isDecided): ?>
+                                                                <dt class="col-sm-5 text-muted fw-normal">Data decyzji</dt>
+                                                                <dd class="col-sm-7" data-decided-at><?php if ($dates['decided']): ?><?= $showDate($dates['decided']) ?><?php else: ?><span class="text-muted">nieznana — decyzja zapadła, zanim ERP zaczął zapisywać jej datę</span><?php endif; ?></dd>
+                                                            <?php endif; ?>
                                                             <?php if ($isDelivery): ?>
                                                                 <dt class="col-sm-5 text-muted fw-normal">Dokument dostawy</dt>
                                                                 <dd class="col-sm-7"><span class="fw-semibold"><?= htmlspecialchars((string) ($invoiceNum ?? '—')) ?></span>
@@ -934,51 +989,8 @@ $nextShipping = $next_shipping ?? [];
                 });
         });
     }
-    function applyStatusFilter(status){
-        const items = document.querySelectorAll('.complaint-item');
-        let visible = 0;
-
-        items.forEach(el => {
-            const s = el.getAttribute('data-status') || '';
-            const show = (status === 'ALL') || (s === status);
-
-            el.style.display = show ? '' : 'none';
-            if (show) visible++;
-        });
-
-        const cnt = document.getElementById('complaints-visible-count');
-        if (cnt) cnt.textContent = String(visible);
-
-        document.querySelectorAll('#status-tabs [data-status]').forEach(tab => {
-            const active = tab.dataset.status === status;
-            tab.classList.toggle('active', active);
-            tab.setAttribute('aria-selected', active ? 'true' : 'false');
-        });
-
-        // zapamiętaj wybór
-        try { localStorage.setItem('complaints_status_filter', status); } catch (_) {}
-    }
-
-    (function initStatusFilter(){
-        let saved = 'NEW';
-        try { saved = localStorage.getItem('complaints_status_filter') || 'NEW'; } catch (_) {}
-        // Lien vers une réclamation (#complaint-…, depuis l'archive) ou filtre d'une livraison : toutes, la réclamation ouverte.
-        const target = /^#complaint-\d+$/.test(location.hash) ? document.querySelector(location.hash) : null;
-        if (target || document.querySelector('[data-shipment-filter]')) {
-            const keep = saved;
-            applyStatusFilter('ALL');
-            try { localStorage.setItem('complaints_status_filter', keep); } catch (_) {}
-        } else {
-            applyStatusFilter(saved);
-        }
-        if (target) {
-            const panel = target.querySelector('.accordion-collapse');
-            if (panel && window.bootstrap) (bootstrap.Collapse.getOrCreateInstance ? bootstrap.Collapse.getOrCreateInstance(panel) : new bootstrap.Collapse(panel, { toggle: false })).show();
-            target.scrollIntoView({ block: 'start' });
-        }
-    })();
-
 </script>
+<script src="<?=ROOT?>/assets/js/client/complaints-filters.js?v=<?= \App\Core\Twig\AppExtension::assetVersion() ?>"></script>
 <?php if (!empty($chart)): ?>
 <script src="<?=ROOT?>/assets/js/client/complaints-chart.js?v=<?= \App\Core\Twig\AppExtension::assetVersion() ?>"></script>
 <?php endif; ?>

@@ -379,7 +379,7 @@
     // --- Otwórz reklamację na liście -----------------------------------------------------------------------------------
     function openComplaint(id) {
         setView('list');
-        if (typeof window.applyStatusFilter === 'function') window.applyStatusFilter('ALL');
+        if (typeof window.resetComplaintFilters === 'function') window.resetComplaintFilters();
         const col = document.getElementById('collapse-' + id);
         const item = col ? col.closest('.complaint-item') : null;
         if (col && !col.classList.contains('show')) {
