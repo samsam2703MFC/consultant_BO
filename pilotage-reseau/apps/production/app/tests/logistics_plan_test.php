@@ -49,6 +49,13 @@ $b = Holidays::between('2026-11-01', '2026-12-31', ['PL', 'BE'], ['2026-11-11' =
 expectPlan(isset($b['2026-11-11']['PL']) && !isset($b['2026-11-11']['BE']) && $b['2026-12-07']['PL'] === 'Zamknięcie' && count($b['2026-12-25']) === 2, 'święta : pominięte BE 11.11, dodany dzień wolny, 25.12 w obu krajach');
 expectPlan(Plan::roundUp(10.2) === 10 && Plan::roundUp(10.3) === 11 && Plan::roundUp(0.15) === 0 && Plan::roundUp(0.46) === 1 && Plan::roundUp(3.0) === 3, 'zaokrąglenie : w górę z tolerancją 0,2');
 expectPlan(Plan::lastYear('2026-11-02') === '2025-11-03' && Plan::lastYear('2026-12-28') === '2025-12-22' && Plan::lastYear('2027-01-04') === '2025-12-29', 'N-1 : ten sam tydzień ISO, tydzień 53 → 52');
+// Wydarzenie co roku z tygodnia 53 (Sylwester 2026) : w roku bez tygodnia 53 na ostatni tydzień roku, własne wydarzenie ma pierwszeństwo.
+$eventFor = fn(string $week, array $events) => (new ReflectionMethod(Plan::class, 'eventFor'))->invoke((new ReflectionClass(Plan::class))->newInstanceWithoutConstructor(), $week, $events);
+$nye = ['week_start' => '2026-12-28', 'name' => 'Sylwester', 'pct' => 20, 'yearly' => 1];
+$xmas = ['week_start' => '2026-12-21', 'name' => 'Święta', 'pct' => 30, 'yearly' => 1];
+expectPlan(($eventFor('2027-12-27', [$nye])['name'] ?? null) === 'Sylwester' && $eventFor('2027-12-20', [$nye]) === null && ($eventFor('2032-12-27', [$nye])['name'] ?? null) === 'Sylwester' && $eventFor('2032-12-20', [$nye]) === null,
+    'Sylwester (tydz. 53) : 2027 w tyg. 52, 2032 znowu w tyg. 53');
+expectPlan($eventFor('2027-12-27', [$xmas, $nye])['name'] === 'Święta' && $eventFor('2027-01-04', [$nye]) === null, 'tydz. 52 z własnym wydarzeniem : zostaje własne, nic w tyg. 1');
 expectPlan(Plan::short('Berdiff s.a.') === 'Berdiff' && Plan::short('Max & Sandra SRL') === 'Max & Sandra' && Plan::short('SLFood Sp. z o.o.') === 'SLFood' && Plan::short('Pâtisserie Lefèvre') === 'Pâtisserie Lefèvre', 'skrót nazwy klienta');
 
 // --- Baza jednorazowa ------------------------------------------------------------------------------------

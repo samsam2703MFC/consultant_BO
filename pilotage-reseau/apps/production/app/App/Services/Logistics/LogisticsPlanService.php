@@ -674,15 +674,23 @@ final class LogisticsPlanService
         return $out;
     }
 
-    /** Wydarzenie tygodnia : wpisane na ten tydzień albo powtarzane co roku (ten sam tydzień ISO, najnowsze). */
+    /**
+     * Wydarzenie tygodnia : wpisane na ten tydzień albo powtarzane co roku (ten sam tydzień ISO, najnowsze). Rok bez tygodnia 53 :
+     * wydarzenie z tygodnia 53 (Sylwester) przypada na ostatni tydzień roku, chyba że ten tydzień ma własne.
+     */
     private function eventFor(string $week, array $events): ?array
     {
         $iso = (int) date('W', strtotime($week));
-        $inherited = null;
+        $lastWeek = $iso === 52 && date('W', strtotime($week . ' +7 days')) === '01';
+        $inherited = $moved = null;
         foreach ($events as $e) {
             if ($e['week_start'] === $week) return $e + ['inherited' => false];
-            if ($e['yearly'] && $e['week_start'] < $week && (int) date('W', strtotime($e['week_start'])) === $iso) $inherited = $e;
+            if (!$e['yearly'] || $e['week_start'] >= $week) continue;
+            $w = (int) date('W', strtotime($e['week_start']));
+            if ($w === $iso) $inherited = $e;
+            elseif ($w === 53 && $lastWeek) $moved = $e;
         }
+        $inherited ??= $moved;
         return $inherited !== null ? $inherited + ['inherited' => true] : null;
     }
 
