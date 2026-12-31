@@ -74,12 +74,12 @@ try {
     $pdo->exec("INSERT INTO document_proforma (id, doc_num, id_customer, uuid) VALUES (7, 'FP-7', 51, 'uuid-7')");
     // « Maintenant » = 26.10.2026 12:00 ; délai « czeka » 30 min, fenêtre 30 jours.
     $now = new DateTimeImmutable('2026-10-26 12:00:00');
-    $pdo->exec("INSERT INTO communication_message (id, message_type, id_customer, id_proforma, recipient_email, subject_text, body_text, status, attempts, error_message, created_at, next_try_at) VALUES
-        (1, 'proforma', 51, 7, 'a@klient.test', 'Proforma FP-7', 'x', 'failed', 5, 'SMTP 550 mailbox unavailable', '2026-10-25 10:00:00', '2026-10-25 16:00:00'),
-        (2, 'wdt', 52, NULL, 'b@klient.test', 'WDT', 'x', 'queued', 0, NULL, '2026-10-26 09:00:00', '2026-10-26 10:00:00'),
-        (3, 'invoice', 52, NULL, 'b@klient.test', 'Faktura', 'x', 'queued', 0, NULL, '2026-10-26 11:40:00', '2026-10-26 11:50:00'),
-        (4, 'proforma', 51, 7, 'a@klient.test', 'Proforma', 'x', 'sent', 1, NULL, '2026-10-24 10:00:00', '2026-10-24 10:00:00'),
-        (5, 'proforma', 51, 7, 'a@klient.test', 'Stara', 'x', 'failed', 5, 'timeout', '2026-08-01 10:00:00', '2026-08-01 12:00:00')");
+    $pdo->exec("INSERT INTO communication_message (id, message_type, id_customer, id_proforma, recipient_email, subject_text, body_text, variables_json, status, attempts, error_message, created_at, next_try_at) VALUES
+        (1, 'proforma', 51, 7, 'a@klient.test', 'Proforma FP-7', 'x', '{}', 'failed', 5, 'SMTP 550 mailbox unavailable', '2026-10-25 10:00:00', '2026-10-25 16:00:00'),
+        (2, 'wdt', 52, NULL, 'b@klient.test', 'WDT', 'x', '{}', 'queued', 0, NULL, '2026-10-26 09:00:00', '2026-10-26 10:00:00'),
+        (3, 'invoice', 52, NULL, 'b@klient.test', 'Faktura', 'x', '{}', 'queued', 0, NULL, '2026-10-26 11:40:00', '2026-10-26 11:50:00'),
+        (4, 'proforma', 51, 7, 'a@klient.test', 'Proforma', 'x', '{}', 'sent', 1, NULL, '2026-10-24 10:00:00', '2026-10-24 10:00:00'),
+        (5, 'proforma', 51, 7, 'a@klient.test', 'Stara', 'x', '{}', 'failed', 5, 'timeout', '2026-08-01 10:00:00', '2026-08-01 12:00:00')");
     $pdo->exec("UPDATE communication_message SET sent_at = '2026-10-24 10:00:05' WHERE id = 4");
     $secretPayload = json_encode(['order_key' => 'ORD-1', 'franchisee_uid' => $shop, 'franchisee_code' => 'SHOPA', 'proforma_uuid' => 'uuid-7', 's3_key' => 'proformas/x.pdf',
         'secret' => 'deadbeefSECRET', 'auth_token' => 'TOKENVALUE', 'callback_url' => 'https://hook.test/cb?token=abc']);

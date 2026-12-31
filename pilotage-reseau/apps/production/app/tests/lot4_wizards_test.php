@@ -188,7 +188,7 @@ try {
     $d2 = date('Y-m-d', strtotime('-2 days'));
     $pdo->exec("INSERT INTO document_proforma (id, doc_num, id_customer, established_date, status) VALUES (10, 'PF/T/10', 1, '{$d10}', 'issued'), (11, 'PF/T/11', 1, '{$d2}', 'issued'), (12, 'PF/T/12', 1, '{$d10}', 'paid')");
     $pdo->exec("INSERT INTO document_proforma_product (id_proforma, id_product, product_name, quantity, total_price_net) VALUES (10, 1, 'A', 10, 1200.50), (11, 1, 'A', 5, 600), (12, 1, 'A', 1, 99)");
-    $pdo->exec("INSERT INTO communication_message (id_proforma, message_type, status, created_at) VALUES (10, 'proforma_reminder_1', 'sent', DATE_SUB(NOW(), INTERVAL 3 DAY))");
+    $pdo->exec("INSERT INTO communication_message (id_proforma, message_type, variables_json, status, created_at) VALUES (10, 'proforma_reminder_1', '{}', 'sent', DATE_SUB(NOW(), INTERVAL 3 DAY))");
     $pay = $container->get(PaymentsDayService::class);
     $d = $pay->data($today);
     expect4($d['totals']['count'] === 2 && $d['totals']['unpaid'] == 1800.5 && $d['totals']['overdue'] == 1200.5 && $d['proformas'][0]['id'] === 10 && $d['proformas'][0]['level'] === 1, 'payments: 2 unpaid, 1 overdue (> 7 days), sorted by age');
