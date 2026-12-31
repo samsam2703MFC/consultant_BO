@@ -19,6 +19,12 @@ return function (RouteCollector $r) {
 
     $r->addRoute('GET', '/price-lists/clients', ['redirect' => '/clients']);
 
+    // Cennik franczyzowy : ceny w sklepach sieci, od dziś albo od daty (prawo « franchise_prices »).
+    $franchise = App\Controllers\Web\Integration\FranchisePriceScheduleController::class;
+    $r->addRoute('GET', '/price-lists/franchise', ['controller' => $franchise, 'method' => 'index']);
+    $r->addRoute('POST', '/ajax/price-lists/franchise/{id:\d+}/check', ['controller' => $franchise, 'method' => 'check']);
+    $r->addRoute('POST', '/ajax/price-lists/franchise/{id:\d+}/publish', ['controller' => $franchise, 'method' => 'publish']);
+
     $r->addRoute('GET', '/price-lists/general', [
         'controller' => App\Controllers\Web\Product\Price\PriceListController::class,
         'method' => 'generalPriceList'
