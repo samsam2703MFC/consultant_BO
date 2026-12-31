@@ -8,7 +8,7 @@ $locked = !empty($isLocked);
 <div class="page-heading">
     <div class="page-title">
         <h3>Ceny na fakturze WDT</h3>
-        <p class="text-subtitle text-muted">Cena za karton każdego produktu faktury (przed wysłaniem do KSeF).</p>
+        <p class="text-subtitle text-muted">Cena za karton każdego produktu faktury. Zmiana przelicza wartość faktury i dokument różnic.</p>
     </div>
     <section class="section">
         <div class="card">
@@ -22,6 +22,8 @@ $locked = !empty($isLocked);
                     <table class="table align-middle mb-0">
                         <thead><tr>
                             <th>Produkt</th>
+                            <th class="text-end">Kartony</th>
+                            <th class="text-end">Wartość</th>
                             <th class="text-end">Sugerowana cena</th>
                             <th>Cena / karton</th>
                             <th><span class="visually-hidden">Akcje</span></th>
@@ -30,8 +32,10 @@ $locked = !empty($isLocked);
                         <?php foreach ($rows as $row): ?>
                             <tr data-product="<?= (int) $row['id_product'] ?>">
                                 <td><?= $e($row['name']) ?></td>
+                                <td class="text-end"><?= (int) $row['quantity'] ?></td>
+                                <td class="text-end"><?= $e(number_format((float) $row['total_net'], 2, ',', ' ')) ?></td>
                                 <td class="text-end"><?= $e($row['suggested_price']) ?></td>
-                                <td><input type="number" class="form-control form-control-sm" min="0" step="0.01" name="price_carton"
+                                <td><input type="number" class="form-control form-control-sm" min="0" step="0.01" name="price_carton" data-old="<?= $e($row['price_carton']) ?>"
                                            value="<?= $e($row['price_carton']) ?>" aria-label="Cena / karton : <?= $e($row['name']) ?>" <?= $locked ? 'disabled' : '' ?>></td>
                                 <td><?php if (!$locked): ?><button class="btn btn-sm btn-outline-primary" type="button" data-save-price>Zapisz</button><?php endif; ?></td>
                             </tr>
@@ -57,15 +61,19 @@ $locked = !empty($isLocked);
             const row = btn.closest('tr');
             const idProduct = row.dataset.product;
             const idDoc = <?= json_encode((string) ($id_wdt ?? '')) ?>;
+            const input = row.querySelector('[name=price_carton]');
             btn.disabled = true;
             api(`/ajax/wdt-documents/${idDoc}/products/${idProduct}`, {
                 method: 'PATCH',
-                data: {id_product: idProduct, price_carton: row.querySelector('[name=price_carton]').value, id_document_wdt: idDoc}
+                data: {price_carton: input.value, old_price: input.dataset.old}
             }).then(function (res) {
-                showSnack(res.ok, res.message || 'Wystąpił błąd podczas aktualizacji ceny produktu.', res.message || 'Zapisano.');
-            }).catch(function (err) {
-                showSnack(false, err?.message || 'Wystąpił błąd podczas aktualizacji ceny produktu.');
-            }).finally(function () { btn.disabled = false; });
+                showSnack(res.ok, res.message || 'Cena nie została zapisana.', res.message || 'Zapisano.');
+                if (res.ok) setTimeout(function () { location.reload(); }, res.warning ? 4000 : 1200);   // wartości i sumy z serwera
+                else btn.disabled = false;
+            }).catch(function () {
+                showSnack(false, 'Brak połączenia z serwerem. Odśwież stronę i sprawdź, czy cena jest zapisana.');
+                btn.disabled = false;
+            });
         });
     });
 </script>

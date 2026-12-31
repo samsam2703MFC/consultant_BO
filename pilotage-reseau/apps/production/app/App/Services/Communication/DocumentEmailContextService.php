@@ -5,14 +5,18 @@ use App\Exceptions\CustomException;
 use App\Repositories\Client\ClientRepository;
 use App\Repositories\Document\Invoice\InvoiceProductRepository;
 use App\Repositories\Document\Invoice\InvoiceRepository;
+use App\Repositories\Document\Wdt\WDTProductRepository;
 use App\Repositories\Document\Wdt\WDTRepository;
+use App\Services\Document\InvoiceService;
 
+/** Dane e-maila z fakturą lub WDT ; kwota zawsze ta sama co w załączonym PDF (suma pozycji). */
 final class DocumentEmailContextService
 {
     public function __construct(
         private InvoiceRepository $invoices,
         private InvoiceProductRepository $invoiceProducts,
         private WDTRepository $wdts,
+        private WDTProductRepository $wdtProducts,
         private ClientRepository $clients
     ) {}
 
@@ -22,16 +26,14 @@ final class DocumentEmailContextService
         if ($invoice === []) throw new CustomException('Nie znaleziono faktury.', 'errors', 404);
         $products = $this->invoiceProducts->getByInvoiceId($id);
         if ($products === []) throw new CustomException('Faktura nie ma pozycji.', 'errors', 422);
-        $amount = 0.0;
-        foreach ($products as $product) $amount += (float) $product['quantity'] * (float) $product['single_price'];
-        return $this->context('invoice', $id, $invoice, $amount, 'EUR');
+        return $this->context('invoice', $id, $invoice, InvoiceService::grossTotal($invoice, $products), 'EUR');
     }
 
     public function forWdt(int $id): array
     {
         $wdt = $this->wdts->first(['id' => $id]);
         if ($wdt === []) throw new CustomException('Nie znaleziono dokumentu WDT.', 'errors', 404);
-        return $this->context('wdt', $id, $wdt, (float) ($wdt['total'] ?? $wdt['total_net'] ?? 0), (string) ($wdt['currency'] ?? 'EUR'));
+        return $this->context('wdt', $id, $wdt, (float) $this->wdtProducts->totalNet($id), (string) (($wdt['currency'] ?? '') ?: 'EUR'));
     }
 
     private function context(string $type, int $id, array $document, float $amount, string $currency): array

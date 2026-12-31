@@ -59,7 +59,7 @@ class ShippingDocumentService
         if ($pdf->getNumPages() === 0) $this->emptyNote($pdf, (string) ($wdtData['consignee_name'] ?? ''));
 
         return [
-            'filename' => "DOKUMENTY_DOSTAWY_" . $shipmentData['shipment_date'] . "_" . $wdtData['consignee_name'] . ".pdf",
+            'filename' => \App\Services\Utils\DocumentLabels::fileName("DOKUMENTY_DOSTAWY_" . $shipmentData['shipment_date'] . "_" . $wdtData['consignee_name'] . ".pdf"),
             'file_string' => $pdf->Output("DOKUMENTY_DOSTAWY.pdf", 'S')
         ];
     }

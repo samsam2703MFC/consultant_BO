@@ -2,6 +2,7 @@
 namespace App\Controllers\Web\Document;
 
 use App\Core\Web\BaseController;
+use App\Exceptions\CustomException;
 use App\Services\Document\WDTService;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -36,12 +37,15 @@ class WDTController extends BaseController
         try {
             $result = $this->WDTService->updateProduct($id, $idProduct, $data);
         } catch (\Throwable $exception) {
-            $message = $exception->getMessage() === 'ORDER_ALREADY_DELIVERED'
-                ? 'Sklep już przyjął tę dostawę : pozycji WDT nie można zmieniać.' : $exception->getMessage();
-            return $this->json(['message' => $message], $exception->getMessage() === 'ORDER_ALREADY_DELIVERED' ? 409 : 422);
+            if ($exception->getMessage() === 'ORDER_ALREADY_DELIVERED') return $this->json(['message' => 'Sklep już przyjął tę dostawę : pozycji WDT nie można zmieniać.'], 409);
+            $code = (int) $exception->getCode();
+            if ($exception instanceof CustomException && $code >= 400 && $code < 500) return $this->json(['message' => $exception->getMessage()], $code);
+            error_log('[wdt-price] ' . $id . '/' . $idProduct . ' : ' . $exception->getMessage());
+            return $this->json(['message' => 'Cena nie została zapisana. Spróbuj ponownie za chwilę.'], 500);
         }
 
-        return $this->handleAjaxResponse($result, 'Cena zaktualizowana', 'Nie udało się zaktualizować ceny');
+        return $this->json(['message' => 'Cena zapisana. Wartość faktury : ' . number_format((float) $result['total_net'], 2, ',', ' ') . ' €.'
+            . ($result['warning'] ? ' ' . $result['warning'] : ''), 'total_net' => $result['total_net'], 'warning' => $result['warning']], 200);
     }
 
     public function ajaxGenerateWDTDocument($id)

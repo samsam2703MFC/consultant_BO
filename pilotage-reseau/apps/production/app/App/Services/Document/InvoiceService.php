@@ -94,14 +94,16 @@ class InvoiceService implements IDocument
     /** Korekty kwoty wpisane ręcznie dla pojedynczych faktur (numer => kwota). */
     private const MANUAL_CORRECTIONS = ['FAC-00006/2026' => -115.0];
 
-    public function renderDocument(TCPDFService $pdf, array $data): TCPDFService
+    /** Kwota brutto faktury, jak w PDF (VAT i ręczna korekta). */
+    public static function grossTotal(array $invoice, array $products): float
     {
-        $invoice = $data['invoiceData'];
-        $lang = $data['lang'] ?? 'fr';
-        $P = fn(string $key) => DocumentLabels::pair($key, $lang);
+        return round(array_sum(array_column(self::lines($products), 'gross')) + (self::MANUAL_CORRECTIONS[$invoice['doc_num'] ?? ''] ?? 0.0), 2);
+    }
 
+    private static function lines(array $products): array
+    {
         $lines = [];
-        foreach ((array) $data['invoiceProductData'] as $item) {
+        foreach ($products as $item) {
             $net = (float) $item['single_price'] * (float) $item['quantity'];
             $vat = (float) $item['tva_perc'] != 0 ? $net * ((float) $item['tva_perc'] / 100) : 0.0;
             $lines[] = ['code' => $item['id_product'], 'name' => $item['product_name'], 'stat' => '', 'quantity' => $item['quantity'],
@@ -109,6 +111,16 @@ class InvoiceService implements IDocument
                 'weight' => (float) $item['quantity'] * (float) $item['single_weight'], 'ppc' => $item['ppc'],
                 'price_piece' => (float) $item['ppc'] == 0 ? 0 : (float) $item['single_price'] / (float) $item['ppc']];
         }
+        return $lines;
+    }
+
+    public function renderDocument(TCPDFService $pdf, array $data): TCPDFService
+    {
+        $invoice = $data['invoiceData'];
+        $lang = $data['lang'] ?? 'fr';
+        $P = fn(string $key) => DocumentLabels::pair($key, $lang);
+
+        $lines = self::lines((array) $data['invoiceProductData']);
 
         return InvoiceLayout::render($pdf, [
             'title_key' => 'doc_invoice',

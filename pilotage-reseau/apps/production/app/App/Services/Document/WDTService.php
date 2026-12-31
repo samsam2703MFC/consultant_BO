@@ -18,6 +18,9 @@ class WDTService implements IDocument
     /** Numer rejestrowy BDO wydającego (wymagany na dokumentach dostawy opakowań). */
     public const BDO = '000507840';
 
+    /** Przekazana do KSeF albo przyjęta : ceny zablokowane. Odrzuconej lub nieudanej KSeF nie ma : można poprawić i wysłać ponownie. */
+    private const KSEF_LOCKED = ['submitted', 'processing', 'accepted'];
+
     private WDTRepository $wdtRepository;
     private WDTProductRepository $wdtProductRepository;
     private KsefSubmissionRepository $ksefSubmissions;
@@ -28,7 +31,8 @@ class WDTService implements IDocument
         WDTProductRepository $wdtProductRepository,
         KsefSubmissionRepository $ksefSubmissions,
         KsefQrCodeService $ksefQrCodes,
-        private ClientRepository $clientRepository
+        private ClientRepository $clientRepository,
+        private DifferenceRebuildService $differences
     )
     {
         $this->wdtRepository = $wdtRepository;
@@ -102,7 +106,7 @@ class WDTService implements IDocument
             'ksefSubmission' => $this->ksefSubmissions->findByWdtId((int)$wdtData['id']),
             'lang' => $this->clientRepository->communicationLang((int) $wdtData['id_customer'])]);
 
-        return ['file_string' => $pdf, "filename" => 'WDT_' . $wdtData['doc_num'] . '.pdf'];
+        return ['file_string' => $pdf, "filename" => DocumentLabels::fileName('WDT_' . $wdtData['doc_num'] . '.pdf')];
     }
 
     public function generateDocumentPDF(int $id): array
@@ -119,11 +123,15 @@ class WDTService implements IDocument
 
     public function updateProduct($idWDT, $idProduct, $data)
     {
-        $submission = $this->ksefSubmissions->findByWdtId((int)$idWDT);
-        if (in_array($submission['status'] ?? null, ['submitted', 'processing', 'accepted', 'rejected'], true)) {
-            throw new \RuntimeException('Nie można zmieniać pozycji WDT po przekazaniu dokumentu do KSeF. W razie potrzeby wystaw fakturę korygującą.');
-        }
-        return $this->wdtProductRepository->updateProduct($idWDT, $idProduct, $data);
+        $price = WDTProductRepository::price($data['price_carton'] ?? null);
+        $old = isset($data['old_price']) ? WDTProductRepository::price($data['old_price']) : null;
+        return $this->wdtProductRepository->updatePrice((int) $idWDT, (int) $idProduct, $price, $old, function () use ($idWDT): void {
+            // Odczyt po blokadzie wiersza ksef_submission : wysyłka zaczęta w tej samej chwili też blokuje zmianę.
+            $submission = $this->ksefSubmissions->findByWdtId((int)$idWDT);
+            if (in_array($submission['status'] ?? null, self::KSEF_LOCKED, true)) {
+                throw new CustomException('Nie można zmieniać pozycji WDT po przekazaniu dokumentu do KSeF. W razie potrzeby wystaw fakturę korygującą.', 'errors', 409);
+            }
+        }, fn(int $differenceId): ?string => $this->differences->refresh($differenceId));
     }
 
     public function isLockedForEditing(int $wdtId): bool
@@ -131,7 +139,7 @@ class WDTService implements IDocument
         // Reçu par la boutique du franchisé : lignes figées (comme après KSeF).
         if ($this->wdtProductRepository->isReceivedByShop($wdtId)) return true;
         $submission = $this->ksefSubmissions->findByWdtId($wdtId);
-        return in_array($submission['status'] ?? null, ['submitted', 'processing', 'accepted', 'rejected'], true);
+        return in_array($submission['status'] ?? null, self::KSEF_LOCKED, true);
     }
 
     public function getProductsByIdWdt($id)

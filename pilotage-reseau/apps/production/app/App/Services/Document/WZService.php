@@ -65,7 +65,7 @@ class WZService implements IDocument
         $weight = 0.0;
         foreach ($data['wzProductData'] as $item) {
             $rows[] = [$item['id_product'], $item['name'], $item['code'], DocumentLabels::number($item['quantity']),
-                DocumentLabels::number($item['weight_unit'], 2) . ' kg', DocumentLabels::number($item['weight_total'], 2) . ' kg', DocumentLabels::number($item['ppc'])];
+                DocumentLabels::number($item['weight_unit'], 3) . ' kg', DocumentLabels::number($item['weight_total'], 2) . ' kg', DocumentLabels::number($item['ppc'])];
             $cartons += (float) $item['quantity'];
             $weight += (float) $item['weight_total'];
         }
@@ -94,7 +94,7 @@ class WZService implements IDocument
         $this->renderDocument($pdf, ['wzData' => $wzData, 'wzProductData' => $wzProductData,
             'lang' => $this->clientRepository->communicationLang((int) $wzData['id_customer'])]);
 
-        return ['file_string' => $pdf, "filename" => 'WZ_' . $wzData['doc_num'] . '.pdf'];
+        return ['file_string' => $pdf, "filename" => DocumentLabels::fileName('WZ_' . $wzData['doc_num'] . '.pdf')];
     }
 
     public function generateDocumentPDF(int $id): array

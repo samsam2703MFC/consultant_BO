@@ -161,7 +161,7 @@ try {
         && (int) $col('SELECT COUNT(*) FROM customer_order WHERE shipment_key=\'500\' AND franchise_receipt_locked=1') === 2, '409 DELIVERY_LOCKED : erreur définitive, réception verrouillée sur la livraison');
     $check($refused(fn() => $pusher->pushInTransit(2)) === 'ORDER_ALREADY_DELIVERED', 'plus de nouvelle version');
     $check($refused(fn() => $orders->update(2, ['order_description' => 'x'])) === 'ORDER_ALREADY_DELIVERED' && $refused(fn() => $orders->delete(2)) === 'ORDER_ALREADY_DELIVERED', 'commande ni modifiable ni supprimable');
-    $check($refused(fn() => $wdt->updateProduct(10, 42, ['quantity' => 99])) === 'ORDER_ALREADY_DELIVERED' && $wdt->isReceivedByShop(10), 'lignes du WDT figées');
+    $check($refused(fn() => $wdt->updatePrice(10, 42, '1.00', null, fn() => null, fn() => null)) === 'ORDER_ALREADY_DELIVERED' && $wdt->isReceivedByShop(10), 'lignes du WDT figées');
 
     // 5. Ancien envoi (sans clé, sans version).
     $pdo->exec("INSERT INTO document_wdt VALUES (20, 9, 'WDT/20/2026'); INSERT INTO shipment_log (id, id_wdt, id_customer, shipment_date) VALUES (600, 20, 9, '2026-12-20')");

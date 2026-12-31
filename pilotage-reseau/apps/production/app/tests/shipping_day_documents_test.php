@@ -9,6 +9,9 @@
  * 5. Cennik de la boutique injoignable, vide ou incomplet : rien sans confirmation, choix gardé sur l'expédition ; prix à
  *    trois décimales arrondis avant les totaux ; total de l'en-tête = somme des lignes.
  * 6. Commandes en retard : « jedzie teraz » dans le WDT, « już wyjechało » seulement fermées.
+ * 9. Prix corrigé sur le WDT : ligne, en-tête et dokument różnic ; KSeF rejeté modifiable, accepté non.
+ * 10. Gratuits jamais réclamés dans le dokument różnic ; proforma payée après l'expédition : document recalculé, sauf écart déjà réglé.
+ * 11. Montant des e-mails (WDT et facture) = total du PDF.
  * 7. Retours : même clé, rien à envoyer, cartons partis une seule fois. 8. Poids au gramme sur le WZ.
  *
  *   php tests/shipping_day_documents_test.php
@@ -262,6 +265,74 @@ try {
     // 8. Poids : 85 g par pièce, 7 pièces, 3 cartons = 1,785 kg
     $wz = $all("SELECT weight_unit, weight_total FROM document_wz_product WHERE id_document_wz = {$log['id_wz']} AND id_product = 1")[0];
     $check($wz === ['weight_unit' => '0.085', 'weight_total' => '1.79'], 'WZ : 0,085 kg la pièce, 1,79 kg au total ' . json_encode($wz));
+
+    // 9. Correction d'un prix
+    $wdtSvc = $c->get(App\Services\Document\WDTService::class);
+    $fix = function (int $wdt, int $product, array $data) use ($wdtSvc) { try { return $wdtSvc->updateProduct($wdt, $product, $data); } catch (Throwable $e) { return $e; } };
+    $lines = fn(int $wdt) => $all("SELECT id_product, quantity, price_carton, total_net FROM document_wdt_product WHERE id_document_wdt = {$wdt} ORDER BY id");
+    $sum = fn(int $wdt) => $one("SELECT SUM(total_net) FROM document_wdt_product WHERE id_document_wdt = {$wdt}");
+    $wid = (int) $wdt['id'];
+    $r = $fix($wid, 1, ['price_carton' => '12,345', 'old_price' => '11.50', 'quantity' => 99, 'id_product' => 2, 'total_net' => 1]);
+    $check(is_array($r) && $r['total_net'] === '62.05' && $r['warning'] === null && $lines($wid)[1]['total_net'] . '|' . $lines($wid)[1]['quantity'] !== '1|99' && $sum($wid) === '62.05' && $one("SELECT total_net FROM document_wdt WHERE id = {$wid}") === '62.05',
+        'prix 12,345 → 12,35 × 3 + 25 = 62,05 : lignes et en-tête, rien d\'autre ne change ' . json_encode($lines($wid)));
+    $check($one("SELECT invoiced_total_amount FROM document_order_shipping_difference_products WHERE id_document_order_shipping_difference = {$log['id_diff']} AND id_product = 1") === '37.05', 'dokument różnic recalculé');
+    $check(($r = $fix($wid, 1, ['price_carton' => '9', 'old_price' => '11.50'])) instanceof CustomException && $r->getCode() === 409, 'ancien prix périmé (second onglet) : refus');
+    foreach (['', 'abc', '-1', null, [1], '1e5'] as $bad) $check($fix($wid, 1, ['price_carton' => $bad]) instanceof CustomException, 'prix refusé : ' . json_encode($bad));
+    foreach (['ready' => true, 'failed' => true, 'rejected' => true, 'submitted' => false, 'processing' => false, 'accepted' => false] as $status => $open) {
+        $pdo->exec("DELETE FROM ksef_submission"); $row('ksef_submission', ['id_document_wdt' => $wid, 'id_shipment_log' => $first, 'status' => $status, 'invoice_xml' => 'x']);
+        $check(is_array($fix($wid, 1, ['price_carton' => '12.35'])) === $open && $wdtSvc->isLockedForEditing($wid) === !$open, "KSeF {$status} : " . ($open ? 'modifiable' : 'verrouillé'));
+        if ($status === 'ready') $check($one('SELECT status FROM ksef_submission') === 'failed', 'XML préparé avant la correction : ne part plus tel quel');
+    }
+    $pdo->exec('DELETE FROM ksef_submission');
+    $page = $wdtSvc->getProductsByIdWdt($wid);
+    $check(count($page) === 2 && array_sum(array_column($page, 'quantity')) == 4, 'page des prix : une ligne par produit et prix');
+
+    // 10. Gratuits, proforma payée plus tard
+    $proforma = function (int $customer, string $status, array $products) use ($row): int {
+        $id = $row('document_proforma', ['id_customer' => $customer, 'status' => $status, 'doc_num' => 'PRO-' . $customer . '-' . $status]);
+        foreach ($products as $p => [$n, $total]) $row('document_proforma_product', ['id_proforma' => $id, 'id_product' => $p, 'product_name' => 'P' . $p, 'quantity' => $n, 'total_price_net' => $total]);
+        return $id;
+    };
+    $diffOf = fn(int $shipment) => $all("SELECT p.id_product, p.quantity_ordered, p.ordered_total_amount, p.invoiced_quantity, p.invoiced_total_amount FROM shipment_log s JOIN document_order_shipping_difference_products p ON p.id_document_order_shipping_difference = s.id_diff WHERE s.id = {$shipment} ORDER BY p.id_product");
+    $due = fn(int $shipment) => round(array_sum(array_map(fn($r) => $r['invoiced_total_amount'] - $r['ordered_total_amount'], $diffOf($shipment))), 2);
+    $d = '2026-12-09';
+    $pallet(13, $d, 2, [1 => 14, 2 => 2]);
+    $order(13, $d, [1 => 10], ['id_proforma' => $proforma(13, 'paid', [1 => [10, 115.0]])]);
+    $order(13, $d, [1 => 4, 2 => 2], ['is_freebie' => 1]);
+    $free = $try($input(13, $d));
+    $check(is_int($free) && $due($free) === 0.0 && $wdtOf($free)['total_net'] === '211.00', 'produits gratuits : rien à payer, le WDT garde sa règle (211,00) ' . json_encode($diffOf((int) $free)));
+    $pallet(13, '2026-12-10', 2, [1 => 11]);
+    $order(13, '2026-12-10', [1 => 10], ['id_proforma' => $proforma(13, 'paid', [1 => [10, 115.0]])]);
+    $order(13, '2026-12-10', [1 => 4], ['is_freebie' => 1]);
+    $check($due((int) $try($input(13, '2026-12-10'))) === 0.0, '3 cartons gratuits restés à l\'usine : pas de remboursement non plus');
+    $text = function (int $shipment) use ($c, $one): string {
+        $f = tempnam(sys_get_temp_dir(), 'dif');
+        file_put_contents($f, $c->get(App\Services\Document\OrderShippingDifferenceService::class)->generateDocumentPDF((int) $one("SELECT id_diff FROM shipment_log WHERE id = {$shipment}"))['file_string']);
+        $t = (string) shell_exec('pdftotext -layout ' . escapeshellarg($f) . ' - 2>/dev/null'); unlink($f);
+        return preg_replace('/\s+/u', ' ', $t);
+    };
+    $hasText = trim((string) shell_exec('command -v pdftotext')) !== '';
+    if ($hasText) $check(str_contains($t = $text($free), 'Produits offerts') && str_contains($t, 'Bułka testowa × 4') && str_contains($t, 'Aucun montant'), 'PDF : gratuits nommés, rien à payer');
+    $d = '2026-12-11';
+    $pallet(13, $d, 2, [2 => 2]);
+    $late = $proforma(13, 'issued', [2 => [2, 50.0]]);
+    $order(13, $d, [2 => 2], ['id_proforma' => $late]);
+    $u = (int) $try($input(13, $d));
+    $check($due($u) === 50.0, 'proforma pas encore payée : règle actuelle (50,00)');
+    if ($hasText) $check(str_contains($text($u), 'PRO-13-issued') && str_contains($text($u), 'une seule fois'), 'PDF : payer une seule fois');
+    $check($c->get(App\Services\Document\ProformaService::class)->markPaid($late) && $due($u) === 0.0, 'proforma payée : dokument różnic recalculé tout seul');
+    $pdo->exec("UPDATE document_proforma SET status = 'issued' WHERE id = {$late}");
+    $pdo->exec("UPDATE document_order_shipping_difference_products SET ordered_total_amount = 7 WHERE id_document_order_shipping_difference = (SELECT id_diff FROM shipment_log WHERE id = {$u})");
+    $row('n_shipping_issue', ['source' => 'difference', 'id_difference' => (int) $one("SELECT id_diff FROM shipment_log WHERE id = {$u}"), 'id_customer' => 13, 'status' => 'done']);
+    $check($c->get(App\Services\Document\ProformaService::class)->markPaid($late) && $diffOf($u)[0]['ordered_total_amount'] === '7.00', 'écart déjà réglé dans la file : inchangé');
+
+    // 11. Montants des e-mails
+    $mail = $c->get(App\Services\Communication\DocumentEmailContextService::class);
+    $check($mail->forWdt($wid)['variables']['amount']['value'] === '62,05', 'e-mail du WDT : ' . $mail->forWdt($wid)['variables']['amount']['value']);
+    $inv = $row('document_invoice', ['id_customer' => 13, 'doc_num' => 'FAC-T']);
+    $row('document_invoice_product', ['id_document_invoice' => $inv, 'id_product' => 1, 'product_name' => 'x', 'quantity' => 10, 'single_price' => 10, 'tva_perc' => 5]);
+    $check($mail->forInvoice($inv)['variables']['amount']['value'] === '105,00', 'e-mail de la facture : TVA comprise, ' . $mail->forInvoice($inv)['variables']['amount']['value']);
+    $check(App\Services\Utils\DocumentLabels::fileName('WDT_2026491/2.pdf') === 'WDT_2026491-2.pdf', 'nom de fichier sans barre oblique');
 
     // Réponses du contrôleur
     $ctl = $c->get(ShippingController::class);
