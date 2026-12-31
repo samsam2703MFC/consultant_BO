@@ -2212,6 +2212,12 @@ délais : `CronSchedule`. Réglage : `App\Core\ShopCollector`.
 Quelle adresse vient de quelles pages : `App\Core\Web\AjaxAccess` (le droit à une seule suffit ; toute nouvelle route `/ajax` y est déclarée,
 `tests/ajax_access_test.php` le vérifie). Lecture : Uprawnienia i menu › « Wywołania bez prawa ».
 
+## Data zgłoszenia reklamacji (306)
+
+`complaint.reported_at` (DATETIME, vide permis) : date du signalement par la boutique, écrite par l'import des réclamations, lue par les
+listes, les filtres, les non-conformités et OTIF. L'ERP d'origine l'utilise sans qu'aucun fichier SQL ne la crée : 306 l'ajoute
+seulement si elle manque. Une colonne déjà là (forme et valeurs) n'est pas touchée ; les anciennes réclamations restent sans date.
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).

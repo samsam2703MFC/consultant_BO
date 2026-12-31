@@ -39,7 +39,6 @@ function testErpDatabase(string $name, ?callable $before = null): PDO
     foreach ($tables->fetchAll(PDO::FETCH_COLUMN) as $t) $pdo->exec("CREATE TABLE {$name}.`{$t}` LIKE {$source}.`{$t}`");
     $pdo->exec("USE {$name}");
     testErpOrderStatuses($pdo);
-    testErpComplaintColumns($pdo);
     if ($before !== null) $before($pdo);
     (new MigrationRunner($pdo, __DIR__ . '/../../migrations/tfb'))->apply();
 
@@ -47,10 +46,7 @@ function testErpDatabase(string $name, ?callable $before = null): PDO
     return $pdo;
 }
 
-/**
- * Colonne complaint.reported_at (date du signalement, écrite par l'import des réclamations) : table d'origine de l'ERP, aucune
- * migration ne la crée. Une base source reconstituée sans elle ne doit pas faire échouer les tests qui la lisent.
- */
+/** complaint.reported_at (migration 306) pour les tests qui copient une base sans appliquer les migrations. */
 function testErpComplaintColumns(PDO $pdo): void
 {
     $pdo->exec('ALTER TABLE complaint ADD COLUMN IF NOT EXISTS reported_at DATETIME NULL');
