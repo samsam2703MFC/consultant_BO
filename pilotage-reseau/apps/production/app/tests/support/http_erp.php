@@ -38,7 +38,7 @@ final class HttpErp
         $this->tmp = sys_get_temp_dir() . '/' . $database . '_' . getmypid();
         @mkdir($this->tmp);
         $public = dirname(__DIR__, 2) . '/public';
-        file_put_contents($this->tmp . '/router.php', "<?php\n\$p = parse_url(\$_SERVER['REQUEST_URI'], PHP_URL_PATH);\n\$_GET['url'] = ltrim(\$p, '/');\n\$_SERVER['SCRIPT_NAME'] = '/index.php';\nrequire " . var_export($public . '/index.php', true) . ";\n");
+        file_put_contents($this->tmp . '/router.php', "<?php\n\$p = parse_url(\$_SERVER['REQUEST_URI'], PHP_URL_PATH);\nif (str_starts_with(\$p, '/assets/') && is_file(" . var_export($public, true) . " . \$p)) return false;\n\$_GET['url'] = ltrim(\$p, '/');\n\$_SERVER['SCRIPT_NAME'] = '/index.php';\nrequire " . var_export($public . '/index.php', true) . ";\n");
         $this->port = 20000 + getmypid() % 10000;
         $host = preg_match('/unix_socket=([^;]+)/', $dsn, $m) ? 'localhost;unix_socket=' . $m[1] : (preg_match('/host=([^;]+)/', $dsn, $m) ? $m[1] : '127.0.0.1');
         $env = ['PATH' => (string) getenv('PATH'), 'DB_HOST' => $host, 'DB_NAME' => $database, 'DB_USER' => $user, 'DB_PASS' => $pass, 'APP_URL' => "http://127.0.0.1:{$this->port}",
