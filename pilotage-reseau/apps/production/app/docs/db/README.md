@@ -13,7 +13,7 @@ Sur une base ERP d'origine (copie de production) : `php Bin/tfb_migrate.php appl
 
 | Table d'origine | Changement | Migration |
 |---|---|---|
-| `customer` | colonne ajoutée `communication_lang CHAR(2)` (langue des e-mails / SMS : pl, fr, nl, en), remplie d'après la langue des documents et le pays | 060 |
+| `customer` | colonne ajoutée `communication_lang CHAR(2)` (langue des e-mails / SMS : pl, fr, nl, en), remplie d'après la langue des documents et le pays, puis d'après la langue choisie dans l'ERP d'origine | 060, 290 |
 | `document_wdt` | index `idx_document_wdt_established` (`established_date`) | 019 |
 | `document_wdt_product` | index `idx_document_wdt_product_document` (`id_document_wdt`) | 019 |
 | `communication_template` | 84 modèles d'e-mails ajoutés (logistique, factures, proforma, rappels, avis de livraison, distribution ; fr, nl, pl) ; 4 modèles `buy_request` (demande d'offre des achats de la semaine : pl, fr, nl, en) | 006, 061–066, 118 |
@@ -1979,6 +1979,14 @@ tâches de poste `n_position_task.title_pl`, descriptions des paramètres `n_pro
 `cron_runs` (ERP d'origine) reçoit deux issues (`partial_success`, `interrupted`), `scope_key` (`global` ou `connection:<id>`) et
 `result_json` (compteurs et codes d'erreur ; jamais de contenu, d'adresse ni de secret). Écrit par `CronRunService::track()`, qui
 tient un verrou de base par opération et par portée ; lu par `SynchronizationStatusService`. Repris de l'ERP d'origine, même forme.
+
+## Langue du client reprise de l'ERP d'origine (migration 290)
+
+L'ERP d'origine a ajouté `customer.communication_language` (choix à la main, NULL = pas choisie) ; la nôtre est `communication_lang`
+(060, jamais vide). La 290 recopie pl / fr / nl / en vers la nôtre, seulement si elle a encore sa valeur de départ (« fr » ou celle
+calculée par la 060) : une autre langue choisie chez nous est gardée. La colonne d'origine n'est jamais écrite ; sans elle, sans effet.
+Une migration ne passe qu'une fois : la rejouer à la bascule (`deploy/SERVEUR_LOCAL.md`). Une langue inconnue est refusée à
+chaque enregistrement du client (`ClientService::assertLanguage`, 422).
 
 ## Conventions
 

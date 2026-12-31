@@ -3,6 +3,7 @@
 namespace App\Controllers\Web\Client;
 
 use App\Core\Web\BaseController;
+use App\Core\Web\JsonErrors;
 use App\Services\Client\ClientCreationService;
 use App\Services\Client\ClientSalesSummaryService;
 use App\Services\Client\ClientSpaceService;
@@ -18,6 +19,8 @@ use Symfony\Component\HttpFoundation\Request;
 
 class ClientController extends BaseController
 {
+    use JsonErrors;
+
     private ClientService $clientService;
     private CountryService $countryService;
     private ProfitabilityService $profitabilityService;
@@ -164,7 +167,11 @@ class ClientController extends BaseController
             return $this->json(['message' => 'Brak danych wejściowych'], 400);
         }
 
-        $result = $this->clientService->update($id, $data);
+        try {
+            $result = $this->clientService->update($id, $data);
+        } catch (\Throwable $e) {
+            return $this->jsonError($e);
+        }
 
         return $this->handleAjaxResponse($result, 'Klient zaktualizowany', 'Nie udało się zaktualizować klienta');
     }

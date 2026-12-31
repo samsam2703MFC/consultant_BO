@@ -77,7 +77,7 @@ class ClientService
         if (empty($data['id_country'])) {
             $errors['id_country'] = "Wybierz kraj";
         }
-        if (isset($data['communication_lang']) && !in_array($data['communication_lang'], \App\Services\Utils\DocumentLabels::LANGUAGES, true)) {
+        if (isset($data['communication_lang']) && !self::validLanguage($data['communication_lang'])) {
             $errors['communication_lang'] = "Wybierz język komunikacji";
         }
         foreach (self::EMAIL_FIELDS as $field => $label) {
@@ -100,6 +100,20 @@ class ClientService
             if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) $bad[] = $email;
         }
         return $bad;
+    }
+
+    private static function validLanguage(mixed $code): bool
+    {
+        return in_array($code, \App\Services\Utils\DocumentLabels::LANGUAGES, true);
+    }
+
+    /** Każdy zapis, nie tylko formularz (PATCH z listy, API) : nieznany język dałby dokumenty i e-maile po francusku. */
+    private function assertLanguage(array $data): array
+    {
+        if (array_key_exists('communication_lang', $data) && !self::validLanguage($data['communication_lang'])) {
+            throw new CustomException('Wybierz język komunikacji z listy.', 'errors', 422);
+        }
+        return $data;
     }
 
     /** Termin płatności : puste pole = brak terminu (NULL), inaczej liczba dni. */
@@ -127,13 +141,13 @@ class ClientService
 
     public function update($id, $data)
     {
-        $data = $this->normalizePaymentTerm($this->normalizeTaxNumber((array) $data));
+        $data = $this->normalizePaymentTerm($this->normalizeTaxNumber($this->assertLanguage((array) $data)));
         return $this->clientRepository->update($id, $data);
     }
 
     public function insert($data)
     {
-        $data = $this->normalizePaymentTerm($this->normalizeTaxNumber((array) $data));
+        $data = $this->normalizePaymentTerm($this->normalizeTaxNumber($this->assertLanguage((array) $data)));
         return $this->transactionManager->execute(function () use ($data) {
 
             $resInsert = $this->clientRepository->insert($data);

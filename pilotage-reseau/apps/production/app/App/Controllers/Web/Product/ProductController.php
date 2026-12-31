@@ -45,14 +45,18 @@ class ProductController extends BaseController
         }
 
         if ($_SERVER['REQUEST_METHOD'] == "POST") {
-            $data['errors'] = $this->productService->validationErrors($_POST);
-            if (!$data['errors']) {
+            // Przez $this->errors : view() nadpisuje $data['errors'], więc komunikaty nigdy nie docierały na stronę.
+            $this->errors = $this->productService->validationErrors($_POST);
+            if (!$this->errors) {
                 $this->handleAction(function () {
                     $id = $this->productService->insert($_POST);
+                    if (!$id) return false;
                     // Dalej w Karcie produktu (tryb, grupa, etapy i czasy) — jedyne miejsce edycji produktu
                     header('Location: ' . ROOT . ($id && $id !== true ? '/workshop/products#/product/' . (int) $id : '/workshop/products#/?category=' . (int) $_POST['id_category']));
                     exit;
                 }, default: false);
+                // Tu tylko po błędzie (sukces kończy się przekierowaniem) ; szczegóły błędu są w logu, nie na stronie.
+                $this->errors['save'] = 'Nie udało się zapisać produktu. Sprawdź, czy nie ma go już na liście produktów, i spróbuj ponownie.';
             }
         }
 

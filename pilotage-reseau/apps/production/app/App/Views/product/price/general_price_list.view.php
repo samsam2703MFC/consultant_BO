@@ -345,11 +345,25 @@ $editInCard = \App\Core\Web\PageAccess::visible('/workshop/products');
                     <h5 class="modal-title fw-bold" id="exportPriceListModalLabel">
                         <i class="bi bi-file-earmark-spreadsheet me-2 text-success"></i>Pobierz cennik ogólny
                     </h5>
-                    <p class="text-muted small mt-1 mb-0">Wybierz opcje eksportu, a następnie pobierz plik CSV.</p>
+                    <p class="text-muted small mt-1 mb-0">Wybierz źródło cen, zawartość i format pliku.</p>
                 </div>
                 <button type="button" class="btn-close ms-3 mt-1" data-bs-dismiss="modal" aria-label="Zamknij"></button>
             </div>
             <div class="modal-body pt-3">
+
+                <div class="mb-3">
+                    <label class="form-label" for="export-client">Źródło cen</label>
+                    <select class="form-select" id="export-client" onchange="updateExportPreview()" aria-describedby="export-source-info">
+                        <option value="">Ceny standardowe ERP</option>
+                        <?php foreach ($priceClients as $id => $label): ?>
+                            <option value="<?= (int) $id ?>"><?= htmlspecialchars($label) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <div class="form-text" id="export-source-info">
+                        <?= $priceClients ? 'Po wybraniu klienta plik zawiera ceny netto obowiązujące dziś w jego sklepie.' : 'Brak aktywnych klientów z połączonym sklepem.' ?>
+                    </div>
+                </div>
+                <div class="alert alert-danger d-none" id="export-error" role="alert"></div>
 
                 <!-- Opcje eksportu -->
                 <p class="text-uppercase fw-semibold" style="font-size:0.75rem;letter-spacing:.06em;color:#6c757d;">
@@ -383,7 +397,7 @@ $editInCard = \App\Core\Web\PageAccess::visible('/workshop/products');
                         </div>
                         <div class="flex-grow-1">
                             <div class="fw-semibold">Uwzględnij produkty z ceną = 0</div>
-                            <div class="text-muted small">Produkty bez ustalonej ceny standardowej zostaną dodane do pliku.</div>
+                            <div class="text-muted small">Produkty bez ustalonej ceny zostaną dodane do pliku.</div>
                         </div>
                         <span class="export-preview-badge bg-warning-subtle text-warning border border-warning-subtle" id="badge-zero">
                             Wył.
@@ -397,7 +411,7 @@ $editInCard = \App\Core\Web\PageAccess::visible('/workshop/products');
                 <div class="mt-4 p-3 bg-light rounded d-flex align-items-center gap-3" id="export-preview-box">
                     <i class="bi bi-info-circle text-primary fs-5 flex-shrink-0"></i>
                     <div>
-                        <div class="small text-muted">Liczba produktów w pliku:</div>
+                        <div class="small text-muted" id="export-preview-label">Liczba produktów w pliku:</div>
                         <div class="fw-bold fs-5" id="export-preview-count">—</div>
                     </div>
                 </div>
@@ -408,15 +422,15 @@ $editInCard = \App\Core\Web\PageAccess::visible('/workshop/products');
                     <i class="bi bi-x-lg me-1"></i>Anuluj
                 </button>
                 <button type="button" class="btn btn-outline-danger" id="btn-export-pdf"
-                        onclick="exportGeneralPriceListPDF(this)">
+                        onclick="exportPriceList(this, 'pdf')">
                     <i class="bi bi-file-earmark-pdf me-2"></i>Pobierz PDF
                 </button>
                 <button type="button" class="btn btn-outline-primary" id="btn-export-json"
-                        onclick="exportGeneralPriceListJSON(this)">
+                        onclick="exportPriceList(this, 'json')">
                     <i class="bi bi-filetype-json me-2"></i>Pobierz JSON
                 </button>
                 <button type="button" class="btn btn-success" id="btn-export-csv"
-                        onclick="exportGeneralPriceListCSV(this)">
+                        onclick="exportPriceList(this, 'csv')">
                     <i class="bi bi-file-earmark-spreadsheet me-2"></i>Pobierz CSV
                 </button>
             </div>
@@ -596,6 +610,17 @@ $editInCard = \App\Core\Web\PageAccess::visible('/workshop/products');
             ? 'export-preview-badge bg-success-subtle text-success border border-success-subtle'
             : 'export-preview-badge bg-warning-subtle text-warning border border-warning-subtle';
 
+        document.getElementById('export-error').classList.add('d-none');
+        const fromShop = !!document.getElementById('export-client').value;
+        const preview  = document.getElementById('export-preview-count');
+        document.getElementById('export-preview-label').textContent = fromShop ? 'Ceny ze sklepu klienta' : 'Liczba produktów w pliku:';
+        preview.classList.toggle('fs-5', !fromShop);
+        preview.classList.toggle('fw-bold', !fromShop);
+        if (fromShop) {
+            preview.textContent = 'Plik obejmie produkty ERP, które mają dziś cenę w tym sklepie (ten sam numer SKU).';
+            return;
+        }
+
         // Policz produkty z DOM (szybki podgląd offline)
         const allRows = document.querySelectorAll('#id_final_product_table tr.data-row');
         let count = 0;
@@ -608,164 +633,53 @@ $editInCard = \App\Core\Web\PageAccess::visible('/workshop/products');
             count++;
         });
 
-        document.getElementById('export-preview-count').textContent = count + ' produktów';
+        preview.textContent = count + ' produktów';
     }
 
-    /**
-     * Pobiera plik CSV z cenníkiem ogólnym na podstawie wybranych opcji.
-     */
-    async function exportGeneralPriceListCSV(btn) {
-        const includeInactive = document.getElementById('export-include-inactive').checked ? 1 : 0;
-        const includeZero     = document.getElementById('export-include-zero').checked ? 1 : 0;
+    /** Pobiera cennik w wybranym formacie (pdf, json, csv) ; błąd zostaje w oknie, żeby można było zmienić opcje. */
+    async function exportPriceList(btn, format) {
+        const modal    = document.getElementById('exportPriceListModal');
+        const error    = document.getElementById('export-error');
+        const controls = modal.querySelectorAll('select, input, [id^="btn-export-"]');
+        const params   = new URLSearchParams({
+            include_inactive:   document.getElementById('export-include-inactive').checked ? 1 : 0,
+            include_zero_price: document.getElementById('export-include-zero').checked ? 1 : 0
+        });
+        const clientId = document.getElementById('export-client').value;
+        if (clientId) params.set('client_id', clientId);
 
-        btn.disabled = true;
         const originalHtml = btn.innerHTML;
+        error.classList.add('d-none');
+        controls.forEach(c => c.disabled = true);
+        modal.setAttribute('aria-busy', 'true');
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Pobieranie...';
 
         try {
-            const params = new URLSearchParams({
-                include_inactive:   includeInactive,
-                include_zero_price: includeZero
-            });
-
-            const response = await fetch(`<?= ROOT ?>/ajax/products/price-list/csv?${params.toString()}`);
-
+            const response = await fetch(`<?= ROOT ?>/ajax/products/price-list/${format}?${params}`, { cache: 'no-store' });
             if (!response.ok) {
                 const err = await response.json().catch(() => ({}));
-                throw new Error(err.message || 'Błąd pobierania pliku');
+                throw new Error(err.message || 'Nie udało się pobrać cennika.');
             }
+            // Bez nazwy pliku to nie jest cennik (np. strona logowania po wygaśnięciu sesji)
+            const filename = (response.headers.get('Content-Disposition') || '').match(/filename="?([^";]+)/)?.[1];
+            if (!filename) throw new Error('Nie otrzymano pliku. Odśwież stronę i spróbuj ponownie.');
 
-            const blob = await response.blob();
-            const url  = window.URL.createObjectURL(blob);
-            const a    = document.createElement('a');
-            a.href     = url;
-
-            // Pobierz nazwę pliku z nagłówka lub ustaw domyślną
-            const disposition = response.headers.get('Content-Disposition') || '';
-            const match       = disposition.match(/filename=([^;]+)/);
-            a.download = match ? match[1].trim() : `cennik_ogolny_${new Date().toISOString().slice(0,10)}.csv`;
-
+            const a = document.createElement('a');
+            a.href     = URL.createObjectURL(await response.blob());
+            a.download = filename.trim();
             document.body.appendChild(a);
             a.click();
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 
+            bootstrap.Modal.getInstance(modal).hide();
             showSnack(true);
-
-            // Zamknij modal po chwili
-            setTimeout(() => {
-                bootstrap.Modal.getInstance(document.getElementById('exportPriceListModal')).hide();
-            }, 400);
-
         } catch (err) {
-            console.error(err);
-            showSnack(false, err.message || 'Wystąpił błąd podczas pobierania pliku');
+            error.textContent = err.message || 'Nie udało się pobrać cennika.';
+            error.classList.remove('d-none');
         } finally {
-            btn.disabled  = false;
-            btn.innerHTML = originalHtml;
-        }
-    }
-    /**
-     * Pobiera plik JSON z cenníkiem ogólnym na podstawie wybranych opcji.
-     */
-    async function exportGeneralPriceListJSON(btn) {
-        const includeInactive = document.getElementById('export-include-inactive').checked ? 1 : 0;
-        const includeZero     = document.getElementById('export-include-zero').checked ? 1 : 0;
-
-        btn.disabled = true;
-        const originalHtml = btn.innerHTML;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Generowanie...';
-
-        try {
-            const params = new URLSearchParams({
-                include_inactive:   includeInactive,
-                include_zero_price: includeZero
-            });
-
-            const response = await fetch(`<?= ROOT ?>/ajax/products/price-list/json?${params.toString()}`);
-
-            if (!response.ok) {
-                const err = await response.json().catch(() => ({}));
-                throw new Error(err.message || 'Błąd generowania pliku JSON');
-            }
-
-            const blob = await response.blob();
-            const url  = window.URL.createObjectURL(blob);
-            const a    = document.createElement('a');
-            a.href     = url;
-
-            const disposition = response.headers.get('Content-Disposition') || '';
-            const match       = disposition.match(/filename=([^;]+)/);
-            a.download = match ? match[1].trim() : `cennik_ogolny_${new Date().toISOString().slice(0,10)}.json`;
-
-            document.body.appendChild(a);
-            a.click();
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
-
-            showSnack(true);
-
-            setTimeout(() => {
-                bootstrap.Modal.getInstance(document.getElementById('exportPriceListModal')).hide();
-            }, 400);
-
-        } catch (err) {
-            console.error(err);
-            showSnack(false, err.message || 'Wystąpił błąd podczas generowania pliku JSON');
-        } finally {
-            btn.disabled  = false;
-            btn.innerHTML = originalHtml;
-        }
-    }
-    /**
-     * Pobiera plik PDF z cenníkiem ogólnym na podstawie wybranych opcji.
-     */
-    async function exportGeneralPriceListPDF(btn) {
-        const includeInactive = document.getElementById('export-include-inactive').checked ? 1 : 0;
-        const includeZero     = document.getElementById('export-include-zero').checked ? 1 : 0;
-
-        btn.disabled = true;
-        const originalHtml = btn.innerHTML;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Generowanie...';
-
-        try {
-            const params = new URLSearchParams({
-                include_inactive:   includeInactive,
-                include_zero_price: includeZero
-            });
-
-            const response = await fetch(`<?= ROOT ?>/ajax/products/price-list/pdf?${params.toString()}`);
-
-            if (!response.ok) {
-                const err = await response.json().catch(() => ({}));
-                throw new Error(err.message || 'Błąd generowania pliku PDF');
-            }
-
-            const blob = await response.blob();
-            const url  = window.URL.createObjectURL(blob);
-            const a    = document.createElement('a');
-            a.href     = url;
-
-            const disposition = response.headers.get('Content-Disposition') || '';
-            const match       = disposition.match(/filename=([^;]+)/);
-            a.download = match ? match[1].trim() : `cennik_ogolny_${new Date().toISOString().slice(0,10)}.pdf`;
-
-            document.body.appendChild(a);
-            a.click();
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
-
-            showSnack(true);
-
-            setTimeout(() => {
-                bootstrap.Modal.getInstance(document.getElementById('exportPriceListModal')).hide();
-            }, 400);
-
-        } catch (err) {
-            console.error(err);
-            showSnack(false, err.message || 'Wystąpił błąd podczas generowania pliku PDF');
-        } finally {
-            btn.disabled  = false;
+            controls.forEach(c => c.disabled = false);
+            modal.removeAttribute('aria-busy');
             btn.innerHTML = originalHtml;
         }
     }

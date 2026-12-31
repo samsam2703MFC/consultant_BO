@@ -19,7 +19,7 @@ Analiza jest statyczna: przejrzano aktywny panel `App`, trasowanie, kontrolery, 
 |---|---|---|---|
 | Kartoteki | produkt, kategoria, surowiec, alergen, dostawca | CRUD, wyszukiwanie, eksport | `App/Core/Routes/{Product,Material,Supplier}/*Routes.php`, `App/Views/{product,material}` |
 | Receptury | receptura, składnik, półprodukt, kompozycja, krok przygotowania, kompetencja | budowa receptury, przeliczenie/spłaszczenie, karta techniczna | `RecipeRoutes.php`, `RecipeService.php`, `FlattenedRecipeService.php` |
-| Ceny i klienci | klient, cennik, cena materiału, snapshot franczyzy | klient, zamówienie, cennik PDF/CSV/JSON, synchronizacja | `ClientRoutes.php`, `PriceListRoutes.php`, `PricelistSyncService.php` |
+| Ceny i klienci | klient, cennik, cena materiału, snapshot franczyzy | klient, zamówienie, cennik PDF/CSV/JSON, synchronizacja | `ClientRoutes.php`, `PriceListRoutes.php`, `PricePublicationService.php` |
 | Zamówienia | `customer_order`, pozycje, supplement, changelog | tworzenie/edycja/archiwizacja, proforma | `OrderRoutes.php`, `OrderController.php`, `OrderChangelogRepository.php` |
 | Produkcja | lista produkcyjna, zapotrzebowanie, sekcja, pracownik produkcji | podgląd/druk planu i zapotrzebowania | `ProductionListController.php`, `RequirementListService.php` |
 | Magazyn i wysyłka | stan kartonów, paleta, WZ/WDT/CMR, log wysyłki, różnica | stan, dokumenty, wysyłka, reklamacja | `FinalProductRoutes.php`, `ShippingRoutes.php`, `WZService.php` |

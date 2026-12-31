@@ -80,6 +80,17 @@ Ce qui change par rapport à une installation normale (`COHABITATION=1` dans le 
 puis `cd /var/www/production/app && sudo php Bin/tfb_migrate.php apply` (les 14 migrations mises de côté passent,
 après sauvegarde) et rallumer les envois dans Ustawienia › Parametry.
 
+Avant de rallumer les envois, reprendre les langues de clients choisies dans l'ERP d'origine depuis l'installation (même
+fichier que la migration 290, rejouable). La première commande montre les clients dont la langue diffère, la deuxième recopie :
+
+```bash
+sudo mysql <base> -e "SELECT id, company, communication_lang AS ici, communication_language AS origine FROM customer WHERE communication_language <> '' AND communication_lang COLLATE utf8mb4_bin <> communication_language COLLATE utf8mb4_bin"
+sudo mysql <base> < /var/www/production/app/migrations/tfb/290_client_language_from_origin.sql
+```
+
+Une langue autre que « fr » choisie à la main dans cette version est gardée ; un « fr » ne se distingue pas de la valeur
+de départ : relancer la première commande après coup et corriger sur la fiche du client si besoin.
+
 ## Serveur au PHP trop ancien : PHP 8.3 en conteneur Docker
 
 L'ERP demande PHP 8.1 ou plus. Sur Ubuntu 20.04 (PHP 7.4), il n'existe plus de paquet PHP 8 (le dépôt ondrej/php a vidé

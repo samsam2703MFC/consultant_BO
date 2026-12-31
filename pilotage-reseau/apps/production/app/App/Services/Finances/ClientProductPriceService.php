@@ -5,7 +5,6 @@ namespace App\Services\Finances;
 use App\Core\TransactionManager;
 use App\Exceptions\CustomException;
 use App\Repositories\Client\ClientRepository;
-use App\Repositories\Material\Price\PriceListSyncQueueRepository;
 use App\Repositories\Product\Price\FinalProductCustomerPriceRepository;
 
 class ClientProductPriceService
@@ -13,19 +12,16 @@ class ClientProductPriceService
     private FinalProductCustomerPriceRepository $finalProductCustomerPriceRepository;
     private TransactionManager $transactionManager;
     private ClientRepository $clientRepository;
-    private PriceListSyncQueueRepository $priceListSyncQueueRepository;
 
     public function __construct(
         FinalProductCustomerPriceRepository $finalProductCustomerPriceRepository,
         TransactionManager                  $transactionManager,
-        ClientRepository                    $clientRepository,
-        PriceListSyncQueueRepository        $priceListSyncQueueRepository
+        ClientRepository                    $clientRepository
     )
     {
         $this->finalProductCustomerPriceRepository = $finalProductCustomerPriceRepository;
         $this->transactionManager = $transactionManager;
         $this->clientRepository = $clientRepository;
-        $this->priceListSyncQueueRepository = $priceListSyncQueueRepository;
     }
 
     public function getProductPriceByCustomer($id)
@@ -67,14 +63,6 @@ class ClientProductPriceService
             }
 
             return $res;
-
-
-            $client = $this->clientRepository->first(['id' => $idClient]);
-            if (is_null($client['credentials'])) return $res;
-
-//            $this->priceListSyncQueueRepository->schedulePricelistSync($idClient);
-
-            return $res;
         });
     }
 
@@ -92,14 +80,6 @@ class ClientProductPriceService
             } else {
                 $res = $this->finalProductCustomerPriceRepository->updateAvailable($idClient, $idProduct, $data['available']);
             }
-
-            return $res;
-
-
-            $client = $this->clientRepository->first(['id' => $idClient]);
-            if (is_null($client['credentials'])) return $res;
-
-//            $this->priceListSyncQueueRepository->schedulePricelistSync($idClient);
 
             return $res;
         });

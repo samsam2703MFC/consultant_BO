@@ -4,11 +4,13 @@ namespace App\Controllers\Web\Product\Price;
 
 use App\Core\Web\BaseController;
 use App\Core\Web\JsonErrors;
+use App\Core\Web\PageAccess;
 use App\Services\Client\ClientService;
 use App\Services\Finances\ClientProductPriceService;
 use App\Services\Finances\StandardPriceService;
 use App\Services\Product\Price\ClientPriceListService;
 use App\Services\Product\Price\GeneralPriceListPdfService;
+use App\Services\Product\Price\GeneralPriceListService;
 use App\Services\Product\ProductService;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,7 +31,8 @@ class PriceListController extends BaseController
         ClientProductPriceService  $clientProductPriceService,
         ProductService             $productService,
         GeneralPriceListPdfService $generalPriceListPdfService,
-        private StandardPriceService $standardPriceService
+        private StandardPriceService $standardPriceService,
+        private GeneralPriceListService $generalPrices
     )
     {
         $this->clientPriceListService     = $clientPriceListService;
@@ -58,6 +61,7 @@ class PriceListController extends BaseController
     public function generalPriceList()
     {
         $data['rows'] = $this->productService->getAll();
+        $data['priceClients'] = $this->generalPrices->clientOptions();
 
         $this->view("product/price/general_price_list", $data);
 
@@ -204,166 +208,118 @@ class PriceListController extends BaseController
         }
     }
 
-    /**
-     * AJAX endpoint: Eksport cennika ogólnego do PDF
-     * GET /ajax/products/price-list/pdf?include_inactive=0&include_zero_price=0
+    /*
+     * Eksport cennika ogólnego : GET /ajax/products/price-list/{pdf|json|csv}?include_inactive=0&include_zero_price=0
+     * &client_id=… (nieobowiązkowe) : ceny netto obowiązujące dziś w sklepie tego klienta zamiast cen standardowych.
      */
-    public function ajaxExportGeneralPriceListPDF()
+    public function ajaxExportGeneralPriceListPDF(): Response
     {
-        $request = Request::createFromGlobals();
+        return $this->exportGeneralPriceList('pdf');
+    }
 
-        $includeInactive  = (bool)(int)($request->query->get('include_inactive',  0));
-        $includeZeroPrice = (bool)(int)($request->query->get('include_zero_price', 0));
+    public function ajaxExportGeneralPriceListJSON(): Response
+    {
+        return $this->exportGeneralPriceList('json');
+    }
 
+    public function ajaxExportGeneralPriceListCSV(): Response
+    {
+        return $this->exportGeneralPriceList('csv');
+    }
+
+    private function exportGeneralPriceList(string $format): Response
+    {
         try {
-            $products = $this->productService->getFiltered($includeInactive, $includeZeroPrice);
-            $result   = $this->generalPriceListPdfService->generate($products);
-
-            return new Response(
-                $result['file_string'],
-                200,
-                [
-                    'Content-Type'        => 'application/pdf',
-                    'Content-Disposition' => 'attachment; filename=' . $result['filename'],
-                    'Content-Length'      => strlen($result['file_string']),
-                    'Cache-Control'       => 'no-cache',
-                ]
+            $query = Request::createFromGlobals()->query;
+            $clientId = $query->get('client_id');
+            // Adresy /ajax/ nie są sprawdzane w App.php ; ceny konkretnego sklepu tylko dla osób, które widzą cennik ogólny.
+            if ($clientId && !PageAccess::visible('/price-lists/general')) {
+                return $this->json(['message' => 'Brak dostępu do cennika.'], 403);
+            }
+            $products = $this->generalPrices->forExport(
+                $clientId,
+                (bool)(int)$query->get('include_inactive', 0),
+                (bool)(int)$query->get('include_zero_price', 0)
             );
+            $filename = ($clientId ? 'cennik_klient_' . (int)$clientId . '_' : 'cennik_ogolny_') . date('Y-m-d') . '.' . $format;
+            [$type, $content] = match ($format) {
+                'pdf' => ['application/pdf', $this->generalPriceListPdfService->generate($products, $clientId ? $this->generalPrices->clientOptions()[$clientId] : null)['file_string']],
+                'json' => ['application/json; charset=UTF-8', $this->generalPriceJson($products)],
+                'csv' => ['text/csv; charset=UTF-8', $this->generalPriceCsv($products, (bool)$clientId)],
+            };
 
-        } catch (\Exception $e) {
-            return new Response(
-                json_encode(['message' => $e->getMessage()]),
-                500,
-                ['Content-Type' => 'application/json']
-            );
+            return new Response($content, 200, [
+                'Content-Type'        => $type,
+                'Content-Disposition' => 'attachment; filename=' . $filename,
+                'Content-Length'      => strlen($content),
+                'Cache-Control'       => 'private, no-store',
+            ]);
+        } catch (\Throwable $e) {
+            $status = $e instanceof \InvalidArgumentException ? 400 : $e->getCode();
+            if (!in_array($status, [400, 422, 502], true)) {
+                error_log('[general-price-list] ' . $e->getMessage());
+                return $this->json(['message' => 'Nie udało się wygenerować pliku.'], 500);
+            }
+            return $this->json(['message' => $e->getMessage()], $status);
         }
     }
 
-    /**
-     * AJAX endpoint: Eksport cennika ogólnego do JSON
-     * GET /ajax/products/price-list/json?include_inactive=0&include_zero_price=0
-     *
-     * Format zgodny z formatem importu (bez sekcji "client"):
-     * {
-     *   "meta": { "generated_at": "...", "currency": "EUR", "products_count": N },
-     *   "products": [
-     *     { "sku": 1001, "product_name": "...", "gross_price": 0.00, "net_price": 0.00,
-     *       "pack_quantity_in_base_unit": 8, "is_available": 1 },
-     *     ...
-     *   ]
-     * }
-     */
-    public function ajaxExportGeneralPriceListJSON()
+    /** Format zgodny z formatem importu (bez sekcji "client"). */
+    private function generalPriceJson(array $products): string
     {
-        $request = Request::createFromGlobals();
-
-        $includeInactive  = (bool)(int)($request->query->get('include_inactive',  0));
-        $includeZeroPrice = (bool)(int)($request->query->get('include_zero_price', 0));
-
-        try {
-            $products = $this->productService->getFiltered($includeInactive, $includeZeroPrice);
-
-            $productList = [];
-            foreach ($products as $product) {
-                $price = round((float)($product['standard_price'] ?? 0), 2);
-                $productList[] = [
-                    'sku'                        => (int)$product['id'],
-                    'product_name'               => $product['name'] ?? '',
-                    'gross_price'                => $price,
-                    'net_price'                  => $price,
-                    'pack_quantity_in_base_unit' => (int)($product['ppc'] ?? 1),
-                    'is_available'               => (int)($product['active'] ?? 1),
-                ];
-            }
-
-            $payload = [
-                'meta'     => [
-                    'generated_at'   => date('Y-m-d H:i:s'),
-                    'currency'       => 'EUR',
-                    'products_count' => count($productList),
-                ],
-                'products' => $productList,
+        $productList = [];
+        foreach ($products as $product) {
+            $price = round((float)($product['standard_price'] ?? 0), 2);
+            $piecesPerCarton = isset($product['ppc']) ? (int)$product['ppc'] : null;
+            $productList[] = [
+                'sku'                        => (int)$product['id'],
+                'product_name'               => $product['name'] ?? '',
+                'gross_price'                => $product['gross_price'] ?? $price,
+                'net_price'                  => $price,
+                'pieces_per_carton'          => $piecesPerCarton, // null = nieznane
+                'pack_quantity_in_base_unit' => $piecesPerCarton ?? 1, // wartość domyślna oczekiwana przez dotychczasowe importy
+                'is_available'               => (int)($product['active'] ?? 1),
             ];
-
-            $filename = 'cennik_ogolny_' . date('Y-m-d') . '.json';
-
-            return new Response(
-                json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
-                200,
-                [
-                    'Content-Type'        => 'application/json; charset=UTF-8',
-                    'Content-Disposition' => "attachment; filename={$filename}",
-                    'Cache-Control'       => 'no-cache',
-                ]
-            );
-
-        } catch (\Exception $e) {
-            return new Response(
-                json_encode(['message' => $e->getMessage()]),
-                500,
-                ['Content-Type' => 'application/json']
-            );
         }
+
+        return json_encode([
+            'meta'     => [
+                'generated_at'   => date('Y-m-d H:i:s'),
+                'currency'       => 'EUR',
+                'products_count' => count($productList),
+            ],
+            'products' => $productList,
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }
 
-    /**
-     * AJAX endpoint: Eksport cennika ogólnego do CSV
-     * GET /ajax/products/price-list/csv?include_inactive=0&include_zero_price=0
-     */
-    public function ajaxExportGeneralPriceListCSV()
+    private function generalPriceCsv(array $products, bool $clientPrices): string
     {
-        $request = Request::createFromGlobals();
+        $handle = fopen('php://temp', 'r+');
 
-        $includeInactive  = (bool)(int)($request->query->get('include_inactive',  0));
-        $includeZeroPrice = (bool)(int)($request->query->get('include_zero_price', 0));
+        // BOM UTF-8 dla poprawnego otwarcia w Excelu
+        fputs($handle, "\xEF\xBB\xBF");
 
-        try {
-            $products = $this->productService->getFiltered($includeInactive, $includeZeroPrice);
+        // « Sztuk w kartonie » na końcu : kolumny czytane według pozycji się nie przesuwają
+        fputcsv($handle, ['ID', 'Nazwa produktu', 'Kategoria', 'Sekcja', 'Aktywny',
+            $clientPrices ? 'Cena netto klienta (EUR)' : 'Cena standardowa (EUR)', 'Sztuk w kartonie'], ';');
 
-            // Buduj CSV w pamięci
-            $handle = fopen('php://temp', 'r+');
-
-            // BOM UTF-8 dla poprawnego otwarcia w Excelu
-            fputs($handle, "\xEF\xBB\xBF");
-
-            // Nagłówek
-            fputcsv($handle, ['ID', 'Nazwa produktu', 'Kategoria', 'Sekcja', 'Aktywny', 'Cena standardowa (EUR)'], ';');
-
-            foreach ($products as $product) {
-                fputcsv($handle, [
-                    $product['id'],
-                    $product['name'],
-                    $product['category_name'] ?? '',
-                    $product['section_name']  ?? '',
-                    (int)($product['active'] ?? 1) ? 'Tak' : 'Nie',
-                    number_format((float)($product['standard_price'] ?? 0), 2, '.', ''),
-                ], ';');
-            }
-
-            rewind($handle);
-            $csvContent = stream_get_contents($handle);
-            fclose($handle);
-
-            $filename = 'cennik_ogolny_' . date('Y-m-d') . '.csv';
-
-            return new Response(
-                $csvContent,
-                200,
-                [
-                    'Content-Type'        => 'text/csv; charset=UTF-8',
-                    'Content-Disposition' => "attachment; filename={$filename}",
-                    'Content-Length'      => strlen($csvContent),
-                    'Cache-Control'       => 'no-cache',
-                ]
-            );
-
-        } catch (\Exception $e) {
-            return new Response(
-                json_encode(['message' => $e->getMessage()]),
-                500,
-                ['Content-Type' => 'application/json']
-            );
+        foreach ($products as $product) {
+            fputcsv($handle, [
+                $product['id'],
+                $product['name'],
+                $product['category_name'] ?? '',
+                $product['section_name']  ?? '',
+                (int)($product['active'] ?? 1) ? 'Tak' : 'Nie',
+                number_format((float)($product['standard_price'] ?? 0), 2, '.', ''),
+                $product['ppc'] ?? '',
+            ], ';');
         }
+
+        rewind($handle);
+        $csvContent = stream_get_contents($handle);
+        fclose($handle);
+
+        return $csvContent;
     }
 
     public function ajaxChangeAvailabilityStatusForClient($idClient, $idProduct)

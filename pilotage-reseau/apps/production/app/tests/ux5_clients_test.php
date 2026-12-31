@@ -200,5 +200,10 @@ $check(substr_count($of, 'aria-invalid="true"') >= 6 && str_contains($of, '{{ t.
     'A-51 : champ fautif marqué (aria-invalid, texte sous le champ), message sans « en rouge »');
 $check(str_contains($src('public/assets/css/ds.css'), '.at-tile-label { font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }'), 'A-54 : libellé de tuile en --muted');
 
+// --- Interrupteur « Aktywny » : bloqué pendant l'enregistrement, revient en arrière si l'enregistrement échoue, conséquence expliquée.
+$sw = $src('App/Views/client/client/overview.view.php');
+$check(str_contains($sw, 'control.disabled = true') && str_contains($sw, 'control.checked = !wanted') && str_contains($sw, 'aria-describedby="clients-active-help"')
+    && str_contains($sw, 'jest pomijany przy pobieraniu zamówień i reklamacji') && !str_contains($sw, "console.error('Error:'"), 'Aktywny : état réel toujours affiché, client inactif ignoré par les imports dit à l\'écran');
+
 echo $fail ? "\n{$fail} FAIL\n" : "\nall ok\n";
 exit($fail ? 1 : 0);

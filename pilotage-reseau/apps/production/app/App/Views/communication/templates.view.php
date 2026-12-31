@@ -91,7 +91,7 @@ $templateTypes = $templateTypes ?? [
 
     <details class="mb-3">
         <summary class="small text-muted">Jak działają warianty szablonów ?</summary>
-        <p class="small text-muted mt-2 mb-0">Możesz tworzyć wiele szablonów dla tego samego typu dokumentu, ponieważ podczas przygotowania e-maila operator będzie mógł wybrać treść najlepiej pasującą do typu klienta, języka i sytuacji. To elastyczny mechanizm wariantów, a nie jedna sztywna wiadomość dla wszystkich.</p>
+        <p class="small text-muted mt-2 mb-0">Możesz tworzyć wiele szablonów dla tego samego typu dokumentu, ponieważ podczas przygotowania e-maila operator będzie mógł wybrać treść najlepiej pasującą do typu klienta, języka i sytuacji. To elastyczny mechanizm wariantów, a nie jedna sztywna wiadomość dla wszystkich. E-mail « Wysyłka zamówienia » wybiera sam szablon domyślny w języku klienta ; jeśli go nie ma, używa francuskiego.</p>
     </details>
 
     <div class="card">
@@ -311,6 +311,15 @@ const variablesByType = {
         ['proforma.currency', 'Waluta'],
         ['company.name', 'Nazwa firmy'],
         ['today.date', 'Data dzisiejsza']
+    ],
+    shipment_notice: [
+        ['client.company', 'Nazwa klienta'],
+        ['client.contact_name', 'Osoba kontaktowa'],
+        ['document.number', 'Numer WZ'],
+        ['document.date', 'Data WZ'],
+        ['shipment.date', 'Data wysyłki'],
+        ['company.name', 'Nazwa firmy'],
+        ['today.date', 'Data dzisiejsza']
     ]
 };
 
@@ -409,6 +418,9 @@ function previewDataFor(type) {
     } else if (type === 'delivery_difference') {
         data.document.number = 'RD/2026/00036';
         data.document.date = '22.07.2026';
+    } else if (type === 'shipment_notice') {
+        data.document.number = 'WZ/2026/00123';
+        data.shipment = {date: '23.07.2026'};
     }
 
     return data;
