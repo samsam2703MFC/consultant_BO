@@ -26,6 +26,12 @@ return function(RouteCollector $r) {
         'method'     => 'ajaxResendFranchiseComplaint'
     ]);
 
+    // Decyzje w kolejce do sklepu (réglage complaints.shop_queue) : état des envois affichés, relu par la liste.
+    $r->addRoute('GET', '/ajax/franchise-complaints/delivery', [
+        'controller' => \App\Controllers\Web\Client\Complaint\ComplaintController::class,
+        'method'     => 'ajaxDeliveryStates'
+    ]);
+
 
 
 

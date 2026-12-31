@@ -204,8 +204,15 @@ $dateKinds = ['received' => 'wpłynięcia do ERP', 'reported' => 'zgłoszenia w 
                             $nextShip = $nextShipping[$complaint['id_customer'] ?? 0] ?? null;
                             // Decyzja → sklep (29.11.2026) : ostatnie wysłanie decyzji do systemu franczyzy (n_complaint_shop_sync).
                             $shopSync = $complaint['shop_sync'] ?? null;
-                            $shopFailed = $shopSync && !(int) $shopSync['sent'];
+                            // Decyzja w kolejce (complaints.shop_queue) : czeka, wstrzymana albo wszystkie próby nieudane.
+                            $shopQueue = $complaint['delivery']['state'] ?? null;
+                            $shopWaiting = $shopQueue === 'pending';
+                            $shopPaused = $shopQueue === 'paused';
+                            $shopRefused = $shopSync && !(int) $shopSync['sent'];
+                            $shopFailed = !$shopWaiting && !$shopPaused && ($shopRefused || $shopQueue === 'failed');
                             $shopWhen = $shopSync && strtotime((string) $shopSync['attempted_at']) ? date('d.m.Y H:i', strtotime($shopSync['attempted_at'])) : '';
+                            $shopReason = $shopRefused ? (string) ($shopSync['message'] ?? '') : 'wysyłka przerwana, szczegóły w « Stan wysyłek »';
+                            $shopWaitingText = ($delivery_waiting_text ?? '') . ($shopWaiting && $shopRefused ? ' Ostatnia próba (' . $shopWhen . ') : ' . $shopReason : '');
                             $isDecided = in_array($accStatus, ['ACCEPTED', 'REJECTED'], true);
                             // Date de la décision (migration 285) : inconnue pour une réclamation acceptée avant.
                             $dates = [
@@ -223,7 +230,7 @@ $dateKinds = ['received' => 'wpłynięcia do ERP', 'reported' => 'zgłoszenia w 
                                 'customer' => $customerName,
                                 'nextShip' => $nextShip ? date('d/m/Y', strtotime($nextShip)) : null,
                                 'accepted' => $acceptedQty !== null ? (float) $acceptedQty : null,
-                                'shopError' => $shopFailed ? (string) ($shopSync['message'] ?? '') : null,
+                                'shopError' => $shopFailed || ($shopWaiting && $shopRefused) ? $shopReason : null,
                             ];
                             ?>
 
@@ -260,7 +267,11 @@ $dateKinds = ['received' => 'wpłynięcia do ERP', 'reported' => 'zgłoszenia w 
                                                         <?php endif; ?>
                                                     <?php endif; ?>
                                                     <?php if ($shopFailed): ?>
-                                                        <span class="at-pill at-pill-danger" title="<?= htmlspecialchars('Wysłano ' . $shopWhen . ' — ' . ($shopSync['message'] ?? '')) ?>"><i class="bi bi-exclamation-triangle"></i> sklep nie przyjął decyzji</span>
+                                                        <span class="at-pill at-pill-danger" title="<?= htmlspecialchars(($shopRefused ? 'Wysłano ' . $shopWhen . ' — ' : '') . $shopReason) ?>"><i class="bi bi-exclamation-triangle"></i> sklep nie przyjął decyzji</span>
+                                                    <?php elseif ($shopWaiting): ?>
+                                                        <span class="at-pill at-pill-warn" data-delivery-wait="<?= $cid ?>" title="<?= htmlspecialchars($shopWaitingText) ?>"><i class="bi bi-hourglass-split"></i> czeka na wysłanie do sklepu</span>
+                                                    <?php elseif ($shopPaused): ?>
+                                                        <span class="at-pill at-pill-muted" title="Administrator wstrzymał wysyłkę decyzji tej reklamacji do sklepu"><i class="bi bi-pause"></i> wysyłka do sklepu wstrzymana</span>
                                                     <?php endif; ?>
                                                 </div>
                                             </div>
@@ -350,7 +361,7 @@ $dateKinds = ['received' => 'wpłynięcia do ERP', 'reported' => 'zgłoszenia w 
                                         <button class="btn btn-sm btn-outline-danger" type="button" data-quick="resend">
                                             <i class="bi bi-send"></i> Wyślij ponownie do sklepu
                                         </button>
-                                        <span class="at-quick-hint">Decyzja zapisana w ERP, sklep jej nie przyjął (<?= htmlspecialchars($shopWhen) ?>) : <?= htmlspecialchars((string) ($shopSync['message'] ?? '')) ?></span>
+                                        <span class="at-quick-hint">Decyzja zapisana w ERP, sklep jej nie przyjął<?= $shopRefused ? ' (' . htmlspecialchars($shopWhen) . ')' : '' ?> : <?= htmlspecialchars($shopReason) ?></span>
                                     </div>
                                 <?php endif; ?>
 
@@ -467,15 +478,19 @@ $dateKinds = ['received' => 'wpłynięcia do ERP', 'reported' => 'zgłoszenia w 
                                                             <p class="text-muted small mt-3 mb-0">Reklamacja zamknięta — brak dostępnych akcji.</p>
                                                             <?php /* Decyzja → sklep (29.11.2026) : czy system franczyzy ją przyjął ; [454] karta « Akcje » usunięta, ten stan zostaje. */ ?>
                                                             <?php if ($accStatus === 'REJECTED' || $accStatus === 'ACCEPTED'): ?>
-                                                                <?php if ($shopSync && !$shopFailed): ?>
+                                                                <?php if ($shopWaiting): ?>
+                                                                    <div class="small mt-2"><i class="bi bi-hourglass-split"></i> <?= htmlspecialchars($shopWaitingText) ?></div>
+                                                                <?php elseif ($shopPaused): ?>
+                                                                    <div class="small text-muted mt-2"><i class="bi bi-pause"></i> Wysyłka decyzji tej reklamacji do sklepu jest wstrzymana. Poproś administratora o jej wznowienie.</div>
+                                                                <?php elseif ($shopSync && !$shopFailed): ?>
                                                                     <div class="small text-success mt-2"><i class="bi bi-check2-circle"></i> Sklep przyjął decyzję (<?= htmlspecialchars($shopWhen) ?>).</div>
                                                                 <?php elseif ($shopFailed): ?>
-                                                                    <div class="small text-danger mt-2"><i class="bi bi-exclamation-triangle"></i> Sklep nie przyjął decyzji (<?= htmlspecialchars($shopWhen) ?>)
-                                                                        <div class="text-muted"><?= htmlspecialchars((string) ($shopSync['message'] ?? '')) ?></div></div>
+                                                                    <div class="small text-danger mt-2"><i class="bi bi-exclamation-triangle"></i> Sklep nie przyjął decyzji<?= $shopRefused ? ' (' . htmlspecialchars($shopWhen) . ')' : '' ?>
+                                                                        <div class="text-muted"><?= htmlspecialchars($shopReason) ?></div></div>
                                                                 <?php else: ?>
                                                                     <div class="small text-muted mt-2">Brak zapisu wysłania do sklepu (decyzja sprzed 29.11.2026 albo klient bez sklepu).</div>
                                                                 <?php endif; ?>
-                                                                <?php if (!$shopFailed): /* refus du magasin : « Wyślij ponownie » est déjà dans la barre rapide */ ?>
+                                                                <?php if (!$shopFailed && !$shopPaused): /* refus du magasin : « Wyślij ponownie » est déjà dans la barre rapide */ ?>
                                                                 <div class="mt-2" data-complaint="<?= htmlspecialchars(json_encode($quick, JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>">
                                                                     <button class="btn btn-sm btn-outline-secondary" type="button" data-quick="resend">
                                                                         <i class="bi bi-send"></i> Wyślij ponownie do sklepu
@@ -574,12 +589,52 @@ $dateKinds = ['received' => 'wpłynięcia do ERP', 'reported' => 'zgłoszenia w 
     // Decyzja → sklep (29.11.2026) : decyzja zapisana w ERP — czy system franczyzy ją przyjął ? null = tak (albo nie dotyczy).
     function shopProblem(result) {
         const s = result && result.shop;
-        return s && s.sent === false && !s.skipped ? (s.message || 'sklep nie podał powodu') : null;
+        return s && s.sent === false && !s.skipped && !s.queued ? (s.message || 'sklep nie podał powodu') : null;
     }
     function savedButShopRefused(problem) {
         showSnack(false, 'Zapisano w ERP, ale sklep nie przyjął decyzji : ' + problem + ' — « Wyślij ponownie do sklepu » na reklamacji.');
         setTimeout(() => location.reload(), 5000);
     }
+
+    // Decyzja zapisana i w kolejce (complaints.shop_queue) : wyśle się sama, sklep jeszcze jej nie ma.
+    function savedAndQueued(result, done) {
+        const s = result && result.shop;
+        if (!s || !s.queued) return false;
+        const text = done + '. ' + (s.message || '');
+        showSnack(true, text, text);
+        setTimeout(() => location.reload(), 2500);
+        return true;
+    }
+
+    // Dopóki decyzja czeka : stan z serwera co 30 s, najwyżej 20 razy, bez odświeżania strony.
+    (function () {
+        const STATES = {
+            delivered: ['at-pill-ok', 'bi-check2-circle', 'sklep przyjął decyzję'],
+            failed: ['at-pill-danger', 'bi-exclamation-triangle', 'sklep nie przyjął decyzji — odśwież stronę'],
+            paused: ['at-pill-muted', 'bi-pause', 'wysyłka do sklepu wstrzymana'],
+        };
+        let rounds = 0;
+        const waiting = () => [...document.querySelectorAll('[data-delivery-wait]')].slice(0, 100);
+        const refresh = () => {
+            const pills = waiting();
+            if (!pills.length || ++rounds > 20) return;
+            api('/ajax/franchise-complaints/delivery', { data: { ids: pills.map(p => p.dataset.deliveryWait).join(',') } })
+                .then(r => {
+                    if (!r.ok) return;
+                    pills.forEach(p => {
+                        const look = STATES[r.states?.[p.dataset.deliveryWait]?.state];
+                        if (!look) return;
+                        p.className = 'at-pill ' + look[0];
+                        p.innerHTML = '<i class="bi ' + look[1] + '"></i> ' + look[2];
+                        p.removeAttribute('title');
+                        p.removeAttribute('data-delivery-wait');
+                    });
+                })
+                .catch(() => { /* brak odpowiedzi : zostaje ostatni znany stan */ })
+                .finally(() => setTimeout(refresh, 30000));
+        };
+        setTimeout(refresh, 30000);
+    })();
 
     // Bez odpowiedzi serwera nie wiadomo, czy decyzja jest zapisana.
     const UNCONFIRMED = 'Nie potwierdzono wyniku. Odśwież reklamację przed ponowieniem.';
@@ -656,6 +711,7 @@ $dateKinds = ['received' => 'wpłynięcia do ERP', 'reported' => 'zgłoszenia w 
                 .then((r) => {
                     const problem = shopProblem(r);
                     if (problem) { savedButShopRefused(problem); return; }
+                    if (savedAndQueued(r, 'Reklamacja uznana')) return;
                     showSnack(true, 'Reklamacja uznana'); setTimeout(() => location.reload(), 800);
                 })
                 .catch(err => { showSnack(false, err.message || 'Błąd komunikacji'); if (btn) btn.disabled = false; });
@@ -797,6 +853,7 @@ $dateKinds = ['received' => 'wpłynięcia do ERP', 'reported' => 'zgłoszenia w 
                 .then(result => {
                     if (!result.ok) { showSnack(false, result.message || 'Błąd wysyłania'); if (btn) btn.disabled = false; return; }
                     const s = result.shop || {};
+                    if (savedAndQueued(result, 'Zapisano')) return;
                     if (s.sent) { showSnack(true, 'Sklep przyjął decyzję.'); setTimeout(() => location.reload(), 800); return; }
                     if (s.skipped) { showSnack(false, s.message || 'Klient bez połączenia ze sklepem.'); if (btn) btn.disabled = false; return; }
                     showSnack(false, 'Sklep znów nie przyjął decyzji : ' + (s.message || 'sklep nie podał powodu'));
@@ -879,6 +936,7 @@ $dateKinds = ['received' => 'wpłynięcia do ERP', 'reported' => 'zgłoszenia w 
             .then(result => {
                 const problem = shopProblem(result);
                 if (problem) { savedButShopRefused(problem); return; }
+                if (savedAndQueued(result, successMsg || 'Zapisano')) return;
                 showSnack(true, result.description || successMsg || 'Zapisano');
                 setTimeout(() => location.reload(), 800);
             })

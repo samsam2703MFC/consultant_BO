@@ -39,6 +39,15 @@ $sync = new class extends ComplaintShopSyncRepository {
     public function __construct() {}
     public function record(int $idComplaint, bool $sent, ?int $httpCode, string $message, ?string $status, ?float $qty): void { $this->records[] = compact('idComplaint', 'sent', 'message', 'status'); }
 };
+// Réglage complaints.shop_queue à 0 : le vrai service de décision, sans file.
+$delivery = new class extends App\Repositories\Complaint\ComplaintDeliveryRepository {
+    public ?Throwable $throw = null; public bool $on = false;
+    public function __construct() {}
+    public function control(int $id, bool $lock = false): ?array { if ($this->throw) throw $this->throw; return null; }
+    public function enabled(): bool { return $this->on; }
+    public function lockComplaint(int $id): array { return ['id' => $id]; }
+};
+$decisions = new App\Services\Client\Complaint\ComplaintDecisionService($delivery, $service, $collector, $sync, (new ReflectionClass(App\Core\TransactionManager::class))->newInstanceWithoutConstructor());
 $log = tempnam(sys_get_temp_dir(), 'decision-test-');
 $ctl = new class($log) extends ComplaintController {
     public ?array $input = ['acceptance_status' => 'ACCEPTED'];
@@ -46,7 +55,7 @@ $ctl = new class($log) extends ComplaintController {
     protected function getJson(Request $request): array { return $this->input; }
     protected function decisionDiagnosticLogPath(): string { return $this->log; }
 };
-foreach (['complaintService' => $service, 'complaintCollectorService' => $collector, 'shopSync' => $sync] as $p => $v) (new ReflectionProperty(ComplaintController::class, $p))->setValue($ctl, $v);
+foreach (['complaintService' => $service, 'complaintCollectorService' => $collector, 'shopSync' => $sync, 'decisions' => $decisions, 'delivery' => $delivery] as $p => $v) (new ReflectionProperty(ComplaintController::class, $p))->setValue($ctl, $v);
 ini_set('error_log', $log . '.php'); // journal PHP à part, pour y chercher aussi un secret
 $run = function (string $method = 'ajaxUpdateFranchiseComplaint') use ($ctl): array { $r = $ctl->$method(7); return [$r->getStatusCode(), json_decode($r->getContent(), true), $r->getContent()]; };
 
@@ -95,7 +104,7 @@ $broken = new class('/dev/null/none') extends ComplaintController {
     protected function getJson(Request $request): array { return json_decode('5', true); }
     protected function decisionDiagnosticLogPath(): string { return $this->log; }
 };
-foreach (['complaintService' => $service, 'complaintCollectorService' => $collector, 'shopSync' => $sync] as $p => $v) (new ReflectionProperty(ComplaintController::class, $p))->setValue($broken, $v);
+foreach (['complaintService' => $service, 'complaintCollectorService' => $collector, 'shopSync' => $sync, 'decisions' => $decisions, 'delivery' => $delivery] as $p => $v) (new ReflectionProperty(ComplaintController::class, $p))->setValue($broken, $v);
 $check($broken->ajaxUpdateFranchiseComplaint(7)->getStatusCode() === 400, 'body that is not an object : 400');
 $service->throw = new RuntimeException('x');
 $ok = new class('/dev/null/none') extends ComplaintController {
@@ -103,8 +112,44 @@ $ok = new class('/dev/null/none') extends ComplaintController {
     protected function getJson(Request $request): array { return ['acceptance_status' => 'ACCEPTED']; }
     protected function decisionDiagnosticLogPath(): string { return $this->log; }
 };
-foreach (['complaintService' => $service, 'complaintCollectorService' => $collector, 'shopSync' => $sync] as $p => $v) (new ReflectionProperty(ComplaintController::class, $p))->setValue($ok, $v);
+foreach (['complaintService' => $service, 'complaintCollectorService' => $collector, 'shopSync' => $sync, 'decisions' => $decisions, 'delivery' => $delivery] as $p => $v) (new ReflectionProperty(ComplaintController::class, $p))->setValue($ok, $v);
 $check($ok->ajaxUpdateFranchiseComplaint(7)->getStatusCode() === 503, 'log file unavailable : still answered');
+
+// Réclamation dans la file durable (complaints.shop_queue) : l'envoi direct n'est jamais appelé.
+$queue = new class extends App\Services\Client\Complaint\ComplaintDecisionService {
+    public ?Throwable $throw = null;
+    public array $resent = [];
+    public function __construct() {}
+    private function answer(): array { if ($this->throw) throw $this->throw; return ['sent' => false, 'skipped' => false, 'queued' => true, 'code' => null, 'message' => self::WAITING]; }
+    public function save(int $id, array $input): ?array { return $this->answer(); }
+    public function resend(int $id, ?float $shopQty): ?array { $this->resent[] = $shopQty; return $this->answer(); }
+};
+(new ReflectionProperty(ComplaintController::class, 'decisions'))->setValue($ctl, $queue);
+$collector->throw = new RuntimeException('direct sending'); $service->throw = null;
+$ctl->input = ['acceptance_status' => 'ACCEPTED'];
+[$code, $b] = $run();
+$check($code === 200 && $b['saved'] === true && $b['shop']['queued'] === true && $b['shop']['sent'] === false, 'queued decision : saved, said as waiting, no direct sending');
+$ctl->input = ['shop_qty' => 1];
+[$code, $b] = $run('ajaxResendFranchiseComplaint');
+$check($code === 200 && $b['shop']['queued'] === true && $queue->resent === [1.0], 'resend of a queued complaint : goes through the queue, shop quantity kept');
+$queue->throw = new CustomException('COMPLAINT_DELIVERY_PAUSED', 'errors', 409); $records = count($sync->records);
+$ctl->input = ['acceptance_status' => 'ACCEPTED'];
+[$code, $b] = $run();
+$check($code === 409 && $b['saved'] === false && str_contains($b['message'], 'wstrzymana'), 'paused : decision refused in plain words');
+[$code, $b] = $run('ajaxResendFranchiseComplaint');
+$check($b['shop']['sent'] === false && str_contains($b['shop']['message'], 'wstrzymana') && count($sync->records) === $records, 'paused : resend refused, not written as a shop refusal');
+
+// État relu par la liste : mêmes droits que la page.
+$access = (new ReflectionClass(App\Services\Organization\PageAccessService::class))->newInstanceWithoutConstructor(); // final : son cache suffit
+$right = fn(bool $admin) => (new ReflectionProperty($access, 'cache'))->setValue($access, [1 => ['admin' => $admin, 'ceo' => false, 'keys' => []]]);
+$right(false);
+(new ReflectionProperty(ComplaintController::class, 'access'))->setValue($ctl, $access);
+$states = new class extends App\Repositories\Complaint\ComplaintDeliveryRepository { public array $asked = []; public function __construct() {} public function states(array $ids): array { $this->asked = $ids; return [7 => ['state' => 'pending', 'attempts' => 0]]; } };
+(new ReflectionProperty(ComplaintController::class, 'delivery'))->setValue($ctl, $states);
+$_GET['ids'] = implode(',', range(1, 300));
+$check($ctl->ajaxDeliveryStates()->getStatusCode() === 403 && $states->asked === [], 'state of the queue : page right required');
+$right(true); $r = $ctl->ajaxDeliveryStates();
+$check(json_decode($r->getContent(), true)['states'][7]['state'] === 'pending' && count($states->asked) === 100 && str_contains((string) $r->headers->get('Cache-Control'), 'no-store'), 'state given by complaint, 100 at most, not cached');
 
 @unlink($log); @unlink($log . '.php');
 echo $fail ? "{$fail} FAIL\n" : "all ok ({$n})\n";
