@@ -8,7 +8,7 @@ use App\Repositories\Workshop\WorkshopRepository;
 /**
  * Stan wysyłek : les files d'envoi de l'ERP lues ensemble — e-mails clients (communication_message), envois aux
  * franchisés (outbox : proforma.upload / proforma.notify / complaint.update), webhooks d'expédition
- * (webhook_outbox_shipments), notifications de surveillance (cron_notification_outbox), e-mails automatiques
+ * (webhook_outbox_shipments), décisions de réclamation (n_complaint_shop_sync), e-mails automatiques
  * (n_mail_dispatch), récupération des commandes des boutiques (n_order_collect_issue), domówienia transmises aux
  * boutiques (customer_order.supplement_push_status) — et le journal des actions (n_send_issue_action). Les payloads ne sont jamais renvoyés tels quels :
  * ils contiennent des secrets (signature, jeton, URL de rappel) ; seules les clés utiles sont extraites.
@@ -19,9 +19,10 @@ final class SendStatusRepository extends WorkshopRepository
 
     /** Une tentative de plus après « Ponów » : nombre de tentatives remis à (maximum du worker − 1). */
     public const EMAIL_ATTEMPTS = 5;       // CommunicationEmailDeliveryWorker::RETRY_DELAYS
-    public const FRANCHISE_ATTEMPTS = 6;   // MAX_ATTEMPTS de Bin/worker_outbox.php
-    public const SHIPMENT_ATTEMPTS = 6;    // ShipmentOutboxRepository::MAX_ATTEMPTS (Bin/shipments_retry.php)
-    public const MONITORING_ATTEMPTS = 8;  // CronDiscordNotificationWorker::MAX_ATTEMPTS
+    public const FRANCHISE_ATTEMPTS = 8;   // MAX_ATTEMPTS de Bin/worker_outbox.php
+    public const SHIPMENT_ATTEMPTS = \App\Repositories\Client\Order\ShipmentOutboxRepository::MAX_ATTEMPTS;
+    /** Envoi réessayé tout seul pendant deux jours : montré « Czeka » dès ce nombre d'échecs, sans attendre le dernier. */
+    private const SHOW_RETRYING = 3;
 
     /** Clés du payload outbox qu'on peut montrer (jamais secret, auth_token, callback_url, s3_key). */
     private const SAFE_KEYS = ['order_key', 'franchisee_uid', 'franchisee_code', 'proforma_uuid', 'complaint_key', 'acceptance_status'];
@@ -45,7 +46,7 @@ final class SendStatusRepository extends WorkshopRepository
     {
         $rows = $this->all("SELECT id, type AS kind, status, attempts, last_error AS error, created_at, COALESCE(updated_at, created_at) AS last_at, next_try_at, payload_json
             FROM outbox
-            WHERE (status IN ('dead', 'failed') OR (status = 'pending' AND next_try_at < ?) OR (status = 'processing' AND locked_at < ?))
+            WHERE (status IN ('dead', 'failed') OR (status = 'pending' AND (next_try_at < ? OR (attempts >= " . self::SHOW_RETRYING . " AND last_error <> ''))) OR (status = 'processing' AND locked_at < ?))
               AND COALESCE(updated_at, created_at) >= ?
             ORDER BY id DESC LIMIT 500", [$stuckBefore, $stuckBefore, $since]);
         foreach ($rows as &$r) {
@@ -62,20 +63,9 @@ final class SendStatusRepository extends WorkshopRepository
         return $this->all("SELECT w.id, 'shipment.sent' AS kind, w.status, w.attempts, w.last_error AS error, w.created_at, COALESCE(w.updated_at, w.created_at) AS last_at,
                 w.next_try AS next_try_at, w.id_order, c.id AS id_customer, c.company AS customer
             FROM webhook_outbox_shipments w LEFT JOIN customer c ON c.franchisee_uid = w.shop_uid
-            WHERE (w.status = 'failed' OR (w.status = 'pending' AND w.next_try < ?) OR (w.status = 'processing' AND w.updated_at < ?))
+            WHERE (w.status = 'failed' OR (w.status = 'pending' AND (w.next_try < ? OR (w.attempts >= " . self::SHOW_RETRYING . " AND w.last_error <> ''))) OR (w.status = 'processing' AND w.updated_at < ?))
               AND COALESCE(w.updated_at, w.created_at) >= ?
             ORDER BY w.id DESC LIMIT 500", [$stuckBefore, $stuckBefore, $since]);
-    }
-
-    /** Notifications de surveillance (Discord) mortes ou bloquées, avec la tâche planifiée concernée. */
-    public function monitoring(string $since, string $stuckBefore): array
-    {
-        return $this->all("SELECT n.id, 'cron.notify' AS kind, n.status, n.attempts, n.last_error AS error, n.created_at, COALESCE(n.next_try_at, n.created_at) AS last_at,
-                n.next_try_at, r.job_name, r.status AS run_status
-            FROM cron_notification_outbox n LEFT JOIN cron_runs r ON r.id = n.cron_run_id
-            WHERE (n.status = 'dead' OR (n.status = 'pending' AND n.next_try_at < ?) OR (n.status = 'processing' AND n.locked_at < ?))
-              AND n.created_at >= ?
-            ORDER BY n.id DESC LIMIT 500", [$stuckBefore, $stuckBefore, $since]);
     }
 
     /** E-mails automatiques non partis : échec, ou cas sauté pour une raison à corriger (sauf $ignoredReasons). */
@@ -114,6 +104,16 @@ final class SendStatusRepository extends WorkshopRepository
             ORDER BY co.id DESC LIMIT 500", [$stuckBefore, $since]);
     }
 
+    /** Décisions de réclamation que la boutique n'a pas reçues ou a refusées. */
+    public function complaints(string $since): array
+    {
+        return $this->all("SELECT s.id_complaint AS id, 'complaint.update' AS kind, 'failed' AS status, NULLIF(s.attempts, 0) AS attempts, s.message AS error, s.attempted_at AS created_at,
+                s.attempted_at AS last_at, s.next_try_at, k.id_customer, c.company AS customer, k.complaint_key, k.acceptance_status
+            FROM n_complaint_shop_sync s JOIN complaint k ON k.id = s.id_complaint LEFT JOIN customer c ON c.id = k.id_customer
+            WHERE s.sent = 0 AND s.attempted_at >= ?
+            ORDER BY s.attempted_at DESC LIMIT 500", [$since]);
+    }
+
     /** Dernier envoi réussi par file (santé des tâches planifiées). */
     public function lastSuccess(): array
     {
@@ -122,7 +122,7 @@ final class SendStatusRepository extends WorkshopRepository
             'email' => $one("SELECT MAX(sent_at) AS at FROM communication_message WHERE status = 'sent'"),
             'franchise' => $one("SELECT MAX(updated_at) AS at FROM outbox WHERE status = 'done'"),
             'shipment' => $one("SELECT MAX(updated_at) AS at FROM webhook_outbox_shipments WHERE status = 'sent'"),
-            'monitoring' => $one("SELECT MAX(sent_at) AS at FROM cron_notification_outbox WHERE status = 'sent'"),
+            'complaint' => $one('SELECT MAX(attempted_at) AS at FROM n_complaint_shop_sync WHERE sent = 1'),
             'automation' => $one("SELECT MAX(created_at) AS at FROM n_mail_dispatch WHERE status = 'queued'"),
             'shops' => $one("SELECT MAX(created_at) AS at FROM customer_order_changelog WHERE source = 'api' AND action_type = 'create'"),
             'supplement' => $one("SELECT MAX(supplement_push_at) AS at FROM customer_order WHERE supplement_push_status = 'sent'"),
@@ -179,7 +179,7 @@ final class SendStatusRepository extends WorkshopRepository
             'email' => 'SELECT status FROM communication_message WHERE id = ?',
             'franchise' => 'SELECT status FROM outbox WHERE id = ?',
             'shipment' => 'SELECT status FROM webhook_outbox_shipments WHERE id = ?',
-            'monitoring' => 'SELECT status FROM cron_notification_outbox WHERE id = ?',
+            'complaint' => "SELECT IF(sent = 1, 'sent', 'failed') AS status FROM n_complaint_shop_sync WHERE id_complaint = ?",
             'automation' => 'SELECT status FROM n_mail_dispatch WHERE id = ?',
             'shops' => "SELECT IF(closed_at IS NULL, 'failed', 'closed') AS status FROM n_order_collect_issue WHERE id = ?",
             'supplement' => "SELECT supplement_push_status AS status FROM customer_order WHERE id = ? AND order_type = 'SUPPLEMENT'",
@@ -197,19 +197,32 @@ final class SendStatusRepository extends WorkshopRepository
         [$sql, $params] = match ($source) {
             'email' => ["UPDATE communication_message SET status = 'queued', attempts = ?, next_try_at = NOW(), locked_at = NULL, locked_by = NULL
                          WHERE id = ? AND status = 'failed'", [self::EMAIL_ATTEMPTS - 1, $id]],
-            'franchise' => ["UPDATE outbox SET status = 'pending', attempts = ?, next_try_at = NOW(), locked_at = NULL, locked_by = NULL, updated_at = NOW()
-                         WHERE id = ? AND status IN ('dead', 'failed')", [self::FRANCHISE_ATTEMPTS - 1, $id]],
-            'shipment' => ["UPDATE webhook_outbox_shipments SET status = 'pending', attempts = ?, next_try = NOW(), updated_at = NOW()
-                         WHERE id = ? AND status = 'failed'", [self::SHIPMENT_ATTEMPTS - 1, $id]],
-            'monitoring' => ["UPDATE cron_notification_outbox SET status = 'pending', attempts = ?, next_try_at = NOW(), locked_at = NULL, locked_by = NULL
-                         WHERE id = ? AND status = 'dead'", [self::MONITORING_ATTEMPTS - 1, $id]],
+            // Déjà réessayée toute seule plus tard : seulement avancée à maintenant (attempts avant status : SET de gauche à droite).
+            'franchise' => ["UPDATE outbox SET attempts = IF(status = 'pending', attempts, ?), status = 'pending', next_try_at = NOW(), locked_at = NULL, locked_by = NULL, updated_at = NOW()
+                         WHERE id = ? AND (status IN ('dead', 'failed') OR (status = 'pending' AND attempts > 0 AND next_try_at > NOW()))", [self::FRANCHISE_ATTEMPTS - 1, $id]],
+            'shipment' => ["UPDATE webhook_outbox_shipments SET attempts = IF(status = 'pending', attempts, ?), status = 'pending', next_try = NOW(), updated_at = NOW()
+                         WHERE id = ? AND (status = 'failed' OR (status = 'pending' AND attempts > 0 AND next_try > NOW()))", [self::SHIPMENT_ATTEMPTS - 1, $id]],
+            // La décision d'aujourd'hui part ; la quantité « unité de la boutique » du dernier envoi ne vaut que pour la même décision.
+            'complaint' => ["UPDATE n_complaint_shop_sync s, (SELECT id, acceptance_status, accepted_quantity FROM complaint WHERE id = ?) k
+                         SET s.sent_qty = IF(s.sent_status <=> k.acceptance_status AND (s.decided_qty IS NULL OR s.decided_qty = k.accepted_quantity), s.sent_qty, NULL),
+                             s.next_try_at = NOW()
+                         WHERE s.id_complaint = k.id AND s.sent = 0", [$id]],
             // Domówienie : « pending » + date du jour = repris une fois par Bin/mail_dispatch.php (OrderSupplementPusherService::pushRequeued).
             'supplement' => ["UPDATE customer_order SET supplement_push_status = 'pending', supplement_push_at = NOW()
                          WHERE id = ? AND order_type = 'SUPPLEMENT' AND supplement_push_status = 'failed'", [$id]],
         };
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
+        if ($source === 'complaint' && $stmt->rowCount() > 0) {
+            $this->db->prepare('UPDATE n_complaint_shop_sync s JOIN complaint k ON k.id = s.id_complaint SET s.sent_status = k.acceptance_status, s.decided_qty = k.accepted_quantity WHERE s.id_complaint = ?')->execute([$id]);
+        }
         return $stmt->rowCount() > 0;
+    }
+
+    /** Erreur classée par une personne : plus d'essai automatique. */
+    public function stopComplaintRetry(int $id): void
+    {
+        $this->db->prepare('UPDATE n_complaint_shop_sync SET next_try_at = NULL WHERE id_complaint = ?')->execute([$id]);
     }
 
     public function inTransaction(callable $fn): mixed

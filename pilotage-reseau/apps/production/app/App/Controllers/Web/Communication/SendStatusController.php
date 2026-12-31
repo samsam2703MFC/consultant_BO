@@ -7,7 +7,7 @@ use App\Services\Communication\SendStatusService;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Stan wysyłek : e-maile do klientów, wysyłki do sklepów franczyzy, e-maile automatyczne i monitoring — co nie
+ * Stan wysyłek : e-maile do klientów, wysyłki do sklepów franczyzy, decyzje reklamacji i e-maile automatyczne — co nie
  * wyszło, co czeka ; « Ponów » jednej pozycji, « Rozwiązane » z powodem.
  */
 class SendStatusController extends BaseController
@@ -38,7 +38,19 @@ class SendStatusController extends BaseController
     public function retry($source, $id)
     {
         try {
-            return $this->json($this->status->retry((string) $source, (int) $id, $this->userId()));
+            $r = $this->status->retry((string) $source, (int) $id, $this->userId());
+            // Nadal nie można wysłać : błąd, a lista jest już inna (nowy powód).
+            return ($r['sent'] ?? true) ? $this->json($r) : $this->json($r + ['reload' => true], 409);
+        } catch (\Throwable $e) {
+            return $this->jsonError($e);
+        }
+    }
+
+    /** POST /ajax/communication/outbox/shop/{id}/retry-all */
+    public function retryShop($id)
+    {
+        try {
+            return $this->json($this->status->retryShop((int) $id, $this->userId()));
         } catch (\Throwable $e) {
             return $this->jsonError($e);
         }

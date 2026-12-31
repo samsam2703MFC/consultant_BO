@@ -31,3 +31,7 @@ SET @sql := IF(@t = 1 AND @c = 0, 'ALTER TABLE n_complaint_shop_sync ADD COLUMN 
 PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
+
+-- Stan wysyłek : dziennik działań dla decyzji reklamacji (wartość dodana na końcu, istniejące bez zmian).
+ALTER TABLE n_send_issue_action
+    MODIFY source ENUM('email','franchise','shipment','monitoring','automation','shops','supplement','complaint') NOT NULL;

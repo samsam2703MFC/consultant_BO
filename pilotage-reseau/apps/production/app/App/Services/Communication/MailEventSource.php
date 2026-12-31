@@ -50,6 +50,32 @@ final class MailEventSource
         return (int) $this->db->query("SELECT COALESCE(MAX(id), 0) FROM {$table}")->fetchColumn();
     }
 
+    /**
+     * Le cas d'une clé déjà notée (n_mail_dispatch.ref_key), pour le reprendre sans attendre que la règle le retrouve — elle ne le
+     * retrouve plus quand son point de départ a dépassé le document. Un cas qui ne doit plus partir : exception avec la raison.
+     */
+    public function refFromKey(string $event, string $key): array
+    {
+        $p = explode(':', $key);
+        if ($p[0] !== (self::SOURCES[$event][1] ?? '') || !ctype_digit($p[1] ?? '')) throw new CustomException('Nie można odtworzyć tego przypadku. Wyślij dokument ręcznie z jego strony.', 'errors', 409);
+        $id = (int) $p[1];
+        switch ($event) {
+            case 'delivery_planned':
+                if (($p[2] ?? '') < date('Y-m-d')) throw new CustomException('Dzień dostawy już minął : zapowiedź nie zostanie wysłana. Oznacz pozycję jako rozwiązaną.', 'errors', 409);
+                return ['id_customer' => $id, 'day' => $p[2]];
+            case 'price_list_changed':
+                // Idzie dzisiejszy cennik klienta.
+                return ['id_customer' => $id, 'hash' => (string) $this->priceHash($id)];
+            case 'month_start':
+                return ['id_customer' => $id, 'month' => (string) ($p[2] ?? '')];
+            case 'proforma_issued':
+                $stmt = $this->db->prepare("SELECT 1 FROM document_proforma WHERE id = ? AND status NOT IN ('cancelled', 'archived')");
+                $stmt->execute([$id]);
+                if (!$stmt->fetchColumn()) throw new CustomException('Ta proforma jest anulowana albo w archiwum : nie zostanie wysłana. Oznacz pozycję jako rozwiązaną.', 'errors', 409);
+        }
+        return ['id' => $id];
+    }
+
     /** @return list<array{key:string,ref:array}> cas non encore traités par la règle */
     public function candidates(array $rule, int $limit): array
     {

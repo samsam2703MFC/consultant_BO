@@ -43,7 +43,7 @@ $root->exec('DELETE FROM erp_cles');
 // --- Boutique simulée
 $tmp = sys_get_temp_dir() . '/tfb_outbox_' . getmypid();
 @mkdir($tmp);
-file_put_contents("$tmp/router.php", "<?php file_put_contents(__DIR__ . '/calls.log', parse_url(\$_SERVER['REQUEST_URI'], PHP_URL_PATH) . ' ' . (\$_SERVER['HTTP_X_SIGNATURE'] ?? '') . ' ' . file_get_contents('php://input') . \"\\n\", FILE_APPEND); http_response_code(200); echo '{}';");
+file_put_contents("$tmp/router.php", "<?php file_put_contents(__DIR__ . '/calls.log', parse_url(\$_SERVER['REQUEST_URI'], PHP_URL_PATH) . ' ' . (\$_SERVER['HTTP_X_SIGNATURE'] ?? '') . ' ' . file_get_contents('php://input') . \"\\n\", FILE_APPEND); http_response_code(str_starts_with(\$_SERVER['REQUEST_URI'], '/down') ? 503 : 200); echo '{}';");
 $port = 19000 + getmypid() % 1000;
 $srv = null;
 // La boutique simulée s'arrête aussi quand le test s'interrompt : sinon elle garde le verrou du test suivant.
@@ -91,6 +91,22 @@ $sig = hash_hmac('sha256', (string) json_encode(['shop_uid' => 'SHOP-A', 'compla
     'production_response' => 'ok', 'closed_on' => '2026-11-29', 'franchisee_uid' => 'SHOP-A'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), hex2bin($secret));
 $check(substr_count($calls, '/webhooks/complaints/update') === 2 && str_contains($calls, $sig), 'shop called once per reply, signed body (HMAC of the shop key)');
 $check((int) $root->query("SELECT COUNT(*) FROM complaint WHERE notified_at IS NOT NULL")->fetchColumn() === 2, 'complaints marked notified');
+
+// Boutique en panne : les essais couvrent deux jours, pas quatre heures.
+$job('complaint.update', ['callback_url' => "http://127.0.0.1:$port/down/webhooks/complaints/update"] + $complaint('C-1'), 'C-down');
+$down = fn() => $root->query("SELECT status, attempts, TIMESTAMPDIFF(SECOND, NOW(), next_try_at) AS wait FROM outbox WHERE dedup_key = 'C-down'")->fetch();
+$total = 0;
+for ($i = 1; $i <= 7; $i++) {
+    $run();
+    $d = $down();
+    $total += (int) $d['wait'];
+    if ($d['status'] !== 'pending' || (int) $d['attempts'] !== $i) break;
+    $root->exec("UPDATE outbox SET next_try_at = NOW() WHERE dedup_key = 'C-down'");
+}
+$check($i === 8 && $total > 40 * 3600 && $total < 60 * 3600, 'shop down : seven waits, about two days in all (' . round($total / 3600, 1) . ' h) ' . json_encode($d));
+$run();
+$check($down()['status'] === 'dead', 'then stopped : listed as an error in Stan wysyłek');
+$root->exec("DELETE FROM outbox WHERE dedup_key = 'C-down'");
 
 // Deux passages simultanés : le second sort tout de suite.
 $lock = new PDO($dsn . ';dbname=' . $db, getenv('TFB_TEST_USER') ?: 'root', getenv('TFB_TEST_PASS') ?: '');

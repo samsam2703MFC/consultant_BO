@@ -41,6 +41,26 @@ final class MailRuleRepository extends WorkshopRepository
         return $this->all('SELECT * FROM n_mail_dispatch WHERE id_rule = ? AND ref_key = ?', [$ruleId, $refKey])[0] ?? null;
     }
 
+    public function dispatchById(int $id): ?array
+    {
+        return $this->all('SELECT * FROM n_mail_dispatch WHERE id = ?', [$id])[0] ?? null;
+    }
+
+    /**
+     * Un seul traitement des règles à la fois (tâche planifiée, « Ponów », deuxième clic) : sinon le même e-mail partirait deux
+     * fois. null = un autre traitement est en cours depuis plus de $wait secondes.
+     */
+    public function exclusive(callable $work, int $wait): mixed
+    {
+        $name = "CONCAT('erp_mail_rules:', LEFT(MD5(DATABASE()), 16))";
+        if ((int) $this->all("SELECT GET_LOCK({$name}, ?) AS ok", [$wait])[0]['ok'] !== 1) return null;
+        try {
+            return $work();
+        } finally {
+            $this->all("SELECT RELEASE_LOCK({$name}) AS ok");
+        }
+    }
+
     public function deleteDispatchKey(int $ruleId, string $refKey): void
     {
         $this->db->prepare('DELETE FROM n_mail_dispatch WHERE id_rule = ? AND ref_key = ?')->execute([$ruleId, $refKey]);

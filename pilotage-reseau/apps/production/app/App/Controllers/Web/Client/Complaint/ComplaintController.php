@@ -157,6 +157,7 @@ class ComplaintController extends BaseController
         } catch (\Throwable $e) {
             $text = 'błąd wysyłania w ERP, numer błędu : ' . $this->reportDecisionFailure('shop', $id, true, $e);
             $this->shopSync->record($id, false, null, $text, $status, null);
+            $this->shopSync->plan((int) $id, 1, null, false);
             return ['sent' => false, 'skipped' => false, 'code' => null, 'message' => $text];
         }
     }

@@ -51,7 +51,12 @@ class MailAutomationController extends BaseController
 
     public function retry($id)
     {
-        $this->automation->retry((int) $id);
-        return $this->json(['message' => 'Zdarzenie zostanie ponowione przy następnym przebiegu.']);
+        try {
+            $r = $this->automation->retry((int) $id);
+        } catch (\App\Exceptions\CustomException $e) {
+            return $this->json(['message' => $e->getMessage()], $e->getCode() >= 400 && $e->getCode() < 500 ? $e->getCode() : 409);
+        }
+        return $r['status'] === 'queued' ? $this->json(['message' => 'E-mail jest w kolejce wysyłki.'])
+            : $this->json(['message' => 'Nadal nie można wysłać : ' . $r['reason']], 409);
     }
 }

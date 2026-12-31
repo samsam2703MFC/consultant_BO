@@ -278,10 +278,11 @@ class OrderController extends BaseController
                     $newOrderId = $this->orderService->insertNewOrder($_POST);
                     if ($issueId > 0 && $newOrderId) $this->shippingIssues->linkOrder($issueId, (int) $newOrderId);
                     if (!empty($_POST['order_type']) && $_POST['order_type'] === 'SUPPLEMENT' && $newOrderId) {
-                        $this->supplementPusherService->push((int)$newOrderId);
+                        $pushed = $this->supplementPusherService->push((int)$newOrderId);
                     }
                     // Kreator : proforma od razu, potem zamówienie (krok 3 i 4 : podgląd, wysyłka), nie lista.
                     $_SESSION['order_created'] = $this->creation->afterCreate((int) $newOrderId);
+                    if (($pushed ?? true) === false) $_SESSION['order_created']['problems'][] = 'Domówienie nie dotarło do systemu sklepu. ERP ponawia próby przez dwa dni (gdy wysyłki automatyczne są włączone) ; powód i przycisk « Ponów » : Stan wysyłek.';
                     header('Location: ' . ROOT . '/client-orders/' . (int) $newOrderId . '/edit');
                     exit;
                 }, default: false);

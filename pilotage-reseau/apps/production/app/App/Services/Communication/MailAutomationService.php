@@ -55,6 +55,11 @@ final class MailAutomationService
     /** @return array{queued:int,skipped:int,failed:int,waiting:int} */
     public function dispatch(): array
     {
+        return $this->rules->exclusive(fn() => $this->dispatchAll(), 60) ?? ['queued' => 0, 'skipped' => 0, 'failed' => 0, 'waiting' => 0];
+    }
+
+    private function dispatchAll(): array
+    {
         $result = ['queued' => 0, 'skipped' => 0, 'failed' => 0, 'waiting' => 0];
         $batch = max(1, (int) $this->params->get('mail.dispatch_batch', '50'));
         foreach ($this->rules->enabled() as $rule) {
@@ -64,10 +69,7 @@ final class MailAutomationService
                 continue;
             }
             foreach ($this->events->candidates($rule, $batch) as $candidate) {
-                $status = $rule['recipient_kind'] === 'distribution'
-                    ? $this->processDistribution($rule, $candidate)
-                    : $this->processCandidate($rule, $candidate);
-                $result[$status]++;
+                $result[$this->process($rule, $candidate)]++;
             }
         }
         return $result;
@@ -137,9 +139,36 @@ final class MailAutomationService
         return $this->rules->recentDispatches($limit, self::NOT_APPLICABLE);
     }
 
-    public function retry(int $dispatchId): void
+    private function process(array $rule, array $candidate): string
     {
-        $this->rules->forgetDispatch($dispatchId);
+        return $rule['recipient_kind'] === 'distribution' ? $this->processDistribution($rule, $candidate) : $this->processCandidate($rule, $candidate);
+    }
+
+    /**
+     * « Ponów » : ce cas précis est traité tout de suite (message en file), même si le point de départ de la règle l'a dépassé.
+     * Ce qui était déjà parti dans ce cas ne repart pas. Un nouvel échec est noté à son tour.
+     * @return array{status:string, reason:?string} status : queued | skipped | failed
+     */
+    public function retry(int $dispatchId): array
+    {
+        if (trim((string) $this->params->get(\App\Core\AutoSend::CODE, '1')) === '0') {
+            throw new CustomException('Wysyłki automatyczne są wyłączone (Ustawienia › Parametry, system.auto_send) : nic nie wysłano. Włącz je albo wyślij dokument ręcznie z jego strony.', 'errors', 409);
+        }
+        return $this->rules->exclusive(function () use ($dispatchId): array {
+            $row = $this->rules->dispatchById($dispatchId) ?? throw new CustomException('Tej pozycji już nie ma : została ponowiona. Odśwież stronę.', 'errors', 404);
+            if ($row['status'] === 'queued') throw new CustomException('Ten e-mail jest już w kolejce — nic nie zmieniono.', 'errors', 409);
+            $rule = $this->rules->find((int) $row['id_rule']) ?? throw new CustomException('Nie znaleziono reguły.', 'errors', 404);
+            if (!(int) $rule['enabled']) throw new CustomException('Ta reguła jest wyłączona (Dystrybucja dokumentów) : nic nie wysłano. Włącz ją albo wyślij dokument ręcznie.', 'errors', 409);
+            $key = strstr((string) $row['ref_key'], '>', true) ?: (string) $row['ref_key'];
+            $ref = $this->events->refFromKey($rule['event'], $key);
+            $this->rules->forgetDispatch($dispatchId);
+            $status = $this->process($rule, ['key' => $key, 'ref' => $ref]);
+            if ($status === 'waiting') {
+                $this->rules->recordDispatch((int) $rule['id'], $key, null, 'failed', 'Zamówienie nie ma jeszcze proformy : wystaw ją i ponów.');
+                $status = 'failed';
+            }
+            return ['status' => $status, 'reason' => $status === 'queued' ? null : ($this->rules->findDispatch((int) $rule['id'], $key)['reason'] ?? null)];
+        }, 10) ?? throw new CustomException('Właśnie trwa automatyczna wysyłka. Spróbuj ponownie za minutę.', 'errors', 409);
     }
 
     /**

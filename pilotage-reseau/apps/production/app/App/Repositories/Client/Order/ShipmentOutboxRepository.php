@@ -49,7 +49,8 @@ class ShipmentOutboxRepository extends BaseRepository
     ];
 
     public const LEASE_SECONDS = 300;
-    public const MAX_ATTEMPTS = 6;
+    /** Dernier essai 24 h après le précédent (ShipmentOutboxDispatcher::BACKOFF) : environ 31 h en tout. */
+    public const MAX_ATTEMPTS = 7;
     public const LEASE_MARKER = 'SHIPMENT_LEASE_V1';
     /** Codes d'erreur acceptés dans last_error ; tout autre devient SHIPMENT_WORKER_FAILED. */
     public const ERROR_CODES = ['SHIPMENT_HTTP_FAILED', 'SHIPMENT_TRANSPORT_FAILED', 'SHIPMENT_INVALID_CREDENTIALS', 'SHIPMENT_INVALID_PAYLOAD',

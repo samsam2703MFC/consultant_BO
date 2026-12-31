@@ -23,8 +23,8 @@ use Aws\S3\S3Client;
 if (is_file(__DIR__ . '/../.env')) Dotenv::createImmutable(__DIR__ . '/../')->safeLoad();
 
 const BATCH_SIZE = 50;         // ile rekordów na przebieg
-const MAX_ATTEMPTS = 6;          // po tylu próbach oznaczamy jako "dead"
-const DEFAULT_BACKOFF = [5, 30, 120, 600, 1800, 7200]; // sek: 5s, 30s, 2m, 10m, 30m, 2h
+const MAX_ATTEMPTS = App\Repositories\Communication\SendStatusRepository::FRANCHISE_ATTEMPTS; // po tylu próbach oznaczamy jako "dead"
+const DEFAULT_BACKOFF = [240, 900, 3600, 10800, 21600, 43200, 86400]; // sek: 4 min, 15 min, 1 h, 3 h, 6 h, 12 h, 24 h (razem ok. 46 h)
 const S3_TYPES = ['proforma.upload'];
 
 $workerId = 'outbox-worker-' . getmypid();

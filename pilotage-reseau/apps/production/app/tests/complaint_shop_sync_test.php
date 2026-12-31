@@ -67,6 +67,23 @@ final class MemSync extends ComplaintShopSyncRepository
     {
         $this->records[] = compact('idComplaint', 'sent', 'httpCode', 'message', 'status', 'qty');
     }
+    /** Suite prévue par réclamation (attempts, decided_qty, next_try_at en minutes ou null). */
+    public array $plans = [];
+    public function plan(int $idComplaint, int $attempt, ?int $decidedQty, bool $retry): void
+    {
+        $this->plans[$idComplaint] = ['attempts' => $attempt, 'decided_qty' => $decidedQty, 'wait' => $retry ? (self::RETRY_MINUTES[$attempt - 1] ?? null) : null];
+    }
+    public function dueRetries(int $limit = 10): array
+    {
+        $out = [];
+        foreach ($this->plans as $id => $p) {
+            $last = array_values(array_filter($this->records, fn($r) => $r['idComplaint'] === $id));
+            $last = end($last);
+            if ($p['wait'] !== null) $out[] = ['id_complaint' => $id, 'sent_status' => $last['status'], 'sent_qty' => $last['qty'], 'decided_qty' => $p['decided_qty'], 'attempts' => $p['attempts']];
+        }
+        return $out;
+    }
+    public function stopRetry(int $idComplaint): void { $this->plans[$idComplaint]['wait'] = null; }
     public array $external = [];
     public function recordExternal(array $row): void { $this->external[] = $row; }
     public bool $strict = false;
@@ -194,6 +211,33 @@ $r = $svc->sendComplaintUpdate(61);
 check($r['message'] === 'HTTP 500: Server Error', 'une page d’erreur HTML : son texte seulement', $r['message']);
 check(ComplaintCollectorService::panelMessage('') === 'sklep nie podał powodu', 'un corps vide : « sklep nie podał powodu »');
 check(ComplaintCollectorService::panelMessage('{"error":{"message":"Invalid signature"}}') === 'Invalid signature', 'error.message du panel');
+
+echo "Panne passagère : la décision repart toute seule\n";
+$sync->plans = [];
+$svc->reply = [422, '{"message":"refusé"}', null];
+$svc->sendComplaintUpdate(61, 1.0);
+check($sync->plans[61]['wait'] === null, 'un refus de la boutique (422) : pas de nouvel essai automatique', json_encode($sync->plans[61]));
+$svc->reply = [503, '', null];
+$svc->sendComplaintUpdate(61, 1.0);
+check($sync->plans[61] === ['attempts' => 1, 'decided_qty' => 6, 'wait' => 15], 'HTTP 503 : nouvel essai dans 15 minutes', json_encode($sync->plans[61]));
+$r = $svc->retryFailed();
+check($r === ['sent' => 0, 'failed' => 1, 'stopped' => 0] && $sync->plans[61]['wait'] === 60, 'toujours en panne : l’attente s’allonge', json_encode([$r, $sync->plans[61]]));
+$svc->reply = [200, '{"status":"ok"}', null];
+$r = $svc->retryFailed();
+check($r['sent'] === 1 && end($svc->calls)['body']['accepted_qty'] === 1 && $sync->plans[61]['wait'] === null, 'la boutique répond : décision envoyée, avec la quantité du premier envoi', json_encode($r));
+$n = count($svc->calls);
+check($svc->retryFailed() === ['sent' => 0, 'failed' => 0, 'stopped' => 0] && count($svc->calls) === $n, 'puis plus rien');
+$svc->reply = [503, '', null];
+$svc->sendComplaintUpdate(61, 1.0);
+$complaints->rows[61]['accepted_quantity'] = 4;
+$n = count($svc->calls);
+check($svc->retryFailed()['stopped'] === 1 && count($svc->calls) === $n && $sync->plans[61]['wait'] === null, 'la quantité acceptée a changé : rien ne part tout seul');
+$complaints->rows[61]['accepted_quantity'] = 6;
+$svc->sendComplaintUpdate(64, 2.0);
+check($sync->plans[64]['wait'] === 15 && end($sync->records)['qty'] === 2.0, 'accès de la boutique incomplet : réessayé, la quantité saisie est gardée', json_encode($sync->plans[64]));
+$svc->reply = [503, '', null];
+for ($i = 0; $i < 20 && $svc->retryFailed()['failed']; $i++);
+check($sync->plans[64]['wait'] === null && $sync->plans[64]['attempts'] === 7, 'arrêt après sept essais, la ligne reste en erreur', json_encode($sync->plans[64]));
 
 echo "Le message contrôlé (ComplaintUpdateMessage), forme d'aujourd'hui par défaut\n";
 $svc->reply = [200, '{"message":"zapisano"}', null];

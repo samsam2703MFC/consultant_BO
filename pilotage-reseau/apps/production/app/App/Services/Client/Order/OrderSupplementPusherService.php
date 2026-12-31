@@ -57,6 +57,10 @@ class OrderSupplementPusherService
 
         if (!$shopUid) {
             error_log('[supplement_pusher] missing franchisee_uid for order id=' . $idOrder);
+            $this->orderService->markSupplementPushStatus($idOrder, [
+                'supplement_push_status' => 'failed',
+                'supplement_push_at'     => date('Y-m-d H:i:s'),
+            ], 'missing_franchisee_uid');
             return false;
         }
 
@@ -122,7 +126,7 @@ class OrderSupplementPusherService
 
     /**
      * Bin/mail_dispatch.php (toutes les 5 min) : une tentative pour chaque domówienie remise en file par « Ponów » dans
-     * Stan wysyłek ; en cas d'échec elle repasse « failed » (pas de boucle).
+     * Stan wysyłek, ou refusée depuis moins de deux jours (attente doublée à chaque échec) ; en cas d'échec elle repasse « failed ».
      */
     public function pushRequeued(): array
     {

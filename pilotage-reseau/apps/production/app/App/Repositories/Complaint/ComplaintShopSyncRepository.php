@@ -28,6 +28,37 @@ class ComplaintShopSyncRepository extends BaseRepository
         }
     }
 
+    /** Minutes jusqu'à l'essai automatique suivant, après le n-ième échec ; ensuite plus rien d'automatique (environ 46 h). */
+    public const RETRY_MINUTES = [15, 60, 180, 360, 720, 1440];
+
+    /**
+     * Suite d'un envoi enregistré par record() : $attempt = numéro de l'essai pour cette décision ; $retry = une panne passagère,
+     * à réessayer toute seule (Bin/mail_dispatch.php) ; $decidedQty = quantité acceptée dans l'ERP à cet instant.
+     */
+    public function plan(int $idComplaint, int $attempt, ?int $decidedQty, bool $retry): void
+    {
+        $wait = $retry ? (self::RETRY_MINUTES[$attempt - 1] ?? null) : null;
+        try {
+            $this->db->prepare('UPDATE n_complaint_shop_sync SET attempts = ?, decided_qty = ?, next_try_at = NOW() + INTERVAL ? MINUTE WHERE id_complaint = ?')
+                ->execute([$attempt, $decidedQty, $wait, $idComplaint]);
+        } catch (\Throwable $e) {
+            error_log(date('Y-m-d H:i:s') . '[complaint_shop_sync] plan failed: ' . $e->getMessage());
+        }
+    }
+
+    /** Décisions non reçues par la boutique dont l'essai automatique est dû. */
+    public function dueRetries(int $limit = 10): array
+    {
+        $st = $this->db->prepare('SELECT * FROM n_complaint_shop_sync WHERE sent = 0 AND next_try_at <= NOW() ORDER BY next_try_at, id_complaint LIMIT ' . max(1, $limit));
+        $st->execute();
+        return $st->fetchAll(\PDO::FETCH_ASSOC);
+    }
+
+    public function stopRetry(int $idComplaint): void
+    {
+        $this->db->prepare('UPDATE n_complaint_shop_sync SET next_try_at = NULL WHERE id_complaint = ?')->execute([$idComplaint]);
+    }
+
     /**
      * Nouvelle forme du message de décision exigée (n_prod_param complaints.shop_strict, migration 285) ? Non par défaut : la
      * réponse réelle de l'API des boutiques n'a pas été vérifiée.

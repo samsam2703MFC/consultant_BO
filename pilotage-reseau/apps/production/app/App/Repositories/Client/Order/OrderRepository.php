@@ -157,11 +157,19 @@ class OrderRepository extends BaseRepository
         return $q->fetch(\PDO::FETCH_ASSOC) ?: [];
     }
 
-    /** Domówienia remises en file depuis Stan wysyłek (« Ponów ») : en attente depuis moins d'un jour. */
+    /**
+     * Domówienia à envoyer à la boutique : remises en file depuis Stan wysyłek (« Ponów »), ou refusées et créées depuis moins de
+     * deux jours — l'attente double à chaque échec (15 minutes au départ), sauf si une personne a classé l'erreur.
+     */
     public function requeuedSupplementIds(): array
     {
         $rows = $this->query("SELECT id FROM customer_order WHERE order_type = 'SUPPLEMENT' AND supplement_push_status = 'pending'
-            AND supplement_push_at >= NOW() - INTERVAL 1 DAY ORDER BY id LIMIT 20");
+            AND supplement_push_at >= NOW() - INTERVAL 1 DAY
+            UNION SELECT o.id FROM customer_order o WHERE o.order_type = 'SUPPLEMENT' AND o.supplement_push_status = 'failed' AND " . OpenOrders::sql('o') . "
+            AND o.create_order_date >= NOW() - INTERVAL 48 HOUR
+            AND o.supplement_push_at <= NOW() - INTERVAL GREATEST(15, TIMESTAMPDIFF(MINUTE, o.create_order_date, o.supplement_push_at)) MINUTE
+            AND COALESCE((SELECT a.action FROM n_send_issue_action a WHERE a.source = 'supplement' AND a.id_item = o.id ORDER BY a.id DESC LIMIT 1), '') <> 'resolve'
+            ORDER BY id LIMIT 20");
         return is_array($rows) ? array_map(fn($r) => (int) (is_array($r) ? $r['id'] : $r->id), $rows) : [];
     }
 

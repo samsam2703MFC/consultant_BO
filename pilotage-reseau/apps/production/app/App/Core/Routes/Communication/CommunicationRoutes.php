@@ -44,6 +44,7 @@ return function (RouteCollector $r) {
     // Stan wysyłek : błędy i kolejki (e-maile, sklepy franczyzy, e-maile automatyczne, monitoring) — ponów jedną pozycję, rozwiązane z powodem
     $sendStatus = App\Controllers\Web\Communication\SendStatusController::class;
     $r->addRoute('GET', '/communication/outbox', ['controller' => $sendStatus, 'method' => 'index']);
+    $r->addRoute('POST', '/ajax/communication/outbox/shop/{id:\\d+}/retry-all', ['controller' => $sendStatus, 'method' => 'retryShop']);
     $r->addRoute('POST', '/ajax/communication/outbox/{source:[a-z]+}/{id:\\d+}/retry', ['controller' => $sendStatus, 'method' => 'retry']);
     $r->addRoute('POST', '/ajax/communication/outbox/{source:[a-z]+}/{id:\\d+}/resolve', ['controller' => $sendStatus, 'method' => 'resolve']);
     $r->addRoute('GET', '/communication/payment-reminders', ['controller' => $controller, 'method' => 'reminder']);

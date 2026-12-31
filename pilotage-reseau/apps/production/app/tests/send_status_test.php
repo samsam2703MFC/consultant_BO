@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 /*
- * Stan wysyłek [159] : e-maile clients, envois aux franchisés (outbox), webhooks d'expédition, notifications de
- * surveillance et e-mails automatiques lus ensemble — « Błąd » (toutes les tentatives faites) et « Czeka » (en file
+ * Stan wysyłek [159] : e-maile clients, envois aux franchisés (outbox), webhooks d'expédition, décisions de
+ * réclamation et e-mails automatiques lus ensemble — « Błąd » (toutes les tentatives faites) et « Czeka » (en file
  * au-delà du délai), fenêtre de jours, filtres ; « Ponów » remet une seule position pour une tentative de plus (jamais
  * une position partie ou en file) ; « Rozwiązane » avec motif obligatoire ; secrets des payloads et identifiants AWS
  * jamais montrés ; point « Do zrobienia » pour Dzisiaj. Rien n'est envoyé : aucun worker n'est lancé.
@@ -36,6 +36,8 @@ function refusedSs(callable $fn, int $code, string $message): void
 }
 
 $dsn = getenv('TFB_TEST_DSN') ?: 'mysql:unix_socket=/run/mysqld/mysqld.sock';
+defined('ROOT') || define('ROOT', 'http://localhost');
+putenv('MAIL_DELIVERY_MODE=log_only'); // rien ne part
 $source = getenv('TFB_TEST_SOURCE_DB') ?: 'erp';
 $testDb = 'erp_send_status_test';
 try {
@@ -60,7 +62,7 @@ try {
                  'product_recipe_prepare_instruction_connection', 'test_product', 'test_product_status', 'test_product_type', 'test_product_stage',
                  'test_product_changelog', 'complaint', 'final_product_ppwr_sales_packaging', 'carton_dimension', 'palets_delivery', 'document_cmr', 'document_wz',
                  'shipment_log', 'app_notification', 'outbox', 'webhook_outbox_shipments', 'cron_notification_outbox', 'cron_runs',
-                 'document_proforma', 'document_invoice', 'customer_order_changelog'] as $table) {
+                 'document_proforma', 'document_proforma_product', 'document_invoice', 'customer_order_changelog'] as $table) {
         $pdo->exec("CREATE TABLE {$testDb}.{$table} LIKE {$source}.{$table}");
     }
     $pdo->exec("USE {$testDb}");
@@ -74,12 +76,12 @@ try {
     $pdo->exec("INSERT INTO document_proforma (id, doc_num, id_customer, uuid) VALUES (7, 'FP-7', 51, 'uuid-7')");
     // « Maintenant » = 26.10.2026 12:00 ; délai « czeka » 30 min, fenêtre 30 jours.
     $now = new DateTimeImmutable('2026-10-26 12:00:00');
-    $pdo->exec("INSERT INTO communication_message (id, message_type, id_customer, id_proforma, recipient_email, subject_text, body_text, status, attempts, error_message, created_at, next_try_at) VALUES
-        (1, 'proforma', 51, 7, 'a@klient.test', 'Proforma FP-7', 'x', 'failed', 5, 'SMTP 550 mailbox unavailable', '2026-10-25 10:00:00', '2026-10-25 16:00:00'),
-        (2, 'wdt', 52, NULL, 'b@klient.test', 'WDT', 'x', 'queued', 0, NULL, '2026-10-26 09:00:00', '2026-10-26 10:00:00'),
-        (3, 'invoice', 52, NULL, 'b@klient.test', 'Faktura', 'x', 'queued', 0, NULL, '2026-10-26 11:40:00', '2026-10-26 11:50:00'),
-        (4, 'proforma', 51, 7, 'a@klient.test', 'Proforma', 'x', 'sent', 1, NULL, '2026-10-24 10:00:00', '2026-10-24 10:00:00'),
-        (5, 'proforma', 51, 7, 'a@klient.test', 'Stara', 'x', 'failed', 5, 'timeout', '2026-08-01 10:00:00', '2026-08-01 12:00:00')");
+    $pdo->exec("INSERT INTO communication_message (id, message_type, id_customer, id_proforma, recipient_email, subject_text, body_text, variables_json, status, attempts, error_message, created_at, next_try_at) VALUES
+        (1, 'proforma', 51, 7, 'a@klient.test', 'Proforma FP-7', 'x', '{}', 'failed', 5, 'SMTP 550 mailbox unavailable', '2026-10-25 10:00:00', '2026-10-25 16:00:00'),
+        (2, 'wdt', 52, NULL, 'b@klient.test', 'WDT', 'x', '{}', 'queued', 0, NULL, '2026-10-26 09:00:00', '2026-10-26 10:00:00'),
+        (3, 'invoice', 52, NULL, 'b@klient.test', 'Faktura', 'x', '{}', 'queued', 0, NULL, '2026-10-26 11:40:00', '2026-10-26 11:50:00'),
+        (4, 'proforma', 51, 7, 'a@klient.test', 'Proforma', 'x', '{}', 'sent', 1, NULL, '2026-10-24 10:00:00', '2026-10-24 10:00:00'),
+        (5, 'proforma', 51, 7, 'a@klient.test', 'Stara', 'x', '{}', 'failed', 5, 'timeout', '2026-08-01 10:00:00', '2026-08-01 12:00:00')");
     $pdo->exec("UPDATE communication_message SET sent_at = '2026-10-24 10:00:05' WHERE id = 4");
     $secretPayload = json_encode(['order_key' => 'ORD-1', 'franchisee_uid' => $shop, 'franchisee_code' => 'SHOPA', 'proforma_uuid' => 'uuid-7', 's3_key' => 'proformas/x.pdf',
         'secret' => 'deadbeefSECRET', 'auth_token' => 'TOKENVALUE', 'callback_url' => 'https://hook.test/cb?token=abc']);
@@ -93,25 +95,29 @@ try {
     $pdo->exec("INSERT INTO webhook_outbox_shipments (id, id_order, shop_uid, url, event_id, payload_json, status, attempts, next_try, last_error, created_at, updated_at) VALUES
         (21, 99, '{$shop}', 'https://hook.test/ship?token=zzz', 'e21', '{}', 'failed', 6, '2026-10-24 08:00:00', 'HTTP 500 ', '2026-10-23 08:00:00', '2026-10-24 08:00:00'),
         (22, 98, '{$shop}', 'https://hook.test/ship', 'e22', '{}', 'sent', 1, '2026-10-22 08:00:00', NULL, '2026-10-22 08:00:00', '2026-10-22 08:00:01')");
-    $pdo->exec("INSERT INTO cron_runs (id, job_name, status, started_at) VALUES (31, 'poller', 'failed', '2026-10-23 07:00:00')");
-    $pdo->exec("INSERT INTO cron_notification_outbox (id, cron_run_id, payload_json, status, attempts, next_try_at, last_error, created_at) VALUES
-        (41, 31, '{}', 'dead', 8, '2026-10-24 07:00:00', 'Discord 401', '2026-10-23 07:00:01')");
-    $pdo->exec("INSERT INTO n_mail_rule (id, code, event, template_type, recipient_kind, enabled) VALUES (300, 'test_proforma', 'proforma', 'proforma', 'customer', 1)");
+    $pdo->exec("INSERT INTO complaint (id, complaint_key, complaint_type, complaint_reason, id_customer, acceptance_status, accepted_quantity) VALUES (41, 'CMP-3-AB', 'PRODUCT', 'DAMAGED', 51, 'ACCEPTED', 6)");
+    $pdo->exec("INSERT INTO n_complaint_shop_sync (id_complaint, sent, http_code, message, sent_status, sent_qty, attempted_at, attempts, next_try_at, decided_qty) VALUES
+        (41, 0, 503, 'HTTP 503: niedostępny', 'ACCEPTED', 1, '2026-10-23 07:00:01', 7, NULL, 6)");
+    $pdo->exec("INSERT INTO n_mail_rule (id, code, event, template_type, recipient_kind, enabled) VALUES (300, 'test_proforma', 'proforma_issued', 'proforma', 'client_head', 1)");
     $pdo->prepare("INSERT INTO n_mail_dispatch (id, id_rule, ref_key, id_message, status, reason, created_at) VALUES (?, 300, ?, NULL, ?, ?, ?)")->execute([51, 'proforma:7', 'failed', 'SMTP down', '2026-10-22 08:00:00']);
     $pdo->prepare("INSERT INTO n_mail_dispatch (id, id_rule, ref_key, id_message, status, reason, created_at) VALUES (?, 300, ?, NULL, ?, ?, ?)")->execute([52, 'proforma:8', 'skipped', MailAutomationService::NOT_APPLICABLE, '2026-10-22 08:00:00']);
     $pdo->prepare("INSERT INTO n_mail_dispatch (id, id_rule, ref_key, id_message, status, reason, created_at) VALUES (?, 300, ?, NULL, ?, ?, ?)")->execute([53, 'proforma:9', 'skipped', 'Brak adresu e-mail klienta.', '2026-10-22 09:00:00']);
     $pdo->prepare("INSERT INTO n_mail_dispatch (id, id_rule, ref_key, id_message, status, reason, created_at) VALUES (?, 300, ?, 4, ?, NULL, ?)")->execute([54, 'proforma:10', 'queued', '2026-10-24 10:00:00']);
 
-    $builder = new DI\ContainerBuilder();
-    $builder->addDefinitions([PDO::class => $pdo]);
-    $status = $builder->build()->get(SendStatusService::class);
+    // Un service neuf = une requête (les paramètres sont lus une fois par requête).
+    $service = function () use ($pdo): SendStatusService {
+        $container = require __DIR__ . '/../App/Core/bootstrap.php';
+        $container->set(PDO::class, $pdo);
+        return $container->get(SendStatusService::class);
+    };
+    $status = $service();
 
     // --- Vue d'ensemble : erreurs (toutes les tentatives faites) et files bloquées, 30 derniers jours
     $o = $status->overview('todo', null, null, $now);
     expectSs($o['counts']['error'] === 6 && $o['counts']['stuck'] === 2 && $o['counts']['todo'] === 8 && $o['counts']['resolved'] === 0,
-        'errors: e-mail, franchise, shipment webhook, monitoring, failed + skipped-with-a-reason rule ; stuck: queued e-mail and franchise job past 30 min');
+        'errors: e-mail, franchise, shipment webhook, complaint decision, failed + skipped-with-a-reason rule ; stuck: queued e-mail and franchise job past 30 min');
     $t = $o['tiles'];
-    expectSs([$t['email']['errors'], $t['email']['stuck'], $t['franchise']['errors'], $t['franchise']['stuck'], $t['shipment']['errors'], $t['monitoring']['errors'], $t['automation']['errors']]
+    expectSs([$t['email']['errors'], $t['email']['stuck'], $t['franchise']['errors'], $t['franchise']['stuck'], $t['shipment']['errors'], $t['complaint']['errors'], $t['automation']['errors']]
         === [1, 1, 1, 1, 1, 1, 2], 'tiles per queue');
     expectSs($t['email']['last_success'] === '2026-10-24 10:00:05' && $t['franchise']['last_success'] === '2026-10-21 08:00:05' && $t['shipment']['last_success'] === '2026-10-22 08:00:01',
         'last successful send per queue');
@@ -137,7 +143,8 @@ try {
     expectSs($c['state'] === 'stuck' && $c['what'] === 'Reklamacja C-9 · ACCEPTED' && $c['url'] === '/franchise-complaints' && $c['waiting_minutes'] === 28 * 60
         && !$c['can_retry'] && !$c['can_resolve'], 'waiting job: how long, no retry (already queued), no resolve');
     expectSs($by['shipment:21']['customer'] === 'Klient A' && $by['shipment:21']['url'] === '/client-orders/99/edit' && $by['shipment:21']['what'] === 'Zamówienie #99', 'shipment webhook: order and shop');
-    expectSs($by['monitoring:41']['what'] === 'poller · failed' && $by['monitoring:41']['error'] === 'Discord 401', 'monitoring: job of the notification');
+    expectSs($by['complaint:41']['what'] === 'Reklamacja #41 · CMP-3-AB' && $by['complaint:41']['customer'] === 'Klient A' && $by['complaint:41']['error'] === 'HTTP 503: niedostępny', 'complaint decision refused by the shop: complaint and reason');
+    expectSs($o['retry_shops'] === [['id' => 51, 'name' => 'Klient A', 'count' => 3]], 'one button per shop with several failed sends (waiting jobs not counted)');
     expectSs($by['automation:53']['error'] === 'Brak adresu e-mail klienta.' && str_contains($by['automation:53']['what'], '(pominięty)') && $by['automation:51']['kind_label'] === 'Proforma',
         'automatic e-mail: failed and skipped for a reason to fix');
 
@@ -159,17 +166,43 @@ try {
     refusedSs(fn() => $status->retry('ftp', 1, 1), 422, 'unknown queue');
     $status->retry('franchise', 11, 1);
     $status->retry('shipment', 21, 1);
-    $status->retry('monitoring', 41, 1);
+    $status->retry('complaint', 41, 1);
     $q = fn(string $sql) => $pdo->query($sql)->fetch();
-    expectSs($q("SELECT status, attempts FROM outbox WHERE id = 11") == ['status' => 'pending', 'attempts' => 5]
-        && $q("SELECT status, attempts FROM webhook_outbox_shipments WHERE id = 21") == ['status' => 'pending', 'attempts' => 5]
-        && $q("SELECT status, attempts FROM cron_notification_outbox WHERE id = 41") == ['status' => 'pending', 'attempts' => 7],
-        'franchise job, webhook and notification: one more attempt each (6, 6 and 8 allowed)');
+    expectSs($q("SELECT status, attempts FROM outbox WHERE id = 11") == ['status' => 'pending', 'attempts' => 7]
+        && $q("SELECT status, attempts FROM webhook_outbox_shipments WHERE id = 21") == ['status' => 'pending', 'attempts' => 6]
+        && $q("SELECT sent_qty, next_try_at <= NOW() AS due FROM n_complaint_shop_sync WHERE id_complaint = 41") == ['sent_qty' => '1.000', 'due' => 1],
+        'franchise job and webhook: one more attempt (8 and 7 allowed) ; complaint decision due now, shop quantity kept');
+    $pdo->exec('UPDATE complaint SET accepted_quantity = 4 WHERE id = 41');
+    $status->retry('complaint', 41, 1);
+    expectSs($q('SELECT sent_qty, decided_qty FROM n_complaint_shop_sync WHERE id_complaint = 41') == ['sent_qty' => null, 'decided_qty' => 4], 'decision changed since: the shop quantity of the old one is dropped');
+    $pdo->exec('DELETE FROM n_complaint_shop_sync WHERE id_complaint = 41');
     expectSs($q("SELECT payload_json FROM outbox WHERE id = 11")['payload_json'] === $secretPayload && $q("SELECT dedup_key FROM outbox WHERE id = 11")['dedup_key'] === 'd11',
         'payload and idempotency key untouched');
-    $status->retry('automation', 51, 1);
-    expectSs($q("SELECT COUNT(*) AS n FROM n_mail_dispatch WHERE id = 51")['n'] == 0, 'automatic e-mail: the rule will handle the case again');
-    expectSs((int) $q("SELECT COUNT(*) AS n FROM n_send_issue_action WHERE action = 'retry' AND id_user = 1")['n'] === 5, 'each retry logged with its author');
+    $r = $status->retry('automation', 51, 1);
+    $again = $q("SELECT id, status, reason FROM n_mail_dispatch WHERE id_rule = 300 AND ref_key = 'proforma:7'");
+    expectSs(($r['sent'] ?? null) === false && str_starts_with($r['message'], 'Nadal nie można wysłać : ') && $again && $again['status'] !== 'queued' && str_contains($r['message'], 'adresu') && str_contains((string) $again['reason'], 'adresu'),
+        'automatic e-mail still impossible (no address): said so, new reason kept in the list, not « in 5 minutes »');
+    // L'adresse est complétée ; la règle ne regarde plus que les documents d'après la proforma 7 : « Ponów » la reprend quand même.
+    $pdo->exec("UPDATE customer SET email_head = 'a@klient.test' WHERE id = 51");
+    $pdo->exec("UPDATE n_mail_rule SET start_ref_id = 500, attach_document = 0 WHERE id = 300");
+    $r = $status->retry('automation', (int) $again['id'], 1);
+    $sent = $q("SELECT d.status, m.recipient_email, m.status AS message FROM n_mail_dispatch d JOIN communication_message m ON m.id = d.id_message WHERE d.id_rule = 300 AND d.ref_key = 'proforma:7'");
+    expectSs(!isset($r['sent']) && str_starts_with($r['message'], 'E-mail jest w kolejce') && $sent == ['status' => 'queued', 'recipient_email' => 'a@klient.test', 'message' => 'queued'],
+        'automatic e-mail retried: message queued although the rule start point is past the document: ' . json_encode([$r, $sent], JSON_UNESCAPED_UNICODE));
+    refusedSs(fn() => $status->retry('automation', (int) $again['id'], 1), 404, 'second click: nothing sent twice');
+    $pdo->exec("DELETE FROM n_mail_dispatch WHERE ref_key = 'proforma:7'");
+    $pdo->exec("UPDATE n_prod_param SET value = '0' WHERE code = 'system.auto_send'");
+    try {
+        $service()->retry('automation', 53, 1);
+        throw new RuntimeException('FAILED: automatic sending off: accepted');
+    } catch (CustomException $e) {
+        expectSs(str_contains($e->getMessage(), 'Wysyłki automatyczne są wyłączone'), 'automatic sending off: refused and said so');
+    }
+    expectSs($q("SELECT status FROM n_mail_dispatch WHERE id = 53")['status'] === 'skipped', 'refused retry leaves the position in the list');
+    $pdo->exec("UPDATE outbox SET status = 'dead' WHERE id = 11");
+    expectSs(str_contains($service()->retry('franchise', 11, 1)['message'], 'wysyłki automatyczne są wyłączone'), 'automatic sending off: the shop retry says it waits');
+    $pdo->exec("UPDATE n_prod_param SET value = '1' WHERE code = 'system.auto_send'");
+    expectSs((int) $q("SELECT COUNT(*) AS n FROM n_send_issue_action WHERE action = 'retry' AND id_user = 1")['n'] === 8, 'each retry logged with its author');
     $after = $status->overview('todo', null, null, $now);
     expectSs($after['counts']['error'] === 1 && $after['items'][0]['source'] === 'automation' && $after['items'][0]['id'] === 53, 'retried positions leave the error list');
 
@@ -217,6 +250,34 @@ try {
     $d = $pdo->query("SELECT supplement_push_status AS s, supplement_push_at >= NOW() - INTERVAL 1 MINUTE AS fresh FROM customer_order WHERE id = 98")->fetch();
     expectSs($d['s'] === 'pending' && (int) $d['fresh'] === 1, 'supplement requeued: pushed once by the 5-minute task');
     refusedSs(fn() => $status->retry('supplement', 98, 1), 409, 'supplement already requeued');
+
+    // --- Domówienie refusée par la boutique : réessayée toute seule, attente doublée, pendant deux jours
+    $orders = (new ReflectionClass(App\Repositories\Client\Order\OrderRepository::class))->newInstanceWithoutConstructor();
+    (new ReflectionProperty(App\Core\Helpers\BaseRepository::class, 'db'))->setValue($orders, $pdo);
+    $pdo->exec("INSERT INTO customer_order (id, id_customer, reference, invoice_num, status, order_description, expected_shipping_date, create_order_date, order_type, supplement_push_status, supplement_push_at) VALUES
+        (101, 51, 'D-2', '', 1, '', CURDATE(), NOW() - INTERVAL 17 MINUTE, 'SUPPLEMENT', 'failed', NOW() - INTERVAL 16 MINUTE),
+        (102, 51, 'D-3', '', 1, '', CURDATE(), NOW() - INTERVAL 5 HOUR, 'SUPPLEMENT', 'failed', NOW() - INTERVAL 1 HOUR),
+        (103, 51, 'D-4', '', 1, '', CURDATE(), NOW() - INTERVAL 5 HOUR, 'SUPPLEMENT', 'failed', NOW() - INTERVAL 3 HOUR),
+        (104, 51, 'D-5', '', 1, '', CURDATE(), NOW() - INTERVAL 3 DAY, 'SUPPLEMENT', 'failed', NOW() - INTERVAL 2 DAY),
+        (105, 51, 'D-6', '', 6, '', CURDATE(), NOW() - INTERVAL 5 HOUR, 'SUPPLEMENT', 'failed', NOW() - INTERVAL 3 HOUR)");
+    expectSs($orders->requeuedSupplementIds() === [98, 101, 103], 'supplements due: requeued by hand, first retry after 15 min, then wait doubled ; not after two days, not once shipped: ' . json_encode($orders->requeuedSupplementIds()));
+    expectSs((int) $pdo->query("SELECT COUNT(*) FROM n_send_issue_action WHERE source = 'complaint' AND id_item = 41")->fetchColumn() === 2, 'complaint decisions: logged under their own queue');
+    $status->resolve('supplement', 103, 'Zamówione telefonicznie', 1);
+    expectSs($orders->requeuedSupplementIds() === [98, 101], 'supplement marked as resolved: no automatic retry');
+    $pdo->exec('DELETE FROM customer_order WHERE id BETWEEN 101 AND 105');
+
+    // --- Réessayé tout seul pendant deux jours : visible dès le troisième échec, avancé par « Ponów » sans perdre d'essai
+    $pdo->exec("UPDATE outbox SET status = 'pending', attempts = 4, last_error = 'callback_failed', next_try_at = NOW() + INTERVAL 3 HOUR, updated_at = NOW() WHERE id = 11");
+    $pdo->exec("UPDATE outbox SET status = 'pending', attempts = 1, last_error = 'callback_failed', next_try_at = NOW() + INTERVAL 3 HOUR, updated_at = NOW() WHERE id = 12");
+    $items = array_column($status->overview('todo', 'franchise', null, new DateTimeImmutable())['items'], null, 'id');
+    expectSs(isset($items[11]) && !isset($items[12]) && $items[11]['state'] === 'stuck' && $items[11]['retry_at'] !== null && $items[11]['can_retry'], 'job retried on its own: shown after 3 failures, with the next attempt');
+    $status->retry('franchise', 11, 1);
+    expectSs($q("SELECT status, attempts, next_try_at <= NOW() AS due FROM outbox WHERE id = 11") == ['status' => 'pending', 'attempts' => 4, 'due' => 1], '« Ponów » brings the attempt forward');
+    $pdo->exec("UPDATE outbox SET status = 'dead', updated_at = NOW() WHERE id IN (11, 12)");
+    $pdo->exec("UPDATE webhook_outbox_shipments SET status = 'failed', updated_at = NOW() WHERE id = 21");
+    expectSs(str_contains($status->retryShop(51, 1)['message'], 'pozycji : 3'), 'all sends of one shop retried together');
+    refusedSs(fn() => $status->retryShop(51, 1), 409, 'second click: nothing left');
+    refusedSs(fn() => $status->retryShop(52, 1), 409, 'other customer: nothing to retry');
 
     // --- Dzisiaj et nettoyage des messages
     $todo = $status->todo($now);
