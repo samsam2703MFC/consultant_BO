@@ -8,25 +8,27 @@ use App\Services\Utils\TCPDFService;
 /**
  * Generuje PDF cennika ogólnego produktów (styl dokumentów L'Atelier).
  * Format: A4 pionowy (portrait)
- * Kolumny: Lp. | Nazwa produktu | Kategoria | Status | Cena standardowa
+ * Kolumny: Lp. | Aktywny (✓ / ✕) | Nazwa produktu | Kategoria | Szt. w kartonie | Cena standardowa albo cena netto klienta
  */
 class GeneralPriceListPdfService
 {
     /**
      * @param array $products  Dane z repozytorium
+     * @param string|null $client  nazwa klienta, gdy ceny pochodzą z jego sklepu
      * @return array ['filename' => string, 'file_string' => string]
      */
-    public function generate(array $products): array
+    public function generate(array $products, ?string $client = null): array
     {
-        $pdf = $this->createPdf();
-        $pdf->brandPage('Cennik ogólny produktów');
-        $pdf->brandHeader('Cennik ogólny produktów', [
+        $title = $client === null ? 'Cennik ogólny produktów' : 'Ceny netto — ' . $client;
+        $pdf = $this->createPdf($title, $client === null ? 'Cennik standardowy' : 'Ceny netto klienta');
+        $pdf->brandPage($title);
+        $pdf->brandHeader($title, [
             ['Data wygenerowania', date('d.m.Y')],
             ['Liczba pozycji', (string) count($products)],
-        ], 'Ceny standardowe (€)');
+        ], $client === null ? 'Ceny standardowe (€)' : 'Ceny netto obowiązujące dziś w sklepie (€)');
 
         $this->drawRows($pdf, $products);
-        $this->drawSummary($pdf, $products);
+        $this->drawSummary($pdf, $products, $client !== null);
 
         $filename   = 'cennik_ogolny_' . date('Y-m-d') . '.pdf';
         $fileString = $pdf->Output($filename, 'S');
@@ -37,13 +39,13 @@ class GeneralPriceListPdfService
         ];
     }
 
-    private function createPdf(): TCPDFService
+    private function createPdf(string $title, string $subject): TCPDFService
     {
         $pdf = new TCPDFService('P', 'mm', 'A4', true, 'UTF-8', false);
         $pdf->SetCreator('Asima ERP');
         $pdf->SetAuthor('SLFood');
-        $pdf->SetTitle('Cennik ogólny produktów');
-        $pdf->SetSubject('Cennik standardowy');
+        $pdf->SetTitle($title);
+        $pdf->SetSubject($subject);
         $pdf->setImageScale(PDF_IMAGE_SCALE_RATIO);
         return $pdf;
     }
@@ -57,23 +59,26 @@ class GeneralPriceListPdfService
             $price    = (float)($product['standard_price'] ?? 0);
             $rows[] = [
                 $idx + 1,
+                $isActive ? '✓' : '✕', // dwa różne znaki : czytelne też na wydruku czarno-białym
                 $product['name'] ?? '',
                 $product['category_name'] ?? '—',
-                $isActive ? 'Aktywny' : 'Nieaktywny',
+                (string)($product['ppc'] ?? '—'),
                 DocumentLabels::money($price) . ($price == 0 && $isActive ? ' *' : ''),
             ];
         }
 
+        $pdf->brandNote('✓ Aktywny     ✕ Nieaktywny');
         $pdf->brandTable([
             ['label' => 'Lp.', 'w' => 6, 'align' => 'C'],
+            ['label' => '', 'w' => 4, 'align' => 'C'],
             ['label' => 'Nazwa produktu', 'w' => 52],
             ['label' => 'Kategoria', 'w' => 26],
-            ['label' => 'Status', 'w' => 12, 'align' => 'C'],
+            ['label' => 'Szt. w kartonie', 'w' => 12, 'align' => 'R'],
             ['label' => 'Cena (€)', 'w' => 12, 'align' => 'R'],
         ], $rows, ['font' => 8]);
     }
 
-    private function drawSummary(TCPDFService $pdf, array $products): void
+    private function drawSummary(TCPDFService $pdf, array $products, bool $clientPrices): void
     {
         $totalCount     = count($products);
         $activeCount    = 0;
@@ -96,7 +101,7 @@ class GeneralPriceListPdfService
             ['Cena = 0', (string) $zeroPriceCount],
         ]);
         if ($zeroActive > 0) {
-            $pdf->brandNote('* Produkt aktywny bez ceny standardowej (0,00 €) — do uzupełnienia.');
+            $pdf->brandNote($clientPrices ? '* Produkt aktywny z ceną klienta 0,00 €.' : '* Produkt aktywny bez ceny standardowej (0,00 €) — do uzupełnienia.');
         }
     }
 }
