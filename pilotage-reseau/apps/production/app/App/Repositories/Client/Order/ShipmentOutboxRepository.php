@@ -104,13 +104,13 @@ class ShipmentOutboxRepository extends BaseRepository
             $this->sql("INSERT INTO webhook_outbox_shipments (id_order,shop_uid,url,event_id,payload_json,status,attempts,next_try,created_at,updated_at)
                 VALUES (?,?,?,?,?,'pending',0,NOW(),NOW(),NOW())", [$lead, $row['shop_uid'], $row['url'], $event, $json]);
             foreach ($row['order_ids'] as $member) {
-                // Les CASE avant status=? : MySQL applique les SET de gauche à droite.
+                // Les CASE avant status=? : MySQL applique les SET de gauche à droite. « Zrealizowane » reste terminé.
                 $changed = $this->sql("UPDATE customer_order
                     SET shipment_changed_at=CASE WHEN status=? THEN shipment_changed_at ELSE NOW() END,
-                        update_status_date=CASE WHEN status=? THEN update_status_date ELSE NOW() END,
-                        shipment_stage='IN_TRANSIT', status=?, shipment_revision=?, shipment_key=?
+                        update_status_date=CASE WHEN status IN (?, ?) THEN update_status_date ELSE NOW() END,
+                        shipment_stage='IN_TRANSIT', status=CASE WHEN status=? THEN status ELSE ? END, shipment_revision=?, shipment_key=?
                     WHERE id=? AND shipment_revision=? AND franchise_receipt_locked=0 AND franchise_delivered_at IS NULL",
-                    [CustomerOrderStatus::IN_TRANSIT, CustomerOrderStatus::IN_TRANSIT, CustomerOrderStatus::IN_TRANSIT, $revision, $shipment, $member, $revision - 1]);
+                    [CustomerOrderStatus::IN_TRANSIT, CustomerOrderStatus::IN_TRANSIT, CustomerOrderStatus::COMPLETED, CustomerOrderStatus::COMPLETED, CustomerOrderStatus::IN_TRANSIT, $revision, $shipment, $member, $revision - 1]);
                 if ($changed->rowCount() !== 1) { throw new \RuntimeException('SHIPMENT_SCOPE_CHANGED'); }
             }
             $this->db->commit();
