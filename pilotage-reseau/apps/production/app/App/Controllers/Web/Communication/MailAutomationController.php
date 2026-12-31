@@ -48,10 +48,4 @@ class MailAutomationController extends BaseController
             return $this->json(['message' => $e->getMessage()], 500);
         }
     }
-
-    public function retry($id)
-    {
-        $this->automation->retry((int) $id);
-        return $this->json(['message' => 'Zdarzenie zostanie ponowione przy następnym przebiegu.']);
-    }
 }

@@ -29,6 +29,7 @@ $gone = [
     'POST /material-suppliers/7/delete',
     'POST /product-categories/4/products/new',
     'GET /ajax/clients/7/franchise-product-snapshot/latest-successful', 'GET /ajax/clients/7/franchise-product-snapshot/latest-attempt',
+    'POST /ajax/communication/automations/dispatches/7/retry',
 ];
 // Fichiers et dossiers supprimés.
 $files = [
