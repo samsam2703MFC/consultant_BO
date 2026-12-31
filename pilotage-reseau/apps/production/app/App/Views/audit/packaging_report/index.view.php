@@ -1,7 +1,7 @@
 <?php $this->view('page_components/header'); ?>
 <?php
-$categories = ['PLASTIC' => 'Tworzywa sztuczne', 'ALUMINIUM' => 'Aluminium', 'FERROUS_METAL' => 'Metale żelazne', 'PAPER_CARDBOARD' => 'Papier i tektura', 'GLASS' => 'Szkło', 'WOOD' => 'Drewno', 'MULTIMATERIAL' => 'Wielomateriałowe', 'OTHER' => 'Pozostałe'];
-$usageTypes = ['SINGLE_USE' => 'Jednorazowe', 'REUSABLE' => 'Wielokrotne'];
+$categories = \App\Services\Shipping\ShipmentPackagingReportService::CATEGORY_LABELS;
+$usageTypes = \App\Services\Shipping\ShipmentPackagingReportService::USAGE_LABELS;
 ?>
 <div class="page-heading">
     <div class="page-title">
@@ -44,8 +44,9 @@ $usageTypes = ['SINGLE_USE' => 'Jednorazowe', 'REUSABLE' => 'Wielokrotne'];
             </div>
 
             <?php if ((int)$report['coverage']['requires_data_count'] > 0 || (int)$report['coverage']['without_evidence_count'] > 0): ?>
-                <div class="alert alert-warning">Podsumowanie mas obejmuje wyłącznie kompletne pozycje. Uzupełnij wysyłki z brakami przed wykorzystaniem raportu do rozliczenia.</div>
+                <div class="alert alert-warning">Podsumowanie mas obejmuje wyłącznie kompletne pozycje. Pozycje bez masy albo kategorii: <?= (int)$report['coverage']['incomplete_item_count'] ?>. Uzupełnij je w <a class="alert-link" href="<?= ROOT ?>/shipments">Wysyłki i dokumenty</a> (przycisk Uzupełnij) przed wykorzystaniem raportu do rozliczenia.</div>
             <?php endif; ?>
+            <div class="alert alert-warning"><?php foreach (\App\Services\Shipping\ShipmentPackagingReportService::scopeNotes($report['coverage']) as $note): ?><div><?= htmlspecialchars($note) ?></div><?php endforeach; ?></div>
 
             <div class="card">
                 <div class="card-header"><h4 class="card-title">Masa opakowań według kategorii BDO</h4></div>

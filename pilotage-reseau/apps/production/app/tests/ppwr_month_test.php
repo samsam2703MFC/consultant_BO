@@ -151,6 +151,11 @@ $check($keys === ['material:11', 'material:15', 'material:12', 'product:22', 'pr
     'flagged items : waiting, opakowania → produkty → wysyłki, most braki first (complete material 10, product 20, shipment 31 not listed)');
 $rv = array_column($d['review'], null, 'key');
 $codes = fn(array $i) => array_column($i['signals'], 'code');
+// Ta sama folia liczona w gramach : masa wynika z receptury, « brak masy » nie jest zgłaszany.
+$pdo->exec('UPDATE raw_material SET id_unit = 2 WHERE id = 11');
+$gram = array_column($svc->data($today)['review'], null, 'key')['material:11'];
+$check(!in_array('MISSING_UNIT_WEIGHT', $codes($gram), true) && in_array('MISSING_RECYCLED_CONTENT', $codes($gram), true), 'material counted in grams : no unit weight asked');
+$pdo->exec('UPDATE raw_material SET id_unit = 1 WHERE id = 11');
 $check($codes($rv['material:11']) === ['MISSING_IDENTIFICATION_NUMBER', 'MISSING_IDENTIFICATION_SOURCE', 'MISSING_UNIT_WEIGHT', 'MISSING_RECYCLED_CONTENT', 'MISSING_RECYCLABILITY',
     'MISSING_MINIMISATION', 'BDO_MISSING_CATEGORY', 'BDO_MISSING_USAGE_TYPE'] && $rv['material:11']['supplier'] === 'FoliaPlast'
     && array_column($rv['material:11']['links'], 'href') === ['/ppwr/register', '/audits/packaging-data'], 'material 11 : PPWR braki (Rejestr PPWR rule) + BDO braki, supplier, links to both screens');

@@ -37,7 +37,8 @@ class PredefinedRecipeLabelService
         ]);
     }
 
-    public function buildForAllRecipes()
+    /** @return int liczba receptur, których etykiety zapisano na nowo */
+    public function buildForAllRecipes(): int
     {
         $languages = $this->languageRepository->findActive();
 
@@ -46,12 +47,15 @@ class PredefinedRecipeLabelService
         }
 
         $recipes = $this->recipeRepository->getByType(3);
+        if ($recipes === false) {
+            throw new CustomException('Nie udało się odczytać listy receptur. Etykiety nie zostały zmienione.', 'errors', 500);
+        }
         foreach ($recipes as $recipe) {
             foreach ($languages as $language) {
                 $this->buildForRecipe($recipe['id'], $language['code']);
             }
         }
 
-        return true;
+        return count($recipes);
     }
 }

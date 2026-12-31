@@ -63,7 +63,9 @@ final class IntrastatMonthRepository extends WorkshopRepository
         $supNip = $sup && $this->hasColumn('supplier', 'nip') ? 's.nip' : 'NULL';
         $rm = $this->hasTable('raw_material');
         $unit = $rm && $this->hasTable('unit');
-        return $this->all("SELECT i.id AS id_inv, i.number, i.issue_date, UPPER(COALESCE(NULLIF(TRIM(i.currency), ''), 'PLN')) AS currency, i.id_supplier,
+        $kind = $this->hasColumn('n_inv', 'kind') ? 'i.kind' : "'goods'";
+        $status = $this->hasColumn('n_inv', 'status') ? 'i.status' : 'NULL';
+        return $this->all("SELECT i.id AS id_inv, i.number, i.issue_date, UPPER(COALESCE(NULLIF(TRIM(i.currency), ''), 'PLN')) AS currency, i.id_supplier, {$kind} AS kind, {$status} AS status,
                 COALESCE(NULLIF(TRIM(i.seller_nip), ''), {$supNip}) AS seller_vat, COALESCE(NULLIF(TRIM(i.seller_name), ''), " . ($sup ? 's.name' : 'NULL') . ") AS seller_name,
                 l.id AS id_line, l.line_no, l.name AS line_name, l.quantity, l.unit, l.unit_price, l.net_value, l.id_raw_material, l.factor,
                 " . ($rm ? 'rm.name' : 'NULL') . " AS material_name, " . ($unit ? 'u.name' : 'NULL') . " AS base_unit
@@ -96,22 +98,45 @@ final class IntrastatMonthRepository extends WorkshopRepository
         return $out;
     }
 
-    /** @return array<string, array<int, array{cn_code:?string, unit_mass_kg:?float}>> rodzaj → id → kod CN / masa jednostki */
+    /** @return array<string, array<int, array{cn_code:?string, unit_mass_kg:?float, origin_country:?string}>> rodzaj → id → kod CN / masa jednostki / kraj pochodzenia */
     public function codes(): array
     {
         $out = ['product' => [], 'material' => []];
-        foreach ($this->all('SELECT item_kind, item_id, cn_code, unit_mass_kg FROM n_intrastat_code') as $r) {
+        foreach ($this->all('SELECT item_kind, item_id, cn_code, unit_mass_kg, origin_country FROM n_intrastat_code') as $r) {
             $out[(string) $r['item_kind']][(int) $r['item_id']] = ['cn_code' => $r['cn_code'] !== null && $r['cn_code'] !== '' ? (string) $r['cn_code'] : null,
-                'unit_mass_kg' => $r['unit_mass_kg'] !== null ? (float) $r['unit_mass_kg'] : null];
+                'unit_mass_kg' => $r['unit_mass_kg'] !== null ? (float) $r['unit_mass_kg'] : null, 'origin_country' => $r['origin_country'] !== null && $r['origin_country'] !== '' ? (string) $r['origin_country'] : null];
         }
         return $out;
     }
 
-    public function saveCode(string $kind, int $id, ?string $cn, ?float $unitMass, ?int $userId): void
+    public function saveCode(string $kind, int $id, ?string $cn, ?float $unitMass, ?int $userId, ?string $origin = null): void
     {
-        $this->db->prepare('INSERT INTO n_intrastat_code (item_kind, item_id, cn_code, unit_mass_kg, updated_by) VALUES (?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE cn_code = VALUES(cn_code), unit_mass_kg = VALUES(unit_mass_kg), updated_by = VALUES(updated_by), updated_at = NOW()')
-            ->execute([$kind, $id, $cn, $unitMass, $userId]);
+        $this->db->prepare('INSERT INTO n_intrastat_code (item_kind, item_id, cn_code, unit_mass_kg, origin_country, updated_by) VALUES (?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE cn_code = VALUES(cn_code), unit_mass_kg = VALUES(unit_mass_kg), origin_country = VALUES(origin_country), updated_by = VALUES(updated_by), updated_at = NOW()')
+            ->execute([$kind, $id, $cn, $unitMass, $origin, $userId]);
+    }
+
+    /** @return array<int, string> produkty gotowe aktywne : id → nazwa */
+    public function activeProducts(): array
+    {
+        if (!$this->hasTable('final_product')) return [];
+        return array_column($this->all('SELECT id, name FROM final_product WHERE active = 1'), 'name', 'id');
+    }
+
+    /** @return array<int, string> nazwy produktów (product) albo surowców (material) */
+    public function itemNames(string $kind, array $ids): array
+    {
+        $table = $kind === 'product' ? 'final_product' : 'raw_material';
+        $ids = array_values(array_filter(array_map('intval', $ids)));
+        if (!$ids || !$this->hasTable($table)) return [];
+        return array_column($this->all("SELECT id, name FROM {$table} WHERE id IN (" . implode(',', array_fill(0, count($ids), '?')) . ')', $ids), 'name', 'id');
+    }
+
+    /** Deklaracje « Zgłoszone w PUESC » z zapisanymi kwotami, za miesiące od $from do $to (włącznie). */
+    public function declaredDecisions(string $from, string $to): array
+    {
+        return $this->all("SELECT * FROM n_intrastat_review WHERE kind = 'declaration' AND decision = 'declared' AND declared_value_pln IS NOT NULL
+            AND month_start >= ? AND month_start <= ? ORDER BY month_start, item_key", [$from, $to]);
     }
 
     /** @return array<string, array<string, float>> mois (YYYY-MM) → devise → kurs, du $from au $to (premiers jours) */
@@ -150,11 +175,15 @@ final class IntrastatMonthRepository extends WorkshopRepository
         return array_column($this->all('SELECT item_key FROM n_intrastat_review WHERE month_start = ?', [$monthStart]), 'item_key');
     }
 
-    /** Une décision par (mois, élément) : la dernière enregistrée remplace la précédente. */
-    public function saveDecision(string $monthStart, string $key, string $kind, string $decision, ?string $note, string $flags, ?int $userId): void
+    /**
+     * Une décision par (mois, élément) : la dernière enregistrée remplace la précédente.
+     * $declared : [valeur PLN, masse kg, nombre de lignes] d'une déclaration au moment de la décision.
+     */
+    public function saveDecision(string $monthStart, string $key, string $kind, string $decision, ?string $note, string $flags, ?int $userId, ?array $declared = null): void
     {
-        $this->db->prepare('INSERT INTO n_intrastat_review (month_start, item_key, kind, decision, note, flags, id_user) VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE decision = VALUES(decision), note = VALUES(note), flags = VALUES(flags), id_user = VALUES(id_user), updated_at = NOW()')
-            ->execute([$monthStart, $key, $kind, $decision, $note, mb_substr($flags, 0, 255), $userId]);
+        $this->db->prepare('INSERT INTO n_intrastat_review (month_start, item_key, kind, decision, note, flags, id_user, declared_value_pln, declared_mass_kg, declared_lines) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE decision = VALUES(decision), note = VALUES(note), flags = VALUES(flags), id_user = VALUES(id_user),
+                declared_value_pln = VALUES(declared_value_pln), declared_mass_kg = VALUES(declared_mass_kg), declared_lines = VALUES(declared_lines), updated_at = NOW()')
+            ->execute([$monthStart, $key, $kind, $decision, $note, mb_substr($flags, 0, 255), $userId, $declared[0] ?? null, $declared[1] ?? null, $declared[2] ?? null]);
     }
 }

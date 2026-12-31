@@ -2,13 +2,14 @@
 
 namespace App\Services\Shipping;
 
+use App\Repositories\Workshop\ParamRepository;
 use App\Services\Document\WDTService;
 use App\Services\Utils\DocumentLabels;
 use App\Services\Utils\TCPDFService;
 
 class ShipmentPackagingPdfService
 {
-    public function __construct(private ShipmentPackagingService $packagingService)
+    public function __construct(private ShipmentPackagingService $packagingService, private ParamRepository $params)
     {
     }
 
@@ -27,14 +28,14 @@ class ShipmentPackagingPdfService
         $pdf->brandParties([
             'label' => 'Wydający',
             'name' => $wz['consignor_name'] ?? '-',
-            'lines' => [$wz['consignor_address_1'] ?? '', $wz['consignor_address_2'] ?? '', 'BDO: ' . WDTService::BDO],
+            'lines' => [$wz['consignor_address_1'] ?? '', $wz['consignor_address_2'] ?? '', 'BDO: ' . WDTService::bdoNumber($this->params)],
         ], [
             'label' => 'Odbiorca',
             'name' => $wz['consignee_name'] ?? '-',
             'lines' => [$wz['consignee_address_1'] ?? '', $wz['consignee_address_2'] ?? ''],
         ]);
         if (($data['record']['evidence_basis'] ?? 'SHIPMENT_SNAPSHOT') === 'CURRENT_DATA_RECONSTRUCTION') {
-            $pdf->brandCallout('Uwaga: ewidencję utworzono po wysyłce na podstawie bieżącej receptury i bieżących danych opakowań. Nie odtwarza ona danych historycznych z dnia wysyłki.');
+            $pdf->brandCallout('Uwaga: całość albo część ewidencji utworzono po wysyłce na podstawie bieżącej receptury i bieżących danych opakowań. Nie odtwarza ona danych historycznych z dnia wysyłki.');
         }
 
         $rows = [];
@@ -46,7 +47,8 @@ class ShipmentPackagingPdfService
                 $item['source_unit_snapshot'] ?: '—',
                 $item['packaging_units_total'] !== null ? $this->numberWithoutIntegerDecimals($item['packaging_units_total']) : '—',
                 $item['total_weight_g'] !== null ? $this->numberWithoutIntegerDecimals($item['total_weight_g']) : '—',
-                $this->itemStatusLabel($item['calculation_status']),
+                $this->itemStatusLabel($item['calculation_status'])
+                    . (!empty($item['recalculated_at']) ? ', uzup. ' . date('d.m.Y', strtotime((string)$item['recalculated_at'])) : ''),
             ];
         }
         // brandTable sam łamie strony całymi wierszami i powtarza nagłówek
@@ -73,8 +75,11 @@ class ShipmentPackagingPdfService
         ], $summaryRows, ['font' => 8]);
 
         if ($data['record']['status'] === 'REQUIRES_DATA') {
-            $pdf->brandCallout('Uwaga: dokument zawiera pozycje bez kompletnych danych. Podsumowanie obejmuje wyłącznie pozycje kompletne.');
+            $missing = count(array_filter($data['items'], static fn(array $item): bool => $item['calculation_status'] !== 'COMPLETE'));
+            $pdf->brandCallout('Uwaga: pozycje bez kompletnych danych: ' . $missing . '. Podsumowanie obejmuje wyłącznie pozycje kompletne.');
         }
+
+        $pdf->brandCallout(ShipmentPackagingReportService::SCOPE_NOTE);
 
         return [
             'filename' => 'OPAKOWANIA_WDT_' . ($data['wz']['doc_num'] ?? $shipmentId) . '.pdf',

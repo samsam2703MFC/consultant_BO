@@ -101,7 +101,8 @@ class ShippingLogRepository extends BaseRepository
         ks.ksef_number,
         MAX(ks.upo_xml IS NOT NULL) AS ksef_upo_available,
         ks.error_message AS ksef_error_message,
-        COUNT(CASE WHEN spi.calculation_status <> 'COMPLETE' THEN 1 END) AS packaging_issue_count,
+        COUNT(DISTINCT CASE WHEN spi.calculation_status <> 'COMPLETE' THEN spi.id END) AS packaging_issue_count,
+        COUNT(DISTINCT CASE WHEN spi.ppwr_calculation_status <> 'COMPLETE' THEN spi.id END) AS ppwr_issue_count,
         (NULLIF(cs.franchisee_uid, '') IS NOT NULL OR COALESCE(cs.franchise_network_id, 0) <> 0) AS network_customer,
         (SELECT m.status FROM communication_message m WHERE m.id_wdt = sl.id_wdt AND m.message_type = 'shipment_notice'
             ORDER BY m.id DESC LIMIT 1) AS shipment_mail_status

@@ -76,6 +76,8 @@ $pdo->exec("INSERT INTO n_page_access (id_position, page_key) VALUES (2, 'time')
 $pdo->exec("INSERT INTO n_position_menu (id_position, item) VALUES (2, 'time')");
 $m239 = MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . '/../migrations/tfb/239_intrastat_month.sql'));
 for ($k = 0; $k < 2; $k++) foreach ($m239 as $sql) $pdo->exec($sql);
+$m300 = MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . '/../migrations/tfb/300_intrastat_declaration_cmr_weight.sql'));
+for ($k = 0; $k < 2; $k++) foreach ($m300 as $sql) $pdo->exec($sql);
 
 $fail = 0;
 $check = function (bool $ok, string $label) use (&$fail) { echo ($ok ? 'ok   ' : 'FAIL ') . $label . "\n"; if (!$ok) $fail++; };
@@ -190,8 +192,10 @@ $check($codes($rv['product:21']) === ['cn_missing'] && $codes($rv['product:22'])
 $check($codes($rv['partner:4']) === ['vat_missing'] && $rv['partner:4']['signals'][0]['detail'] === 'WDT/10/003' && !isset($rv['partner:3']) && $rv['partner:4']['links'][0]['href'] === '/clients/4/edit'
     && $codes($rv['invoice:201']) === ['line_unmapped'] && $rv['invoice:201']['signals'][0]['detail'] === '1 pozycja' && $codes($rv['invoice:203']) === ['partner_unknown'] && !isset($rv['invoice:202']),
     'partner without EU VAT (WDT and card) ; client fixed on the card not flagged ; unmapped invoice line ; CHF invoice without EU VAT');
-$check($codes($rv['decl:7770001112:dispatch']) === ['threshold_below'] && str_contains($rv['decl:7770001112:dispatch']['signals'][0]['detail'], "< 3\u{00A0}000\u{00A0}000,00 zł — sprawdź po uzupełnieniu kursów")
-    && $codes($rv['decl:7770001112:arrival']) === ['threshold_not_set'] && $rv['decl:7770001112:dispatch']['blocked'] === 4, 'declarations : threshold of the settings vs year sum, not set → no threshold signal ; blocked by 4 waiting items');
+$check($codes($rv['decl:7770001112:dispatch']) === ['threshold_unknown'] && str_contains($rv['decl:7770001112:dispatch']['signals'][0]['detail'], "(bez pozycji bez kursu), cały 2025 : brak dokumentów w ERP — sprawdź poza ERP ; próg 3\u{00A0}000\u{00A0}000,00 zł")
+    && $codes($rv['decl:7770001112:arrival']) === ['threshold_not_set'] && $rv['decl:7770001112:dispatch']['blocked'] === 4, 'declarations : a rate is missing → never « poniżej progu » ; not set → no threshold signal ; blocked by 4 waiting items');
+$check(str_starts_with($err(fn() => $svc->saveDecision(['key' => 'decl:7770001112:dispatch', 'decision' => 'below_threshold', 'note' => 'poniżej'], 2, $today)), 'custom:422:« Poniżej progu » nie jest możliwe : sumy roku są niepełne'),
+    '« poniżej progu » refused while a rate is missing');
 $check($d['totals']['waiting'] === 11 && $d['totals']['signals'] === 8 && !$d['can_finish'] && $erp0 === $sum(), 'totals ; reading writes nothing in the ERP');
 
 // --- Krok 2
@@ -241,29 +245,114 @@ $check($st['done'] === false && $st['step'] === 2 && $st['step_label'] === '9 el
 $check(str_starts_with($err(fn() => $svc->saveDecision(['key' => 'decl:7770001112:dispatch', 'decision' => 'declared', 'note' => ''], 2, $today)), 'custom:422:Zgłoszone w PUESC : wpisz numer'), 'reference number required');
 $d = $svc->saveDecision(['key' => 'decl:7770001112:dispatch', 'decision' => 'declared', 'note' => 'PUESC ref. TEST-2026-10-001'], 2, $today);
 $d = $svc->saveDecision(['key' => 'decl:9990002223:dispatch', 'decision' => 'below_threshold', 'note' => 'drugi sprzedawca — test, suma roku poniżej progu'], 2, $today);
+$check(str_starts_with($err(fn() => $svc->saveDecision(['key' => 'decl:7770001112:arrival', 'decision' => 'below_threshold', 'note' => 'przywóz 2026 poniżej progu'], 2, $today)), 'custom:422:« Poniżej progu » nie jest możliwe : próg nie ustawiony'),
+    '« poniżej progu » refused while the threshold is not set');
+$check(str_starts_with($err(fn() => $svc->saveThresholds(['arrival' => '4000'], 2, $today)), 'custom:422:Próg « Przywóz » : wpisz pełną kwotę w złotych') && str_starts_with($err(fn() => $svc->saveThresholds([], 2, $today)), 'custom:422:Wpisz kwotę progu'), 'threshold : full amount in zł');
+$d = $svc->saveThresholds(['arrival' => '4 000 000', 'dispatch' => ''], 2, $today);
+$check($d['settings']['threshold_arrival'] === 4000000.0 && $d['settings']['threshold_dispatch'] === 3000000.0 && $pdo->query("SELECT value FROM n_prod_param WHERE code = 'intrastat.threshold_arrival_kpln'")->fetchColumn() === '4000', 'threshold entered in the assistant, in zł');
 $d = $svc->saveDecision(['key' => 'decl:7770001112:arrival', 'decision' => 'below_threshold', 'note' => 'przywóz 2026 poniżej progu z przepisów'], 2, $today);
 $check($d['can_finish'] && $d['totals']['waiting'] === 0 && $d['totals']['declared'] === 1 && $d['totals']['below_threshold'] === 2 && $d['totals']['not_applicable'] === 2, 'all decided → step 3');
 
 // --- CSV
 $csv = $svc->csv('decl:7770001112:dispatch', $today);
 $lines = explode("\r\n", trim($csv['content']));
-$check($csv['name'] === 'INTRASTAT_2026-10_WYWOZ_7770001112.csv' && str_starts_with($lines[0], "\u{FEFF}\"Miesiąc\";\"Kierunek\";\"NIP firmy\";\"Firma\";\"Kod CN\"") && count($lines) === 6
-    && $lines[2] === '"2026-10";"Wywóz";"7770001112";"Piekarnia Testowa Sp. z o.o.";"19059060";"BE";"BE0123456789";"";"DAP";"";"57,300";"2507,50";"2";""'
-    && str_contains($lines[5], '"19059060";"NL";"NL123456789B01"')
-    && str_contains($csv['content'], '"19059045";"DE";"DE123456789";"";"DAP";"";"0,000";"212,50";"1";"masa niepełna"'), 'CSV : header, rows CN × country × VAT, settings, mass, PLN value, remarks');
+$check($csv['name'] === 'INTRASTAT_2026-10_WYWOZ_7770001112.csv' && str_starts_with($lines[0], "\u{FEFF}\"Miesiąc\";\"Kierunek\";\"NIP firmy\";\"Firma\";\"Kod CN\"") && str_contains($lines[0], '"Nr VAT partnera";"Kraj pochodzenia"') && count($lines) === 5
+    && $lines[1] === '"2026-10";"Wywóz";"7770001112";"Piekarnia Testowa Sp. z o.o.";"19059060";"BE";"BE0123456789";"PL";"";"DAP";"";"57,300";"2507,50";"2";""'
+    && str_contains($lines[4], '"19059060";"NL";"NL123456789B01"') && !str_contains($csv['content'], '19059045'), 'CSV : header, rows CN × country × VAT × origin, settings, mass, PLN value ; « nie dotyczy » (product 22) left out');
+$check(str_contains($svc->csv('decl:7770001112:arrival', $today)['content'], '"04051011";"FR";"";"";') && str_contains($svc->csv('decl:7770001112:arrival', $today)['content'], 'nieznany kraj pochodzenia'), 'CSV arrivals : origin of bought goods unknown until entered');
+$d = $svc->saveCode(['key' => 'material:31', 'cn_code' => '04051011', 'origin_country' => 'fr'], 2, $today);
+$check(str_contains($svc->csv('decl:7770001112:arrival', $today)['content'], '"04051011";"FR";"";"FR";') && (float) $pdo->query("SELECT unit_mass_kg FROM n_intrastat_code WHERE item_kind = 'material' AND item_id = 31")->fetchColumn() === 0.25
+    && str_starts_with($err(fn() => $svc->saveCode(['key' => 'material:31', 'cn_code' => '04051011', 'origin_country' => 'Francja'], 2, $today)), 'custom:422:Kraj pochodzenia'), 'origin entered once per item, unit mass kept');
+$dc = array_column($d['declarations'], null, 'key')['decl:7770001112:dispatch'];
+$check($dc['value_pln'] === 3910.0 && $dc['year_pln'] === 5630.0 && $d['excluded'] === [['dir_label' => 'Wywóz', 'company_name' => 'Piekarnia Testowa Sp. z o.o.', 'name' => 'Tarta cytrynowa', 'reason' => 'nie dotyczy',
+    'currency' => 'PLN', 'value' => 212.5, 'lines' => 1]], '« nie dotyczy » leaves the month and year sums ; amount shown apart : ' . json_encode([$dc['value_pln'], $dc['year_pln'], $d['excluded']], JSON_UNESCAPED_UNICODE));
 $check(str_starts_with($err(fn() => $svc->csv('decl:x:dispatch', $today)), 'custom:404:Brak takiej deklaracji'), 'unknown declaration → 404');
 $check($erp1 === $sum(), 'decisions, codes and rates write nothing in the ERP');
 $r = $svc->finish(2, $today);
-$check($r['summary'] === "październik 2026 : wywóz 2 deklaracje (4\u{00A0}632,50 zł, 6 dok.) · przywóz 1 deklaracja (2\u{00A0}507,50 zł, 2 dok.) · 2 sygnały · decyzje : 7 uzupełnione · 2 nie dotyczy · 1 zgłoszone w PUESC · 2 poniżej progu"
+$check($r['summary'] === "październik 2026 : wywóz 2 deklaracje (4\u{00A0}420,00 zł, 6 dok.) · przywóz 1 deklaracja (2\u{00A0}507,50 zł, 2 dok.) · 2 sygnały · decyzje : 7 uzupełnione · 2 nie dotyczy · 1 zgłoszone w PUESC · 2 poniżej progu"
     && (int) $pdo->query("SELECT COUNT(*) FROM n_wizard_done WHERE code = 'intrastat_month_reviewed' AND day = '2026-11-24'")->fetchColumn() === 1, 'finish : summary, n_wizard_done');
 $check($tasks->state(S::CODE, '2026-11-01 00:00:00', '2026-12-01 00:00:00', '2026-11-30')['done'] === true && $tasks->state(S::CODE, '2026-12-01 00:00:00', '2027-01-01 00:00:00', '2026-12-31')['done'] === false,
     'task state : done this month, open again next month');
+
+$check(str_starts_with($err(fn() => $svc->saveDecision(['key' => 'decl:7770001112:dispatch', 'decision' => 'declared', 'note' => 'PUESC ref. X', 'shown' => [1, 1, 1]], 2, $today)), 'custom:409:Dane tej deklaracji zmieniły się od otwarcia strony'), 'figures shown on the screen no longer current → not recorded as declared');
+
+// Zmiana po zgłoszeniu : korekta w tym samym miesiącu, potem widoczna z kolejnego miesiąca ; miesiąc przeszły otwiera się z CSV.
+$pdo->exec("INSERT INTO document_wdt_product (id, id_document_wdt, id_product, name, quantity, price_carton, weight_carton_total) VALUES (900, 101, 20, 'Bagietka', 10, 40, 45)");
+$d = $make()->data($today);
+$rv = array_column($d['review'], null, 'key')['decl:7770001112:dispatch'];
+$check($codes($rv)[0] === 'changed_after_declaration' && $rv['waiting'] && !$d['can_finish'] && str_contains($rv['signals'][0]['detail'], "różnica +1\u{00A0}700,00 zł, +45 kg"), 'a line added after the declaration → correction due, with the difference : ' . ($rv['signals'][0]['detail'] ?? '-'));
+$check(str_starts_with($err(fn() => $svc->saveDecision(['key' => 'decl:7770001112:dispatch', 'decision' => 'declared', 'note' => 'PUESC ref. TEST-2026-10-001'], 2, $today)), 'custom:422:Dane zmieniły się po zgłoszeniu : wpisz numer referencyjny korekty'), 'correction : its own reference number');
+$n = $make()->data('2026-12-02');
+$check(array_map(fn($c) => [$c['month'], $c['key']], $n['corrections']) === [['2026-10', 'decl:7770001112:dispatch']] && $n['corrections'][0]['month_label'] === 'październik 2026', 'correction due shown from the next month');
+$p = $make()->data('2026-12-02', false, '2026-10');
+$check($p['month_start'] === '2026-10-01' && !$p['is_current'] && !$p['can_finish'] && $p['month_max'] === '2026-11' && $p['done'] !== null && str_contains($make()->csv('decl:7770001112:dispatch', '2026-12-02', '2026-10')['content'], '"4207,50"'), 'past month opened again, with its CSV');
+$check(str_starts_with($err(fn() => $make()->data('2026-12-02', false, '2026-12')), 'custom:422:Wybierz miesiąc zakończony') && str_starts_with($err(fn() => $make()->data('2026-12-02', false, 'x')), 'custom:422:Wybierz miesiąc'), 'month not finished or invalid → refused');
+$p = $svc->saveDecision(['key' => 'decl:7770001112:dispatch', 'decision' => 'declared', 'note' => 'PUESC korekta TEST-2026-10-002', 'month' => '2026-10'], 2, '2026-12-02');
+$check(!array_column($p['review'], null, 'key')['decl:7770001112:dispatch']['waiting'] && $make()->data('2026-12-02')['corrections'] === [], 'correction recorded → nothing due');
+$pdo->exec('DELETE FROM document_wdt_product WHERE id = 900');
+$pdo->exec("UPDATE n_intrastat_review SET declared_value_pln = NULL WHERE item_key = 'decl:7770001112:dispatch'");
+$check($make()->data('2026-12-02')['corrections'] === [], 'decision saved before the migration : nothing to compare, no false correction');
 
 // Mois suivant (mer. 2.12) : novembre ; codes gardés, kurs EUR de novembre manquant, un seul WDT.
 $n = $make()->data('2026-12-02');
 $check($n['month_start'] === '2026-11-01' && array_column($n['review'], 'key') === ['rate:EUR', 'decl:7770001112:dispatch'] && $n['done'] === null, 'next month : codes kept, November rate missing, one declaration');
 $pdo->exec("UPDATE n_prod_param SET value = '1' WHERE code = 'intrastat.threshold_dispatch_kpln'");
 $check(array_column($make()->data($today)['review'], null, 'key')['decl:7770001112:dispatch']['signals'][0]['code'] === 'threshold_exceeded', 'threshold 1 000 zł : year sum above → « próg » signal');
+// Rok poprzedni : styczeń 2027, próg przekroczony w 2026 → obowiązek od stycznia, « Poniżej progu » odrzucone ; brakujące kursy starszych miesięcy.
+$pdo->exec("UPDATE n_prod_param SET value = '20' WHERE code = 'intrastat.threshold_dispatch_kpln'");
+$pdo->exec("INSERT INTO document_wdt (id, doc_num, id_customer, consignor_name, consignor_nip, consignee_name, consignee_nip, established_date, shipping_date, currency) VALUES
+    (301, 'WDT/01/001', 1, 'Piekarnia Testowa Sp. z o.o.', '7770001112', 'Boulangerie Dupont', 'BE0123456789', '2027-01-10', '2027-01-10', 'PLN'),
+    (302, 'WDT/06/001', 1, 'Piekarnia Testowa Sp. z o.o.', '7770001112', 'Boulangerie Dupont', 'BE0123456789', '2026-06-10', '2026-06-10', 'EUR')");
+$pdo->exec("INSERT INTO document_wdt_product (id_document_wdt, id_product, name, quantity, price_carton, weight_carton_total) VALUES (301, 20, 'Bagietka', 1, 40, 4.5), (302, 20, 'Bagietka', 100, 40, 450)");
+$feb = '2027-02-05';
+$y = $make()->data($feb);
+$dc = array_column($y['review'], null, 'key')['decl:7770001112:dispatch'];
+$check($codes($dc) === ['threshold_unknown'] && array_map(fn($r) => [$r['month'], $r['currency'], $r['value_doc'], $r['docs']], $y['missing_rates']) === [['2026-06', 'EUR', 4000.0, 1], ['2026-11', 'EUR', 240.0, 1]],
+    'rates missing in the previous year → sums unknown, each month and currency listed');
+$check(str_starts_with($err(fn() => $make()->saveRate(['currency' => 'EUR', 'rate' => '4', 'rate_month' => '2026-05'], 2, $feb)), 'custom:422:Dla tego miesiąca'), 'only a missing rate of an earlier month can be entered');
+$make()->saveRate(['currency' => 'EUR', 'rate' => '4', 'rate_month' => '2026-06'], 2, $feb);
+$y = $make()->saveRate(['currency' => 'EUR', 'rate' => '4', 'rate_month' => '2026-11'], 2, $feb);
+$dc = array_column($y['review'], null, 'key')['decl:7770001112:dispatch'];
+$check($y['missing_rates'] === [] && $codes($dc) === ['threshold_previous_year'] && str_contains($dc['signals'][0]['detail'], "od początku 2027 : 40,00 zł, cały 2026 : 22\u{00A0}590,00 zł ; próg 20\u{00A0}000,00 zł"), 'previous year above the threshold → duty from January, both sums shown : ' . $dc['signals'][0]['detail']);
+$check(str_starts_with($err(fn() => $make()->saveDecision(['key' => 'decl:7770001112:dispatch', 'decision' => 'below_threshold', 'note' => 'rok 2027 mały'], 2, $feb)), 'custom:422:« Poniżej progu » nie jest możliwe : suma poprzedniego roku ≥ próg'), '« poniżej progu » refused');
+$pdo->exec("UPDATE n_prod_param SET value = '30' WHERE code = 'intrastat.threshold_dispatch_kpln'");
+$check($codes(array_column($make()->data($feb)['review'], null, 'key')['decl:7770001112:dispatch']) === ['threshold_below'], 'both years complete and below → « poniżej progu » possible');
+$pdo->exec('DELETE FROM document_wdt_product WHERE id_document_wdt IN (301, 302)');
+$pdo->exec('DELETE FROM document_wdt WHERE id IN (301, 302)');
+
+// Faktura za usługi i faktura odrzucona nie są przywozem ; faktura mieszana « nie dotyczy » : tylko pozycje bez surowca wypadają.
+$pdo->exec("ALTER TABLE n_inv ADD COLUMN IF NOT EXISTS kind ENUM('goods','service') NOT NULL DEFAULT 'goods', MODIFY COLUMN status ENUM('open','accepted','disputed','rejected') NOT NULL DEFAULT 'open'"); // migration 116
+$a0 = array_column($make()->data($today)['declarations'], null, 'key')['decl:7770001112:arrival'];
+$pdo->exec("INSERT INTO n_inv (id, source, number, issue_date, currency, seller_nip, seller_name, kind, status) VALUES (211, 'pdf', 'TR-1', '2026-10-20', 'EUR', 'DE811111112', 'Transport Test GmbH', 'service', 'accepted'),
+    (212, 'pdf', 'X-1', '2026-10-21', 'EUR', 'DE811111113', 'Obca Test GmbH', 'goods', 'rejected'), (213, 'pdf', 'M-1', '2026-10-22', 'EUR', 'DE811111111', 'Mühle Test GmbH', 'goods', 'accepted')");
+$pdo->exec("INSERT INTO n_inv_line (id_inv, line_no, name, quantity, unit, unit_price, net_value, id_raw_material, factor) VALUES (211, 1, 'Transport', 1, 'szt', 5000, 5000, NULL, NULL), (212, 1, 'Mehl', 1, 'kg', 900, 900, 30, 1000),
+    (213, 1, 'Mehl', 100, 'kg', 1, 100, 30, 1000), (213, 2, 'Fracht', 1, 'szt', 50, 50, NULL, NULL)");
+$make()->saveDecision(['key' => 'invoice:213', 'decision' => 'not_applicable', 'note' => 'fracht — usługa'], 2, $today);
+$d = $make()->data($today);
+$a1 = array_column($d['declarations'], null, 'key')['decl:7770001112:arrival'];
+$check(round($a1['value_pln'] - $a0['value_pln'], 2) === 425.0 && round($a1['mass_kg'] - $a0['mass_kg'], 3) === 100.0 && !isset(array_column($d['review'], null, 'key')['invoice:211']) && !isset(array_column($d['review'], null, 'key')['invoice:212']),
+    'service and rejected invoices are not arrivals ; mixed invoice : the mapped line stays');
+$check(array_map(fn($x) => [$x['name'], $x['reason'], $x['value']], array_values(array_filter($d['excluded'], fn($x) => $x['dir_label'] === 'Przywóz'))) === [['TR-1 — Transport Test GmbH', 'faktura za usługi', 21250.0], ['M-1 — Mühle Test GmbH', 'nie dotyczy', 212.5]], 'what is left out is shown with its reason');
+$pdo->exec('DELETE FROM n_inv_line WHERE id_inv IN (211, 212, 213)');
+$pdo->exec('DELETE FROM n_inv WHERE id IN (211, 212, 213)');
+
+// Faktura w walucie bez VAT sprzedawcy (wrzesień) : może przywóz UE → suma przywozu niepełna do decyzji w tym miesiącu.
+$pdo->exec("INSERT INTO n_inv (id, source, number, issue_date, currency, seller_nip, seller_name, status) VALUES (214, 'pdf', 'U-1', '2026-09-20', 'EUR', '', 'Nieznany Test', 'accepted')");
+$pdo->exec("INSERT INTO n_inv_line (id_inv, line_no, name, quantity, unit, unit_price, net_value) VALUES (214, 1, 'Mehl', 1, 'kg', 900, 900)");
+$arr = fn() => array_column($make()->data($today)['review'], null, 'key')['decl:7770001112:arrival'];
+$check($codes($arr()) === ['threshold_unknown'] && $arr()['waiting'] && str_contains($arr()['signals'][0]['detail'], 'bez 1 faktury w walucie bez VAT sprzedawcy : wrzesień 2026'), 'invoice of an unknown seller → arrivals sum incomplete, « poniżej progu » no longer covers : ' . $arr()['signals'][0]['detail']);
+$make()->saveDecision(['key' => 'invoice:214', 'decision' => 'not_applicable', 'note' => 'spoza UE', 'month' => '2026-09'], 2, $today);
+$check($codes($arr()) === ['threshold_below'] && !$arr()['waiting'], 'decided in its own month → sum complete again');
+$pdo->exec('DELETE FROM n_inv_line WHERE id_inv = 214');
+$pdo->exec('DELETE FROM n_inv WHERE id = 214');
+
+// Kody CN przed pierwszą wysyłką : produkt aktywny bez dokumentu w miesiącu.
+$pdo->exec("INSERT INTO final_product (id, name, weight, ppc, active) VALUES (23, 'Nowy chleb', 500, 10, 1), (24, 'Wycofany', 500, 10, 0)");
+$cat = array_column($make()->data($today)['catalog'], null, 'key');
+$check(array_key_first($cat) === 'product:23' && $cat['product:23']['cn_code'] === null && !isset($cat['product:24']) && $cat['product:20']['cn_code'] === '19059060', 'catalogue : active products, without a code first');
+$d = $svc->saveCode(['key' => 'product:23', 'cn_code' => '19059080'], 2, $today);
+$check(array_column($d['catalog'], null, 'key')['product:23']['cn_code'] === '19059080' && !(int) $pdo->query("SELECT COUNT(*) FROM n_intrastat_review WHERE item_key = 'product:23'")->fetchColumn(), 'CN code of a product not shipped yet');
+
 $pdo->exec("UPDATE n_prod_param SET value = '9999999' WHERE code = 'intrastat.threshold_dispatch_kpln'");
 $check($make()->settings()['threshold_dispatch'] === null, 'out of bounds threshold → not set');
 

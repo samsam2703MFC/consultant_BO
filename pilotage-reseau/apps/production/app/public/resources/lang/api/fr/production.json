@@ -200,6 +200,7 @@
     "DATE_ORDER": "La date de fin doit être postérieure ou égale à la date de début.",
     "DUPLICATE_IN_LIST": "Le champ « {field} » contient un doublon ({id}).",
     "INVALID_JSON_VALUE": "Le champ « {field} » doit contenir un JSON valide.",
+    "INVALID_BDO_NUMBER": "Le numéro BDO doit avoir exactement 9 chiffres.",
     "NEVER_FROZEN_MTS": "Un produit « jamais congelé » ne peut pas être produit pour le stock (MTS).",
     "INVALID_EMAIL": "{field} : adresse e-mail invalide ({id})",
     "NOT_ALLOWED_FOR_TYPE": "Le champ « {field} » ne correspond pas à ce type d'article.",

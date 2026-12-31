@@ -39,7 +39,8 @@ class ShipmentPpwrPdfService
             'lines' => [$wz['consignee_address_1'] ?? '', $wz['consignee_address_2'] ?? ''],
         ]);
         if (($data['record']['ppwr_evidence_basis'] ?? null) === 'CURRENT_DATA_RECONSTRUCTION') {
-            $pdf->brandCallout('Uwaga: raport PPWR odtworzono po wysyłce z bieżącej receptury i bieżących profili PPWR. Nie jest to historyczny stan danych z dnia wysyłki.');
+            $on = !empty($data['record']['ppwr_generated_at']) ? ' (' . date('d.m.Y', strtotime((string)$data['record']['ppwr_generated_at'])) . ')' : '';
+            $pdf->brandCallout('Uwaga: całość albo część raportu PPWR odtworzono po wysyłce' . $on . ' z bieżącej receptury i bieżących profili PPWR. Nie jest to historyczny stan danych z dnia wysyłki.');
         }
 
         $pdf->brandSection('Łączna masa wysłanych opakowań według materiału dominującego PPWR');
@@ -49,13 +50,19 @@ class ShipmentPpwrPdfService
             $rows[] = [$this->materialLabel($row['material']), $this->formatNumber($grams) . ' g', $this->formatNumber($grams / 1000) . ' kg'];
         }
         if (empty($data['ppwr_summary'])) {
-            $rows[] = ['Brak kompletnych pozycji opakowaniowych w tej wysyłce.', '', ''];
+            $rows[] = ['Brak pozycji opakowaniowych z obliczoną masą w tej wysyłce.', '', ''];
         }
         $pdf->brandTable([
             ['label' => 'Materiał dominujący PPWR', 'w' => 110],
             ['label' => 'Masa [g]', 'w' => 38, 'align' => 'R'],
             ['label' => 'Masa [kg]', 'w' => 38, 'align' => 'R'],
         ], $rows, ['font' => 8.5]);
+        $withoutMass = count(array_filter($data['items'], static fn(array $item): bool => $item['ppwr_total_weight_g'] === null));
+        if ($withoutMass > 0) {
+            $pdf->brandCallout('Uwaga: pozycje bez masy opakowania: ' . $withoutMass . '. Nie są wliczone do sumy, łączna masa jest zaniżona.');
+        }
+
+        $pdf->brandCallout(ShipmentPackagingReportService::SCOPE_NOTE);
 
         return [
             'filename' => 'RAPORT_PPWR_WYSYLKA_' . ($data['wz']['doc_num'] ?? $shipmentId) . '.pdf',

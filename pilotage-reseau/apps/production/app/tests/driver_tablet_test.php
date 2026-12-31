@@ -389,6 +389,11 @@ try {
     expectDrv($s === 422, 'unknown document type');
     $labels = $container->get(App\Services\Logistics\PalletLabelService::class)->pdf($today, 3);
     expectDrv(str_starts_with($labels['file_string'], '%PDF') && $labels['filename'] === 'ETYKIETY_PALET_' . $today . '_3.pdf' && substr_count($labels['file_string'], '/Type /Page') >= 2, 'pallet labels with QR (one page per pallet)');
+    // Jour sans palette, date invalide : message clair (CustomException de l'application), jamais une classe introuvable.
+    foreach ([['2031-01-06', 404], ['2031-13-40', 422]] as [$labelDate, $labelCode]) {
+        try { $container->get(App\Services\Logistics\PalletLabelService::class)->pdf($labelDate, 3); $labelError = null; } catch (Throwable $labelError) {}
+        expectDrv($labelError instanceof App\Exceptions\CustomException && $labelError->getCode() === $labelCode, "pallet labels {$labelDate}: clear error {$labelCode} (" . ($labelError ? get_class($labelError) . ' ' . $labelError->getMessage() : 'none') . ')');
+    }
     if (getenv('DRIVER_LABEL_OUT')) file_put_contents((string) getenv('DRIVER_LABEL_OUT'), $labels['file_string']);
     [$s, $b] = $call('GET', '/driver/documents?date=' . $today, null, $driver);
     expectDrv($s === 200 && $b['data']['filename'] === 'DOKUMENTY_DLA_KIEROWCOW_' . $today . '.pdf' && str_starts_with(base64_decode($b['data']['content_base64']), '%PDF'), 'documents of the day for the driver');

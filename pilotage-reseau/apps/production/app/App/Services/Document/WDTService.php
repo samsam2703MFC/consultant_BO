@@ -10,13 +10,15 @@ use App\Repositories\Document\Wz\WZRepository;
 use App\Repositories\Ksef\KsefSubmissionRepository;
 use App\Services\Ksef\KsefQrCodeService;
 use App\Repositories\Client\ClientRepository;
+use App\Repositories\Workshop\ParamRepository;
 use App\Services\Utils\DocumentLabels;
 use App\Services\Utils\TCPDFService;
 
 class WDTService implements IDocument
 {
-    /** Numer rejestrowy BDO wydającego (wymagany na dokumentach dostawy opakowań). */
+    /** Numer rejestrowy BDO wydającego : ustawienie company.bdo_number, wartość domyślna gdy go nie ma. */
     public const BDO = '000507840';
+    public const BDO_PARAM = 'company.bdo_number';
 
     private WDTRepository $wdtRepository;
     private WDTProductRepository $wdtProductRepository;
@@ -28,13 +30,21 @@ class WDTService implements IDocument
         WDTProductRepository $wdtProductRepository,
         KsefSubmissionRepository $ksefSubmissions,
         KsefQrCodeService $ksefQrCodes,
-        private ClientRepository $clientRepository
+        private ClientRepository $clientRepository,
+        private ParamRepository $params
     )
     {
         $this->wdtRepository = $wdtRepository;
         $this->wdtProductRepository = $wdtProductRepository;
         $this->ksefSubmissions = $ksefSubmissions;
         $this->ksefQrCodes = $ksefQrCodes;
+    }
+
+    /** Numer BDO na dokumentach (faktura WDT, zestawienie opakowań). */
+    public static function bdoNumber(ParamRepository $params): string
+    {
+        $number = trim($params->get(self::BDO_PARAM, self::BDO));
+        return preg_match('/^\d{9}$/', $number) ? $number : self::BDO;
     }
 
     public function getById($id)
@@ -60,6 +70,7 @@ class WDTService implements IDocument
                 'gross' => $item['total_net'], 'weight' => $item['weight_carton_total'], 'ppc' => $item['ppc'], 'price_piece' => $item['price_per_piece']];
         }
 
+        $bdo = self::bdoNumber($this->params);
         $submission = $data['ksefSubmission'] ?? [];
         $qrUrl = $this->ksefQrUrl($wdt, $submission);
         return InvoiceLayout::render($pdf, [
@@ -69,9 +80,9 @@ class WDTService implements IDocument
             'delivery_date' => $wdt['shipping_date'],
             'lang' => $lang,
             'currency' => $cur,
-            'company_line' => DocumentLabels::companyLine($wdt, 'consignor', ['BDO ' . self::BDO]),
+            'company_line' => DocumentLabels::companyLine($wdt, 'consignor', ['BDO ' . $bdo]),
             'seller' => ['name' => $wdt['consignor_name'],
-                'lines' => [$wdt['consignor_address_1'], $wdt['consignor_address_2'], 'BDO: ' . self::BDO, 'NIP: ' . DocumentLabels::taxId($wdt['consignor_nip'])]],
+                'lines' => [$wdt['consignor_address_1'], $wdt['consignor_address_2'], 'BDO: ' . $bdo, 'NIP: ' . DocumentLabels::taxId($wdt['consignor_nip'])]],
             'buyer' => ['name' => $wdt['consignee_name'],
                 'lines' => [$wdt['consignee_address_1'], $wdt['consignee_address_2'], 'NIP/TVA: ' . $wdt['consignee_nip']]],
             'payment' => [

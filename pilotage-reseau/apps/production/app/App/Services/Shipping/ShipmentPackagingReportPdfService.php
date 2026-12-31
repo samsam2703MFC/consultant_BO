@@ -23,9 +23,11 @@ class ShipmentPackagingReportPdfService
             'Ewidencje kompletne' => $coverage['complete_evidence_count'],
             'Ewidencje z brakami' => $coverage['requires_data_count'],
             'Wysyłki bez ewidencji' => $coverage['without_evidence_count'],
-            'Ewidencje utworzone z danych bieżących' => $coverage['current_data_evidence_count'],
+            'Ewidencje utworzone lub uzupełnione z danych bieżących' => $coverage['current_data_evidence_count'],
+            'Pozycje bez masy albo kategorii (niewliczone)' => $coverage['incomplete_item_count'],
+            'Dostawy zastępcze (niewliczone)' => $coverage['replacement_shipment_count'],
         ] as $label => $value) {
-            $coverageRows[] = [$label, (string)$value];
+            $coverageRows[] = [$label, (string)(int)$value];
         }
         $pdf->brandTable([
             ['label' => 'Wskaźnik', 'w' => 140],
@@ -51,6 +53,8 @@ class ShipmentPackagingReportPdfService
         if ((int)$coverage['requires_data_count'] > 0 || (int)$coverage['without_evidence_count'] > 0) {
             $pdf->brandCallout('Uwaga: podsumowanie mas obejmuje wyłącznie kompletne pozycje ewidencji. Uzupełnij wysyłki oznaczone brakami przed wykorzystaniem raportu do rozliczenia.');
         }
+
+        $pdf->brandCallout(implode("\n", ShipmentPackagingReportService::scopeNotes($coverage)));
 
         return [
             'filename' => 'RAPORT_BDO_' . $report['date_from'] . '_' . $report['date_to'] . '.pdf',

@@ -31,20 +31,26 @@ final class IntrastatMonthController extends BaseController
 
     public function index()
     {
-        $this->view('shipping/intrastat_month', ['data' => $this->withLinks($this->intrastat->data())]);
+        try {
+            $data = $this->intrastat->data(null, false, $this->month());
+        } catch (CustomException) {
+            $data = $this->intrastat->data(); // nieprawidłowy miesiąc w adresie : bieżący przegląd
+        }
+        $this->view('shipping/intrastat_month', ['data' => $this->withLinks($data)]);
     }
 
+    /** GET ?month=YYYY-MM (domyślnie poprzedni miesiąc). */
     public function data()
     {
         try {
             $this->guard();
-            return $this->json(['data' => $this->withLinks($this->intrastat->data())]);
+            return $this->json(['data' => $this->withLinks($this->intrastat->data(null, false, $this->month()))]);
         } catch (\Throwable $e) {
             return $this->jsonError($e);
         }
     }
 
-    /** POST {key, decision: completed|not_applicable|declared|below_threshold, note, seen?} — krok 2 : decyzja. */
+    /** POST {key, decision: completed|not_applicable|declared|below_threshold, note, seen?, month?} — krok 2 : decyzja. */
     public function decision()
     {
         try {
@@ -56,7 +62,7 @@ final class IntrastatMonthController extends BaseController
         }
     }
 
-    /** POST {key: product:<id>|material:<id>, cn_code, unit_mass_kg?} — kod CN (8 cyfr) i masa jednostki surowca. */
+    /** POST {key: product:<id>|material:<id>, cn_code, unit_mass_kg?, origin_country?, month?} — kod CN (8 cyfr), masa jednostki surowca, kraj pochodzenia. */
     public function code()
     {
         try {
@@ -68,7 +74,7 @@ final class IntrastatMonthController extends BaseController
         }
     }
 
-    /** POST {currency, rate} — kurs waluty na oceniany miesiąc (PLN za 1 jednostkę). */
+    /** POST {currency, rate, rate_month?, month?} — kurs waluty na oceniany albo wcześniejszy miesiąc (PLN za 1 jednostkę). */
     public function rate()
     {
         try {
@@ -80,12 +86,27 @@ final class IntrastatMonthController extends BaseController
         }
     }
 
-    /** GET ?decl=decl:<nip>:<dispatch|arrival> — plik CSV deklaracji (do przepisania w PUESC). */
+    /** POST {dispatch?, arrival?, month?} — progi w zł ; to ustawienia ERP, więc tylko kto może otworzyć Parametry. */
+    public function thresholds()
+    {
+        try {
+            $this->guard();
+            if (!$this->access->canSee($this->userId(), (string) strtok(IntrastatMonthService::SETTINGS_LINK, '?#'))) {
+                throw new CustomException('Progi wpisuje osoba z dostępem do Ustawień (administrator).', 'errors', 403);
+            }
+            $data = $this->intrastat->saveThresholds($this->getJson(Request::createFromGlobals()), $this->userId());
+            return $this->json(['message' => 'Zapisano progi.', 'data' => $this->withLinks($data)]);
+        } catch (\Throwable $e) {
+            return $this->jsonError($e);
+        }
+    }
+
+    /** GET ?decl=decl:<nip>:<dispatch|arrival>&month=YYYY-MM — plik CSV deklaracji (do przepisania w PUESC). */
     public function csv()
     {
         try {
             $this->guard();
-            $f = $this->intrastat->csv((string) ($_GET['decl'] ?? ''));
+            $f = $this->intrastat->csv((string) ($_GET['decl'] ?? ''), null, $this->month());
             return new Response($f['content'], 200, ['Content-Type' => 'text/csv; charset=UTF-8',
                 'Content-Disposition' => 'attachment; filename="' . $f['name'] . '"', 'Content-Length' => (string) strlen($f['content'])]);
         } catch (\Throwable $e) {
@@ -103,6 +124,11 @@ final class IntrastatMonthController extends BaseController
         } catch (\Throwable $e) {
             return $this->jsonError($e);
         }
+    }
+
+    private function month(): ?string
+    {
+        return is_string($_GET['month'] ?? null) && $_GET['month'] !== '' ? $_GET['month'] : null;
     }
 
     private function guard(): void

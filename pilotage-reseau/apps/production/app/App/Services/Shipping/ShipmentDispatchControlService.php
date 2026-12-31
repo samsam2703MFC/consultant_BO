@@ -16,6 +16,8 @@ use App\Services\Client\Order\ShipmentMailService;
  *  - distribution : le WZ part déjà avec la Dystrybucja dokumentów (pas de second e-mail) ;
  *  - none  : rien ne partira, avec la raison (franchisé sans intégration, boutique sans identifiants, commandes sans
  *            référence, pas d'adresse…).
+ * Clé « cn_missing » (seulement s'il y en a) : produits des palettes sans code CN propre, imprimés avec le code commun ;
+ * null = contrôle impossible.
  * Rien n'est bloqué ici : les documents se créent comme avant ; seule la notification dépend de ce contrôle.
  */
 final class ShipmentDispatchControlService
@@ -26,7 +28,7 @@ final class ShipmentDispatchControlService
 
     /**
      * @param list<int> $customerIds
-     * @return array<int, array{channel:string, reason:?string, recipient?:string, language?:string, draft?:bool, references?:list<string>, without_reference?:int}>
+     * @return array<int, array{channel:string, reason:?string, recipient?:string, language?:string, draft?:bool, references?:list<string>, without_reference?:int, cn_missing?:list<string>|null}>
      */
     public function forDay(string $date, array $customerIds): array
     {
@@ -38,6 +40,13 @@ final class ShipmentDispatchControlService
             } catch (\Throwable $e) {
                 error_log('[dispatch-control] klient ' . $id . ' : ' . get_class($e));
                 $out[$id] = ['channel' => 'none', 'reason' => 'Nie udało się sprawdzić powiadomienia.'];
+            }
+            try {
+                $names = $this->repo->productsWithoutCnCode($date, $id);
+                if ($names) $out[$id]['cn_missing'] = $names;
+            } catch (\Throwable $e) {
+                error_log('[dispatch-control] kody CN, klient ' . $id . ' : ' . get_class($e));
+                $out[$id]['cn_missing'] = null;
             }
         }
         return $out;

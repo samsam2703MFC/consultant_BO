@@ -16,6 +16,8 @@ class ShipmentPpwrReportPdfService
         $this->writeCoverage($pdf, $report['coverage']);
         $this->writeSummary($pdf, 'Łączna masa wysłanych opakowań według materiału PPWR', $report['summary']);
 
+        $pdf->brandCallout(implode("\n", ShipmentPackagingReportService::scopeNotes($report['coverage'])));
+
         // Klient = osobny dokument (własna numeracja stron)
         foreach ($report['customers'] as $customer) {
             $pdf->brandPage('Raport opakowań PPWR — klient', ['ref' => (string) $customer['customer_name']]);
@@ -37,11 +39,13 @@ class ShipmentPpwrReportPdfService
             'Wysyłki w okresie' => $coverage['shipment_count'],
             'Wysyłki bez ewidencji opakowań' => $coverage['without_evidence_count'],
             'Wysyłki z brakami BDO' => $coverage['requires_data_count'],
-            'Pozycje bez snapshotu PPWR' => $coverage['missing_ppwr_snapshot_count'],
+            'Pozycje bez kompletnych danych PPWR' => $coverage['missing_ppwr_snapshot_count'],
+            'Pozycje bez masy opakowania (niewliczone)' => $coverage['missing_ppwr_weight_count'],
+            'Dostawy zastępcze (niewliczone)' => $coverage['replacement_shipment_count'],
             'Raporty PPWR odtworzone z danych bieżących' => $coverage['current_ppwr_reconstruction_count'],
             'Ewidencje odtworzone z danych bieżących' => $coverage['current_data_evidence_count'],
         ] as $label => $value) {
-            $rows[] = [$label, (string)$value];
+            $rows[] = [$label, (string)(int)$value];
         }
         $pdf->brandTable([
             ['label' => 'Wskaźnik', 'w' => 140],

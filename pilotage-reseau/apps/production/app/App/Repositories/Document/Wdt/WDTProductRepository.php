@@ -2,6 +2,7 @@
 namespace App\Repositories\Document\Wdt;
 
 use App\Core\Helpers\BaseRepository;
+use App\Repositories\Document\ProductCnCode;
 
 /**
  * ShipmentLogModel class
@@ -156,7 +157,7 @@ class WDTProductRepository extends BaseRepository
                         pd.id_palet,
                         cs.id_product,
                         fp.name,
-                        '19059090',
+                        " . ProductCnCode::sql('fp.id') . ",
                         COUNT(cs.id_product),
                         IFNULL(fpcp.price, fp.standard_price),
                         ((IFNULL(fpcp.price, fp.standard_price)) * COUNT(cs.id_product)),
@@ -191,7 +192,7 @@ class WDTProductRepository extends BaseRepository
                         pd.id_palet as id_palette,
                         cs.id_product as id_product,
                         fp.name as name,
-                        '19059090' as code,
+                        " . ProductCnCode::sql('fp.id') . " as code,
                         COUNT(cs.id_product) as quantity,
                         IFNULL(fpcp.price, fp.standard_price) as price_carton,
                         ((IFNULL(fpcp.price, fp.standard_price)) * COUNT(cs.id_product)) as total_net,

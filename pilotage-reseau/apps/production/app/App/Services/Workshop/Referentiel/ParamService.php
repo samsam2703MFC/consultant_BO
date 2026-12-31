@@ -10,6 +10,7 @@ use App\Core\Api\Workshop\ApiException;
 use App\Core\Api\Workshop\Validator;
 use App\Core\TransactionManager;
 use App\Repositories\Workshop\ParamRepository;
+use App\Services\Document\WDTService;
 
 /** Paramètres métier [PARAM] : lecture typée et modification validée selon le type. */
 final class ParamService
@@ -86,6 +87,8 @@ final class ParamService
                     $v->choice('value', ['pl', 'fr']);
                 } else {
                     $v->string('value', 255);
+                    // Drukowany na fakturze WDT i na zestawieniu opakowań : zły numer jest odrzucany przy zapisie.
+                    if ($param['code'] === WDTService::BDO_PARAM && !preg_match('/^\d{9}$/', (string) $v->value('value', ''))) $v->add('value', 'INVALID_BDO_NUMBER');
                 }
                 return (string) $v->value('value', '');
         }

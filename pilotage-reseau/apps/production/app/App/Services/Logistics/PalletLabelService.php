@@ -1,7 +1,7 @@
 <?php
 namespace App\Services\Logistics;
 
-use App\Core\Exceptions\CustomException;
+use App\Exceptions\CustomException;
 use App\Repositories\Logistics\DeliveryRepository;
 use App\Services\Utils\TCPDFService;
 

@@ -173,7 +173,7 @@ class DocumentSampleService
                         'sender_instructions' => $company['cmr_sender_instruction'], 'carrier_reservation_observation' => $company['cmr_carrier_reservation_observation'],
                     ],
                     'cmrPackageData' => [['name' => 'Cartons', 'quantity' => array_sum(array_column($products, 2)), 'packing_method' => 'Cartons', 'product_type' => 'Bakery Products',
-                        'stats_num' => '19059090', 'gross_weight' => 84.6, 'volume_m3' => 0]],
+                        'stats_num' => '19059090', 'gross_weight' => 92.4, 'net_weight' => 84.6, 'pallet_count' => 2, 'volume_m3' => 0]],
                     'wzData' => ['doc_num' => 'WZ-0001/' . date('d/m/Y')],
                 ]);
                 break;

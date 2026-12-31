@@ -513,10 +513,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 '<td>' + channelCell(c) + '</td></tr>';
         }).join('');
         const skipped = state.clients.filter((c) => !c.include);
+        // Produkty bez własnego kodu CN : dokumenty powstaną z kodem wspólnym (ProductCnCode::FALLBACK).
+        const noCn = [...new Set(list.flatMap((c) => (c.control && c.control.cn_missing) || []))].sort((a, b) => a.localeCompare(b, 'pl'));
+        const cnUnknown = list.some((c) => c.control && c.control.cn_missing === null);
+        const cnNote = (noCn.length ? '<div class="at-note at-note-warn"><i class="bi bi-exclamation-triangle"></i><div>Produkty bez kodu CN (' + noCn.length + ') : ' + esc(noCn.slice(0, 8).join(', ')) + (noCn.length > 8 ? ' i ' + (noCn.length - 8) + ' innych' : '') +
+            '. Na WZ, WDT i CMR trafi kod wspólny {{ constant('App\\Repositories\\Document\\ProductCnCode::FALLBACK') }}, który może być nieaktualny. <a class="at-link" href="{{ root }}/intrastat/month#kody-cn" target="_blank" rel="noopener">Wpisz kody CN</a> przed utworzeniem dokumentów (asystent « Intrastat miesiąca »).</div></div>' : '') +
+            (cnUnknown ? '<div class="at-note at-note-warn"><i class="bi bi-exclamation-triangle"></i>Nie udało się sprawdzić kodów CN produktów. Sprawdź je na WZ po utworzeniu dokumentów.</div>' : '');
         document.getElementById('swSummary').innerHTML =
             '<div class="table-responsive"><table class="table"><thead><tr><th>Klient</th><th>Przewoźnik · pojazd</th><th>Kompletność palet</th><th>Powiadomienie po wysyłce</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
             (controlled ? '' : '<div class="at-note at-note-warn"><i class="bi bi-exclamation-triangle"></i>Nie udało się sprawdzić powiadomień. Dokumenty możesz utworzyć ; e-mail z WZ nie zostanie przygotowany.</div>') +
-            (list.some((c) => !(c.pending && c.pending.all_complete)) ? '<div class="at-note at-note-warn"><i class="bi bi-exclamation-triangle"></i>U części klientów zeskanowane kartony różnią się od zamówienia. Dokumenty powstaną z tego, co jest na paletach, a różnice trafią do dokumentu różnic.</div>' : '') +
+            (list.some((c) => !(c.pending && c.pending.all_complete)) ? '<div class="at-note at-note-warn"><i class="bi bi-exclamation-triangle"></i>U części klientów zeskanowane kartony różnią się od zamówienia. Dokumenty powstaną z tego, co jest na paletach, a różnice trafią do dokumentu różnic.</div>' : '') + cnNote +
             (skipped.length ? '<p class="at-run-msg">Pominięci w tym przebiegu: ' + esc(skipped.map((c) => c.company).join(', ')) + '.</p>' : '');
         document.getElementById('swConfirm').checked = false;
         document.getElementById('swConfirmLabel').textContent = 'Potwierdzam: utwórz dokumenty dla ' + list.length + ' ' + (list.length === 1 ? 'klienta' : 'klientów') + ' na ' + dayPl(state.date) + '.';
