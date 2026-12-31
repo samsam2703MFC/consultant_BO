@@ -49,7 +49,7 @@ function testErpDatabase(string $name, ?callable $before = null): PDO
 /** complaint.reported_at (migration 306) pour les tests qui copient une base sans appliquer les migrations. */
 function testErpComplaintColumns(PDO $pdo): void
 {
-    $pdo->exec('ALTER TABLE complaint ADD COLUMN IF NOT EXISTS reported_at DATETIME NULL');
+    if (!$pdo->query("SHOW COLUMNS FROM complaint LIKE 'reported_at'")->fetch()) $pdo->exec('ALTER TABLE complaint ADD COLUMN reported_at DATETIME NULL');
 }
 
 /** Les six statuts de commande de l'ERP (la liste des commandes joint cette table : un statut absent cache la commande). */
