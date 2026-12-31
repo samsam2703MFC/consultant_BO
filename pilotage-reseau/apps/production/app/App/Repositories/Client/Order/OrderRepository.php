@@ -443,7 +443,7 @@ class OrderRepository extends BaseRepository
      */
     public function getStatusTimelineFacts(int $id): ?array
     {
-        $sql = "SELECT co.id, co.status, co.create_order_date, co.expected_shipping_date,
+        $sql = "SELECT co.id, co.status, (SELECT fs.id_invoice FROM franchise_shipment fs WHERE fs.shipment_key = co.shipment_key LIMIT 1) AS id_invoice, co.create_order_date, co.expected_shipping_date,
                        co.id_customer, co.id_proforma, co.id_wdt,
                        dp.doc_num   AS proforma_num,
                        dp.status    AS proforma_status,

@@ -227,7 +227,12 @@ try {
     $check(array_key_exists('row', $web->seen) && $web->seen['row'] === null && str_contains($web->html(), 'Zamówienie nie istnieje'), 'edit of a missing order : page with the message');
     $order(97, 2, '', ['status' => 3]);
     $web->open('editOrder', 97); $check(str_contains($web->html(), '/client-orders/97/delivered') && str_contains($web->html(), '/client-orders/97/restore'), 'order left without a WDT : « Dostarczone » and « Przywróć » on its page');
+    $stages = fn(int $id) => array_column($container->get(App\Services\Client\Order\OrderTimelineService::class)->forOrder($id), null, 'label');
+    $t = $stages(97);
+    $check($t['Wysłane']['state'] === 'done' && str_contains($t['Wysłane']['meta'], 'ręcznie') && $t['Wysłane']['action'] === null && $t['Dostarczone']['state'] !== 'done', 'marked as sent without documents : the timeline says so, no « Wyślij dzień »');
+    $order(96, 2); $check($stages(96)['Wysłane']['state'] !== 'done' && $stages(96)['Wysłane']['action']['label'] === 'Wyślij dzień', 'open order : still to send');
     $r1 = $web->ajaxCompleteOrder(97); $r2 = $web->ajaxCompleteOrder(97);
+    $check($stages(97)['Dostarczone']['state'] === 'done' && $stages(97)['Wysłane']['state'] === 'done', '« Dostarczone » by hand : both stages done');
     $check($r1->getStatusCode() === 200 && $status(97) === 2 && $r2->getStatusCode() >= 400 && str_contains((string) json_decode($r2->getContent(), true)['message'], 'nie jest w transporcie'), '« Dostarczone » : completed ; twice : clear refusal');
     $web->open('editOrder', 106);
     $check(!str_contains($web->html(), '/client-orders/106/delivered'), 'order with a WDT : the driver confirms, no button');

@@ -68,10 +68,15 @@ class OrderTimelineService
             $stages[] = $this->stage('Przygotowane', 'bi-box-seam', 'todo', 'wysyłka ' . $this->date($f['expected_shipping_date']));
         }
 
+        // Oznaczone ręcznie (« Oznacz jako wysłane », « Dostarczone ») bez dokumentów : zgodnie ze statusem, bez zachęty do « Wyślij dzień ».
+        $status = (int) $f['status'];
+        $manualDelivered = !$f['shipped_at'] && in_array($status, CustomerOrderStatus::deliveredValues(), true);
+        $manualSent = !$f['shipped_at'] && ($manualDelivered || $status === CustomerOrderStatus::IN_TRANSIT);
+        $manual = !empty($f['id_invoice']) ? 'na fakturze, bez WDT' : 'oznaczone ręcznie, bez dokumentów';
         $stages[] = $f['shipped_at']
             ? $this->stage('Wysłane', 'bi-truck', 'done', $this->date($f['shipped_at']) . ' · wysyłka #' . (int) $f['id_shipment'], '/shipments')
-            : $this->stage('Wysłane', 'bi-truck', 'todo', 'bez dokumentów wysyłki', null,
-                ['label' => 'Wyślij dzień', 'url' => '/shipping/wizard' . ($f['expected_shipping_date'] ? '?date=' . substr((string) $f['expected_shipping_date'], 0, 10) : '')]);
+            : ($manualSent ? $this->stage('Wysłane', 'bi-truck', 'done', $manual) : $this->stage('Wysłane', 'bi-truck', 'todo', 'bez dokumentów wysyłki', null,
+                ['label' => 'Wyślij dzień', 'url' => '/shipping/wizard' . ($f['expected_shipping_date'] ? '?date=' . substr((string) $f['expected_shipping_date'], 0, 10) : '')]));
 
         $stages[] = $f['id_wdt']
             ? $this->stage('Zafakturowane (WDT)', 'bi-file-earmark-text', 'done', $f['wdt_num'] . ' · ' . $this->date($f['wdt_at']), '/wdt-documents/' . (int) $f['id_wdt'] . '/products')
@@ -94,6 +99,8 @@ class OrderTimelineService
             $stages[] = $this->stage('Dostarczone', 'bi-check2-square', 'done', 'potwierdzone przez kierowcę', '/logistics/deliveries/' . (int) $f['delivery_stop_id'] . '/proof.pdf');
         } elseif ($delivery === 'problem') {
             $stages[] = $this->stage('Dostarczone', 'bi-check2-square', 'warn', 'problem przy dostawie', null, ['label' => 'Sprawa dostawy', 'url' => '/shipments/differences']);
+        } elseif ($manualDelivered) {
+            $stages[] = $this->stage('Dostarczone', 'bi-check2-square', 'done', $manual);
         } else {
             $stages[] = $this->stage('Dostarczone', 'bi-check2-square', 'todo', $f['shipped_at'] ? 'czeka na potwierdzenie kierowcy' : '—');
         }
