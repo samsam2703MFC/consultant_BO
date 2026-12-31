@@ -51,7 +51,18 @@ ENV_FILE="$ERP_TARGET/app/.env"
 
 log()  { printf '\033[1;34m[erp]\033[0m %s\n' "$*"; }
 warn() { printf '::warning title=ERP::%s\n' "$*"; }
-fail() { printf '::error title=ERP::%s\n' "$*"; exit 1; }
+fail() { MOTIF_ECHEC="$*"; printf '::error title=ERP::%s\n' "$*"; exit 1; }
+# Livraison interrompue : motif gardé dans $ERP_TARGET/livraison_echec.txt (date, commit, motif), montré aux administrateurs
+# sur « Dzisiaj » ; effacé par la livraison suivante qui va au bout.
+MOTIF_ECHEC=""
+fin_livraison() {
+  local rc=$?
+  [[ -d "$ERP_TARGET" ]] || return 0
+  if [[ "$rc" == "0" ]]; then rm -f "$ERP_TARGET/livraison_echec.txt"; return 0; fi
+  printf '%s\n%s\n%s\n' "$(date +%s)" "${ERP_COMMIT:-$(git -C "$SRC" rev-parse --short=8 HEAD 2>/dev/null || true)}" \
+    "${MOTIF_ECHEC:-arrêt inattendu, voir le journal de livraison}" > "$ERP_TARGET/livraison_echec.txt" 2>/dev/null || true
+}
+trap fin_livraison EXIT
 aptget() { DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 "$@"; }
 installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'; }
 
@@ -112,6 +123,82 @@ bad="$(find "$SRC/app" -name '*.php' -not -path '*/vendor/*' -print0 \
 [[ -z "$bad" ]] || { echo "$bad" | head -20; fail "Syntaxe PHP invalide : rien n'a été livré."; }
 [[ -f "$SRC/app/public/vendor/autoload.php" ]] || fail "vendor/ absent de la livraison (composer install sur le runner)."
 
+# --- 2b. Outils de la base (accès, migrations) ------------------------------
+IMPORT_OK="$ERP_IMPORT_DIR/IMPORT_OK"
+# Lu par phpdotenv, comme le fait l'ERP (valeurs échappées comprises).
+envget() {
+  "$PHPBIN" -r 'require $argv[1]; echo Dotenv\Dotenv::parse(file_get_contents($argv[2]))[$argv[3]] ?? "";' \
+    "$SRC/app/public/vendor/autoload.php" "$ENV_FILE" "$1"
+}
+acces_mysql() {
+  [[ -z "${ADMIN_KIND:-}" ]] || return 0
+  MYSQL="$(command -v mysql || command -v mariadb || true)"
+  [[ -n "$MYSQL" ]] || fail "Client mysql introuvable sur le serveur."
+  # Compte d'administration : root par socket, sinon le compte de maintenance
+  # d'Ubuntu, sinon le compte MySQL du cockpit (config.php écrit par bin/deploy.sh).
+  COCKPIT_CFG="${COCKPIT_CFG:-/var/www/consulant_bo/config/config.php}"
+  C_USER=""; C_PASS=""
+  if "$MYSQL" -e 'SELECT 1' >/dev/null 2>&1; then
+    ADMIN=("$MYSQL"); ADMIN_KIND="root (socket)"
+  elif [[ -r /etc/mysql/debian.cnf ]] && "$MYSQL" --defaults-file=/etc/mysql/debian.cnf -e 'SELECT 1' >/dev/null 2>&1; then
+    ADMIN=("$MYSQL" --defaults-file=/etc/mysql/debian.cnf); ADMIN_KIND="debian-sys-maint"
+  elif [[ -r "$COCKPIT_CFG" ]]; then
+    cdb() { "$PHPBIN" -r '$c = require $argv[1]; echo $c["db"][$argv[2]] ?? "";' "$COCKPIT_CFG" "$1"; }
+    C_USER="$(cdb user)"; C_PASS="$(cdb password)"
+    ADMIN=(env MYSQL_PWD="$C_PASS" "$MYSQL" -h "$(cdb host)" -P "$(cdb port)" -u "$C_USER")
+    ADMIN_KIND="compte du cockpit (${C_USER})"
+    "${ADMIN[@]}" -e 'SELECT 1' >/dev/null 2>&1 || fail "Le compte MySQL du cockpit (${C_USER}) ne se connecte pas."
+  else
+    fail "Aucun accès administrateur à MySQL (root par socket, debian.cnf, config du cockpit) : créez la base ${ERP_DB_NAME} à la main."
+  fi
+}
+
+# migrer <dossier de l'ERP> : sauvegarde complète de la base, puis migrations en attente de ce dossier (certaines suppriment des
+# copies de sauvegarde de l'ERP d'origine ou des lignes orphelines : 074, 076). Renvoie 1 si une migration échoue.
+# Sauvegardes ($ERP_IMPORT_DIR/sauvegardes, root seul) : 5 dernières gardées, tri fait seulement APRÈS un lot réussi. Un lot qui
+# échoue et qu'on relance (pull_local.sh : toutes les heures) garde la sauvegarde d'avant le premier échec, et n'en refait
+# une que si elle a plus d'un jour : les reprises ne la chassent jamais.
+migrer() {
+  local app="$1" pending n backup="" a serie premiere empreinte
+  local dir="$ERP_IMPORT_DIR/sauvegardes"
+  serie="$dir/.lot_en_echec"
+  pending="$( cd "$app" && "$PHPBIN" Bin/tfb_migrate.php plan --env="$ENV_FILE" )" \
+    || fail "Lecture des migrations en attente impossible (voir ci-dessus) : base et code inchangés."
+  n="$(grep -c '^pending' <<<"$pending" || true)"
+  if [[ "$n" -gt 0 ]]; then
+    mkdir -p "$dir" && chmod 700 "$dir" || fail "Dossier des sauvegardes ${dir} impossible à créer : migrations non appliquées."
+    empreinte="$(sha256sum <<<"$pending" | cut -d' ' -f1)"
+    if [[ -f "$serie" && "$(tail -1 "$serie" | cut -f1)" == "$empreinte" ]]; then
+      backup="$(tail -1 "$serie" | cut -f2)"
+      [[ -n "$(find "$backup" -mmin -1440 2>/dev/null)" ]] || backup=""
+    fi
+    if [[ -n "$backup" ]]; then
+      log "Même lot de ${n} migration(s) qu'au dernier échec : sauvegarde déjà faite, ${backup}."
+    else
+      local dumpbin; dumpbin="$(command -v mysqldump || command -v mariadb-dump || true)"
+      [[ -n "$dumpbin" ]] || fail "mysqldump introuvable : sauvegarde impossible, migrations non appliquées."
+      acces_mysql
+      local dumper=()
+      for a in "${ADMIN[@]}"; do [[ "$a" == "$MYSQL" ]] && dumper+=("$dumpbin") || dumper+=("$a"); done
+      backup="$dir/${ERP_DB_NAME}_avant_migrations_$(date -u +%Y%m%d_%H%M%S).sql.gz"
+      ( umask 077; "${dumper[@]}" --single-transaction --no-tablespaces "$ERP_DB_NAME" | gzip > "$backup.part" ) \
+        || { rm -f "$backup.part"; fail "Sauvegarde de ${ERP_DB_NAME} avant migrations en échec : migrations non appliquées."; }
+      mv "$backup.part" "$backup" && chmod 600 "$backup" || fail "Sauvegarde ${backup} non enregistrée : migrations non appliquées."
+      log "Sauvegarde avant ${n} migration(s) : ${backup} ($(du -h "$backup" | cut -f1))."
+    fi
+    if ! ( cd "$app" && "$PHPBIN" Bin/tfb_migrate.php apply --env="$ENV_FILE" ); then
+      # Empreinte de ce qui reste à passer : c'est ce que la prochaine tentative trouvera.
+      pending="$( cd "$app" && "$PHPBIN" Bin/tfb_migrate.php plan --env="$ENV_FILE" 2>/dev/null || true )"
+      printf '%s\t%s\n' "$(sha256sum <<<"$pending" | cut -d' ' -f1)" "$backup" >> "$serie"
+      log "Sauvegarde d'avant cet échec : $(head -1 "$serie" | cut -f2)"
+      return 1
+    fi
+    premiere="$(head -1 "$serie" 2>/dev/null | cut -f2 || true)"
+    ls -1t "$dir"/*_avant_migrations_*.sql.gz 2>/dev/null | tail -n +6 | { grep -vxF "${premiere:-aucune}" || true; } | xargs -r rm -f
+  fi
+  rm -f "$serie"
+}
+
 # --- 3. Fichiers ---------------------------------------------------------
 # Rien de ce qui a été changé directement sur le serveur ne doit être écrasé (demande du 31/12/2026) : rsync --delete
 # remplace et supprime. On compare donc d'abord avec ce que nous avons livré (deploy/controle_serveur.php). Un écart arrête
@@ -144,6 +231,15 @@ if [[ -n "$(find "$ERP_TARGET/app" -maxdepth 1 -name App -print -quit)" ]]; then
   else
     log "Aucune modification faite sur le serveur : la livraison n'écrase rien."
   fi
+fi
+
+# Migrations AVANT la copie : lues dans la nouvelle version ($SRC), pendant que l'ancienne sert encore. Si l'une échoue, l'ancien
+# code reste en place sur une base qu'il connaît (les migrations ajoutent, elles ne retirent rien à l'ancien code).
+# Première installation, base pas encore importée ou .env à compléter : elles passent plus bas (5b).
+if [[ -f "${ENV_FILE:-}" && -f "${IMPORT_OK:-}" && -f "$ERP_TARGET/app/Bin/tfb_migrate.php" ]] \
+   && [[ "$(envget DB_NAME)" == "$ERP_DB_NAME" && ( "$COHAB" != "1" || -n "$(envget COHABITATION)" ) ]]; then
+  migrer "$SRC/app" \
+    || fail "Une migration de la base a échoué (message ci-dessus) : nouvelle version NON livrée, la version précédente reste en service. Corriger la migration, puis relivrer."
 fi
 
 log "Copie vers $ERP_TARGET/app…"
@@ -192,34 +288,11 @@ ENV
 fi
 chown root:www-data "$ENV_FILE"
 chmod 640 "$ENV_FILE"
-# Lu par phpdotenv, comme le fait l'ERP (valeurs échappées comprises).
-envget() {
-  "$PHPBIN" -r 'require $argv[1]; echo Dotenv\Dotenv::parse(file_get_contents($argv[2]))[$argv[3]] ?? "";' \
-    "$ERP_TARGET/app/public/vendor/autoload.php" "$ENV_FILE" "$1"
-}
 dbpass="$(envget DB_PASS)"
 [[ -n "$dbpass" ]] || fail "DB_PASS introuvable dans $ENV_FILE."
 
 # --- 5. Base de données ---------------------------------------------------
-MYSQL="$(command -v mysql || command -v mariadb || true)"
-[[ -n "$MYSQL" ]] || fail "Client mysql introuvable sur le serveur."
-# Compte d'administration : root par socket, sinon le compte de maintenance
-# d'Ubuntu, sinon le compte MySQL du cockpit (config.php écrit par bin/deploy.sh).
-COCKPIT_CFG="${COCKPIT_CFG:-/var/www/consulant_bo/config/config.php}"
-C_USER=""; C_PASS=""
-if "$MYSQL" -e 'SELECT 1' >/dev/null 2>&1; then
-  ADMIN=("$MYSQL"); ADMIN_KIND="root (socket)"
-elif [[ -r /etc/mysql/debian.cnf ]] && "$MYSQL" --defaults-file=/etc/mysql/debian.cnf -e 'SELECT 1' >/dev/null 2>&1; then
-  ADMIN=("$MYSQL" --defaults-file=/etc/mysql/debian.cnf); ADMIN_KIND="debian-sys-maint"
-elif [[ -r "$COCKPIT_CFG" ]]; then
-  cdb() { "$PHPBIN" -r '$c = require $argv[1]; echo $c["db"][$argv[2]] ?? "";' "$COCKPIT_CFG" "$1"; }
-  C_USER="$(cdb user)"; C_PASS="$(cdb password)"
-  ADMIN=(env MYSQL_PWD="$C_PASS" "$MYSQL" -h "$(cdb host)" -P "$(cdb port)" -u "$C_USER")
-  ADMIN_KIND="compte du cockpit (${C_USER})"
-  "${ADMIN[@]}" -e 'SELECT 1' >/dev/null 2>&1 || fail "Le compte MySQL du cockpit (${C_USER}) ne se connecte pas."
-else
-  fail "Aucun accès administrateur à MySQL (root par socket, debian.cnf, config du cockpit) : créez la base ${ERP_DB_NAME} à la main."
-fi
+acces_mysql
 log "Accès MySQL : ${ADMIN_KIND}"
 
 # Remplace (ou ajoute) une ligne CLE="valeur" du .env, valeur échappée pour phpdotenv.
@@ -321,7 +394,6 @@ INCOMING="$SRC/deploy/incoming"
 
 # Un import n'est réputé fait qu'une fois ce repère écrit : une base remplie à
 # moitié (import interrompu) est vidée puis réimportée.
-IMPORT_OK="$ERP_IMPORT_DIR/IMPORT_OK"
 dumps=()
 tables="$("${ADMIN[@]}" -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${ERP_DB_NAME}'")"
 dbver="$("${ADMIN[@]}" -N -e 'SELECT VERSION()')"
@@ -338,7 +410,8 @@ if [[ "$COHAB" == "1" ]]; then
   # Base de l'ERP d'origine : jamais d'import, jamais de DROP, rien de coupé ni de remplacé.
   [[ "$tables" -gt 0 ]] || fail "Cohabitation : la base ${ERP_DB_NAME} est vide — ERP_DB_NAME doit être la base de l'ERP d'origine."
   [[ -f "$IMPORT_OK" ]] || { date -u +%FT%TZ > "$IMPORT_OK"; chmod 600 "$IMPORT_OK"; }
-  [[ "$(envget COHABITATION)" == "1" ]] || set_env COHABITATION "1"
+  # Un « 0 » écrit à la main = bascule faite (SERVEUR_LOCAL.md) : il reste.
+  [[ -n "$(envget COHABITATION)" ]] || set_env COHABITATION "1"
   log "Cohabitation : base de l'ERP d'origine ${ERP_DB_NAME} (${tables} tables) — aucun import, aucune donnée remplacée."
 elif [[ "$tables" -gt 0 && -f "$IMPORT_OK" ]]; then
   log "Base ${ERP_DB_NAME} déjà remplie (${tables} tables) : aucun import."
@@ -429,25 +502,9 @@ fi
 if [[ -f "$IMPORT_OK" ]]; then
   [[ -n "$(envget PRODUCTION_JWT_SECRET)" ]] || set_env PRODUCTION_JWT_SECRET "$(openssl rand -hex 32)"
   [[ -n "$(envget API_BASE_URL)" ]] || set_env API_BASE_URL "$ERP_URL"
-  # Sauvegarde complète de la base avant d'appliquer des migrations en attente (certaines suppriment des copies de
-  # sauvegarde de l'ERP d'origine ou des lignes orphelines : 074, 076). Lisible par root seulement, 5 dernières gardées.
-  pending="$( cd "$ERP_TARGET/app" && "$PHPBIN" Bin/tfb_migrate.php plan | grep -c '^pending' || true )"
-  if [[ "${pending:-0}" -gt 0 ]]; then
-    DUMPBIN="$(command -v mysqldump || command -v mariadb-dump || true)"
-    [[ -n "$DUMPBIN" ]] || fail "mysqldump introuvable : sauvegarde impossible, migrations non appliquées."
-    DUMPER=()
-    for a in "${ADMIN[@]}"; do [[ "$a" == "$MYSQL" ]] && DUMPER+=("$DUMPBIN") || DUMPER+=("$a"); done
-    BACKUP_DIR="$ERP_IMPORT_DIR/sauvegardes"
-    mkdir -p "$BACKUP_DIR" && chmod 700 "$BACKUP_DIR"
-    backup="$BACKUP_DIR/${ERP_DB_NAME}_avant_migrations_$(date -u +%Y%m%d_%H%M%S).sql.gz"
-    "${DUMPER[@]}" --single-transaction --no-tablespaces "$ERP_DB_NAME" | gzip > "$backup.part" \
-      || { rm -f "$backup.part"; fail "Sauvegarde de ${ERP_DB_NAME} avant migrations en échec : migrations non appliquées."; }
-    mv "$backup.part" "$backup" && chmod 600 "$backup"
-    log "Sauvegarde avant ${pending} migration(s) : ${backup} ($(du -h "$backup" | cut -f1))."
-    ls -1t "$BACKUP_DIR"/*_avant_migrations_*.sql.gz 2>/dev/null | tail -n +6 | xargs -r rm -f
-  fi
-  ( cd "$ERP_TARGET/app" && "$PHPBIN" Bin/tfb_migrate.php apply ) \
-    || fail "Migrations du module atelier (migrations/tfb) en échec : voir le message ci-dessus."
+  # Première installation (sinon déjà fait avant la copie : rien en attente).
+  migrer "$ERP_TARGET/app" \
+    || fail "Une migration de la base a échoué (message ci-dessus) : installation arrêtée. Corriger la migration, puis relivrer."
   if [[ "$COHAB" == "1" ]]; then
     # Envois automatiques coupés à la première installation (l'ERP d'origine reste le seul à envoyer) ; ensuite, c'est
     # l'interrupteur de Ustawienia › Parametry qui décide (updated_by n'est plus NULL).
