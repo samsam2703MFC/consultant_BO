@@ -111,6 +111,7 @@ final class PageTabs
             ['/tablet/production', 'Otwórz tablet grupy', 'bi-box-arrow-up-right', false, 'blank'],
             ['/tablet/driver', 'Otwórz tablet kierowcy', 'bi-box-arrow-up-right', false, 'blank'],
             ['/tablet/packing', 'Otwórz tablet pakowania', 'bi-box-arrow-up-right', false, 'blank'],
+            ['/tablet/quality', 'Otwórz tablet jakości', 'bi-box-arrow-up-right', false, 'blank'],
         ]],
         // --- Zakupy
         // Zakupy : zakupy tygodnia (kreator), zaopatrzenie (zapotrzebowanie, zamówienia, faktury dostawców), kontrola przyjęć.
