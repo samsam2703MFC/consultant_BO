@@ -1,12 +1,16 @@
 <?php
 declare(strict_types=1);
 /*
- * Dystrybucja dokumentów sur la copie locale de l'ERP (base du .env) : adresses de repli, noms des documents
+ * Dystrybucja dokumentów sur une base jetable (tests/support/test_erp_database.php) : adresses de repli, noms des documents
  * dans la langue du client, validation d'une cellule, client sans réglage propre (réglages par défaut,
  * franchisés), plan d'envoi d'un événement (un message par adresse, copie comptable, documents d'un autre
- * moment exclus), papier, moment commun → règles e-mail, copie des réglages. Tout est restauré à la fin.
+ * moment exclus), papier, moment commun → règles e-mail, copie des réglages.
  *   php tests/document_distribution_test.php
  */
+require_once __DIR__ . '/../public/vendor/autoload.php';
+require_once __DIR__ . '/support/test_erp_database.php';
+$server = testErpServer() !== null;
+if ($server) testErpDatabase('erp_document_distribution_test', 'testErpSampleData'); // avant init.php et bootstrap.php : base jetable, jamais celle du .env
 require_once __DIR__ . '/../App/Core/init.php';
 
 use App\Exceptions\CustomException;
@@ -36,6 +40,7 @@ foreach (D::DOCS as $key => $doc) {
 }
 
 try {
+    if (!$server) throw new RuntimeException('no test database server');
     $container = require __DIR__ . '/../App/Core/bootstrap.php';
     $pdo = $container->get(PDO::class);
 } catch (Throwable $e) {

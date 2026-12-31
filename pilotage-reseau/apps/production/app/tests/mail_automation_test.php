@@ -1,15 +1,18 @@
 <?php
 declare(strict_types=1);
 /*
- * E-mails automatiques, de bout en bout sur la copie locale de l'ERP (base du .env). L'état de
- * départ est noté et tout ce que le test crée est supprimé à la fin, même en cas d'échec ;
- * rien ne part (transport factice).
+ * E-mails automatiques, de bout en bout sur une base jetable (tests/support/test_erp_database.php : tables de l'ERP,
+ * données fictives, jamais la base du .env) ; rien ne part (transport factice).
  *   php tests/mail_automation_test.php
  * Vérifie : règles « distribution » activées « à partir de maintenant », messages en file avec PDF,
  * copie à la comptabilité (ligne « Biuro rachunkowe »), livraison prévue, changement de tarif,
  * un seul envoi par événement, « Ponów » ne renvoie pas ce qui est parti, papier du fichier de
  * livraison, mode log_only (aucun SMTP), mode redirect (tout vers l'adresse de test).
  */
+require_once __DIR__ . '/../public/vendor/autoload.php';
+require_once __DIR__ . '/support/test_erp_database.php';
+if (testErpServer() === null) { echo "mail_automation_test: SKIPPED (no database server)\n"; exit(0); }
+testErpDatabase('erp_mail_automation_test', 'testErpSampleData'); // avant init.php et bootstrap.php : base jetable, jamais celle du .env
 require_once __DIR__ . '/../App/Core/init.php';
 
 use App\Services\Communication\CommunicationEmailDeliveryWorker;
@@ -102,11 +105,11 @@ try {
         expectMail($case && in_array($case['status'], ['queued', 'skipped'], true), 'the WDT event is recorded once: ' . json_encode($case));
         $client = $pdo->query("SELECT m.recipient_email, m.body_text FROM n_mail_dispatch d JOIN communication_message m ON m.id = d.id_message
                                WHERE d.ref_key LIKE 'wdt:{$wdtId}>%' AND d.ref_key NOT LIKE '%>acc:%'")->fetch();
-        if (!$client) expectMail(str_contains((string) $case['reason'], 'adresu'), 'no client message: the reason names the missing address');
+        expectMail($client && $client['recipient_email'] !== '', 'the client gets the WDT too');
 
         $order = $pdo->query("SELECT d.status, m.subject_text FROM n_mail_dispatch d JOIN n_mail_rule r ON r.id = d.id_rule
                               LEFT JOIN communication_message m ON m.id = d.id_message WHERE r.code = 'ORDER_CONFIRMATION' AND d.ref_key LIKE 'order:%>%' AND d.ref_key NOT LIKE '%>acc:%'")->fetch();
-        expectMail(!$order || str_contains($order['subject_text'], 'commande') || str_contains($order['subject_text'], 'bestelling') || str_contains($order['subject_text'], 'zamówieni') || str_contains($order['subject_text'], 'order'), 'order confirmation in the client language');
+        expectMail($order && str_contains($order['subject_text'], 'commande'), 'order confirmation in the client language (fr)');
 
         $delivery = (int) $pdo->query("SELECT COUNT(*) FROM n_mail_dispatch d JOIN n_mail_rule r ON r.id = d.id_rule WHERE r.code = 'DELIVERY_PLANNED' AND d.ref_key NOT LIKE '%>%' AND d.id > {$before['dispatch']}")->fetchColumn();
         $upcoming = (int) $pdo->query("SELECT COUNT(*) FROM (SELECT DISTINCT id_customer, expected_shipping_date FROM customer_order co WHERE " . App\Domain\Client\Order\OpenOrders::sql('co') . "
@@ -114,6 +117,7 @@ try {
         expectMail($delivery === $upcoming, "one planned-delivery event per client and day ({$delivery} / {$upcoming})");
 
         // Changement de tarif : un message (ou un cas noté) pour ce client, une seule fois.
+        expectMail((bool) $before['price'], 'a customer price is available');
         if ($before['price']) {
             $pdo->exec('UPDATE final_product_customer_price SET price = price + 1 WHERE id = ' . (int) $before['price']['id']);
             $automation->dispatch();
@@ -133,6 +137,7 @@ try {
 
         // Papier du fichier de livraison = exemplaires de la distribution du client.
         $shipment = $pdo->query('SELECT * FROM shipment_log WHERE id_cmr IS NOT NULL ORDER BY id DESC LIMIT 1')->fetch();
+        expectMail((bool) $shipment, 'a shipment with a CMR is available');
         if ($shipment) {
             $copies = $distribution->paperCopies((int) $shipment['id_customer']);
             $printed = $shipping->buildPaper(new App\Services\Utils\TCPDFService('P', 'mm', 'a4', true, 'UTF-8', false), $shipment, true);

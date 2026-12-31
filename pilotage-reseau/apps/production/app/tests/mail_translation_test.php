@@ -10,9 +10,13 @@ declare(strict_types=1);
  *  - klucz wpisany w Ustawieniach : sprawdzony w DeepL, zaszyfrowany, 4 ostatnie znaki, usunięcie ;
  *  - stopki : język → angielski → polski, parametry Poczta / e-maile automatyczne, język szablonu albo klienta ;
  *  - kolejka Komunikacji : stopka w języku szablonu przekazana do transportu.
- * Wszystko, co test tworzy w ERP, jest usuwane (stopki, sekret, parametry i dziennik przywrócone).
+ * Baza jednorazowa (tests/support/test_erp_database.php), nigdy ta z .env.
  *   php tests/mail_translation_test.php
  */
+require_once __DIR__ . '/../public/vendor/autoload.php';
+require_once __DIR__ . '/support/test_erp_database.php';
+if (testErpServer() === null) { echo "mail_translation_test: SKIPPED (no database server)\n"; exit(0); }
+testErpDatabase('erp_mail_translation_test', 'testErpSampleData'); // avant init.php et bootstrap.php : base jetable, jamais celle du .env
 require_once __DIR__ . '/../App/Core/init.php';
 
 use App\Exceptions\CustomException;
@@ -80,6 +84,7 @@ if (!$pdo->query("SHOW TABLES LIKE 'n_mail_footer'")->fetchColumn()) {
 }
 
 $userId = (int) $pdo->query('SELECT id FROM user ORDER BY id LIMIT 1')->fetchColumn();
+$pdo->exec("INSERT INTO n_prod_user_role (id_user, role_code) VALUES ({$userId}, 'prod_admin')"); // stopki : administrator
 $before = [
     'log' => (int) $pdo->query('SELECT COALESCE(MAX(id), 0) FROM n_translation_log')->fetchColumn(),
     'message' => (int) $pdo->query('SELECT COALESCE(MAX(id), 0) FROM communication_message')->fetchColumn(),
@@ -175,6 +180,7 @@ try {
     $frCustomer = (int) $pdo->query("SELECT id FROM customer WHERE communication_lang = 'fr' ORDER BY id LIMIT 1")->fetchColumn();
     $repo->save('nl', "SL Food\nbtw : PL123", $userId);
     $footers = $fresh(MailFooterService::class);
+    expectTr($nl > 0 && $frCustomer > 0, 'a Dutch template and a French-speaking customer are available');
     if ($nl) expectTr($footers->forMessage(['template_id' => $nl, 'id_customer' => $frCustomer ?: null]) === "SL Food\nbtw : PL123", 'automatic e-mail : template language first');
     if ($frCustomer) expectTr($footers->forMessage(['template_id' => null, 'id_customer' => $frCustomer]) === "SL Food\nTVA : PL123", 'automatic e-mail : customer language');
     $state = $footers->state($userId);

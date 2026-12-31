@@ -5,9 +5,13 @@ declare(strict_types=1);
  * szyfrowanie haseł ; z lokalnym serwerem IMAP (MAIL_TEST_IMAP=host:port:login:hasło, np. Dovecot) : ustawienia,
  * odrzucenie serwera z sieci wewnętrznej, synchronizacja, klient po adresie, odczyt (oznaczenie jako przeczytana),
  * załącznik, wyszukiwanie pełnotekstowe, wysyłka w trybie log_only (nic nie wychodzi) i odpowiedź.
- * Wszystko, co test tworzy w ERP, jest usuwane.
+ * Baza jednorazowa (tests/support/test_erp_database.php), nigdy ta z .env.
  *   MAIL_TEST_IMAP=127.0.0.1:1993:jan@slfood.test:haslo php tests/user_mail_test.php
  */
+require_once __DIR__ . '/../public/vendor/autoload.php';
+require_once __DIR__ . '/support/test_erp_database.php';
+$server = testErpServer() !== null;
+if ($server) testErpDatabase('erp_user_mail_test', 'testErpSampleData'); // avant init.php et bootstrap.php : base jetable, jamais celle du .env
 require_once __DIR__ . '/../App/Core/init.php';
 
 use App\Exceptions\CustomException;
@@ -53,6 +57,7 @@ expectMail(ImapClient::utf7Encode('Elementy wysłane') === 'Elementy wys&AUI-ane
     && ImapClient::utf7Decode('A&-B') === 'A&B', 'nazwy folderów IMAP (UTF-7)');
 
 try {
+    if (!$server) throw new RuntimeException('no test database server');
     $container = require __DIR__ . '/../App/Core/bootstrap.php';
     $pdo = $container->get(PDO::class);
 } catch (Throwable $e) {

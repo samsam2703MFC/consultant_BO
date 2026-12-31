@@ -1,13 +1,17 @@
 <?php
 declare(strict_types=1);
 /*
- * Zakupy i zadania stanowisk : test na lokalnej bazie ERP (erp), z przywróceniem stanu w finally.
+ * Zakupy i zadania stanowisk : test na bazie jednorazowej (tests/support/test_erp_database.php), nigdy na tej z .env.
  * Analiza kosztów, oferta (walidacja, przeliczenie jednostek), zapytanie ofertowe od utworzenia
  * do rozstrzygnięcia (e-maile tylko w kolejce, z załącznikiem CSV), rejestr NC, okresy i statusy
  * zadań stanowisk.
  *
  *   php tests/purchasing_test.php
  */
+require_once __DIR__ . '/../public/vendor/autoload.php';
+require_once __DIR__ . '/support/test_erp_database.php';
+if (testErpServer() === null) { echo "purchasing_test: SKIPPED (no database server)\n"; exit(0); }
+testErpDatabase('erp_purchasing_test', 'testErpSampleData'); // avant init.php et bootstrap.php : base jetable, jamais celle du .env
 require_once __DIR__ . '/../App/Core/init.php';
 
 use App\Core\Api\Workshop\ApiException;
@@ -154,8 +158,9 @@ try {
     $tasks->assign($userId, ['position_id' => $positionId]);
     $tue = $tasks->myTasks($userId, new DateTimeImmutable('2026-10-20'));
     expectPurch($tasks->period('weekly', $wed, 1) === ['key' => '2026-W43', 'due' => '2026-10-19'], 'weekly with a due weekday (Monday)');
-    // 147 : « Wgrać faktury » (UPLOAD) w zadaniu kreatora faktur (CENY).
-    expectPurch(array_values(array_intersect(array_keys($tue['groups']), ['CENY', 'MARZE', 'UPLOAD', 'JAKOSC'])) === ['CENY', 'MARZE', 'JAKOSC'], 'tasks grouped by category (category order)');
+    // 147 : « Wgrać faktury » (UPLOAD) w zadaniu kreatora faktur (CENY) ; w UPLOAD tylko zadania miesięczne (PPWR, stany magazynowe).
+    expectPurch(array_values(array_intersect(array_keys($tue['groups']), ['CENY', 'MARZE', 'UPLOAD', 'JAKOSC'])) === ['CENY', 'MARZE', 'UPLOAD', 'JAKOSC'], 'tasks grouped by category (category order)');
+    expectPurch(array_unique(array_column(array_column($tue['groups']['UPLOAD']['items'], 'task'), 'frequency')) === ['monthly'], 'no weekly « upload invoices » task next to the invoice wizard');
     $items = array_merge(...array_map(fn($g) => $g['items'], array_values($tue['groups'])));
     $first = fn(array $items, string $frequency) => array_values(array_filter($items, fn($it) => $it['task']['frequency'] === $frequency))[0];
     expectPurch($first($items, 'daily')['frequency'] === 'Codziennie' && $tue['groups']['CENY']['icon'] === 'bi-tag', 'item shows its frequency, group its icon');

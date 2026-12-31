@@ -1,12 +1,16 @@
 <?php
 declare(strict_types=1);
 /*
- * Zadania z formularzem i śledzenie produkcji : test na lokalnej bazie ERP (erp), z przywróceniem stanu w finally.
+ * Zadania z formularzem i śledzenie produkcji : test na bazie jednorazowej (tests/support/test_erp_database.php), nigdy na tej z .env.
  * Kategorie zadań, zebranie produkcyjne (szkic, zakończenie = zadanie zrobione, działania przenoszone na
  * następne zebranie), śledzenie produkcji (plan, partie, straty, zatwierdzone dni).
  *
  *   php tests/task_forms_test.php
  */
+require_once __DIR__ . '/../public/vendor/autoload.php';
+require_once __DIR__ . '/support/test_erp_database.php';
+if (testErpServer() === null) { echo "task_forms_test: SKIPPED (no database server)\n"; exit(0); }
+testErpDatabase('erp_task_forms_test', 'testErpSampleData'); // avant init.php et bootstrap.php : base jetable, jamais celle du .env
 require_once __DIR__ . '/../App/Core/init.php';
 
 use App\Core\Api\Workshop\ApiException;
@@ -29,6 +33,9 @@ function failsWith(callable $fn): ?string
 $container = require __DIR__ . '/../App/Core/bootstrap.php';
 $pdo = $container->get(PDO::class);
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+$pdo->exec("INSERT INTO n_prod_item (id, item_type, id_final_product, base_unit) VALUES (1, 'product', 1, 'szt')");
+$pdo->exec('INSERT INTO n_prod_product_settings (id_item, id_primary_group) VALUES (1, 1)');
 
 $max = [];
 foreach (['n_task_occurrence', 'n_task_form', 'n_task_action', 'n_task_category', 'n_prod_output', 'n_prod_waste', 'n_prod_day_close', 'n_position_task'] as $table) {
