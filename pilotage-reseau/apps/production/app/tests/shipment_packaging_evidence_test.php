@@ -15,6 +15,7 @@ use App\Services\Shipping\ShipmentPackagingService;
 use App\Services\Shipping\ShipmentPpwrPdfService;
 use App\Services\Shipping\ShipmentPpwrReportPdfService;
 use App\Services\Shipping\ShipmentPpwrReportService;
+use App\Services\Workshop\Migration\MigrationRunner;
 
 function expectEvidence(bool $condition, string $message): void
 {
@@ -51,6 +52,10 @@ foreach (['shipment_log', 'complaint_shipping_log', 'shipment_packaging_record',
     $pdo->exec("CREATE TABLE {$testDb}.{$table} LIKE {$source}.{$table}");
 }
 $pdo->exec("USE {$testDb}");
+// Migration 301 (deux passages) : numéro BDO réglable, date de complément des lignes.
+for ($i = 0; $i < 2; $i++) {
+    foreach (MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . '/../migrations/tfb/301_bdo_packaging_evidence.sql')) as $statement) $pdo->exec($statement);
+}
 
 $ins = function (string $table, array $row) use ($pdo): int {
     $pdo->prepare("INSERT INTO {$table} (" . implode(',', array_keys($row)) . ') VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')')->execute(array_values($row));
@@ -103,6 +108,25 @@ try {
     expectEvidence((int) $container->get(ShipmentPpwrReportService::class)->getReport('2025-01-01', '2025-01-31')['coverage']['missing_ppwr_snapshot_count'] === 0, 'PPWR empty period: zero');
     $text = evidencePdfText($container->get(ShipmentPpwrReportPdfService::class)->generate($ppwr)['file_string']);
     expectEvidence($text === null || (str_contains($text, 'Opakowania transportowe') && str_contains($text, 'Dostawy zastępcze (reklamacje) w tym okresie: 1.')), 'PPWR period PDF: scope notes: ' . $text);
+
+    // --- Numer BDO : jedno ustawienie, domyślnie dotychczasowy numer, na zestawieniu opakowań i na fakturze WDT.
+    expectEvidence($one("SELECT value, default_value, value_type FROM n_prod_param WHERE code = 'company.bdo_number'") === ['value' => '000507840', 'default_value' => '000507840', 'value_type' => 'string'], 'migration 301: BDO number parameter');
+    $wdtText = function () use ($pdo): ?string {
+        $pdf = new App\Services\Utils\TCPDFService('P', 'mm', 'A4', true, 'UTF-8', false);
+        (new DI\ContainerBuilder())->addDefinitions([PDO::class => $pdo])->build()->get(App\Services\Document\WDTService::class)->renderDocument($pdf, ['lang' => 'pl', 'wdtProductData' => [], 'ksefSubmission' => [], 'wdtData' => [
+            'doc_num' => 'WDT/1', 'invoiced_date' => '2026-11-10', 'established_date' => '2026-11-10', 'shipping_date' => '2026-11-10', 'palette_nums' => '1', 'currency' => 'EUR',
+            'consignor_name' => 'Zakład', 'consignor_address_1' => '', 'consignor_address_2' => '', 'consignor_nip' => 'PL0000000000', 'consignor_bank' => '', 'consignor_swift' => '',
+            'consignee_name' => 'Klient testowy', 'consignee_address_1' => '', 'consignee_address_2' => '', 'consignee_nip' => 'BE0000000000']]);
+        return evidencePdfText($pdf->Output('', 'S'));
+    };
+    $packagingText = fn() => evidencePdfText((new DI\ContainerBuilder())->addDefinitions([PDO::class => $pdo])->build()->get(ShipmentPackagingPdfService::class)->generateDocumentPDF(1)['file_string']);
+    foreach (['000507840', '000999111'] as $number) {
+        $pdo->prepare("UPDATE n_prod_param SET value = ? WHERE code = 'company.bdo_number'")->execute([$number]);
+        foreach ([$wdtText(), $packagingText()] as $i => $text) expectEvidence($text === null || str_contains($text, 'BDO: ' . $number), "BDO number {$number} on document {$i}: " . $text);
+    }
+    try { $container->get(App\Services\Workshop\Referentiel\ParamService::class)->update('company.bdo_number', ['value' => '12345'], new App\Core\Api\Workshop\ApiContext('t', new App\Core\Api\Workshop\Translator('pl'), 1)); $error = null; } catch (App\Core\Api\Workshop\ApiException $error) {}
+    expectEvidence($error !== null && ($error->fieldErrors()[0]['code'] ?? '') === 'INVALID_BDO_NUMBER', 'BDO number refused unless 9 digits');
+    $pdo->exec("UPDATE n_prod_param SET value = default_value WHERE code = 'company.bdo_number'");
 
     // --- (dalsze sprawdzenia)
 } finally {

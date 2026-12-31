@@ -2,13 +2,14 @@
 
 namespace App\Services\Shipping;
 
+use App\Repositories\Workshop\ParamRepository;
 use App\Services\Document\WDTService;
 use App\Services\Utils\DocumentLabels;
 use App\Services\Utils\TCPDFService;
 
 class ShipmentPackagingPdfService
 {
-    public function __construct(private ShipmentPackagingService $packagingService)
+    public function __construct(private ShipmentPackagingService $packagingService, private ParamRepository $params)
     {
     }
 
@@ -27,7 +28,7 @@ class ShipmentPackagingPdfService
         $pdf->brandParties([
             'label' => 'Wydający',
             'name' => $wz['consignor_name'] ?? '-',
-            'lines' => [$wz['consignor_address_1'] ?? '', $wz['consignor_address_2'] ?? '', 'BDO: ' . WDTService::BDO],
+            'lines' => [$wz['consignor_address_1'] ?? '', $wz['consignor_address_2'] ?? '', 'BDO: ' . WDTService::bdoNumber($this->params)],
         ], [
             'label' => 'Odbiorca',
             'name' => $wz['consignee_name'] ?? '-',

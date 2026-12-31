@@ -2038,6 +2038,15 @@ connexion active n'est plus servi par `PricelistPusher` (`FranchisePriceChannel`
 n'est pas reliée à un réseau. L'assistant prix liste alors les prix à reporter à la main. Envois et lectures dans `cron_runs` : `price_sync`,
 `price_reconciliation`.
 
+## Évidence BDO des expéditions (migration 301)
+
+| Colonne / réglage | Contenu |
+|---|---|
+| `shipment_packaging_item.recalculated_at` | ligne de l'évidence BDO complétée après l'expédition (fenêtre « Uzupełnij » ou recalcul depuis les données actuelles) ; NULL = calculée le jour de l'expédition |
+| `n_prod_param` `company.bdo_number` | numéro BDO imprimé sur la facture WDT et sur le relevé d'emballages (9 chiffres, contrôlé par `ParamService`) |
+
+Un complément ne touche que les lignes incomplètes et ne remplace jamais une donnée déjà enregistrée le jour de l'expédition.
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).

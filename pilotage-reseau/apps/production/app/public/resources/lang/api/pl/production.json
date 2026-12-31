@@ -200,6 +200,7 @@
     "DATE_ORDER": "Data końca musi być późniejsza lub równa dacie początku.",
     "DUPLICATE_IN_LIST": "Pole „{field}” zawiera powtórzony element ({id}).",
     "INVALID_JSON_VALUE": "Pole „{field}” musi zawierać poprawny JSON.",
+    "INVALID_BDO_NUMBER": "Numer BDO musi mieć dokładnie 9 cyfr.",
     "NEVER_FROZEN_MTS": "Produkt „nigdy nie mrożony” nie może być produkowany na zapas (MTS).",
     "INVALID_EMAIL": "{field}: nieprawidłowy adres e-mail ({id})",
     "NOT_ALLOWED_FOR_TYPE": "Pole „{field}” nie pasuje do tego typu artykułu.",
