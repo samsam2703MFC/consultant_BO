@@ -21,6 +21,8 @@ $redirects = [
     '/product-categories/4/products/new' => '/products/new',
     '/price-lists/clients' => '/clients',
     '/hr/recipe-competencies' => '/production-employees',
+    '/settings/franchise-price-schedule' => '/price-lists/franchise',
+    '/products' => '/workshop/products#/?erp=all',
 ];
 // Adresses d'écriture ou de données sans écran : plus aucune réponse.
 $gone = [
