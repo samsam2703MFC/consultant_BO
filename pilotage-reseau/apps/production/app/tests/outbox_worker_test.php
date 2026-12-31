@@ -6,7 +6,8 @@
  *  - clés S3 : .env (AWS_*) d'abord, sinon erp_cles (portail pil puis commun), sinon rien ;
  *  - sans clés S3 : les réponses aux réclamations partent, les proformas restent en file sans tentative perdue ;
  *  - un travail resté « processing » (passage coupé) repart ; system.auto_send = 0 : rien ne part.
- * Base : TFB_TEST_DSN (le script lancé lit la même base de test, jamais celle du .env) ; erp_outbox_test recréée puis supprimée.
+ *  - proforma annulée : retirée de la file sans être envoyée ; boutique avertie : la proforma garde son statut.
+ * Base : TFB_TEST_DSN (le script lancé lit la même base de test, jamais celle du .env) ; erp_outbox_test (TFB_TEST_OUTBOX_DB) recréée puis supprimée.
  */
 declare(strict_types=1);
 require_once __DIR__ . '/../public/vendor/autoload.php';
@@ -19,7 +20,7 @@ $check = function (bool $ok, string $label) use (&$fail) { echo ($ok ? 'ok   ' :
 
 $root = new PDO(getenv('TFB_TEST_DSN') ?: 'mysql:unix_socket=/run/mysqld/mysqld.sock', getenv('TFB_TEST_USER') ?: 'root', getenv('TFB_TEST_PASS') ?: '',
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
-$db = 'erp_outbox_test';
+$db = getenv('TFB_TEST_OUTBOX_DB') ?: 'erp_outbox_test';
 $root->exec("DROP DATABASE IF EXISTS {$db}"); $root->exec("CREATE DATABASE {$db}"); $root->exec("USE {$db}");
 $root->exec("CREATE TABLE outbox (id INT AUTO_INCREMENT PRIMARY KEY, type VARCHAR(64), payload_json LONGTEXT, status VARCHAR(16) DEFAULT 'pending', dedup_key VARCHAR(255) NULL UNIQUE,
     attempts INT DEFAULT 0, last_error TEXT NULL, locked_at DATETIME NULL, locked_by VARCHAR(64) NULL, next_try_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -27,6 +28,8 @@ $root->exec("CREATE TABLE outbox (id INT AUTO_INCREMENT PRIMARY KEY, type VARCHA
 $root->exec('CREATE TABLE n_prod_param (code VARCHAR(80) PRIMARY KEY, value TEXT)');
 $root->exec('CREATE TABLE complaint (id INT AUTO_INCREMENT PRIMARY KEY, complaint_key VARCHAR(64), notified_at DATETIME NULL)');
 $root->exec('CREATE TABLE erp_cles (portail VARCHAR(16), cle VARCHAR(64), valeur TEXT)');
+$root->exec("CREATE TABLE document_proforma (id INT AUTO_INCREMENT PRIMARY KEY, uuid VARCHAR(40), status VARCHAR(25), notified_at DATETIME NULL, is_sent_to_franchise TINYINT DEFAULT 0)");
+$root->exec("INSERT INTO document_proforma (uuid, status) VALUES ('u-1', 'issued'), ('u-2', 'cancelled'), ('u-3', 'issued')");
 $root->exec("INSERT INTO complaint (complaint_key) VALUES ('C-1'), ('C-2')");
 
 // --- Clés S3
@@ -85,6 +88,19 @@ $sig = hash_hmac('sha256', (string) json_encode(['shop_uid' => 'SHOP-A', 'compla
     'production_response' => 'ok', 'closed_on' => '2026-11-29', 'franchisee_uid' => 'SHOP-A'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), hex2bin($secret));
 $check(substr_count($calls, '/webhooks/complaints/update') === 2 && str_contains($calls, $sig), 'shop called once per reply, signed body (HMAC of the shop key)');
 $check((int) $root->query("SELECT COUNT(*) FROM complaint WHERE notified_at IS NOT NULL")->fetchColumn() === 2, 'complaints marked notified');
+
+// Proformas : annulée → retirée ; confirmée par la boutique → marquée, statut inchangé.
+@unlink("$tmp/calls.log");
+$notify = fn(string $uuid) => ['proforma_uuid' => $uuid, 'franchisee_code' => 'A', 'franchisee_uid' => 'SHOP-A', 'order_key' => 'K-' . $uuid, 's3_key' => 'x.pdf', 's3_bucket' => 'b', 'checksum_sha256' => 'c',
+    'size_bytes' => 1, 'secret' => $secret, 'callback_url' => "http://127.0.0.1:$port/confirmation"];
+$job('proforma.notify', $notify('u-2'), 'n-2');
+$job('proforma.notify', $notify('u-3'), 'n-3');
+$run();
+$calls = (string) @file_get_contents("$tmp/calls.log");
+$check($root->query("SELECT status FROM outbox WHERE dedup_key = 'n-2'")->fetchColumn() === 'cancelled' && !str_contains($calls, 'K-u-2'), 'cancelled proforma : taken out of the queue, the shop hears nothing');
+$p = $root->query("SELECT status, notified_at, is_sent_to_franchise FROM document_proforma WHERE uuid = 'u-3'")->fetch();
+$check($root->query("SELECT status FROM outbox WHERE dedup_key = 'n-3'")->fetchColumn() === 'done' && substr_count($calls, 'K-u-3') > 0 && $p['status'] === 'issued' && $p['notified_at'] && (int) $p['is_sent_to_franchise'] === 1,
+    'proforma confirmed by the shop : marked notified, still « issued » (payable)');
 
 // Deux passages simultanés : le second sort tout de suite.
 $lock = testErpServer();

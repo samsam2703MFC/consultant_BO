@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Repositories\Communication;
 
 use App\Repositories\Workshop\WorkshopRepository;
+use App\Services\Document\ProformaStorageConfig;
 
 /**
  * Stan wysyłek : les files d'envoi de l'ERP lues ensemble — e-mails clients (communication_message), envois aux
@@ -41,12 +42,14 @@ final class SendStatusRepository extends WorkshopRepository
     }
 
     /** Envois aux franchisés (outbox) morts ou bloqués, avec les seules clés sûres du payload. */
-    public function franchise(string $since, string $stuckBefore): array
+    public function franchise(string $since, string $stuckBefore, bool $withUploads = true): array
     {
+        // Sans stockage de fichiers, les proformas en attente sont comptées à part (proformaUploadsWaiting).
+        $skip = $withUploads ? '' : " AND NOT (type = 'proforma.upload' AND status IN ('pending', 'processing'))";
         $rows = $this->all("SELECT id, type AS kind, status, attempts, last_error AS error, created_at, COALESCE(updated_at, created_at) AS last_at, next_try_at, payload_json
             FROM outbox
             WHERE (status IN ('dead', 'failed') OR (status = 'pending' AND next_try_at < ?) OR (status = 'processing' AND locked_at < ?))
-              AND COALESCE(updated_at, created_at) >= ?
+              AND COALESCE(updated_at, created_at) >= ?{$skip}
             ORDER BY id DESC LIMIT 500", [$stuckBefore, $stuckBefore, $since]);
         foreach ($rows as &$r) {
             $payload = json_decode((string) $r['payload_json'], true);
@@ -54,6 +57,20 @@ final class SendStatusRepository extends WorkshopRepository
             unset($r['payload_json']);
         }
         return $rows;
+    }
+
+    /** Le worker peut-il déposer les PDF des proformas (clés S3) ? Jamais les clés elles-mêmes. */
+    public function proformaStorageReady(): bool
+    {
+        return ProformaStorageConfig::resolve($this->db) !== null;
+    }
+
+    /** Toutes les proformas en attente de dépôt, sans limite d'ancienneté. @return ?array{waiting:int, id:int, created_at:string} */
+    public function proformaUploadsWaiting(): ?array
+    {
+        $r = $this->all("SELECT COUNT(*) AS waiting, MIN(id) AS id, MIN(created_at) AS created_at FROM outbox
+            WHERE type = 'proforma.upload' AND status IN ('pending', 'processing')")[0] ?? null;
+        return $r && (int) $r['waiting'] > 0 ? ['waiting' => (int) $r['waiting'], 'id' => (int) $r['id'], 'created_at' => (string) $r['created_at']] : null;
     }
 
     /** Webhooks « wysyłka » vers les boutiques en échec ou bloqués. */

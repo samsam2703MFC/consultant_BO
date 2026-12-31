@@ -37,6 +37,7 @@ final class SendStatusService
     ];
     private const ERROR_HINTS = [
         'callback_failed' => ' — sklep nie przyjął powiadomienia (adres albo klucz sklepu)', 'UPDATE_FAILED' => ' — sklep odrzucił aktualizację',
+        'missing_webhook_base_url' => ' — brak adresu API sklepu w karcie klienta', 'missing_franchisee_uid' => ' — brak identyfikatora sklepu w karcie klienta',
     ];
     private const AWS_HINTS = [
         'AccessDenied' => ' — brak uprawnień do zapisu w S3 (klucze AWS / polityka IAM)', 'InvalidAccessKeyId' => ' — nieznany klucz AWS',
@@ -172,7 +173,18 @@ final class SendStatusService
             ], $now);
         }
 
-        $franchise = $this->repo->franchise($since, $stuckBefore);
+        $storage = $this->repo->proformaStorageReady();
+        $waiting = $storage ? null : $this->repo->proformaUploadsWaiting();
+        if ($waiting !== null) {
+            // Une seule position, avec la cause : sans stockage aucune proforma ne part vers les boutiques.
+            $out[] = $this->item('franchise', ['id' => $waiting['id'], 'kind' => 'proforma.upload', 'status' => 'pending', 'attempts' => null, 'next_try_at' => $waiting['created_at'],
+                'created_at' => $waiting['created_at'], 'last_at' => $waiting['created_at'], 'error' => 'Brak konfiguracji magazynu plików (klucze S3) : proformy nie trafiają do sklepów.'], [
+                'kind_label' => self::KINDS['proforma.upload'],
+                'what' => 'Proformy czekają : ' . $waiting['waiting'] . ', najstarsza z ' . date('d.m.Y', strtotime($waiting['created_at'])),
+                'url' => '/proforma-documents', 'error_state' => false,
+            ], $now);
+        }
+        $franchise = $this->repo->franchise($since, $stuckBefore, $storage);
         $shops = $this->repo->customersByShop(array_column(array_column($franchise, 'payload'), 'franchisee_uid'));
         $proformas = $this->repo->proformasByUuid(array_column(array_column($franchise, 'payload'), 'proforma_uuid'));
         foreach ($franchise as $f) {

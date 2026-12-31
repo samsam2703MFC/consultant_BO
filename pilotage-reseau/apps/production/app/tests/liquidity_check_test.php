@@ -38,6 +38,7 @@ $pdo->exec('CREATE TABLE document_proforma_product (id INT AUTO_INCREMENT PRIMAR
 $pdo->exec('CREATE TABLE communication_message (id INT AUTO_INCREMENT PRIMARY KEY, id_proforma INT NULL, message_type VARCHAR(60), status VARCHAR(20), created_at DATETIME)');
 $pdo->exec("CREATE TABLE customer_order (id INT PRIMARY KEY, id_customer INT, status INT DEFAULT 1, expected_shipping_date DATE NULL, create_order_date DATETIME NULL,
     is_freebie TINYINT DEFAULT 0, id_wdt INT NULL, id_proforma INT NULL)");
+$pdo->exec('CREATE TABLE customer_order_changelog (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT, action_type VARCHAR(20), changed_fields LONGTEXT NULL)');
 $pdo->exec('CREATE TABLE customer_order_product (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT, id_product INT, quantity_carton DECIMAL(10,2), purchase_price DECIMAL(10,2))');
 $pdo->exec('CREATE TABLE supplier (id INT PRIMARY KEY, name VARCHAR(80))');
 $pdo->exec("CREATE TABLE n_inv (id INT PRIMARY KEY, source VARCHAR(10) DEFAULT 'ksef', kind ENUM('goods','service') NOT NULL DEFAULT 'goods', id_supplier INT NULL, seller_nip VARCHAR(20) NULL,

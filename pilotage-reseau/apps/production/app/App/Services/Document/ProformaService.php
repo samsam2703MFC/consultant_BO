@@ -3,6 +3,7 @@
 namespace App\Services\Document;
 
 use App\Core\TransactionManager;
+use App\Domain\Client\Order\CustomerOrderStatus;
 use App\Exceptions\CustomException;
 use App\Interfaces\IDocument;
 use App\Repositories\Client\ClientRepository;
@@ -11,6 +12,7 @@ use App\Repositories\Communication\CommunicationMessageRepository;
 use App\Repositories\Company\ErpCompanyDataRepository;
 use App\Repositories\Document\Proforma\ProformaProductRepository;
 use App\Repositories\Document\Proforma\ProformaRepository;
+use App\Repositories\Utils\OutboxRepository;
 use App\Services\Utils\DocumentLabels;
 use App\Services\Utils\TCPDFService;
 
@@ -38,7 +40,8 @@ class ProformaService implements IDocument
         OrderRepository           $orderRepository,
         ErpCompanyDataRepository  $erpCompanyDataRepository,
         ClientRepository          $clientRepository,
-        private CommunicationMessageRepository $messages
+        private CommunicationMessageRepository $messages,
+        private OutboxRepository $outbox
     )
     {
         $this->proformaRepository = $proformaRepository;
@@ -62,21 +65,52 @@ class ProformaService implements IDocument
         return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($data), 4));
     }
 
+    /** Adres sklepu, pod który trafia informacja o proformie. */
+    private const SHOP_CALLBACK = '/webhooks/material-orders/confirmation';
+
+    /** Kod błędu proformy → zdanie po polsku ; nigdy tekst wewnętrzny (SQL, ślad). */
+    public static function reasonText(\Throwable $e): string
+    {
+        $known = [
+            'ORDER_NOT_FOUND' => 'Nie znaleziono zamówienia. Odśwież stronę.',
+            'PROFORMA_ALREADY_GENERATED' => 'To zamówienie ma już proformę. Odśwież stronę.',
+            'MISSING_CLIENT_TAX_NUMBER' => 'Brak NIP / VAT klienta. Uzupełnij kartę klienta i wystaw proformę ponownie.',
+            'PROFORMA_NOT_FOUND' => 'Zamówienie nie ma proformy. Odśwież stronę.',
+            'PROFORMA_NOT_STALE' => 'Proforma zgadza się z zamówieniem : nowa nie jest potrzebna.',
+            'PAID_PROFORMA_CANNOT_BE_REGENERATED' => 'Proforma jest opłacona, więc nie można jej zastąpić.',
+            'ORDER_ALREADY_DELIVERED' => 'Sklep przyjął już tę dostawę.',
+        ];
+        $code = (string) strtok($e->getMessage(), ':');
+        if (isset($known[$code])) return $known[$code];
+        if ($e instanceof CustomException && !preg_match('/^[A-Z][A-Z0-9_]+$/D', trim($code))) return $e->getMessage();
+        error_log('[proforma] ' . get_class($e) . ' ' . $e->getMessage());
+        return 'Nie udało się wystawić proformy. Spróbuj ponownie ; jeśli błąd wraca, zgłoś go administracji.';
+    }
+
     public function insertFromOrder($idOrder)
     {
         return $this->transactionManager->execute(function () use ($idOrder) {
-            $order = $this->orderRepository->getById($idOrder);
-            if (is_null($order)) {
+            // Zamówienie zablokowane : podwójne kliknięcie nie wystawi dwóch proform.
+            $order = $this->orderRepository->lockForShipment((int) $idOrder);
+            if (!$order) {
                 throw new CustomException("ORDER_NOT_FOUND", 'errors', 404);
             }
-
-            if (!is_null($order['id_proforma'])) {
-                throw new CustomException("PROFORMA_ALREADY_GENERATED", 'errors', 500);
+            if ((int) $order['status'] === CustomerOrderStatus::ARCHIVED && empty($order['id_wdt'])) {
+                throw new CustomException('Zamówienie jest zarchiwizowane jako niewysłane : najpierw przywróć je do realizacji.', 'errors', 409);
+            }
+            if (!empty($order['id_proforma'])) {
+                $current = $this->proformaRepository->lockById((int) $order['id_proforma']);
+                if ($current && strtolower(trim((string) $current['status'])) !== 'cancelled') {
+                    throw new CustomException("PROFORMA_ALREADY_GENERATED", 'errors', 409);
+                }
             }
 
-            $proformaNumber = $this->proformaRepository->getProformaNum()[0]['inv_num'];
             $clientData = $this->clientRepository->getById($order['id_customer']);
+            if (!$clientData || $clientData['tax_number'] === null) {
+                throw new CustomException('MISSING_CLIENT_TAX_NUMBER', 'errors', 422);
+            }
             $erpCompanyData = $this->erpCompanyDataRepository->first(['id' => 1]);
+            $proformaNumber = $this->proformaRepository->nextNumber();
 
             $uuid = $this->getUUIDv4();
 
@@ -114,8 +148,65 @@ class ProformaService implements IDocument
             if (!$resUpdateOrder) {
                 throw new CustomException("ORDER_UPDATE_FAILED", 'errors', 500);
             }
+            $this->queueShopCopy((int) $idOrder);
 
             return $proformaInsertedId;
+        });
+    }
+
+    /**
+     * Proforma zamówienia sklepu (klient z panelem franczyzy) → w kolejce do wysłania, przy każdym wystawieniu : pierwszym,
+     * po zmianie zamówienia i dla domówienia, gdy sklep już je zna (supplement_order_key). Ta sama proforma tylko raz.
+     */
+    public function queueShopCopy(int $idOrder): bool
+    {
+        $order = $this->orderRepository->first(['id' => $idOrder]);
+        if (!$order || empty($order['id_proforma'])) return false;
+        $key = trim((string) ($order['reference'] ?? ''));
+        if ($key === '' && ($order['supplement_push_status'] ?? null) === 'sent') $key = trim((string) ($order['supplement_order_key'] ?? ''));
+        $client = $key === '' ? [] : $this->clientRepository->first(['id' => $order['id_customer']]);
+        $credentials = json_decode((string) ($client['credentials'] ?? ''), true);
+        $url = $credentials['webhooks_base_url'] ?? null;
+        $secret = $credentials['secret'] ?? null;
+        if (empty($client['franchisee_uid']) || !is_string($url) || !filter_var($url, FILTER_VALIDATE_URL)
+            || !is_string($secret) || !preg_match('/^[0-9a-f]{64}$/iD', $secret)) return false;
+        $proforma = $this->proformaRepository->first(['id' => $order['id_proforma']]);
+        if (!$proforma || $proforma['uuid'] === '' || strtolower(trim((string) $proforma['status'])) === 'cancelled') return false;
+        $this->outbox->queue('proforma.upload', [
+            'order_key' => $key,
+            'franchisee_uid' => $client['franchisee_uid'],
+            'franchisee_code' => $client['franchisee_code'],
+            'proforma_uuid' => $proforma['uuid'],
+            's3_key' => sprintf('proformas/%s/%s/%s/%s.pdf', $client['franchisee_uid'], date('Y'), date('m'), $proforma['uuid']),
+            'secret' => $secret,
+            'callback_url' => rtrim($url, '/') . self::SHOP_CALLBACK,
+        ], $key . '|' . $proforma['uuid']);
+        return true;
+    }
+
+    /**
+     * Anuluje nieopłaconą proformę (zamówienie nie zostanie wysłane, usunięte albo proforma zastąpiona) : status « cancelled »,
+     * przypomnienia i wysyłka do sklepu z kolejki wycofane. Opłacona albo z zapisaną wpłatą : odmowa, nic się nie zmienia.
+     * @return bool false, gdy nie było nic do anulowania
+     */
+    public function cancelUnpaid(int $id, string $why): bool
+    {
+        return $this->transactionManager->execute(function () use ($id, $why): bool {
+            $proforma = $this->proformaRepository->lockById($id);
+            if (!$proforma) return false;
+            if (ProformaSnapshotPolicy::isPaid($proforma)) {
+                throw new CustomException('Proforma ' . $proforma['doc_num'] . ' jest opłacona : najpierw rozlicz wpłatę z klientem. Jeśli to pomyłka, użyj « Cofnij « opłacona » » na liście zamówień i spróbuj ponownie.', 'errors', 409);
+            }
+            if ($this->proformaRepository->hasRecordedPayment($id)) {
+                throw new CustomException('Dla proformy ' . $proforma['doc_num'] . ' zapisano wpłatę (Płatności dnia albo potwierdzenie z poczty) : najpierw rozlicz ją z klientem.', 'errors', 409);
+            }
+            if (strtolower(trim((string) $proforma['status'])) === 'cancelled') return false;
+            if (!$this->proformaRepository->update($id, ['status' => 'cancelled'])) {
+                throw new CustomException('PROFORMA_CANCELLATION_FAILED', 'errors', 500);
+            }
+            $this->messages->cancelQueuedProformaReminders($id, CommunicationMessageRepository::CANCEL_VOID);
+            $this->outbox->cancelProforma((string) $proforma['uuid'], $why);
+            return true;
         });
     }
 
@@ -182,9 +273,13 @@ class ProformaService implements IDocument
         $clientName = preg_replace('/[^A-Za-z0-9\-]/', '', $clientName);
 
 
-        $filename = preg_replace('/[^\w\-]/u', '_', $clientName . '_' . $proformaData['doc_num'] . '.pdf');
+        return ['file_string' => $pdf, 'filename' => self::filename($clientName . '_' . $proformaData['doc_num'])];
+    }
 
-        return ['file_string' => $pdf, "filename" => "PROFORMA_" . $filename];
+    /** « PROFORMA_Klient_FP-00012_31_12_2026.pdf » : bez znaków, których nazwa pliku nie przyjmuje. */
+    private static function filename(string $name): string
+    {
+        return 'PROFORMA_' . preg_replace('/[^\w\-]/u', '_', $name) . '.pdf';
     }
 
     public function generateDocumentPDF(int $id): array
@@ -227,7 +322,7 @@ class ProformaService implements IDocument
     public function markPaid(int $id): bool
     {
         return $this->transactionManager->execute(function () use ($id) {
-            $proforma = $this->proformaRepository->first(['id' => $id]);
+            $proforma = $this->proformaRepository->lockById($id);
             if (!$proforma) {
                 throw new CustomException("PROFORMA_NOT_FOUND", 'errors', 404);
             }
@@ -271,10 +366,10 @@ class ProformaService implements IDocument
         $this->renderDocument($pdf, [
             'proformaData' => $proformaData,
             'proformaProductData' => $proformaProductData,
-            'deliveryDate' => $this->proformaRepository->expectedShippingDate($id),
+            'deliveryDate' => $this->proformaRepository->expectedShippingDate((int) $proformaData['id']),
             'lang' => $this->clientRepository->communicationLang((int) $proformaData['id_customer'])]);
 
-        return ['file_string' => $pdf, "filename" => 'PROFORMA_' . $proformaData['doc_num'] . '.pdf'];
+        return ['file_string' => $pdf, 'filename' => self::filename((string) $proformaData['doc_num'])];
     }
 
     public function generateDocumentPDFBytesByUuid(string $uuid): array

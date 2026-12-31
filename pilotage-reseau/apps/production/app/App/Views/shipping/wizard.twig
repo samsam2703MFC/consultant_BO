@@ -310,8 +310,9 @@ document.addEventListener('DOMContentLoaded', function () {
             c.skip ??= new Set();
             const late = (p.late_orders || []);
             const lateBox = late.length ? '<div class="at-run-msg" style="margin-top:6px"><span class="text-danger"><i class="bi bi-exclamation-circle"></i> Zaległe, nadal otwarte (' + late.length + ') — zaznacz te, które wyjechały, żeby je zamknąć z tą wysyłką :</span>'
-                + late.map((o) => '<label class="d-block small" style="margin:2px 0 0 18px"><input type="checkbox" class="form-check-input me-1" data-late="' + c.id + ':' + o.id + '"' + (c.late.has(o.id) ? ' checked' : '') + '> '
-                    + '#' + o.id + ' · ' + esc(dayPl(o.shipping_date)) + ' · ' + esc(String(o.cartons)) + ' kart.' + (o.freebie ? ' · GRATIS' : '') + (o.reference ? ' · ' + esc(o.reference) : '') + '</label>').join('') + '</div>' : '';
+                + late.map((o) => '<label class="d-block small" style="margin:2px 0 0 18px">' + (o.shop ? '<i class="bi bi-shop me-1"></i>' : '<input type="checkbox" class="form-check-input me-1" data-late="' + c.id + ':' + o.id + '"' + (c.late.has(o.id) ? ' checked' : '') + '> ')
+                    + '#' + o.id + ' · ' + esc(dayPl(o.shipping_date)) + ' · ' + esc(String(o.cartons)) + ' kart.' + (o.freebie ? ' · GRATIS' : '') + (o.reference ? ' · ' + esc(o.reference) : '')
+                    + (o.shop ? '<span class="d-block text-muted">Sklep czeka na tę dostawę : zmień jej datę wysyłki na ten dzień (<a href="{{ root }}/client-orders/' + o.id + '/edit">zamówienie</a>) albo użyj « Wyślij z fakturą » na liście zamówień.</span>' : '') + '</label>').join('') + '</div>' : '';
             // Commandes que prendra le WDT du jour : décocher celle qui ne part pas (repris de ProductionApp). Une seule commande : décocher le client.
             const day = p.day_orders || [];
             const dayBox = p.has_pallets && day.length > 1 ? '<details class="at-run-msg" style="margin-top:6px"' + (c.skip.size ? ' open' : '') + '><summary>Zamówienia tego dnia : ' + (day.length - c.skip.size) + ' z ' + day.length + ' w tej dostawie</summary>'

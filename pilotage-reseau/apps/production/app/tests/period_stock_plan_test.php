@@ -114,7 +114,7 @@ try {
     foreach ([
         'user (id INT PRIMARY KEY, login VARCHAR(50), displayed_name VARCHAR(100))',
         'customer (id INT PRIMARY KEY, company VARCHAR(100), name VARCHAR(50), surname VARCHAR(50), franchisee_uid VARCHAR(64), franchise_network_id INT)',
-        'customer_order (id INT AUTO_INCREMENT PRIMARY KEY, id_customer INT, expected_shipping_date DATETIME, status INT, is_freebie TINYINT)',
+        'customer_order (id INT AUTO_INCREMENT PRIMARY KEY, id_customer INT, expected_shipping_date DATETIME, status INT, is_freebie TINYINT, id_wdt INT NULL)',
         'customer_order_product (id INT AUTO_INCREMENT PRIMARY KEY, id_order INT, id_product INT, quantity_carton INT)',
         'final_product (id INT PRIMARY KEY, name VARCHAR(100), ppc INT, cpp INT, cpl INT, lpp INT, active TINYINT, id_section INT, pre_calculated_raw_price_per_carton DECIMAL(10,4), id_category INT, id_recipe INT, shelf_life INT)',
         'category_product (id INT PRIMARY KEY, name VARCHAR(50))', 'product_recipe (id INT PRIMARY KEY, name VARCHAR(50))',

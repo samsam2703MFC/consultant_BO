@@ -12,7 +12,6 @@ use App\Repositories\Client\Order\OrderProductRepository;
 use App\Repositories\Client\Order\OrderRepository;
 use App\Repositories\Document\Proforma\ProformaOutboxRepository;
 use App\Repositories\Product\FinalProductRepository;
-use App\Repositories\Utils\OutboxRepository;
 use App\Services\Client\Order\OrderCollectorService;
 use App\Services\Client\Order\OrderService;
 use App\Services\Document\ProformaService;
@@ -35,10 +34,12 @@ final class AssortmentFixture
     public function __construct()
     {
         $this->clients = new class extends ClientRepository {
+            public ?string $tax = 'BE0000000000';
+            public function disconnectedShops(): array { return [['id' => 9, 'company' => 'Sklep zamknięty', 'active' => 0, 'franchise_network_id' => 1]]; }
             public function __construct() {}
             public function first(array $where = [], array $whereNot = []): array
             {
-                return ($where['franchisee_uid'] ?? null) === 'shop-test' ? ['id' => 1, 'company' => 'Test', 'franchisee_uid' => 'shop-test', 'franchisee_code' => 'T1'] : [];
+                return ($where['franchisee_uid'] ?? null) === 'shop-test' ? ['id' => 1, 'company' => 'Test', 'franchisee_uid' => 'shop-test', 'franchisee_code' => 'T1', 'tax_number' => $this->tax] : [];
             }
             public function lockForImport(int $id): void {}
             public function getFranchisee() { return [['id' => 1, 'franchisee_uid' => 'shop-test', 'credentials' => json_encode(['webhooks_base_url' => 'https://example.invalid/api', 'secret' => str_repeat('ab', 32)])]]; }
@@ -139,16 +140,12 @@ final class AssortmentFixture
         };
         $this->issues = new CollectorIssuePdo();
         $issues = new OrderCollectIssueRepository($this->issues);
-        $outbox = new class extends OutboxRepository {
-            public function __construct() {}
-            public function insert(array $data): int|bool { return 1; }
-        };
         $reflection = new ReflectionClass(OrderService::class);
         $this->service = $reflection->newInstanceWithoutConstructor();
         foreach (['clientRepository' => $this->clients, 'orderRepository' => $this->orders,
             'productRepository' => $this->products, 'orderProductRepository' => $this->lines,
             'proformaService' => $this->proformas, 'orderChangelogRepository' => $changelog,
-            'outboxRepository' => $outbox, 'collectIssues' => $issues,
+            'collectIssues' => $issues,
             'appNotificationService' => $this->notifications, 'transactionManager' => new TransactionManager($this->pdo)] as $name => $value) {
             $reflection->getProperty($name)->setValue($this->service, $value);
         }
@@ -207,13 +204,23 @@ try {
 
     // Ours is stricter than the origin: an order without any line is refused instead of creating an empty order.
     expectAssortmentError(new AssortmentFixture(), assortmentInput([]), 'INSERT_ORDER_PRODUCT_ERROR');
+    // An order whose products are all unknown is refused with its reason: nothing is created, the shop gets ACK fail.
     foreach ([[assortmentProduct(999, [], null)], [['sku' => null], [], ['sku' => ''], ['sku' => ['10']], assortmentProduct('10foreign', false, false)]] as $products) {
         $fixture = new AssortmentFixture();
         $fixture->collector->responses = [assortmentPull([assortmentItem(assortmentInput($products))]), [200, '{"ok":true,"updated":1}', null]];
         $report = $fixture->collector->runCollector();
-        checkAssortment($report['ok'] && $report['error_count'] === 0 && $report['invalid_items'] === 0 && $report['ack_done'] === 1, 'Foreign/missing SKU must not cause import or ACK error.');
-        checkAssortment(count($fixture->orders->rows) === 1 && $fixture->lines->rows === [] && count($fixture->proformas->documents) === 1, 'Existing empty-assortment behavior is preserved.');
+        checkAssortment(!$report['ok'] && $report['import_failed'] === 1 && $report['ack_done'] === 0 && $report['errors'][0]['code'] === 'UNKNOWN_ORDER_PRODUCTS', 'An order without any known product is refused.');
+        checkAssortment($fixture->state() === [[], [], [], []] && $fixture->collector->requests[1]['action'] === 'fail', 'No empty order and no empty proforma; the shop knows it was refused.');
+        checkAssortment(str_contains($fixture->collector->lastReport()['failures'][0], 'żaden produkt zamówienia nie istnieje'), 'The report says why.');
     }
+    // Same for a client card without VAT number and an order without delivery date: a clear code instead of an SQL error.
+    $fixture = new AssortmentFixture(); $fixture->clients->tax = null;
+    expectAssortmentError($fixture, assortmentInput([assortmentProduct()]), 'MISSING_CLIENT_TAX_NUMBER');
+    $input = assortmentInput([assortmentProduct()]); $input['expected_date'] = null;
+    expectAssortmentError(new AssortmentFixture(), $input, 'MISSING_DELIVERY_DATE');
+    // A connected shop whose client card is inactive is named in the report, without turning the pass into a failure.
+    $fixture = new AssortmentFixture(); $fixture->collector->responses = [assortmentPull([])];
+    checkAssortment($fixture->collector->runCollector()['ok'] && str_contains(App\Services\Client\Order\OrderCollectorService::reportMessage($fixture->collector->lastReport()), 'Sklep zamknięty (karta klienta nieaktywna)'), 'Disconnected shop is named.');
     foreach ([null, 0, -1, 1.5, 'invalid', true, false, [], INF, NAN, 2147483648] as $quantity) {
         $fixture = new AssortmentFixture();
         expectAssortmentError($fixture, assortmentInput([assortmentProduct(10), assortmentProduct(20, $quantity)]), 'INVALID_ORDER_PRODUCT_QUANTITY');

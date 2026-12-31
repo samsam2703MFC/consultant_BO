@@ -37,6 +37,28 @@ final class CustomerOrderStatus
     /** Statuts de boutique après lesquels plus rien ne change chez elle : plus de lecture (sauf palette manquante ouverte). */
     public const FRANCHISE_FINAL = ['DELIVERED', 'CANCELLED', 'ARCHIVED'];
 
+    /**
+     * Seuls changements de statut permis (statut actuel → suivants), pour tous les chemins du serveur :
+     *  - Oczekujące : envoyée, archivée sans envoi, livrée (chauffeur) ou reçue par la boutique ;
+     *  - W transporcie : livrée ou reçue ; retour à « Oczekujące » (erreur) seulement par OrderFulfilmentService::restore ;
+     *  - Zarchiwizowane : retour à « Oczekujące » par le même chemin ;
+     *  - Zrealizowane, Przyjęte przez sklep et l'ancien statut 4 : plus rien.
+     */
+    private const TRANSITIONS = [
+        self::PENDING => [self::IN_TRANSIT, self::ARCHIVED, self::COMPLETED, self::DELIVERED],
+        self::IN_TRANSIT => [self::COMPLETED, self::DELIVERED, self::PENDING],
+        self::ARCHIVED => [self::PENDING],
+        self::COMPLETED => [],
+        self::DELIVERED => [],
+        self::UNDEFINED_LEGACY => [],
+    ];
+
+    /** Statuts depuis lesquels une commande peut passer à $to. @return list<int> */
+    public static function allowedFrom(int $to): array
+    {
+        return array_keys(array_filter(self::TRANSITIONS, static fn(array $next) => in_array($to, $next, true)));
+    }
+
     public static function labels(): array
     {
         return [
@@ -63,7 +85,7 @@ final class CustomerOrderStatus
         return [self::COMPLETED, self::DELIVERED];
     }
 
-    /** Commandes comptées (prévisions, plan logistique, OTIF) : tous les statuts sauf le statut historique 4. */
+    /** Statuts comptés : tous sauf l'ancien statut 4. Pour l'historique de la demande : OpenOrders::countedSql (sans les commandes non envoyées). */
     public static function countedValues(): array
     {
         return [self::PENDING, self::COMPLETED, self::IN_TRANSIT, self::ARCHIVED, self::DELIVERED];

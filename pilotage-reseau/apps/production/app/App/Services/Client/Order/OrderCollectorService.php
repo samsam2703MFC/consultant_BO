@@ -51,6 +51,7 @@ class OrderCollectorService
             return ['busy' => true];
         }
         $this->report['shops'] = count($franchiseeClients);
+        $this->report['disconnected'] = $this->disconnectedShops();
         try {
             $this->collectAll($franchiseeClients, $tag, $limit);
         } finally {
@@ -82,8 +83,20 @@ class OrderCollectorService
         return $this->report;
     }
 
+    /** Boutiques reliées mais non lues (fiche inactive ou sans réseau). Information du bilan : un échec ici n'arrête rien. @return list<string> */
+    private function disconnectedShops(): array
+    {
+        try {
+            return array_map(static fn(array $c) => (trim((string) ($c['company'] ?? '')) ?: 'klient #' . (int) $c['id'])
+                . ((int) $c['active'] === 1 ? ' (karta klienta bez sieci)' : ' (karta klienta nieaktywna)'), $this->clientRepository->disconnectedShops());
+        } catch (\Throwable $e) {
+            error_log('[order_collector] disconnected shops: ' . $e->getMessage());
+            return [];
+        }
+    }
+
     private const EMPTY_REPORT = ['shops' => 0, 'not_configured' => 0, 'unreachable' => 0, 'answered' => 0, 'imported' => 0, 'failed' => 0,
-        'retry_waiting' => 0, 'retry_failed' => 0, 'failures' => [], 'errors' => []];
+        'retry_waiting' => 0, 'retry_failed' => 0, 'failures' => [], 'errors' => [], 'disconnected' => []];
     private array $report = self::EMPTY_REPORT;
 
     /** Compteurs et codes d'erreur du passage (historique), et ceux de la boutique en cours. */
@@ -96,6 +109,9 @@ class OrderCollectorService
         'INSERT_ORDER_ERROR' => 'zapis zamówienia nieudany',
         'INSERT_ORDER_PRODUCT_ERROR' => 'zapis pozycji nieudany',
         'INSERT_PROFORMA_ERROR' => 'proforma nie została utworzona',
+        'UNKNOWN_ORDER_PRODUCTS' => 'żaden produkt zamówienia nie istnieje w ERP — sprawdź numery produktów w sklepie',
+        'MISSING_CLIENT_TAX_NUMBER' => 'brak NIP / VAT — uzupełnij kartę klienta',
+        'MISSING_DELIVERY_DATE' => 'brak daty dostawy w zamówieniu sklepu',
         'INVALID_ORDER_DATA' => 'niepełne dane zamówienia',
         'INVALID_ORDER_PRODUCTS' => 'nieprawidłowa lista produktów',
         'INVALID_ORDER_PRODUCT_QUANTITY' => 'nieprawidłowa ilość kartonów',
@@ -125,6 +141,8 @@ class OrderCollectorService
         // [445] Pourquoi : chaque commande refusée et chaque boutique en erreur, avec la raison.
         foreach (array_slice($r['failures'] ?? [], 0, 15) as $f) $parts[] = "\n• " . $f;
         foreach (array_slice($r['errors'] ?? [], 0, 15) as $e) $parts[] = "\n• " . $e;
+        // Sklep podłączony, ale wyłączony w karcie klienta : jego zamówienia czekają u niego.
+        if (!empty($r['disconnected'])) $parts[] = "\nSklepy wyłączone, ich zamówienia nie są pobierane : " . implode(', ', array_slice($r['disconnected'], 0, 15)) . '.';
         $parts[] = ($r['failures'] ?? []) || ($r['errors'] ?? []) ? "\nSzczegóły : Stan wysyłek › Sklepy." : 'Szczegóły : Stan wysyłek › Sklepy.';
         return implode(' ', $parts);
     }
@@ -281,8 +299,6 @@ class OrderCollectorService
                     'order_date' => self::sqlDate($payload['order_date'] ?? null, true) ?? date('Y-m-d H:i:s'),
                     'products' => $payload['products'] ?? [],
                     'order_description' => $payload['order_description'] ?? "",
-                    'callback_url' => "/webhooks/material-orders/confirmation",
-                    'secret' => $secretHex
                 ]);
                 if (!$idOrder) throw new CustomException('INSERT_ORDER_ERROR', 'errors', 500);
                 $run->increment('imported');
@@ -297,7 +313,7 @@ class OrderCollectorService
                 $failReasons[$orderKey] = substr(preg_replace('/\s+/', ' ', $e->getMessage()), 0, 200);
                 $sentReasons[$orderKey] = CollectorRunReport::exceptionCode($e) === 'IMPORT_FAILED' ? 'IMPORT_FAILED' : $failReasons[$orderKey];
                 error_log(date('Y-m-d H:i:s') . '[order_collector] import failed for ' . $orderKey . ': ' . $e->getMessage());
-                $this->issues->record('import', $shopUid, $clientId, (string) $orderKey, 'Zamówienie ' . $orderKey . ' nie zostało zaimportowane : ' . $failReasons[$orderKey]);
+                $this->issues->record('import', $shopUid, $clientId, (string) $orderKey, 'Zamówienie ' . $orderKey . ' nie zostało zaimportowane : ' . self::reasonText($failReasons[$orderKey]));
                 $this->report['failures'][] = ($who ?? $shopUid) . ' · ' . $orderKey . ' — ' . self::reasonText($failReasons[$orderKey]);
                 continue;
             }

@@ -2059,6 +2059,20 @@ sans code, le code commun d'avant est gardé et le contrôle avant expédition a
 
 Un complément ne touche que les lignes incomplètes et ne remplace jamais une donnée déjà enregistrée le jour de l'expédition.
 
+## Commandes, statuts et proformas (294, 295)
+
+| Table | Contenu |
+|---|---|
+| `outbox.status` | valeur ajoutée `cancelled` : envoi retiré avant son départ (proforma annulée) ; ni erreur, ni succès, absent de « Stan wysyłek ». La migration 294 remet aussi en file les PDF bloqués par l'erreur `expectedShippingDate` |
+| `n_proforma_day_counter` | dernier numéro de proforma donné par jour ; la ligne est verrouillée jusqu'à la fin de l'enregistrement. Aucun numéro existant ne change |
+
+Changements de statut permis : `CustomerOrderStatus::TRANSITIONS`, appliqué par `OrderRepository::setStatus` pour tous les chemins.
+« Archiwizuj › Nie », suppression et proforma remplacée passent par `ProformaService::cancelUnpaid` : la proforma non payée, ses relances et
+son envoi à la boutique sont annulés ; un paiement enregistré bloque l'opération. « Przywróć do realizacji »
+(`OrderFulfilmentService::restore`) ramène une commande archivée sans envoi, ou marquée envoyée par erreur (ni WDT, ni facture, ni avis à la
+boutique), à « Oczekujące » avec une nouvelle proforma. Une commande archivée sans WDT ne compte plus dans la demande
+(`OpenOrders::countedSql`).
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).

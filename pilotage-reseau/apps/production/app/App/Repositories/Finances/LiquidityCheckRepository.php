@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Repositories\Finances;
 
 use App\Domain\Client\Order\OpenOrders;
+use App\Repositories\Document\Proforma\ProformaRepository;
 use App\Repositories\Workshop\WorkshopRepository;
 
 /**
@@ -35,7 +36,7 @@ final class LiquidityCheckRepository extends WorkshopRepository
         }
     }
 
-    /** Proformas non payées (ni payées, ni annulées, ni archivées) avec le délai et la devise du client. */
+    /** Proformas non payées (ni payées, ni annulées, ni archivées, ni gratuites, ni d'une commande non envoyée) avec le délai et la devise du client. */
     public function unpaidProformas(): array
     {
         return $this->all("SELECT dp.id, dp.doc_num, dp.established_date, dp.id_customer, c.company, c.payment_termin,
@@ -44,7 +45,9 @@ final class LiquidityCheckRepository extends WorkshopRepository
             INNER JOIN customer c ON c.id = dp.id_customer
             LEFT JOIN document_proforma_product dpp ON dpp.id_proforma = dp.id
             WHERE LOWER(COALESCE(dp.status, 'issued')) NOT IN ('paid', 'cancelled', 'archived') AND dp.established_date IS NOT NULL
+              AND NOT " . ProformaRepository::CANCELLED_ORDER_SQL . "
             GROUP BY dp.id, dp.doc_num, dp.established_date, dp.id_customer, c.company, c.payment_termin, c.default_currency
+            HAVING amount > 0
             ORDER BY dp.established_date, dp.id");
     }
 

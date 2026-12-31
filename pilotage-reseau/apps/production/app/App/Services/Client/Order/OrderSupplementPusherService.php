@@ -5,6 +5,7 @@ namespace App\Services\Client\Order;
 use App\Repositories\Client\ClientRepository;
 use App\Repositories\Client\Order\OrderRepository;
 use App\Repositories\Client\Order\OrderProductRepository;
+use App\Services\Document\ProformaService;
 
 class OrderSupplementPusherService
 {
@@ -13,6 +14,7 @@ class OrderSupplementPusherService
         private OrderRepository        $orderRepository,
         private OrderProductRepository $orderProductRepository,
         private OrderService           $orderService,
+        private ProformaService        $proformaService,
     ) {}
 
     /**
@@ -57,6 +59,10 @@ class OrderSupplementPusherService
 
         if (!$shopUid) {
             error_log('[supplement_pusher] missing franchisee_uid for order id=' . $idOrder);
+            $this->orderService->markSupplementPushStatus($idOrder, [
+                'supplement_push_status' => 'failed',
+                'supplement_push_at'     => date('Y-m-d H:i:s'),
+            ], 'missing_franchisee_uid');
             return false;
         }
 
@@ -76,6 +82,7 @@ class OrderSupplementPusherService
 
         // Pobierz produkty zamowienia
         $products = $this->orderProductRepository->getById($idOrder);
+        $free = (int) ($order['is_freebie'] ?? 0) === 1; // gratis : sklep nie płaci, cena 0
 
         $payload = [
             'order_key'     => $orderKey,
@@ -83,13 +90,13 @@ class OrderSupplementPusherService
             'supplier_name' => $this->resolveSupplierName(),
             'order_date'    => date('Y-m-d', strtotime($order['create_order_date'] ?? 'now')),
             'expected_date' => $order['expected_shipping_date'] ?? null,
-            'products'      => array_values(array_map(function ($p) {
+            'products'      => array_values(array_map(function ($p) use ($free) {
                 return [
                     'sku'                    => (string)($p['id_product'] ?? ''),
-                    'name'                   => $p['product_name'] ?? '',
+                    'name'                   => (string)($p['name'] ?? ''),
                     'pack_quantity'          => (int)($p['quantity_carton'] ?? 0),
                     'pack_size_in_base_unit' => (float)($p['pack_size_in_base_unit'] ?? 1),
-                    'pack_price_net'         => (float)($p['purchase_price'] ?? 0),
+                    'pack_price_net'         => $free ? 0.0 : (float)($p['purchase_price'] ?? 0),
                 ];
             }, $products)),
         ];
@@ -116,6 +123,12 @@ class OrderSupplementPusherService
             'supplement_push_status' => 'sent',
             'supplement_push_at'     => date('Y-m-d H:i:s'),
         ], 'push_ok');
+        // Sklep zna teraz klucz domówienia : jego proforma może do niego iść. Błąd nie cofa przyjętego domówienia.
+        try {
+            $this->proformaService->queueShopCopy($idOrder);
+        } catch (\Throwable $e) {
+            error_log('[supplement_pusher] proforma copy order_id=' . $idOrder . ' ' . $e->getMessage());
+        }
 
         return true;
     }
@@ -146,7 +159,8 @@ class OrderSupplementPusherService
         return defined('APP_COMPANY_NAME') ? APP_COMPANY_NAME : 'Dostawca zintegrowany';
     }
 
-    private function httpPostJson(string $url, string $rawJson, array $extraHeaders = []): array
+    /** Chroniona : testy podstawiają fałszywy sklep. */
+    protected function httpPostJson(string $url, string $rawJson, array $extraHeaders = []): array
     {
         $headers = array_merge([
             'Content-Type: application/json',

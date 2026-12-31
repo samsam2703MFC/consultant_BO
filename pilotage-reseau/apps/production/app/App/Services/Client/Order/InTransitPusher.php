@@ -288,6 +288,12 @@ class InTransitPusher
         return !empty($order['shipment_key']) || (!empty($order['id_wdt']) && $this->outboxRepository->hasShipment((int) $order['id_wdt']));
     }
 
+    /** La boutique a déjà un message (en file ou envoyé, avec WDT ou sur facture) pour cette commande. */
+    public function orderAnnounced(array $order): bool
+    {
+        return !empty($order['shipment_key']) || (int) ($order['shipment_revision'] ?? 0) > 0 || $this->outboxRepository->hasMessage((int) $order['id']);
+    }
+
     /**
      * Première expédition du WDT de cette commande (Wyślij dzień, « Powiadom sklep ») : toutes les commandes proposées par
      * l'aperçu (référence franchise, pas encore envoyées), limitées à $onlyIds si donné ; l'action de l'utilisateur vaut

@@ -212,11 +212,21 @@ try {
     expectSs(!in_array('unknown_product', array_column($status->overview('todo', 'shops', null, new DateTimeImmutable())['items'], 'kind'), true), 'resolved shop case leaves the list');
     $sup = $status->overview('todo', 'supplement', 0, $now);
     expectSs(count($sup['items']) === 1 && $sup['items'][0]['what'] === 'Domówienie #98', 'failed supplement listed');
-    expectSs($sup['items'][0]['error'] === 'missing_webhook_base_url' && $sup['items'][0]['url'] === '/client-orders/98/edit' && $sup['items'][0]['can_retry'], 'supplement: reason from the changelog');
+    expectSs($sup['items'][0]['error'] === 'missing_webhook_base_url — brak adresu API sklepu w karcie klienta' && $sup['items'][0]['url'] === '/client-orders/98/edit' && $sup['items'][0]['can_retry'], 'supplement: reason from the changelog');
     $status->retry('supplement', 98, 1);
     $d = $pdo->query("SELECT supplement_push_status AS s, supplement_push_at >= NOW() - INTERVAL 1 MINUTE AS fresh FROM customer_order WHERE id = 98")->fetch();
     expectSs($d['s'] === 'pending' && (int) $d['fresh'] === 1, 'supplement requeued: pushed once by the 5-minute task');
     refusedSs(fn() => $status->retry('supplement', 98, 1), 409, 'supplement already requeued');
+
+    // --- Pas de stockage de fichiers : les proformas en attente forment une seule ligne, avec la cause
+    $pdo->exec("DELETE FROM outbox WHERE type = 'proforma.upload'");
+    foreach ([61 => '2026-07-01 08:00:00', 62 => '2026-10-20 08:00:00', 63 => '2026-10-26 11:59:00'] as $id => $at) {
+        $ins->execute([$id, 'proforma.upload', $secretPayload, 'pending', 'd' . $id, 0, $at, null, $at, $at]);
+    }
+    $uploads = array_values(array_filter($status->overview('todo', 'franchise', null, $now)['items'], fn($i) => str_starts_with($i['what'], 'Proform')));
+    expectSs(count($uploads) === 1 && $uploads[0]['what'] === 'Proformy czekają : 3, najstarsza z 01.07.2026' && $uploads[0]['state'] === 'stuck'
+        && str_contains($uploads[0]['error'], 'klucze S3') && !$uploads[0]['can_retry'], 'proformas waiting for the file storage: one line, how many, since when, why');
+    $pdo->exec("DELETE FROM outbox WHERE type = 'proforma.upload'");
 
     // --- Dzisiaj et nettoyage des messages
     $todo = $status->todo($now);

@@ -179,7 +179,7 @@ class BaseController
             return ['ok' => false, 'error' => $e->getMessage(), 'code' => $e->getCode() ?: 400];
         } catch (\Throwable $e) {
             error_log((string)$e);
-            return ['ok' => false, 'error' => 'INTERNAL' . $e, 'code' => 500];
+            return ['ok' => false, 'error' => 'INTERNAL', 'code' => 500];
         }
     }
 

@@ -13,6 +13,7 @@ use App\Services\Client\Order\OrderCreationService;
 use App\Services\Client\Order\OrderSupplementPusherService;
 use App\Services\Client\Order\OrderService;
 use App\Services\Client\Order\OrderTimelineService;
+use App\Services\Document\ProformaService;
 use App\Services\Client\PriceList\ExternalPriceListService;
 use App\Services\Finances\ClientProductPriceService;
 use App\Services\Product\ProductService;
@@ -53,21 +54,8 @@ class OrderController extends BaseController
         $this->loadOrdersFromFranchisee();
         $pending = $this->orderService->getPending();
 
-        // Oblicz liczbę części w każdej grupie batch (tylko wśród zamówień oczekujących)
-        $batchCounts = [];
-        foreach ($pending as $order) {
-            if (!empty($order['order_batch_key'])) {
-                $batchCounts[$order['order_batch_key']] = ($batchCounts[$order['order_batch_key']] ?? 0) + 1;
-            }
-        }
-
-        // Wstrzyknij batch_total do każdego zamówienia
-        foreach ($pending as &$order) {
-            $order['batch_total'] = !empty($order['order_batch_key'])
-                ? ($batchCounts[$order['order_batch_key']] ?? 1)
-                : null;
-        }
-        unset($order);
+        // Zamówienia podzielone : « Część X / Y » z liczbą wszystkich części (getPending), także tych już wysłanych.
+        $batchCounts = array_column(array_filter($pending, static fn($o) => !empty($o['order_batch_key'])), 'batch_total', 'order_batch_key');
 
         // [315] Trasa klienta w dniu wysyłki (jak w « Dzień wysyłki ») : sumy na trasę pod nagłówkiem dnia, zamówienia dnia według tras.
         $byDate = [];
@@ -231,6 +219,52 @@ class OrderController extends BaseController
         $this->view('client/order/wizard_start', $this->creation->start());
     }
 
+    private const INCOMPLETE_ORDER = 'Zamówienie nie zostało zapisane : wybierz datę wysyłki i dodaj przynajmniej jeden produkt, z liczbą kartonów większą od zera.';
+
+    /** Jednorazowy numer formularza : ten sam formularz wysłany drugi raz (podwójne kliknięcie, « wstecz ») nie zapisuje się ponownie. */
+    private function formToken(): string
+    {
+        $token = $_POST['form_token'] ?? '';
+        return is_string($token) && preg_match('/^[0-9a-f]{32}$/D', $token) ? $token : bin2hex(random_bytes(16));
+    }
+
+    /** Zamówienie zapisane już tym formularzem, albo null ; « same » : te same dane (podwójne kliknięcie), nie poprawiony formularz. @return ?array{id:int, same:bool} */
+    private function savedForm(): ?array
+    {
+        $token = $_POST['form_token'] ?? '';
+        $saved = is_string($token) ? ($_SESSION['order_forms'][$token] ?? null) : null;
+        return $saved ? ['id' => $saved['id'], 'same' => $saved['hash'] === self::formHash()] : null;
+    }
+
+    private static function formHash(): string
+    {
+        return md5(serialize(array_diff_key($_POST, ['form_token' => 1])));
+    }
+
+    private function rememberForm(int $orderId, string $hash): void
+    {
+        $token = $_POST['form_token'] ?? '';
+        if (is_string($token) && $token !== '') $_SESSION['order_forms'] = array_slice([$token => ['id' => $orderId, 'hash' => $hash]] + ($_SESSION['order_forms'] ?? []), 0, 20, true);
+    }
+
+    /** Przekierowanie po zapisie (chronione : zastępowane w testach). */
+    protected function redirect(string $path): never
+    {
+        header('Location: ' . ROOT . $path);
+        exit;
+    }
+
+    /** Domówienie do sklepu ; nieudane nie cofa zamówienia. @return list<string> problemy do pokazania */
+    private function pushSupplement(int $orderId): array
+    {
+        try {
+            if ($this->supplementPusherService->push($orderId)) return [];
+        } catch (\Throwable $e) {
+            error_log('[supplement] order=' . $orderId . ' ' . $e->getMessage());
+        }
+        return ['Domówienie #' . $orderId . ' nie dotarło do sklepu : użyj « Wyślij domówienie ponownie » na liście zamówień albo « Ponów » w Stanie wysyłek.'];
+    }
+
     #[Route('GET', '/clients/{id:\d+}/orders/create')]
     public function createOrderForClient($id)
     {
@@ -271,34 +305,64 @@ class OrderController extends BaseController
         if ($_SERVER['REQUEST_METHOD'] == "POST") {
 
             if ($this->orderService->validate($_POST)) {
+                $saved = $this->savedForm();
+                if ($saved && $saved['same']) $this->redirect('/client-orders/' . $saved['id'] . '/edit');
+                $hash = self::formHash();
                 if (empty($_POST['order_description'])) $_POST['order_description'] = "";
-
-                $this->handleAction(function () use ($issueId) {
-                    $newOrderId = $this->orderService->insertNewOrder($_POST);
-                    if ($issueId > 0 && $newOrderId) $this->shippingIssues->linkOrder($issueId, (int) $newOrderId);
-                    if (!empty($_POST['order_type']) && $_POST['order_type'] === 'SUPPLEMENT' && $newOrderId) {
-                        $this->supplementPusherService->push((int)$newOrderId);
+                try {
+                    if ($saved) throw new \DomainException('Ten formularz zapisał już zamówienie #' . $saved['id'] . '. Aby je zmienić, otwórz je na liście zamówień. Jeśli to ma być nowe zamówienie, zapisz jeszcze raz.');
+                    $newOrderId = (int) $this->orderService->insertNewOrder($_POST);
+                    $this->rememberForm($newOrderId, $hash);
+                } catch (\Throwable $e) {
+                    error_log('[order-create] ' . $e->getMessage());
+                    $newOrderId = 0;
+                    $this->errors[] = $saved ? $e->getMessage() : 'Zamówienie nie zostało zapisane. Sprawdź produkty, ilości i ceny, i spróbuj ponownie.';
+                    if ($saved) unset($_POST['form_token']);
+                    $data = array_merge($data, $this->getOldDataFromPostRequest($data));
+                }
+                if ($newOrderId > 0) {
+                    // Zamówienie jest zapisane : dalszy krok, który się nie uda, jest pokazany na zamówieniu, nie ukryty.
+                    $problems = [];
+                    if ($issueId > 0) {
+                        try {
+                            $this->shippingIssues->linkOrder($issueId, $newOrderId);
+                        } catch (\Throwable $e) {
+                            error_log('[order-create] issue ' . $issueId . ' : ' . $e->getMessage());
+                            $problems[] = 'Nie udało się powiązać zamówienia ze sprawą różnicy #' . $issueId . '.';
+                        }
                     }
+                    if (($_POST['order_type'] ?? '') === 'SUPPLEMENT') $problems = array_merge($problems, $this->pushSupplement($newOrderId));
                     // Kreator : proforma od razu, potem zamówienie (krok 3 i 4 : podgląd, wysyłka), nie lista.
-                    $_SESSION['order_created'] = $this->creation->afterCreate((int) $newOrderId);
-                    header('Location: ' . ROOT . '/client-orders/' . (int) $newOrderId . '/edit');
-                    exit;
-                }, default: false);
+                    $created = $this->creation->afterCreate($newOrderId);
+                    $created['problems'] = array_merge($problems, $created['problems']);
+                    $_SESSION['order_created'] = $created;
+                    $this->redirect('/client-orders/' . $newOrderId . '/edit');
+                }
 
             } else {
+                $this->errors[] = self::INCOMPLETE_ORDER;
                 $oldData = $this->getOldDataFromPostRequest($data);
                 $data = array_merge($data, $oldData);
             }
         }
 
+        $data['form_token'] = $this->formToken();
         $this->view("client/order/new", $data);
     }
 
     public function editOrder($id)
     {
-        $data['row'] = $this->orderService->getById($id);
-        if ($this->receivedByShop($data['row'] ?? [])) return;
-
+        $row = $this->orderService->getById($id);
+        if (!$row) {
+            http_response_code(404);
+            $this->view('client/order/edit', ['row' => null]);
+            return;
+        }
+        $data['row'] = $row;
+        // Zamknięte zamówienie : strona do odczytu (oś, pozycje, historia), zapis odrzucony z powodem.
+        $data['edit_block'] = OrderService::editBlock($row);
+        $data['can_restore'] = $this->fulfilment->restoreBlock($row) === null;
+        $data['can_delete'] = $this->orderService->deleteBlock($row) === null;
 
         $data['client'] = $this->clientService->getById($data['row']['id_customer']);
 //        $data['final_products'] = $this->productService->getAll();
@@ -310,9 +374,20 @@ class OrderController extends BaseController
             $data['created'] = $_SESSION['order_created'] + $this->creation->sending((int) $data['row']['id_customer'], $_SESSION['order_created']['proforma_id']);
             unset($_SESSION['order_created']);
         }
-        $data['client_type'] = "standard";
-        if(!is_null($data['client']['franchisee_uid'])){
-            $data['client_type'] = "franchisee";
+        $data['client_type'] = !is_null($data['client']['franchisee_uid']) ? 'franchisee' : 'standard';
+        // Klient ze sklepem, zamówienie bez numeru sklepu (wpisane ręcznie, domówienie) : jego wysyłka nie trafia do sklepu (InTransitPusher).
+        $data['shop_not_told'] = !empty($data['client']['franchisee_uid']) && trim((string) ($row['reference'] ?? '')) === ''
+            && in_array((int) $row['status'], [CustomerOrderStatus::PENDING, CustomerOrderStatus::IN_TRANSIT], true);
+        if ($data['edit_block'] !== null) {
+            $data['price_list'] = [];
+            if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+                http_response_code(409);
+                $this->errors[] = 'Zmiany nie zostały zapisane.';
+            }
+            $this->view('client/order/edit', $data);
+            return;
+        }
+        if ($data['client_type'] === 'franchisee') {
             try {
                 $data['price_list'] = $this->externalPriceListService->getActiveByClient($data['client']['id']);
             } catch (CustomException $e) {
@@ -326,70 +401,95 @@ class OrderController extends BaseController
         }
 
         if ($_SERVER['REQUEST_METHOD'] == "POST") {
+            if ($this->savedForm()['same'] ?? false) $this->redirect('/client-orders');
+            $hash = self::formHash();
             if ($this->orderService->validate($_POST)) {
-
                 $postData = $_POST;
                 $postData['id_customer'] = $data['client']['id'];
 
-                $result = $this->orderService->updateOrderWithProducts($id, $postData);
+                try {
+                    $result = $this->orderService->updateOrderWithProducts($id, $postData);
+                    $this->rememberForm((int) $id, $hash);
+                } catch (\Throwable $e) {
+                    $result = null;
+                    $code = $e instanceof CustomException ? (int) $e->getCode() : 500;
+                    http_response_code($code >= 400 && $code < 600 ? $code : 500);
+                    $this->errors[] = 'Zmiany nie zostały zapisane. ' . match (true) {
+                        $e->getMessage() === 'SUPPLEMENT_REQUIRES_POSITIVE_CHANGE' => 'Domówienie wymaga nowego produktu albo większej ilości.',
+                        $e instanceof CustomException && !preg_match('/^[A-Z][A-Z0-9_]+(:|$)/', $e->getMessage()) => $e->getMessage(),
+                        default => 'Sprawdź produkty, ilości i ceny, i spróbuj ponownie.',
+                    };
+                    error_log('[order-edit] ' . (int) $id . ' : ' . $e->getMessage());
+                    $data = array_merge($data, ['row_products' => []], $this->getOldDataFromPostRequest($data));
+                }
 
                 if ($result) {
+                    $problems = [];
                     if (($data['row']['order_type'] ?? '') === 'SUPPLEMENT') {
-                        $this->supplementPusherService->push((int)$id);
+                        $problems = $this->pushSupplement((int) $id);
                     }
                     if (!empty($result['supplement_id'])) {
-                        $this->supplementPusherService->push((int)$result['supplement_id']);
+                        $problems = array_merge($problems, $this->pushSupplement((int) $result['supplement_id']));
                     }
                     // [340] Nieopłacona proforma ze wszystkimi pozycjami zamówienia (nowa, gdy zamówienie się zmieniło).
                     try {
                         $new = $this->orderService->refreshUnpaidProformaIfStale((int) $id);
                         if ($new !== null) {
-                            $_SESSION['order_notice'] = "Proforma zaktualizowana do zamówienia #" . (int) $id . " : nowa proforma {$new['number']} (poprzednia anulowana).";
+                            array_unshift($problems, "Proforma zaktualizowana do zamówienia #" . (int) $id . " : nowa proforma {$new['number']} (poprzednia anulowana).");
                             // [344] Od razu : wyślij nową proformę klientowi.
                             $_SESSION['order_notice_link'] = ['label' => 'Wyślij nową proformę klientowi', 'url' => '/communication/compose/proforma/' . (int) $new['id']];
                         }
                     } catch (\Throwable $e) {
-                        $_SESSION['order_notice'] = "Zamówienie #" . (int) $id . " zapisane, ale proformy nie udało się zaktualizować : " . $e->getMessage() . ". Użyj « Wygeneruj nową proformę » na liście zamówień.";
+                        $problems[] = "Zamówienie #" . (int) $id . " zapisane, ale proforma nie została zaktualizowana : " . ProformaService::reasonText($e) . " Użyj « Wygeneruj nową proformę » na liście zamówień.";
                     }
-                    header('Location: ' . ROOT . '/client-orders');
-                    exit;
+                    if ($problems) $_SESSION['order_notice'] = implode(' ', $problems);
+                    $this->redirect('/client-orders');
                 }
             } else {
-                $data['row_products'] = [];
-                $oldData = $this->getOldDataFromPostRequest($data);
-                $data = array_merge($data, $oldData);
+                $this->errors[] = self::INCOMPLETE_ORDER;
+                $data = array_merge($data, ['row_products' => []], $this->getOldDataFromPostRequest($data));
             }
         }
 
+        $data['form_token'] = $this->formToken();
         $this->view("client/order/edit", $data);
     }
 
     public function deleteOrder($id)
     {
         $data['row'] = $this->orderService->getById($id);
-        if ($this->receivedByShop($data['row'] ?? [])) return;
-        if ($_SERVER['REQUEST_METHOD'] == "POST") {
-            $success = $this->handleAction(function () use ($id) {
-                $this->orderService->delete($id);
-                return true;
-            }, default: false);
-
-            if ($success) {
-                header('Location: ' . ROOT . '/client-orders');
-                exit;
+        if (!$data['row']) http_response_code(404);
+        else $data['delete_block'] = $this->orderService->deleteBlock($data['row']);
+        if ($data['row'] && $_SERVER['REQUEST_METHOD'] == "POST") {
+            try {
+                $this->orderService->delete((int) $id);
+                $_SESSION['order_notice'] = 'Zamówienie #' . (int) $id . ' zostało usunięte.' . (!empty($data['row']['id_proforma']) ? ' Jego nieopłacona proforma jest anulowana.' : '');
+            } catch (\Throwable $e) {
+                $code = $e instanceof CustomException ? (int) $e->getCode() : 500;
+                http_response_code($code >= 400 && $code < 600 ? $code : 500);
+                error_log('[order-delete] ' . (int) $id . ' : ' . $e->getMessage());
+                $data['delete_block'] = $e instanceof CustomException && !preg_match('/^[A-Z][A-Z0-9_]+(:|$)/', $e->getMessage())
+                    ? $e->getMessage() : 'Nie udało się usunąć zamówienia. Spróbuj ponownie.';
+                $this->view('client/order/delete', $data);
+                return;
             }
+            $this->redirect('/client-orders');
         }
 
         $this->view("client/order/delete", $data);
     }
 
-    /** Dostawa przyjęta przez sklep (ProductionApp) : edycja i usuwanie zablokowane, odpowiedź 409 zamiast formularza. */
-    private function receivedByShop(array $row): bool
+    /** POST /ajax/client-orders/{id}/restore : « Przywróć do realizacji » (zarchiwizowane bez wysyłki albo oznaczone omyłkowo jako wysłane). */
+    public function ajaxRestoreOrder($id)
     {
-        if ((int) ($row['status'] ?? 0) !== CustomerOrderStatus::DELIVERED && empty($row['franchise_delivered_at']) && empty($row['franchise_receipt_locked'])) return false;
-        http_response_code(409);
-        echo 'Dostawa została przyjęta przez sklep. Edycja zamówienia jest zablokowana.';
-        return true;
+        try {
+            $result = $this->fulfilment->restore((int) $id, 'Przywrócone do realizacji');
+            return $this->json(['ok' => true, 'id_proforma' => $result['id_proforma'], 'message' => 'Zamówienie #' . (int) $id . ' wróciło do oczekujących.'
+                . ($result['id_proforma'] ? ' Wystawiono nową proformę : wyślij ją klientowi.' : '')]);
+        } catch (\Throwable $e) {
+            if ($e instanceof CustomException && $e->getMessage() === 'MISSING_CLIENT_TAX_NUMBER') return $this->json(['ok' => false, 'message' => ProformaService::reasonText($e)], 422);
+            return $this->shipmentError($e, (int) $id);
+        }
     }
 
     private function getOldDataFromPostRequest($data)
@@ -414,7 +514,12 @@ class OrderController extends BaseController
                     }
                 }
 
-                if ($productDetails) {
+                if (!$productDetails) {
+                    // Produkt spoza dzisiejszego cennika : linia zostaje na stronie, nigdy nie znika po cichu.
+                    $names = array_column($data['row_products'] ?? [], 'name', 'id_product');
+                    $newData['old_products'][] = ['id_product' => (int) $id_product, 'product_name' => $names[$id_product] ?? 'Produkt #' . (int) $id_product,
+                        'quantity_carton' => $product['quantity'] ?? '', 'price_net' => (float) ($product['price'] ?? 0)];
+                } else {
                     $newData['old_products'][] = [
                         'id_product' => $id_product,
                         'product_name' => is_object($productDetails) ? $productDetails->getProductName() : $productDetails['product_name'],
@@ -499,6 +604,10 @@ class OrderController extends BaseController
     private function shipmentError(\Throwable $e, int $id): Response
     {
         if ($e instanceof \DomainException) {
+            return $this->json(['ok' => false, 'message' => $e->getMessage()], 409);
+        }
+        // Refus déjà rédigé pour l'écran (pas un code) : proforma payée, boutique à prévenir…
+        if ($e instanceof CustomException && $e->getCode() === 409 && !preg_match('/^[A-Z][A-Z0-9_]+(:|$)/', $e->getMessage())) {
             return $this->json(['ok' => false, 'message' => $e->getMessage()], 409);
         }
         error_log('[shipment] order=' . $id . ' ' . get_class($e) . ' ' . $e->getMessage());
@@ -622,18 +731,18 @@ class OrderController extends BaseController
         $request = Request::createFromGlobals();
         $data = $this->getJson($request);
 
-        $resp = $this->handleAction(function () use ($data) {
-
-            if ($this->orderService->checkOrderQuantityForPickingList($data)) {
-                return $this->orderService->getPickingList($data, [
-                    'source' => 'web',
-                    'user_id' => user('id') !== '' ? (int) user('id') : null,
-                ]);
-            } else return false;
-        }, default: false);
-
-        if (!$resp || !is_array($resp)) {
-            return $this->json(['message' => 'Wystąpił błąd przy generowaniu listy produkcyjnej'], 500);
+        $ids = array_values(array_unique(array_filter(array_map(static fn($v) => is_scalar($v) ? (int) $v : 0, $data), static fn(int $v) => $v > 0)));
+        if (!$this->orderService->checkOrderQuantityForPickingList($ids)) {
+            return $this->json(['message' => 'Zaznacz przynajmniej jedno zamówienie.'], 422);
+        }
+        try {
+            $resp = $this->orderService->getPickingList($ids, [
+                'source' => 'web',
+                'user_id' => user('id') !== '' ? (int) user('id') : null,
+            ]);
+        } catch (\Throwable $e) {
+            error_log('[picking-list] ' . get_class($e) . ' ' . $e->getMessage());
+            return $this->json(['message' => $e instanceof \DomainException ? $e->getMessage() : 'Nie udało się przygotować listy kompletacyjnej. Odśwież listę zamówień i spróbuj ponownie.'], $e instanceof \DomainException ? 409 : 500);
         }
 
         $pdfData = $resp['file_string'];
@@ -652,7 +761,8 @@ class OrderController extends BaseController
 
     public function showChangelog($id)
     {
-        $data['row']       = $this->orderService->getById($id);
+        // Usunięte zamówienie : historia zostaje do odczytu.
+        $data['row']       = $this->orderService->getById($id) ?: ['id' => (int) $id, 'missing' => true];
         $data['changelog'] = $this->orderService->getChangelog($id);
         $this->view("client/order/changelog", $data);
     }
@@ -660,10 +770,8 @@ class OrderController extends BaseController
 
     public function ajaxPushSupplement($id)
     {
-        $result = $this->handleAction(function () use ($id) {
-            return $this->supplementPusherService->push((int)$id);
-        }, default: false);
-
-        return $this->handleAjaxResponse($result, 'Domówienie zostało przesłane', 'Nie udało się przesłać domówienia');
+        $problems = $this->pushSupplement((int) $id);
+        return $problems ? $this->json(['ok' => false, 'message' => 'Domówienie nie dotarło do sklepu. Sprawdź dane sklepu w karcie klienta i Stan wysyłek, potem wyślij ponownie.'], 502)
+            : $this->json(['ok' => true, 'message' => 'Domówienie zostało przesłane do sklepu.']);
     }
 }

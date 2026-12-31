@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/../public/vendor/autoload.php';
 
 // Journal d'une commande : qui a fait la modification. Un compte sans nom affiché (Administrator) n'est plus
 // montré « System / API » : son identifiant de connexion, sinon « Użytkownik #id ». « System / API » = aucun utilisateur.

@@ -124,13 +124,13 @@ class CommunicationMessageRepository extends BaseRepository
     /**
      * [462] Proforma opłacona (décision du 04.12.2026) : les rappels de paiement encore en file ne partent pas.
      * Statut « cancelled », message conservé. Seulement « queued » : un envoi en cours (« processing ») est arrêté par le
-     * worker juste avant l'envoi (CommunicationEmailDeliveryWorker). Retourne le nombre de rappels annulés.
+     * worker juste avant l'envoi (CommunicationEmailDeliveryWorker). Même règle quand la proforma est annulée ($why). Retourne le nombre de rappels annulés.
      */
-    public function cancelQueuedProformaReminders(int $proformaId): int
+    public function cancelQueuedProformaReminders(int $proformaId, string $why = self::CANCEL_PAID): int
     {
         $st = $this->db->prepare("UPDATE communication_message SET status = 'cancelled', error_message = :why, locked_at = NULL, locked_by = NULL
             WHERE id_proforma = :p AND status = 'queued' AND " . self::PROFORMA_REMINDER_SQL);
-        $st->execute(['p' => $proformaId, 'why' => self::CANCEL_PAID]);
+        $st->execute(['p' => $proformaId, 'why' => $why]);
         return $st->rowCount();
     }
 
@@ -141,6 +141,7 @@ class CommunicationMessageRepository extends BaseRepository
     }
 
     public const CANCEL_PAID = 'Anulowane : proforma opłacona przed wysyłką.';
+    public const CANCEL_VOID = 'Anulowane : proforma została anulowana.';
 
     /** locked_by d'un message remis au serveur de courrier : il a pu être accepté, plus de reprise automatique. */
     public const TRANSPORT_STARTED = 'smtp-started';
