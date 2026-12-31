@@ -75,11 +75,11 @@ try {
     $pdo->exec("INSERT INTO document_wdt_product (id_document_wdt, id_product, name, quantity, price_carton) VALUES
         (1, 500, 'Croissant 70 g', 100, 20), (2, 500, 'Croissant 70 g', 50, 20), (3, 500, 'Croissant 70 g', 80, 20)");
     $pdo->exec("INSERT INTO complaint (complaint_key, complaint_type, complaint_reason, requested_action, id_customer, id_product, accepted_quantity, single_purchase_price,
-            acceptance_status, reported_at, acceptance_timestamp) VALUES
-        (UUID(), 'PRODUCT', 'product_quality', 'CREDIT', 3, 500, 5, 20, 'ACCEPTED', '2026-09-10 08:00:00', '2026-09-12 08:00:00'),
-        (UUID(), 'PRODUCT', 'broken_packaging', 'REFUND', 3, 500, 0, 20, 'REJECTED', '2026-09-20 08:00:00', '2026-09-21 08:00:00'),
-        (UUID(), 'PRODUCT', 'product_quality', 'REPLACEMENT', 3, 500, 0, 20, 'NEW', '2026-09-28 08:00:00', '2026-09-28 08:00:00'),
-        (UUID(), 'PRODUCT', 'other', 'CREDIT', 3, 500, 2, 20, 'ACCEPTED', '2026-08-05 08:00:00', '2026-08-06 08:00:00')");
+            acceptance_status, reported_at, acceptance_timestamp, accepted_at, closed_on) VALUES
+        (UUID(), 'PRODUCT', 'product_quality', 'CREDIT', 3, 500, 5, 20, 'ACCEPTED', '2026-09-10 08:00:00', '2026-09-10 09:00:00', '2026-09-12 08:00:00', NULL),
+        (UUID(), 'PRODUCT', 'broken_packaging', 'REFUND', 3, 500, 0, 20, 'REJECTED', '2026-09-20 08:00:00', '2026-09-20 09:00:00', NULL, '2026-09-21 08:00:00'),
+        (UUID(), 'PRODUCT', 'product_quality', 'REPLACEMENT', 3, 500, 0, 20, 'NEW', '2026-09-28 08:00:00', '2026-09-28 08:00:00', NULL, NULL),
+        (UUID(), 'PRODUCT', 'other', 'CREDIT', 3, 500, 2, 20, 'ACCEPTED', '2026-08-05 08:00:00', '2026-08-06 08:00:00', NULL, NULL)");
     $pdo->exec("INSERT INTO n_nc (number, reported_at, source, description, severity, cost_impact, status) VALUES ('NC-T-1', '2026-09-05', 'production', 'Test', 'major', 50, 'open')");
     // Nowy produkt (czerwiec 2026), sprzedany w lipcu ; produkt w rozwoju z etapem.
     $pdo->exec("INSERT INTO final_product (id, name, id_category, weight, ppc, id_section, active, create_timestamp) VALUES (501, 'Nouveauté 2026', 1, 80, 40, 1, 1, '2026-06-10 09:00:00')");
@@ -122,6 +122,8 @@ try {
     expectRep(abs($k['complaint_value']['values']['cur'] - 100) < 0.01 && abs($k['complaint_value']['values']['prev'] - 40) < 0.01, 'accepted complaint value = qty × price');
     expectRep(abs($k['complaint_rate']['values']['cur'] - 5) < 0.01, 'complaints / revenue = 5 %');
     expectRep(abs($k['complaint_days']['values']['cur'] - 1.5) < 0.01, 'days to decision (accepted 2 d, rejected 1 d)');
+    expectRep($d['complaints']['totals']['cur']['undated'] === 0 && $d['complaints']['totals']['prev']['undated'] === 1 && $k['complaint_days']['values']['prev'] === null,
+        'accepted before migration 285 : no average, counted as undated');
     expectRep($k['nc']['values']['cur'] === 1 && $k['nc']['values']['prev'] === 0, 'non-conformities');
     $c = $d['complaints'];
     expectRep($c['totals']['cur']['accepted'] === 1 && $c['totals']['cur']['rejected'] === 1 && $c['totals']['cur']['open'] === 1, 'complaints by status');

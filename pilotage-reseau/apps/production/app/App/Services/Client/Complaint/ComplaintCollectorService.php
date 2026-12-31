@@ -384,6 +384,9 @@ class ComplaintCollectorService
      *
      * $shopQty : la quantité acceptée dans l'unité du panel, quand elle diffère des pièces de l'ERP (une soupe
      * « 6 x 1 l » comptée 1 au panel, 6 pièces ici). Sans elle, la quantité acceptée de l'ERP part telle quelle.
+     *
+     * Le message est contrôlé avant l'envoi (ComplaintUpdateMessage, repris de ProductionApp) : refus = 0 accepté,
+     * CREDIT = CREDIT_NOTE dans le vocabulaire du panel.
      */
     public function sendComplaintUpdate($id, ?float $shopQty = null): array
     {
@@ -400,31 +403,32 @@ class ComplaintCollectorService
             return ['sent' => false, 'skipped' => true, 'code' => null, 'message' => 'Klient bez połączenia ze sklepem.'];
         }
 
-        $credentials = json_decode($franchiseeClient['credentials'] ?? '', true) ?? [];
         $config = $this->shopConfigError($franchiseeClient);
         if ($config !== null) {
             error_log(date('Y-m-d H:i:s') . '[manual_complaint_update] ' . $config . ' for client id=' . $franchiseeClient['id']);
             return $this->shopResult((int) $id, $complaint, false, null, 'Konfiguracja klienta: ' . $config . '.', null);
         }
 
-        $updatePayload = [
-            'complaint_key' => $complaint['complaint_key'],
-            'acceptance_status' => $complaint['acceptance_status'],
-            'production_response' => $complaint['production_response'] ?? '',
-            'closed_on' => $complaint['closed_on'] ?? null,
-            'franchisee_uid' => $franchiseeClient['franchisee_uid'],
-            'secret' => $credentials['secret'] ?? '',
-        ];
-        $sentQty = null;
+        $row = $complaint;
         if (($complaint['complaint_type'] ?? 'PRODUCT') === 'PRODUCT') {
-            $updatePayload['compensation_method'] = $complaint['compensation_method'];
-            // La quantité pour le panel : entière quand elle l'est (1, pas 1.0).
-            $updatePayload['accepted_qty'] = $shopQty !== null ? (floor($shopQty) == $shopQty ? (int) $shopQty : $shopQty)
-                : ($complaint['accepted_quantity'] ?? 0);
-            $sentQty = (float) $updatePayload['accepted_qty'];
+            // Quantité dans l'unité du panel ; une réclamation « en vérification » n'en a pas encore : 0.
+            $row['accepted_quantity'] = $shopQty ?? $complaint['accepted_quantity'] ?? 0;
+            $row['compensation_method'] = ($complaint['compensation_method'] ?? '') !== '' ? $complaint['compensation_method'] : null;
         }
-        $r = $this->postDecision($franchiseeClient, $updatePayload);
-        return $this->shopResult((int) $id, $complaint, $r['sent'], $r['code'], $r['message'], $sentQty);
+        try {
+            $message = ComplaintUpdateMessage::fromComplaint($row, (string) $franchiseeClient['franchisee_uid']);
+        } catch (\DomainException $e) {
+            return $this->shopResult((int) $id, $complaint, false, null, self::invalidMessage($e), null);
+        }
+        $r = $this->postDecision($franchiseeClient, $message);
+        return $this->shopResult((int) $id, $complaint, $r['sent'], $r['code'], $r['message'], isset($message['accepted_qty']) ? (float) $message['accepted_qty'] : null);
+    }
+
+    /** Une décision que le panel ne peut pas recevoir : ce qui ne va pas, en clair. */
+    private static function invalidMessage(\DomainException $e): string
+    {
+        return 'Nie wysłano — ' . (['INVALID_COMPLAINT_ACCEPTED_QUANTITY' => 'ilość uznana jest niepoprawna albo większa niż zgłoszona',
+            'INVALID_COMPLAINT_COMPENSATION' => 'nieznana forma rekompensaty'][$e->getMessage()] ?? 'niepełne dane decyzji (klucz, status albo data)') . '.';
     }
 
     /** Ce qui manque au client pour parler à sa boutique (adresse, clé, identifiant), ou null. */
@@ -449,11 +453,18 @@ class ComplaintCollectorService
      * Une décision → webhook material-suppliers/complaints/update du panel, signée HMAC (secret du client, en hex, sur le
      * corps). Rend ['sent' => bool, 'code' => ?int, 'message' => string] : le message du panel quand il refuse.
      */
-    private function postDecision(array $client, array $payload): array
+    private function postDecision(array $client, array $message): array
     {
         $credentials = json_decode($client['credentials'] ?? '', true) ?? [];
         $secretHex = (string) ($credentials['secret'] ?? '');
+        $strict = $this->shopSync->strictContract();
+        // Forme d'aujourd'hui (réglage complaints.shop_strict à 0) : sans les champs du contrat 2, clé de la boutique dans le corps.
+        $payload = $strict ? $message
+            : array_diff_key($message, ['update_contract' => 1, 'complaint_type' => 1, 'shop_uid' => 1]) + ['secret' => $credentials['secret'] ?? ''];
         $jsonPayload = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($jsonPayload === false) {
+            return ['sent' => false, 'code' => null, 'message' => 'Nie wysłano — odpowiedź zawiera znaki, których nie można przesłać.'];
+        }
 
         // 2) Podpis HMAC (secret w HEX) – podpisujemy samo body (KISS)
         $sig = hash_hmac('sha256', $jsonPayload, hex2bin($secretHex));
@@ -464,11 +475,18 @@ class ComplaintCollectorService
             'X-Shop-Uid: ' . $client['franchisee_uid'],
             'X-Signature: ' . $sig,
         ]);
+        // Une boutique qui renvoie le message reçu dans son erreur : sa clé n'entre ni au journal ni à l'écran.
+        $body = str_replace($secretHex, '***', (string) $body);
 
         if ($curlErr || $code < 200 || $code >= 300) {
             error_log(date('Y-m-d H:i:s') . '[manual_complaint_update] pull failed code=' . $code . ' err=' . $curlErr . ' url=' . $pullUrl
                 . ' body=' . mb_substr((string) $body, 0, 500));
             return ['sent' => false, 'code' => $code ?: null, 'message' => ($code ? 'HTTP ' . $code . ': ' : '') . self::panelMessage((string) $body, $curlErr)];
+        }
+        // Contrat 2 : un 2xx ne suffit pas, la boutique dit ok et updated.
+        if ($strict && !ComplaintUpdateMessage::acknowledged($code, (string) $body)) {
+            error_log(date('Y-m-d H:i:s') . '[manual_complaint_update] no confirmation code=' . $code);
+            return ['sent' => false, 'code' => $code, 'message' => 'Sklep nie potwierdził zapisu decyzji (HTTP ' . $code . ').'];
         }
         return ['sent' => true, 'code' => $code, 'message' => ''];
     }
@@ -507,21 +525,27 @@ class ComplaintCollectorService
             return $fail('Podaj ilość uznaną (w jednostkach sklepu).');
         }
 
-        $credentials = json_decode($client['credentials'] ?? '', true) ?? [];
-        $base = ['complaint_key' => $key, 'franchisee_uid' => $client['franchisee_uid'], 'secret' => $credentials['secret'] ?? ''];
+        $base = ['update_contract' => 2, 'complaint_type' => $product ? 'PRODUCT' : 'NON_PRODUCT', 'complaint_key' => $key,
+            'franchisee_uid' => (string) $client['franchisee_uid']];
         $productFields = fn(?string $method, $q) => $product ? ['compensation_method' => $method, 'accepted_qty' => $q] : [];
-
-        // « en vérification » d'abord, comme le bouton « Uznaj » ; son échec n'arrête pas la décision.
-        $review = $this->postDecision($client, $base + ['acceptance_status' => 'IN_REVIEW', 'production_response' => '', 'closed_on' => null]
-            + $productFields(null, 0));
 
         $method = $status === 'ACCEPTED' ? (in_array($compensation, ['REPLACEMENT', 'REFUND', 'CREDIT'], true) ? $compensation : 'REPLACEMENT') : null;
         $q = $status === 'ACCEPTED' && $qty !== null ? (floor($qty) == $qty ? (int) $qty : $qty) : 0;
-        $r = $this->postDecision($client, $base + [
-            'acceptance_status' => $status,
-            'production_response' => $response,
-            'closed_on' => $status === 'REJECTED' ? date('Y-m-d H:i:s') : null,
-        ] + $productFields($method, $q));
+        try {
+            $decision = ComplaintUpdateMessage::fromPayload($base + [
+                'acceptance_status' => $status,
+                'production_response' => $response,
+                'closed_on' => $status === 'REJECTED' ? date('Y-m-d H:i:s') : null,
+            ] + $productFields($method, $q));
+            $inReview = ComplaintUpdateMessage::fromPayload($base + ['acceptance_status' => 'IN_REVIEW', 'production_response' => '', 'closed_on' => null]
+                + $productFields(null, 0));
+        } catch (\DomainException $e) {
+            return $fail(self::invalidMessage($e));
+        }
+
+        // « en vérification » d'abord, comme le bouton « Uznaj » ; son échec n'arrête pas la décision.
+        $review = $this->postDecision($client, $inReview);
+        $r = $this->postDecision($client, $decision);
 
         $message = $r['message'];
         if (!$r['sent'] && !$review['sent']) {

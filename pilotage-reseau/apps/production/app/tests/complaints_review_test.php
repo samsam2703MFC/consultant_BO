@@ -44,7 +44,7 @@ foreach ([
     "CREATE TABLE complaint (id INT AUTO_INCREMENT PRIMARY KEY, complaint_uuid CHAR(36) NULL, complaint_key VARCHAR(64) NULL, complaint_type ENUM('PRODUCT','NON_PRODUCT') NOT NULL DEFAULT 'PRODUCT',
         complaint_reason VARCHAR(64) NULL, requested_action VARCHAR(32) NULL, compensation_method VARCHAR(32) NULL, id_customer INT NULL, id_order INT NULL, invoice_num VARCHAR(255) NULL,
         id_product INT NULL, client_comment TEXT NULL, product_quantity DECIMAL(12,3) NULL, accepted_quantity DECIMAL(12,3) NULL, single_purchase_price DECIMAL(12,3) NULL,
-        acceptance_status VARCHAR(16) NULL, acceptance_timestamp DATETIME NULL, production_response TEXT NULL, closed_on DATETIME NULL, notified_at DATETIME NULL, reported_at DATETIME NULL)",
+        acceptance_status VARCHAR(16) NULL, acceptance_timestamp DATETIME NULL, production_response TEXT NULL, closed_on DATETIME NULL, notified_at DATETIME NULL, reported_at DATETIME NULL, accepted_at DATETIME NULL)",
     "CREATE TABLE n_prod_item (id INT PRIMARY KEY, id_final_product INT, item_type VARCHAR(20) DEFAULT 'product')",
     'CREATE TABLE n_prod_product_settings (id_item INT, id_primary_group INT NULL)',
     'CREATE TABLE n_prod_group (id INT PRIMARY KEY, name_pl VARCHAR(80), sort_order INT DEFAULT 0, active TINYINT DEFAULT 1, id_section INT NULL)',
@@ -107,6 +107,8 @@ foreach ([
     [9, 'PRODUCT', null, 3, null, 2, null, 1, null, 14, null, '2026-11-01 09:00:00', null, null],                                   // statut vide, sans reported_at
     [10, 'PRODUCT', 'incorrect_information', 2, null, 1, null, 6, 6, 30, 'ACCEPTED', '2026-11-23 09:00:00', 'Etykiety poprawione', '2026-11-21 09:00:00'],
 ] as $row) $cpl->execute($row);
+// Date réelle de l'acceptation (migration 285) ; la n° 5, acceptée avant, n'en a pas.
+$pdo->exec("UPDATE complaint SET accepted_at = acceptance_timestamp WHERE acceptance_status = 'ACCEPTED' AND id <> 5");
 // « Widziane » : CUKIERNIA a vu la n° 4 ; PIEKARNIA (pas le groupe du croissant) a vu la n° 3 — ne compte pas.
 $pdo->exec("INSERT INTO n_complaint_seen (id_complaint, id_group, id_employee, seen_at) VALUES (4, 11, 70, '2026-11-20 14:05:00'), (3, 10, 70, '2026-11-18 07:00:00')");
 $pdo->exec("INSERT INTO n_nc (number, reported_at, source, id_final_product, description, status) VALUES ('NC/2026/014', '2026-11-19', 'customer', 1, 'Croissanty spalone', 'open'),
@@ -139,6 +141,14 @@ $check($codes($rv[9]) === ['open_late'] && $rv[9]['status'] === 'NEW' && $rv[9][
 $check($codes($rv[3]) === ['no_response', 'not_seen'] && str_contains($rv[3]['signals'][1]['detail'], 'grupa ROGAL — przyjęta wt. 17.11, 7 dni bez « Widziane »') && $rv[3]['seen'] === null,
     'accepted without response, not seen by its group (« Widziane » of another group ignored)');
 $check($codes($rv[5]) === ['no_group'] && $rv[5]['group'] === null && $rv[5]['product']['name'] === 'Bagietka wiejska', 'accepted product without production group');
+$check($rv[5]['accepted_label'] === '(data nieznana)' && $rv[3]['accepted_label'] === 'wt. 17.11' && $rv[1]['accepted_label'] === null, 'acceptance date : real, or said unknown — never the arrival date');
+$pdo->exec('UPDATE complaint SET accepted_at = NULL WHERE id = 3');
+$old = array_column($make()->data($today)['review'], null, 'id')[3];
+$check($codes($old) === ['no_response', 'not_seen'] && str_contains($old['signals'][1]['detail'], 'grupa ROGAL — przyjęta (data nieznana), bez « Widziane »') && !str_contains($old['signals'][1]['detail'], 'dni'),
+    'older acceptance : still flagged, without a wrong date or number of days');
+$pdo->exec("UPDATE complaint SET accepted_at = '2026-11-23 15:00:00' WHERE id = 3");
+$check($codes(array_column($make()->data($today)['review'], null, 'id')[3]) === ['no_response'], 'accepted yesterday although received a week ago : the group still has time');
+$pdo->exec('UPDATE complaint SET accepted_at = acceptance_timestamp WHERE id = 3');
 $all = array_column(array_merge($d['review'], $d['week']), null, 'id');
 $check(!isset($rv[2]) && !isset($rv[4]) && !isset($rv[8]) && !isset($rv[10]) && !isset($all[7]),
     'not flagged: in review for 2 days, accepted + answered + seen, new for 1 day, accepted yesterday ; accepted outside 56 days not read');

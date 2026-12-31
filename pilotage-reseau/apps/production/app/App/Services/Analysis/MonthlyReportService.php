@@ -610,6 +610,10 @@ final class MonthlyReportService
             [$t('Wartość przyjęta', 'Valeur acceptée'), self::eur($tot['cur']['value']), self::eur($tot['prev']['value']), self::eur($tot['ly']['value'])],
             [$t('Czas do decyzji', 'Délai de décision'), self::value($tot['cur']['days_to_decision'], 'days'), self::value($tot['prev']['days_to_decision'], 'days'), self::value($tot['ly']['days_to_decision'], 'days')],
         ]);
+        if ($tot['cur']['undated'] + $tot['prev']['undated'] + $tot['ly']['undated'] > 0) {
+            $undated = $tot['cur']['undated'] . ' / ' . $tot['prev']['undated'] . ' (M-1) / ' . $tot['ly']['undated'] . ' (N-1)';
+            $pdf->brandNote($t('Czas do decyzji nie obejmuje reklamacji bez znanej daty decyzji : ', 'Délai de décision sans les réclamations dont la date de décision est inconnue : ') . $undated . '.');
+        }
         if ($c['reasons']) {
             $pdf->brandTable([['label' => $t('Przyczyna', 'Motif'), 'w' => 3.4], ['label' => $t('Liczba', 'Nombre'), 'w' => 1, 'align' => 'R'], ['label' => $t('Wartość', 'Valeur'), 'w' => 1.2, 'align' => 'R']],
                 array_map(fn($r) => [$r['label'][$i], $r['n'], self::eur($r['value'])], $c['reasons']));

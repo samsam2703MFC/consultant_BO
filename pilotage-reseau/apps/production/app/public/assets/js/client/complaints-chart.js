@@ -133,6 +133,8 @@
         items.forEach(c => { cnt[c.state]++; });
         const accVal = items.reduce((a, c) => a + (c.accepted_value || 0), 0);
         const dd = items.map(c => c.decision_days).filter(v => v !== null && v !== undefined);
+        // Bez daty decyzji (przyjęte, zanim ERP ją zapisywał) : nie w średniej, liczba podana obok.
+        const noDd = items.filter(c => c.state !== 'open').length - dd.length;
         const avgDd = dd.length ? dd.reduce((a, b) => a + b, 0) / dd.length : null;
         const decided = cnt.acc + cnt.rej;
         const months = monthsFor(items);
@@ -141,7 +143,7 @@
             <div class="rk-tile"><span>Reklamacje</span><b>${n}</b><small>${cnt.open} ${plural(cnt.open, 'otwarta', 'otwarte', 'otwartych')} · ${items.filter(c => c.day.slice(0, 7) === curM).length} w tym miesiącu</small></div>
             <div class="rk-tile"><span>Wartość przyjęta</span><b>${nf(accVal)} €</b><small>kartony przyjęte × cena kartonu (WDT)</small></div>
             <div class="rk-tile"><span>Przyjęte</span><b>${decided ? Math.round(cnt.acc / decided * 100) + ' %' : '—'}</b><small>${cnt.acc} ${plural(cnt.acc, 'przyjęta', 'przyjęte', 'przyjętych')} · ${cnt.rej} ${plural(cnt.rej, 'odrzucona', 'odrzucone', 'odrzuconych')}</small></div>
-            <div class="rk-tile"><span>Czas decyzji</span><b>${avgDd === null ? '—' : nf(avgDd, 1) + ' ' + (Math.abs(avgDd - 1) < .05 ? 'dzień' : 'dnia')}</b><small>średnio od zgłoszenia do decyzji${dd.length ? ` · ${dd.length} ${plural(dd.length, 'reklamacja', 'reklamacje', 'reklamacji')}` : ''}</small></div></div>`;
+            <div class="rk-tile"><span>Czas decyzji</span><b>${avgDd === null ? '—' : nf(avgDd, 1) + ' ' + (Math.abs(avgDd - 1) < .05 ? 'dzień' : 'dnia')}</b><small>średnio od zgłoszenia do decyzji${dd.length ? ` · ${dd.length} ${plural(dd.length, 'reklamacja', 'reklamacje', 'reklamacji')}` : ''}${noDd ? ` · ${noDd} bez znanej daty decyzji` : ''}</small></div></div>`;
         if (!n) {
             pane.innerHTML = tiles + '<div class="rk-empty"><i class="bi bi-inbox"></i> Brak reklamacji w tym okresie i przy tych filtrach.</div>';
             return;
@@ -377,7 +379,7 @@
     // --- Otwórz reklamację na liście -----------------------------------------------------------------------------------
     function openComplaint(id) {
         setView('list');
-        if (typeof window.applyStatusFilter === 'function') window.applyStatusFilter('ALL');
+        if (typeof window.resetComplaintFilters === 'function') window.resetComplaintFilters();
         const col = document.getElementById('collapse-' + id);
         const item = col ? col.closest('.complaint-item') : null;
         if (col && !col.classList.contains('show')) {
@@ -468,7 +470,7 @@
             : `<p class="rk-muted">${d.invoice_num ? 'Brak tego produktu na fakturze ' + esc(d.invoice_num) + '.' : 'Brak faktury.'}</p>`;
         const calc = (q, cartons, v) => `${fmtQ(q)} szt. ÷ ${fmtQ(d.ppc)} szt./kart. → <b>${cartons} ${plural(cartons, 'karton', 'kartony', 'kartonów')}</b>` + (money ? ` × ${nf(d.carton_price, 2)} € = <b>${nf(v, 2)} €</b>` : '');
         box.innerHTML = `<div class="rk-mhead"><span class="rk-st ${state}">${esc(d.status_label)}</span><span>${esc(d.customer || '—')}</span>
-                <span class="rk-muted">zgłoszona ${mDay(d.reported_at)}${d.decided_at && state !== 'open' ? ' · decyzja ' + mDay(d.decided_at) : ''}</span></div>
+                <span class="rk-muted">zgłoszona ${mDay(d.reported_at)}${state === 'open' ? '' : ' · decyzja ' + (d.decided_at ? mDay(d.decided_at) : ': data nieznana')}</span></div>
             <section class="rk-msec"><h6><i class="bi bi-shop"></i> Zgłoszenie z magazynu</h6>
                 <dl class="rk-mdl"><dt>Przyczyna</dt><dd>${esc(d.reason || '—')}</dd>${delivery}
                 ${d.non_product ? '' : `<dt>Ilość</dt><dd><b>${fmtQ(d.quantity)} szt.</b></dd>`}

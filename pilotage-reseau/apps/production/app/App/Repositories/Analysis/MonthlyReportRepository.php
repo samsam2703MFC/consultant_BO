@@ -23,8 +23,8 @@ final class MonthlyReportRepository extends WorkshopRepository
                     SUM(acceptance_status IN ('NEW', 'IN_REVIEW')) AS open,
                     SUM(complaint_type = 'PRODUCT') AS product, SUM(complaint_type = 'NON_PRODUCT') AS non_product,
                     COALESCE(SUM(CASE WHEN acceptance_status = 'ACCEPTED' THEN " . ComplaintRepository::valueSql('complaint', 'accepted_quantity') . " ELSE 0 END), 0) AS value,
-                    AVG(CASE WHEN acceptance_status IN ('ACCEPTED', 'REJECTED') AND acceptance_timestamp IS NOT NULL
-                        THEN TIMESTAMPDIFF(HOUR, reported_at, acceptance_timestamp) / 24 END) AS days_to_decision
+                    AVG(TIMESTAMPDIFF(HOUR, reported_at, " . ComplaintRepository::decidedAtSql('complaint') . ") / 24) AS days_to_decision,
+                    COUNT(" . ComplaintRepository::decidedAtSql('complaint') . ") AS dated
              FROM complaint WHERE reported_at >= ? AND reported_at < ? + INTERVAL 1 DAY",
             [$from, $to]
         )[0] ?? [];
@@ -32,6 +32,8 @@ final class MonthlyReportRepository extends WorkshopRepository
             'count' => (int) ($row['n'] ?? 0), 'accepted' => (int) ($row['accepted'] ?? 0), 'rejected' => (int) ($row['rejected'] ?? 0),
             'open' => (int) ($row['open'] ?? 0), 'product' => (int) ($row['product'] ?? 0), 'non_product' => (int) ($row['non_product'] ?? 0),
             'value' => round((float) ($row['value'] ?? 0), 2),
+            // Decyzje bez znanej daty (przyjęte przed migracją 285) : nie wchodzą do średniej, raport to mówi.
+            'undated' => max(0, (int) ($row['accepted'] ?? 0) + (int) ($row['rejected'] ?? 0) - (int) ($row['dated'] ?? 0)),
             'days_to_decision' => isset($row['days_to_decision']) ? round((float) $row['days_to_decision'], 1) : null,
         ];
     }

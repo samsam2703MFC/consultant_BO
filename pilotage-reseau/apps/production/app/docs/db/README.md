@@ -250,7 +250,7 @@ Avant d'appliquer des migrations en attente, `deploy/server.sh` sauvegarde toute
   Otwarte = NEW + IN_REVIEW). Info-bulle : produit, date, client, quantité, valeur, valeur acceptée (quantité acceptée ×
   prix, comme le rapport mensuel), motif, décision. Clic ou Entrée → retour à la liste, réclamation dépliée.
 - Deux onglets dans « Wykres » : **Przegląd** (maquette 15, par défaut) — 4 tuiles (réclamations, valeur acceptée, % acceptées
-  sur les décidées, temps moyen de décision = `reported_at` → `acceptance_timestamp`), réclamations par mois empilées par
+  sur les décidées, temps moyen de décision = `reported_at` → date de décision, voir migration 285), réclamations par mois empilées par
   décision (info-bulle), valeur acceptée par mois, motifs, groupes de production (clic = filtre du groupe), 6 produits les
   plus réclamés ; **Oś czasu** (maquette 16, ci-dessous).
 - Filtres : période (3 mois, 12 mois, cette année, tout), client, groupe, décision ; sous la frise, nombre de réclamations
@@ -1987,6 +1987,20 @@ L'ERP d'origine a ajouté `customer.communication_language` (choix à la main, N
 calculée par la 060) : une autre langue choisie chez nous est gardée. La colonne d'origine n'est jamais écrite ; sans elle, sans effet.
 Une migration ne passe qu'une fois : la rejouer à la bascule (`deploy/SERVEUR_LOCAL.md`). Une langue inconnue est refusée à
 chaque enregistrement du client (`ClientService::assertLanguage`, 422).
+
+## Décisions des réclamations (migration 285)
+
+- `complaint.accepted_at` (DATETIME NULL, même colonne que l'ERP d'origine) : date réelle de l'acceptation, écrite dans la
+  transaction de la décision (`ComplaintService::update`). `acceptance_timestamp` n'est que la date d'arrivée dans l'ERP. Date de
+  décision = `accepted_at` (acceptée) ou `closed_on` (refusée) : `ComplaintRepository::decidedAtSql()`, lue par le graphique, le
+  détail, le rapport du mois et la revue de la semaine. Acceptée avant la migration : NULL, affichée « nieznana », hors des moyennes.
+- Le code lit la colonne : appliquer la migration avant (ou avec) le code, comme le fait la livraison.
+- `complaint_product_pending` : une décision n'y ajoute que l'écart de pièces à remplacer (elle ajoutait tout à chaque envoi).
+  Les lignes déjà doublées ne sont pas corrigées.
+- Paramètre `complaints.shop_strict` (0) : 1 = clé de la boutique absente du corps du message et succès seulement si la boutique
+  répond `ok` et `updated`. 0 = forme d'avant, tout 2xx vaut succès.
+- Échec inattendu d'une décision : l'écran donne un numéro, retrouvé dans `App/Log/complaint_decisions.log` et le journal PHP
+  (classe, fichier, ligne, SQLSTATE ; jamais le texte de l'exception).
 
 ## Conventions
 

@@ -25,7 +25,10 @@ use App\Services\Utils\TCPDFService;
 
 class ComplaintService
 {
-
+    /** Ce qu'une décision peut écrire ; closed_on et accepted_at viennent du serveur. */
+    private const DECISION_FIELDS = ['acceptance_status', 'accepted_quantity', 'compensation_method', 'production_response'];
+    /** Formes de compensation de l'ERP (complaint.compensation_method) ; la boutique appelle CREDIT « CREDIT_NOTE ». */
+    private const COMPENSATIONS = ['REPLACEMENT', 'REFUND', 'CREDIT'];
 
     public function __construct(
         private ComplaintRepository                 $complaintRepository,
@@ -121,6 +124,8 @@ class ComplaintService
     {
         return $this->transactionManager->execute(function () use ($id, $data) {
             // Réclamation verrouillée (décisions concurrentes) ; palette retrouvée par la boutique : plus de décision.
+            // Repris de ProductionApp : quatre champs seulement, quantité contrôlée ici aussi, et une décision répétée (double
+            // clic, réponse perdue) ne remet pas les produits à envoyer — seul l'écart de quantité est ajouté.
             $before = $this->complaintRepository->lockForDecision((int) $id);
             if (!$before) {
                 throw new CustomException('COMPLAINT_NOT_FOUND', 'errors', 404);
@@ -129,8 +134,41 @@ class ComplaintService
                 throw new CustomException('PALLET_ALREADY_FOUND', 'errors', 409);
             }
 
-            if(isset($data['acceptance_status']) && $data['acceptance_status'] == "REJECTED"){
-                $data['closed_on'] = date("Y-m-d H:i:s");
+            if (!is_array($data) || !$data || array_diff(array_keys($data), self::DECISION_FIELDS)) {
+                throw new CustomException('INVALID_COMPLAINT_UPDATE', 'errors', 400);
+            }
+            $was = $before['acceptance_status'] ?: 'NEW';
+            $product = ($before['complaint_type'] ?? 'PRODUCT') === 'PRODUCT';
+            $complaint = array_replace($before, $data);
+            $status = array_key_exists('acceptance_status', $data) ? $data['acceptance_status'] : $was;
+            if (!in_array($status, ['NEW', 'IN_REVIEW', 'ACCEPTED', 'REJECTED'], true)
+                || (isset($data['production_response']) && !is_string($data['production_response']))
+                || (!$product && (array_key_exists('accepted_quantity', $data) || array_key_exists('compensation_method', $data)))) {
+                throw new CustomException('INVALID_COMPLAINT_UPDATE', 'errors', 400);
+            }
+            if (isset($data['compensation_method']) && !in_array($data['compensation_method'], self::COMPENSATIONS, true)) {
+                throw new CustomException('INVALID_COMPLAINT_COMPENSATION', 'errors', 400);
+            }
+            if ($status === 'REJECTED') {
+                $data['closed_on'] = $was === 'REJECTED' && !empty($before['closed_on']) ? $before['closed_on'] : date('Y-m-d H:i:s');
+                if ($product) $data['accepted_quantity'] = 0;
+            } elseif ($product && (array_key_exists('accepted_quantity', $data) || $status === 'ACCEPTED')) {
+                $qty = $complaint['accepted_quantity'] ?? null;
+                if ((!is_int($qty) && !is_float($qty) && !is_string($qty)) || !is_numeric($qty) || !is_finite((float) $qty)
+                    || (float) $qty < 0 || floor((float) $qty) != (float) $qty || (float) $qty > (float) $before['product_quantity']) {
+                    throw new CustomException('INVALID_COMPLAINT_ACCEPTED_QUANTITY', 'errors', 400);
+                }
+                $data['accepted_quantity'] = (int) $qty;
+            }
+            $complaint = array_replace($before, $data);
+            // « Zwroty do wysłania » est un total par client et produit : il ne dit pas ce qui est déjà parti, rien n'y est retiré.
+            $toSend = self::replacementQuantity($complaint) - self::replacementQuantity($before);
+            if ($toSend < 0) {
+                throw new CustomException('REPLACEMENT_CORRECTION_REQUIRES_REVIEW', 'errors', 409);
+            }
+            // Date de l'acceptation : au passage à ACCEPTED seulement ; jamais inventée pour une ancienne réclamation déjà acceptée.
+            if ($status === 'ACCEPTED' && $was !== 'ACCEPTED') {
+                $data['accepted_at'] = date('Y-m-d H:i:s');
             }
 
             $res = $this->complaintRepository->update($id, $data);
@@ -139,18 +177,11 @@ class ComplaintService
                 throw new CustomException("UPDATE_COMPLAINT_ERROR", 'errors', 500);
             }
 
-            $complaint = $this->complaintRepository->first(['id' => $id]);
-
-            if (
-                isset($data['acceptance_status'])
-                && $data['acceptance_status'] == "ACCEPTED"
-                && ($complaint['complaint_type'] ?? 'PRODUCT') === 'PRODUCT'
-                && $complaint['compensation_method'] == "REPLACEMENT"
-            ) {
+            if ($toSend > 0) {
                 $resInsertProds = $this->complaintProductPendingRepository->insertProduct([
                     "id_customer" => $complaint['id_customer'],
                     "id_final_product" => $complaint['id_product'],
-                    "pending_product_qty" => $data['accepted_quantity']
+                    "pending_product_qty" => $toSend
                 ]);
                 if (!$resInsertProds) {
                     throw new CustomException("UPDATE_COMPLAINT_ERROR", 'errors', 500);
@@ -159,6 +190,15 @@ class ComplaintService
 
             return $res;
         });
+    }
+
+    /** Pièces qu'une réclamation met à envoyer : produit accepté en « Wymiana produktu », sinon 0. */
+    private static function replacementQuantity(array $complaint): int
+    {
+        return ($complaint['complaint_type'] ?? 'PRODUCT') === 'PRODUCT'
+            && ($complaint['acceptance_status'] ?? '') === 'ACCEPTED'
+            && ($complaint['compensation_method'] ?? '') === 'REPLACEMENT'
+                ? (int) ($complaint['accepted_quantity'] ?? 0) : 0;
     }
 
     public function sendComplaintUpdate($id)
@@ -638,7 +678,7 @@ class ComplaintService
         return [
             'id' => (int) $r['id'],
             'non_product' => ($r['complaint_type'] ?? 'PRODUCT') === 'NON_PRODUCT',
-            'reported_at' => $r['reported_at'], 'decided_at' => $r['acceptance_timestamp'],
+            'reported_at' => $r['reported_at'], 'decided_at' => $r['decided_at'],
             'status' => $r['status'], 'status_label' => $status[$r['status']] ?? $r['status'],
             'customer' => $r['customer'], 'product' => $r['product'],
             'invoice_num' => $r['invoice_num'], 'invoice_date' => $r['invoice_date'],
