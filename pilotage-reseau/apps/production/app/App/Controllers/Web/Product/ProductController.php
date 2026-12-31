@@ -38,14 +38,11 @@ class ProductController extends BaseController
 
 
 
-    public function newProduct($idCategory = null)
+    public function newProduct()
     {
         $data['production_sections'] = $this->productionSectionService->getAll();
         $data['category_product'] = $this->productCategoryService->findAll();
         $data['catalog_targets'] = array_column($this->franchise->autoPushTargets(), 'name');
-        if(!is_null($idCategory)){
-            $_POST['id_category'] = $idCategory;
-        }
 
         if ($_SERVER['REQUEST_METHOD'] == "POST") {
             // Przez $this->errors : view() nadpisuje $data['errors'], więc komunikaty nigdy nie docierały na stronę.

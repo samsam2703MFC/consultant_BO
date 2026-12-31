@@ -46,15 +46,7 @@ return function(RouteCollector $r) {
         'method'     => 'newProduct'
     ]);
 
-    $r->addRoute('GET', '/product-categories/{idCategory:\d+}/products/new', [
-        'controller' => App\Controllers\Web\Product\ProductController::class,
-        'method'     => 'newProduct'
-    ]);
-
-    $r->addRoute('POST', '/product-categories/{idCategory:\d+}/products/new', [
-        'controller' => App\Controllers\Web\Product\ProductController::class,
-        'method'     => 'newProduct'
-    ]);
+    $r->addRoute('GET', '/product-categories/{idCategory:\d+}/products/new', ['redirect' => '/products/new']);
 
     $r->addRoute('GET', '/products/{id:\d+}/edit', [
         'controller' => App\Controllers\Web\Product\ProductController::class,

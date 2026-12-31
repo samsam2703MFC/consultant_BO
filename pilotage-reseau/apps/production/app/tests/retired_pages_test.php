@@ -18,6 +18,7 @@ $redirects = [
     '/recipes/7/preparation-steps' => '/recipe-instructions/7',
     '/compositions/7/preparation-steps' => '/recipe-instructions/7',
     '/material-suppliers/7/delete' => '/material-suppliers/7/edit',
+    '/product-categories/4/products/new' => '/products/new',
 ];
 // Adresses d'écriture ou de données sans écran : plus aucune réponse.
 $gone = [
@@ -25,6 +26,7 @@ $gone = [
     'POST /ajax/recipes/7/preparation-steps', 'PUT /ajax/recipes/7/preparation-steps/2', 'DELETE /ajax/recipes/7/preparation-steps/2',
     'POST /ajax/recipes/7/preparation-steps/2/move', 'POST /ajax/recipes/7/preparation-steps/reorder',
     'POST /material-suppliers/7/delete',
+    'POST /product-categories/4/products/new',
 ];
 // Fichiers et dossiers supprimés.
 $files = [
