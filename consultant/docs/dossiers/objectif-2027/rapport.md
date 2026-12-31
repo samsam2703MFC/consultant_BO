@@ -84,7 +84,7 @@ La marque n'est pas obligée d'investir dans les magasins. Elle peut investir, o
 - un scoring positif ;
 - une évaluation trimestrielle positive.
 
-> [Le plus important] Un chiffre d'affaires sain, avec des marges saines. Pour y arriver, on suit toujours les consignes de la franchise et de la marque.
+Si ces points sont respectés, la participation de la marque au rafraîchissement du magasin est de 1 pour 1000 du chiffre d'affaires annuel de l'année précédente.
 
 >> [Rester dans la franchise, c'est un choix] Chaque franchisé décide lui-même s'il veut continuer dans la franchise. S'il reste, il suit la structure et les contrôles de la marque. La marque ne met pas en place de structure chez ceux qui vont à contre-courant.
 

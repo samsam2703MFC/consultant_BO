@@ -45,7 +45,7 @@
 
 [[3col]]
 
-> [L'aide de la marque aux transformations] Elle n'est pas obligatoire. La marque investit, ou prend en charge une partie des transformations, seulement si tout est respecté : procédures et produits, utilisation stricte du module Social media de l'application, scoring positif, évaluation trimestrielle positive.
+> [L'aide de la marque aux transformations] Elle n'est pas obligatoire. La marque investit, ou prend en charge une partie des transformations, seulement si tout est respecté : procédures et produits, utilisation stricte du module Social media de l'application, scoring positif, évaluation trimestrielle positive. Participation : 1 pour 1000 du CA annuel de l'année précédente.
 
 [[col]]
 
