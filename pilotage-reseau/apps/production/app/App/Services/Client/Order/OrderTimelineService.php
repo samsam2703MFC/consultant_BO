@@ -13,7 +13,7 @@ use App\Repositories\Client\Order\OrderRepository;
  */
 class OrderTimelineService
 {
-    private const KSEF_PENDING = ['ready', 'submitted', 'processing'];
+    private const KSEF_PENDING = ['ready' => 'przygotowana, niewysłana', 'submitted' => 'w toku', 'processing' => 'w toku', 'uncertain' => 'do sprawdzenia'];
     private const KSEF_FAILED = ['rejected', 'failed'];
 
     public function __construct(private OrderRepository $orderRepository)
@@ -75,12 +75,12 @@ class OrderTimelineService
         $ksef = (string) ($f['ksef_status'] ?? '');
         if ($ksef === 'accepted') {
             $stages[] = $this->stage('KSeF', 'bi-shield-check', 'done', 'przyjęta' . ($f['ksef_number'] ? ' · ' . $f['ksef_number'] : ''));
-        } elseif (in_array($ksef, self::KSEF_PENDING, true)) {
-            $stages[] = $this->stage('KSeF', 'bi-shield-check', 'current', 'w toku (' . $ksef . ')');
+        } elseif (isset(self::KSEF_PENDING[$ksef])) {
+            $stages[] = $this->stage('KSeF', 'bi-shield-check', 'current', self::KSEF_PENDING[$ksef]);
         } elseif (in_array($ksef, self::KSEF_FAILED, true)) {
             $stages[] = $this->stage('KSeF', 'bi-shield-check', 'error', $ksef === 'rejected' ? 'odrzucona' : 'błąd wysyłki', null, ['label' => 'Wysyłki i KSeF', 'url' => '/shipments']);
         } else {
-            $stages[] = $this->stage('KSeF', 'bi-shield-check', 'todo', $f['id_wdt'] ? 'nie wysłano' : '—', null, $f['id_wdt'] ? ['label' => 'Wysyłki i KSeF', 'url' => '/shipments'] : null);
+            $stages[] = $this->stage('KSeF', 'bi-shield-check', 'todo', $ksef === 'test' ? 'tylko test KSeF' : ($f['id_wdt'] ? 'nie wysłano' : '—'), null, $f['id_wdt'] ? ['label' => 'Wysyłki i KSeF', 'url' => '/shipments'] : null);
         }
 
         // Dostawa potwierdzona na tablecie kierowcy ; problem → sprawa w « Różnice i problemy dostaw ».

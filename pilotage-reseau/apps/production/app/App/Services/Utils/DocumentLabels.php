@@ -70,6 +70,7 @@ final class DocumentLabels
         // tytuły dokumentów
         'doc_wz' => ['pl' => 'WZ — wydanie zewnętrzne', 'fr' => 'Bon de livraison', 'nl' => 'Leveringsbon', 'en' => 'Delivery note'],
         'doc_wdt' => ['pl' => 'Faktura WDT', 'fr' => 'Facture intracommunautaire', 'nl' => 'Intracommunautaire factuur', 'en' => 'Intra-EU invoice'],
+        'before_ksef' => ['pl' => 'Dokument przed przyjęciem w KSeF', 'fr' => 'Document avant acceptation dans KSeF (e-facturation polonaise)', 'nl' => 'Document vóór aanvaarding in KSeF (Poolse e-facturatie)', 'en' => 'Document before acceptance in KSeF (Polish e-invoicing)'],
         'doc_invoice' => ['pl' => 'Faktura', 'fr' => 'Facture', 'nl' => 'Factuur', 'en' => 'Invoice'],
         'doc_proforma' => ['pl' => 'Faktura proforma', 'fr' => 'Facture pro forma', 'nl' => 'Pro-formafactuur', 'en' => 'Proforma invoice'],
         'doc_difference' => ['pl' => 'Różnice zamówienie / faktura', 'fr' => 'Écarts commande / facture', 'nl' => 'Verschillen bestelling / factuur', 'en' => 'Order / invoice differences'],

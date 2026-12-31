@@ -125,19 +125,22 @@ final class OrderQueueRepository extends WorkshopRepository
     /**
      * WDT à envoyer ou à reprendre dans KSeF depuis $since : pas encore envoyée (ou « ready »), refusée ou en erreur, ou
      * sans réponse depuis $stuckBefore. Seulement à partir de la première expédition envoyée à KSeF (avant : hors KSeF).
+     * Dès le premier envoi au vrai KSeF, les essais dans l'environnement de test ne comptent plus ; une facture datée d'un jour à
+     * venir n'est pas encore à envoyer.
      */
     public function ksefPending(string $since, string $stuckBefore): array
     {
         return $this->all("SELECT sl.id, sl.shipment_date, sl.id_customer, c.company AS customer, w.doc_num AS wdt_number,
-                k.status AS ksef_status, k.error_message, COALESCE(k.submitted_at, k.updated_at) AS submitted_at
+                IF(k.environment = env.name, k.status, NULL) AS ksef_status, IF(k.environment = env.name, k.error_message, NULL) AS error_message, COALESCE(k.submitted_at, k.updated_at) AS submitted_at
             FROM shipment_log sl
             INNER JOIN document_wdt w ON w.id = sl.id_wdt
             LEFT JOIN customer c ON c.id = sl.id_customer
             LEFT JOIN ksef_submission k ON k.id_shipment_log = sl.id
-            WHERE sl.shipment_date >= ?
-              AND sl.shipment_date >= (SELECT COALESCE(MIN(s2.shipment_date), '9999-12-31') FROM ksef_submission k2 INNER JOIN shipment_log s2 ON s2.id = k2.id_shipment_log)
-              AND (k.id IS NULL OR k.status IN ('ready', 'failed', 'rejected')
-                   OR (k.status IN ('submitted', 'processing') AND COALESCE(k.submitted_at, k.updated_at) < ?))
+            INNER JOIN (SELECT IF(EXISTS (SELECT 1 FROM ksef_submission WHERE environment = 'production'), 'production', 'test') AS name) env
+            WHERE sl.shipment_date >= ? AND (w.invoiced_date IS NULL OR w.invoiced_date <= CURDATE())
+              AND sl.shipment_date >= (SELECT COALESCE(MIN(s2.shipment_date), '9999-12-31') FROM ksef_submission k2 INNER JOIN shipment_log s2 ON s2.id = k2.id_shipment_log WHERE k2.environment = env.name)
+              AND (k.id IS NULL OR k.environment <> env.name OR k.status IN ('ready', 'failed', 'rejected')
+                   OR (k.status IN ('submitted', 'processing', 'uncertain') AND COALESCE(k.submitted_at, k.updated_at) < ?))
             ORDER BY sl.shipment_date, sl.id", [$since, $stuckBefore]);
     }
 

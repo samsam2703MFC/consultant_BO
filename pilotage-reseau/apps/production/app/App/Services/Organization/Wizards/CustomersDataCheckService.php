@@ -8,6 +8,7 @@ use App\Exceptions\CustomException;
 use App\Repositories\Client\CustomersDataCheckRepository;
 use App\Repositories\Organization\LightWizardRepository;
 use App\Repositories\Workshop\ParamRepository;
+use App\Services\Ksef\KsefWdtInvoiceXmlMapper;
 use App\Services\Client\ClientService;
 use App\Services\Logistics\Sms\SmsGateway;
 use App\Services\Organization\TaskWizards;
@@ -73,7 +74,7 @@ final class CustomersDataCheckService
         'lang_missing' => ['brak języka komunikacji', 'dokumenty, e-maile i SMS w języku domyślnym (francuski), nie w języku klienta', 'communication_lang', 'card'],
         'payment_missing' => ['brak terminu płatności', 'Płynność i gotówka liczy termin domyślny z Ustawień, faktura bez terminu płatności', 'payment_termin', 'card'],
         'tax_missing' => ['brak NIP / VAT', 'proforma, faktura, WZ, CMR i WDT bez NIP odbiorcy ; KSeF odrzuci WDT (« WDT nie zawiera wymaganego pola: consignee_nip »)', 'tax_number', 'card'],
-        'vat_eu_invalid' => ['VAT UE bez prefiksu kraju', 'KSeF odrzuci fakturę WDT (« WDT musi zawierać VAT UE nabywcy z prefiksem kraju, np. BE0123456789 »)', 'tax_number', 'card'],
+        'vat_eu_invalid' => ['VAT UE bez poprawnego prefiksu kraju', 'ERP nie wyśle faktury WDT do KSeF, dopóki numer nie ma prefiksu kraju UE (np. BE0123456789, Grecja EL, Irlandia Północna XI)', 'tax_number', 'card'],
         'address_missing' => ['niepełny adres', 'WZ, CMR i WDT z niepełnym adresem odbiorcy, kierowca bez adresu na tablecie', 'fac_street', 'card'],
         'price_list_missing' => ['brak cennika klienta', 'zamówienia i WDT po cenie standardowej, nie po cenie klienta', null, 'price_list'],
         'price_missing' => ['produkt zamówiony bez ceny klienta', 'te pozycje na WDT po cenie standardowej, nie po cenie klienta', null, 'price_list'],
@@ -114,13 +115,12 @@ final class CustomersDataCheckService
     }
 
     /**
-     * Exactement la règle de KsefWdtInvoiceXmlMapper::splitEuVat : caractères hors [A-Z0-9] retirés AVANT la mise en
-     * majuscules (une minuscule est donc perdue, comme dans le mapper), préfixe de 2 lettres autre que PL, puis 2 à 14 caractères.
+     * La règle de l'envoi KSeF (KsefWdtInvoiceXmlMapper::euVatProblem) : espaces et ponctuation ignorés, préfixe de la liste UE du
+     * schéma FA(3) (EL pour la Grèce, XI), sauf PL.
      */
     public static function euVat(string $vat): bool
     {
-        $vat = strtoupper(preg_replace('/[^A-Z0-9]/', '', $vat) ?? '');
-        return preg_match('/^([A-Z]{2})([A-Z0-9]{2,14})$/', $vat, $m) === 1 && $m[1] !== 'PL';
+        return KsefWdtInvoiceXmlMapper::euVatProblem($vat) === null;
     }
 
     /** Données des trois étapes. */

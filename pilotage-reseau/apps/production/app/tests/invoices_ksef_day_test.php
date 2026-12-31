@@ -135,7 +135,7 @@ $check($codes($docs[5]) === ['ksef_failed'] && $docs[5]['signals'][0]['detail'] 
 $check($codes($docs[6]) === [] && !$docs[6]['review'] && $docs[6]['ksef']['label'] === 'nie wysłano' && !$docs[6]['ksef']['out'], 'not sent today: still within ksef_day.pending_days');
 $check($codes($docs[7]) === ['no_wdt'] && $docs[7]['wdt'] === null && $docs[7]['links'][0]['url'] === '/shipments', 'shipment without WDT');
 $check($codes($docs[8]) === ['not_invoiced'] && $docs[8]['wdt']['invoiced'] === null, 'WDT without invoice date');
-$check($codes($docs[9]) === [] && $docs[9]['ksef']['env'] === 'test' && $docs[9]['ksef']['label'] === 'w toku', 'submitted today (test environment): within the delay');
+$check($codes($docs[9]) === [] && $docs[9]['ksef']['env'] === 'test' && $docs[9]['ksef']['label'] === 'tylko test', 'sent today to the test environment only: labelled, not counted as sent to the real KSeF');
 $check(array_column($d['carried'], 'id') === [10, 13] && $d['carried'][0]['carried'] && $codes($d['carried'][0]) === ['ksef_rejected']
     && $d['carried'][1]['waiting'] && $d['carried'][1]['check']['result'] === 'in_progress' && $d['carried'][1]['check']['on'] === '2026-11-23',
     'carried: older open problems (« W toku » of yesterday comes back) ; justified, accepted and > 30 days left out');

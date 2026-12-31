@@ -1018,7 +1018,7 @@ Paramètre `kiosk.ordered_days` (7) seulement. « Zakoduj produkcję » sur la t
 
 ### Factures d'achat en un clic, historique des prix au kg (migration 103, 27/10/2026)
 
-Paramètres seulement (aucune table) : `supply.invoice_auto_prices` (1) — à l'import (KSeF, XML, PDF), une facture entièrement reconnue (fournisseur connu par le NIP ou le nom, toutes les lignes depuis les correspondances mémorisées, sans écart avec la commande, sans hausse de prix, totaux cohérents) met à jour les prix des fiches matières ; `supply.invoice_auto_full` (0) — en plus, quantités en stock et acceptation ; `supply.invoice_price_alert_pct` (15) — écart du prix au kg de la ligne vs la fiche matière au-delà duquel la ligne porte le drapeau `price_jump` (pas d'automatique, confirmation). Parcours de Zaopatrzenie › Faktury en boutons : « Pobierz nowe z KSeF » (depuis la dernière facture KSeF, 89 jours max.), « Przypisz wszystkie » (seulement les lignes inconnues, facteur lu dans le nom : « WOREK 25KG » = 25 000 g ; noms comparés sans accents), « Zatwierdź fakturę » (prix + stock + acceptation, tout ou rien), « Zatwierdź gotowe » (toutes les factures prêtes). Onglet « Ceny i dostawcy » et fenêtre d'historique (aussi dans Ceny surowców) : prix au kg par matière et par fournisseur depuis les lignes de factures (`n_inv_line`, hors réclamations), les réceptions avec prix des commandes sans facture (`n_po_receipt`) et les changements de la fiche (`raw_material_price_changelog`, une hausse importée d'une facture n'est pas comptée deux fois).
+Paramètres seulement (aucune table) : `supply.invoice_auto_prices` (1) — à l'import (KSeF, XML, PDF), une facture entièrement reconnue (fournisseur connu par le NIP ou le nom, toutes les lignes depuis les correspondances mémorisées, sans écart avec la commande, sans hausse de prix, totaux cohérents) met à jour les prix des fiches matières ; `supply.invoice_auto_full` (0) — en plus, quantités en stock et acceptation ; `supply.invoice_price_alert_pct` (15) — écart du prix au kg de la ligne vs la fiche matière au-delà duquel la ligne porte le drapeau `price_jump` (pas d'automatique, confirmation). Parcours de Zaopatrzenie › Faktury en boutons : « Pobierz nowe z KSeF » (depuis la dernière récupération complète, voir migration 299), « Przypisz wszystkie » (seulement les lignes inconnues, facteur lu dans le nom : « WOREK 25KG » = 25 000 g ; noms comparés sans accents), « Zatwierdź fakturę » (prix + stock + acceptation, tout ou rien), « Zatwierdź gotowe » (toutes les factures prêtes). Onglet « Ceny i dostawcy » et fenêtre d'historique (aussi dans Ceny surowców) : prix au kg par matière et par fournisseur depuis les lignes de factures (`n_inv_line`, hors réclamations), les réceptions avec prix des commandes sans facture (`n_po_receipt`) et les changements de la fiche (`raw_material_price_changelog`, une hausse importée d'une facture n'est pas comptée deux fois).
 
 ### Pointage signé sur la tablette ou le téléphone (migration 102, 27/10/2026)
 
@@ -2037,6 +2037,29 @@ heure. Deux voies n'écrivent jamais les prix d'un même magasin : un client don
 connexion active n'est plus servi par `PricelistPusher` (`FranchisePriceChannel`), et la page refuse d'écrire tant que la connexion
 n'est pas reliée à un réseau. L'assistant prix liste alors les prix à reporter à la main. Envois et lectures dans `cron_runs` : `price_sync`,
 `price_reconciliation`.
+
+## KSeF : envoi des WDT et factures d'achat (migrations 298 et 299)
+
+| Table | Contenu |
+|---|---|
+| `ksef_submission` (ERP) | statut `uncertain` (« Do sprawdzenia » : connexion coupée après l'envoi, KSeF a peut-être la facture) ; `attempt` (tentative en cours) ; `check_count`, `last_check_at` (relectures ; l'UPO n'est plus demandé après `UPO_CHECKS`) ; `original_session_reference`, `remote_invoice_hash` (réponse 440 : session et empreinte de la facture que KSeF détient déjà) |
+| `n_ksef_attempt` | la tentative précédente telle qu'elle était (statut, XML, réponse, numéros), écrite avant qu'une facture rejetée, en erreur ou seulement essayée en test soit renvoyée ; jamais modifiée ensuite |
+| `ksef_integration_settings.token_expires_at` | date de fin du token, recopiée du portail KSeF ; avertissement 30 jours avant (Ustawienia › KSeF, Wysyłki i dokumenty) |
+| `n_ksef_purchase_sync` | par environnement, `stored_until` (UTC) : tout ce que KSeF a enregistré jusque-là est importé |
+
+Une ligne de `ksef_submission` par expédition. `KsefSubmissionService` : une facture en cours, incertaine ou acceptée n'est jamais
+renvoyée ; une incertaine est cherchée dans sa session KSeF (empreinte SHA-256), et ne redevient « à envoyer » que si la session est
+fermée sans elle. Réponse 440 (numéro déjà utilisé) : acceptée seulement si l'empreinte, ou le numéro, la date, le montant, la devise et
+l'acheteur renvoyés par KSeF sont ceux de cette facture ; sinon rejetée. Une rejetée se corrige (prix de la WDT, fiche client relue) et
+se renvoie sous le même numéro. Une facture datée d'un jour à venir est refusée avant tout appel. Test et production sont séparés : un
+essai accepté en test ne bloque rien, n'envoie aucun e-mail, et s'affiche « TEST ».
+
+« Pobierz nowe z KSeF » lit par date d'enregistrement permanent (`PermanentStorage`, ordre croissant), 50 factures par clic ; `stored_until`
+n'avance que derrière les factures importées, donc une limite atteinte (429) ou une coupure ne perd rien. Première fois : 89 derniers
+jours. Les factures plus anciennes que la dernière connue moins 7 jours sont importées sans traitement automatique.
+
+Les adresses `/ajax/` de KSeF demandent le droit de leur page (`settings`, `ksef_purchases`, `shipping`), sinon 403. Tests : faux KSeF en
+mémoire (`tests/support/fake_ksef.php`), jamais le vrai.
 
 ## Conventions
 

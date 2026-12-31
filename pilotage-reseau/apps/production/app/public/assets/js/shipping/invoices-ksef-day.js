@@ -19,7 +19,7 @@
     const canFinish = () => !!D.can_finish;
     // [387] Propositions de l'IA du matin (aiProp, ai-proposals.js) : rien si D.ai est vide.
     const ai = window.aiProp || null;
-    const ksef = (d) => d.wdt ? `${tw.pill(d.ksef.label, d.ksef.out ? '' : (KSEF_CLS[d.ksef.status] || (d.ksef.status ? 'warn' : '')))}${d.ksef.env === 'test' ? ' <small style="display:inline">test</small>' : ''}${d.ksef.number ? `<small>${esc(d.ksef.number)}</small>` : ''}` : '<span style="color:#999">—</span>';
+    const ksef = (d) => d.wdt ? `${tw.pill(d.ksef.label, d.ksef.out ? '' : (KSEF_CLS[d.ksef.status] || (d.ksef.status ? 'warn' : '')))}${d.ksef.number ? `<small>${esc(d.ksef.number)}</small>` : ''}` : '<span style="color:#999">—</span>';
     const wdt = (d) => d.wdt ? `<b>${esc(d.wdt.number)}</b><small>${d.wdt.invoiced ? 'faktura ' + esc(tw.dm(d.wdt.invoiced)) : '<span class="tw-red">bez daty faktury</span>'}</small>` : '<span class="tw-red">brak WDT</span>';
     const sigs = (d) => d.signals.map(s => tw.pill(SHORT[s.code] || s.code, SIG_CLS[s.code] || '')).join(' ')
         || (d.wdt && d.ksef.status !== 'accepted' && !d.ksef.out ? `<span style="color:#7a6a55">w terminie (${D.pending_days} ${tw.plural(D.pending_days, 'dzień', 'dni', 'dni')})</span>` : '<span class="tw-green">OK</span>');

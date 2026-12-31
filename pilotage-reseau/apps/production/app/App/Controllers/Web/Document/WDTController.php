@@ -19,7 +19,8 @@ class WDTController extends BaseController
     {
         $data['id_wdt'] = $id;
         $data['rows'] = $this->WDTService->getProductsByIdWdt($id);
-        $data['isLocked'] = $this->WDTService->isLockedForEditing((int)$id);
+        $data['lockReason'] = $this->WDTService->lockReason((int) $id);
+        $data['isLocked'] = $data['lockReason'] !== null;
 
         $this->view("document/wdt/edit_products", $data);
     }

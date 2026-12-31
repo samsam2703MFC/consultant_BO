@@ -7,7 +7,7 @@ use App\Core\Helpers\BaseRepository;
 final class KsefIntegrationSettingsRepository extends BaseRepository
 {
     protected string $table = 'ksef_integration_settings';
-    protected $allowedColumns = ['id', 'environment', 'token_encrypted', 'last_connection_check_at', 'last_connection_check_message'];
+    protected $allowedColumns = ['id', 'environment', 'token_encrypted', 'token_expires_at', 'last_connection_check_at', 'last_connection_check_message'];
 
     public function get(): array
     {

@@ -10,6 +10,13 @@ final class KsefWdtInvoiceXmlMapper
 {
     private const NS = 'http://crd.gov.pl/wzor/2025/06/25/13775/';
 
+    /**
+     * Prefiksy VAT UE nabywcy przyjmowane w polu KodUE : typ TKodyKrajowUE schematu FA(3) (CIRFMF ksef-docs,
+     * faktury/schemy/FA/schemat_FA(3)_v1-0E.xsd), bez PL — dostawa do polskiego VAT nie jest WDT. Grecja : EL ; XI : Irlandia Północna.
+     */
+    public const EU_VAT_PREFIXES = ['AT', 'BE', 'BG', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'EL', 'HR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT',
+        'NL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'XI'];
+
     /** @param array<string,mixed> $invoice @param list<array<string,mixed>> $lines */
     public function build(array $invoice, array $lines): string
     {
@@ -42,7 +49,8 @@ final class KsefWdtInvoiceXmlMapper
 
         $xml->startElement('Podmiot2');
         $xml->startElement('DaneIdentyfikacyjne'); $this->element($xml, 'KodUE', $buyerCountry); $this->element($xml, 'NrVatUE', $buyerVat); $this->element($xml, 'Nazwa', $invoice['consignee_name']); $xml->endElement();
-        $this->address($xml, $buyerCountry, $invoice['consignee_address_1'], $invoice['consignee_address_2']);
+        // KodKraju (adres) to kod ISO kraju : Grecja ma tam GR, a w KodUE — EL.
+        $this->address($xml, $buyerCountry === 'EL' ? 'GR' : $buyerCountry, $invoice['consignee_address_1'], $invoice['consignee_address_2']);
         $this->element($xml, 'JST', '2'); $this->element($xml, 'GV', '2');
         $xml->endElement();
 
@@ -100,12 +108,33 @@ final class KsefWdtInvoiceXmlMapper
         $this->totalFromLinesInCents($lines);
     }
 
+    /** Co jest nie tak z VAT UE nabywcy (po polsku, z miejscem poprawki) ; null = przejdzie w KSeF. */
+    public static function euVatProblem(string $vat): ?string
+    {
+        $where = ' Popraw « NIP / VAT » na karcie klienta i wyślij ponownie.';
+        $vat = preg_replace('/[^A-Z0-9]/', '', strtoupper($vat)) ?? '';
+        if (preg_match('/^([A-Z]{2})([A-Z0-9]{2,14})$/', $vat, $m) !== 1) return 'Nabywca nie ma numeru VAT UE z prefiksem kraju, np. BE0123456789.' . $where;
+        if ($m[1] === 'PL') return 'Nabywca ma polski numer VAT : to nie jest WDT.' . $where;
+        if ($m[1] === 'GR') return 'Prefiks VAT Grecji to EL, nie GR.' . $where;
+        if ($m[1] === 'GB') return 'Prefiks GB nie jest numerem VAT UE (Irlandia Północna : XI).' . $where;
+        if (!in_array($m[1], self::EU_VAT_PREFIXES, true)) return 'Prefiks « ' . $m[1] . ' » nie jest prefiksem VAT UE.' . $where;
+        return null;
+    }
+
+    /** Dzień wystawienia (P_1) późniejszy niż dziś : KSeF odrzuca taką fakturę (CIRFMF ksef-docs, faktury/weryfikacja-faktury.md). */
+    public static function sendableFrom(?string $invoicedDate, ?string $today = null): ?string
+    {
+        $today ??= (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Warsaw')))->format('Y-m-d');
+        $day = substr((string) $invoicedDate, 0, 10);
+        return $day > $today ? $day : null;
+    }
+
     /** @return array{string,string} */
     private function splitEuVat(string $vat): array
     {
-        $vat = strtoupper(preg_replace('/[^A-Z0-9]/', '', $vat) ?? '');
-        if (preg_match('/^([A-Z]{2})([A-Z0-9]{2,14})$/', $vat, $matches) !== 1 || $matches[1] === 'PL') throw new InvalidArgumentException('WDT musi zawierać VAT UE nabywcy z prefiksem kraju, np. BE0123456789.');
-        return [$matches[1], $matches[2]];
+        if (($problem = self::euVatProblem($vat)) !== null) throw new InvalidArgumentException($problem);
+        $vat = preg_replace('/[^A-Z0-9]/', '', strtoupper($vat)) ?? '';
+        return [substr($vat, 0, 2), substr($vat, 2)];
     }
 
     /**

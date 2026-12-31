@@ -57,7 +57,7 @@ final class OrderQueueService
     private const INVOICE_DAYS = 7;
     private const INVENTORY_DAYS = 30;
     private const KSEF_LABELS = ['ready' => 'przygotowana, niewysłana', 'failed' => 'błąd wysyłki', 'rejected' => 'odrzucona przez KSeF',
-        'submitted' => 'bez odpowiedzi KSeF', 'processing' => 'bez odpowiedzi KSeF'];
+        'submitted' => 'bez odpowiedzi KSeF', 'processing' => 'bez odpowiedzi KSeF', 'uncertain' => 'do sprawdzenia w KSeF'];
 
     public function __construct(
         private OrderQueueRepository $repo,
@@ -224,7 +224,7 @@ final class OrderQueueService
         foreach ($this->repo->ksefPending($now->modify('-' . self::KSEF_DAYS . ' days')->format('Y-m-d'), $stuck) as $k) {
             $id = (int) $k['id'];
             $status = $k['ksef_status'];
-            $waiting = in_array($status, ['submitted', 'processing'], true);
+            $waiting = in_array($status, ['submitted', 'processing', 'uncertain'], true);
             $actions = $waiting ? [] : [['label' => $status === null || $status === 'ready' ? 'Wyślij do KSeF' : 'Wyślij ponownie', 'post' => '/ajax/shipments/' . $id . '/ksef/send',
                 'confirm' => 'Wysłać WDT ' . $k['wdt_number'] . ' do KSeF ?', 'primary' => true]];
             $actions[] = ['label' => 'Wysyłki', 'url' => '/shipments', 'primary' => $waiting];

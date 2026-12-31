@@ -80,7 +80,8 @@ class WDTService implements IDocument
                 [$P('bank'), (string) $wdt['consignor_bank']],
                 [$P('swift'), (string) $wdt['consignor_swift']],
             ],
-            'qr' => $qrUrl ? fn(TCPDFService $pdf, float $top) => $this->drawKsefQr($pdf, $qrUrl, (string) $submission['ksef_number'], $top) : null,
+            'note' => !empty($data['beforeKsef']) ? $P('before_ksef') : '',
+            'qr' => $qrUrl ? fn(TCPDFService $pdf, float $top) => $this->drawKsefQr($pdf, $qrUrl, (($submission['environment'] ?? 'test') === 'test' ? 'TEST ' : '') . 'KSeF: ' . $submission['ksef_number'], $top) : null,
         ], $lines);
     }
 
@@ -96,10 +97,12 @@ class WDTService implements IDocument
             throw new CustomException("WDT_NOT_FOUND", 'errors', 404);
         }
 
+        $submission = $this->ksefSubmissions->findByWdtId((int)$wdtData['id']);
         $this->renderDocument($pdf, [
             'wdtData' => $wdtData,
             'wdtProductData' => $wdtProductData,
-            'ksefSubmission' => $this->ksefSubmissions->findByWdtId((int)$wdtData['id']),
+            'ksefSubmission' => $submission,
+            'beforeKsef' => $this->awaitsKsef($wdtData, $submission),
             'lang' => $this->clientRepository->communicationLang((int) $wdtData['id_customer'])]);
 
         return ['file_string' => $pdf, "filename" => 'WDT_' . $wdtData['doc_num'] . '.pdf'];
@@ -120,8 +123,8 @@ class WDTService implements IDocument
     public function updateProduct($idWDT, $idProduct, $data)
     {
         $submission = $this->ksefSubmissions->findByWdtId((int)$idWDT);
-        if (in_array($submission['status'] ?? null, ['submitted', 'processing', 'accepted', 'rejected'], true)) {
-            throw new \RuntimeException('Nie można zmieniać pozycji WDT po przekazaniu dokumentu do KSeF. W razie potrzeby wystaw fakturę korygującą.');
+        if (KsefSubmissionRepository::locksDocument($submission)) {
+            throw new \RuntimeException(self::ksefLockMessage($submission));
         }
         return $this->wdtProductRepository->updateProduct($idWDT, $idProduct, $data);
     }
@@ -131,7 +134,25 @@ class WDTService implements IDocument
         // Reçu par la boutique du franchisé : lignes figées (comme après KSeF).
         if ($this->wdtProductRepository->isReceivedByShop($wdtId)) return true;
         $submission = $this->ksefSubmissions->findByWdtId($wdtId);
-        return in_array($submission['status'] ?? null, ['submitted', 'processing', 'accepted', 'rejected'], true);
+        return KsefSubmissionRepository::locksDocument($submission);
+    }
+
+    /** Powód blokady cen dla ekranu (null = można zmieniać). */
+    public function lockReason(int $wdtId): ?string
+    {
+        if ($this->wdtProductRepository->isReceivedByShop($wdtId)) return 'Sklep potwierdził już odbiór tej dostawy : pozycje faktury są zablokowane.';
+        $submission = $this->ksefSubmissions->findByWdtId($wdtId);
+        return KsefSubmissionRepository::locksDocument($submission) ? self::ksefLockMessage($submission) : null;
+    }
+
+    /** Dlaczego WDT jest zablokowana przez KSeF i co dalej (ERP nie wystawia faktur korygujących). @param array<string,mixed> $submission */
+    private static function ksefLockMessage(array $submission): string
+    {
+        return match ($submission['status'] ?? null) {
+            'accepted' => 'Ta faktura jest przyjęta w KSeF i nie można jej zmienić. Błąd poprawia faktura korygująca : ERP jej nie wystawia, zgłoś korektę księgowości.',
+            'uncertain' => 'Nie wiadomo jeszcze, czy KSeF ma tę fakturę : ceny są zablokowane do wyjaśnienia (ERP sprawdza co kilka minut).',
+            default => 'Ta faktura czeka na odpowiedź KSeF : ceny są zablokowane. Po odrzuceniu można je poprawić i wysłać fakturę ponownie.',
+        };
     }
 
     public function getProductsByIdWdt($id)
@@ -139,20 +160,41 @@ class WDTService implements IDocument
         return $this->wdtProductRepository->getProductsByIdWdt($id);
     }
 
+    /** Uwaga przed ręcznym e-mailem z WDT, której prawdziwy KSeF jeszcze nie przyjął (null = nic do powiedzenia). */
+    public function ksefEmailWarning(int $wdtId): ?string
+    {
+        $wdt = $this->getById($wdtId);
+        $submission = $this->ksefSubmissions->findByWdtId($wdtId);
+        if (!$wdt || !$this->awaitsKsef($wdt, $submission)) return null;
+        $why = ($submission['environment'] ?? '') === 'production' && ($submission['status'] ?? '') === 'rejected' ? 'Ta faktura została odrzucona przez KSeF' : 'KSeF nie przyjął jeszcze tej faktury';
+        return $why . ' : klient dostanie dokument bez numeru KSeF i kodu QR. Lepiej wysłać go po przyjęciu (Wysyłki i dokumenty › Wyślij KSeF).';
+    }
+
+    /**
+     * Faktura z okresu, gdy WDT idą już do prawdziwego KSeF, której KSeF jeszcze nie przyjął. Wcześniejsze dokumenty bez zmian.
+     * @param array<string,mixed> $wdt @param array<string,mixed> $submission
+     */
+    private function awaitsKsef(array $wdt, array $submission): bool
+    {
+        if (($submission['status'] ?? null) === 'accepted' && ($submission['environment'] ?? null) === 'production') return false;
+        $since = $this->ksefSubmissions->productionSince();
+        return $since !== null && (string) ($wdt['invoiced_date'] ?: $wdt['established_date']) >= $since;
+    }
+
     /** @param array<string,mixed> $wdt @param array<string,mixed> $submission */
     private function ksefQrUrl(array $wdt, array $submission): ?string
     {
         if (($submission['status'] ?? null) !== 'accepted' || empty($submission['ksef_number']) || empty($submission['invoice_xml'])) return null;
-        return $this->ksefQrCodes->invoiceVerificationUrl((string)($submission['environment'] ?? 'test'), (string)$wdt['consignor_nip'], (string)$wdt['invoiced_date'], (string)$submission['invoice_xml']);
+        return $this->ksefQrCodes->invoiceVerificationUrl((string)($submission['environment'] ?? 'test'), (string)$wdt['consignor_nip'], (string)$wdt['invoiced_date'], (string)$submission['invoice_xml'], $submission['remote_invoice_hash'] ?? null);
     }
 
     /** Kod QR KSeF po prawej, nad blokiem sum (strefa zarezerwowana przez InvoiceLayout). */
-    private function drawKsefQr(TCPDFService $pdf, string $url, string $ksefNumber, float $top): void
+    private function drawKsefQr(TCPDFService $pdf, string $url, string $label, float $top): void
     {
         $x = $pdf->getPageWidth() - 12 - 32;
         $style = ['border' => false, 'padding' => 0, 'fgcolor' => [0, 0, 0], 'bgcolor' => false];
         $pdf->write2DBarcode($url, 'QRCODE,M', $x, $top, 32, 32, $style, 'N');
         $pdf->SetFont('dejavusans', '', 6);
-        $pdf->MultiCell(42, 5, 'KSeF: ' . $ksefNumber, 0, 'C', false, 0, $x - 5, $top + 33, true);
+        $pdf->MultiCell(42, 5, $label, 0, 'C', false, 0, $x - 5, $top + 33, true);
     }
 }
