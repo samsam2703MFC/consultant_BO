@@ -53,7 +53,7 @@ $check($gate->check('/api/internal/v1/client-orders', $srv()) === ['status' => 4
 $check(in_array(['/api/internal/v1/client-orders', '192.168.1.20', 'MISSING_DEVICE_CREDENTIALS', 1, 1], $log(), true), 'enforced : refusals recorded apart (« odrzucone »)');
 
 // Appel HTTP réel : public/api.php refuse avant tout contrôleur.
-$port = 20000 + getmypid() % 1000;
+$port = testErpPort();
 $env = testErpEnv($db);
 // api.php lit .env (présent sur le serveur) : fichier temporaire de test s'il n'y en a pas, jamais un .env existant remplacé.
 $dotEnv = __DIR__ . '/../.env';

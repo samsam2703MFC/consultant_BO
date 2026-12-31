@@ -12,6 +12,7 @@
  */
 declare(strict_types=1);
 require_once __DIR__ . '/../public/vendor/autoload.php';
+require_once __DIR__ . '/support/test_erp_database.php';
 
 use App\Exceptions\CustomException;
 use App\Repositories\Client\ClientRepository;
@@ -100,7 +101,9 @@ echo json_encode(['items' => [
     ['order_key' => 'K-PF', 'payload' => ['order_key' => 'K-PF', 'expected_date' => '2026-12-02', 'products' => [['sku' => 1, 'pack_quantity' => 1, 'pack_price_net' => 10]]]],
 ]]);
 PHP);
-$port = 18000 + getmypid() % 1000;
+$port = testErpPort();
+$srv = null;
+register_shutdown_function(function () use (&$srv) { if (is_resource($srv)) proc_terminate($srv); }); // même après une erreur fatale
 $srv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", "$tmp/router.php"], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
 for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port); $i++) usleep(100000);
 

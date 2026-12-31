@@ -82,6 +82,15 @@ function testErpEnv(string $name): array
     ];
 }
 
+/** Port local libre, donné par le système, pour un serveur php -S de test : un port calculé peut être celui d'un autre serveur. */
+function testErpPort(): int
+{
+    $s = stream_socket_server('tcp://127.0.0.1:0') ?: throw new RuntimeException('no free local port');
+    $name = (string) stream_socket_get_name($s, false);
+    fclose($s);
+    return (int) substr($name, strrpos($name, ':') + 1);
+}
+
 /** @return list<string> commande php d'un processus fils qui lit testErpEnv() */
 function testErpPhp(): array
 {

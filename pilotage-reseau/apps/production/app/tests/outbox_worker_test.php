@@ -46,7 +46,7 @@ file_put_contents("$tmp/router.php", "<?php file_put_contents(__DIR__ . '/calls.
 // Même après une erreur fatale, la boutique simulée s'arrête : restée en vie, elle garde le verrou du test et bloque les suivants.
 $srv = null;
 register_shutdown_function(function () use (&$srv, $tmp) { if (is_resource($srv)) proc_terminate($srv); array_map('unlink', glob("$tmp/*") ?: []); @rmdir($tmp); });
-$port = 19000 + getmypid() % 1000;
+$port = testErpPort();
 $srv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", "$tmp/router.php"], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
 for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port); $i++) usleep(100000);
 
