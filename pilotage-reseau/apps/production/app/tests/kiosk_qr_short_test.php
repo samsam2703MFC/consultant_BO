@@ -9,7 +9,7 @@
 declare(strict_types=1);
 $app = __DIR__ . '/..';
 require_once $app . '/public/vendor/autoload.php';
-require_once $app . '/App/models/libs/TCPDF/tcpdf_barcodes_2d.php';
+require_once $app . '/public/vendor/tecnickcom/tcpdf/tcpdf_barcodes_2d.php';
 use App\Core\Api\Workshop\{ApiContext, ApiException, Jwt, Translator, WorkshopConfig};
 use App\Core\TransactionManager;
 use App\Repositories\Workshop\{ExecutionRepository, ParamRepository, AuditLogRepository};

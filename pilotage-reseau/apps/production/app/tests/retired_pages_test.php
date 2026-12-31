@@ -43,6 +43,8 @@ $files = [
     'App/Repositories/Complaint/ComplaintCompensationMethodRepository.php', 'App/Repositories/Analysis/MargeRepository.php', 'App/Repositories/Document/DocumentRepository.php',
     'App/Repositories/Document/Product/ProductCardRepository.php', 'App/Repositories/Product/Recipe/RecipeInstructionRepository.php', 'App/Repositories/Product/Price/FinalProductFranchiseeRepository.php',
     'App/Controllers/_404.php', 'App/Views/pdf/requirement_list.template.php',
+    'public/assets/tcpdf', 'public/assets/PHPMailer', 'public/assets/jspdf',
+    'App/models',
 ];
 
 $fail = 0;
@@ -61,7 +63,8 @@ foreach ($gone as $line) {
     [$method, $path] = explode(' ', $line);
     $check($routes->dispatch($method, $path)[0] !== Dispatcher::FOUND, "{$line} répond encore");
 }
-foreach ($files as $f) $check(!file_exists($root . '/' . $f), "{$f} existe encore");
+// Nom exact dans le dossier : App/models n'est pas App/Models, même sur un disque qui ignore la casse.
+foreach ($files as $f) $check(!is_dir(dirname("{$root}/{$f}")) || !in_array(basename($f), scandir(dirname("{$root}/{$f}")), true), "{$f} existe encore");
 
 // Nom sous lequel le code citerait un fichier supprimé : classe complète, nom de vue ou adresse du fichier public.
 $names = array_map(fn(string $f) => preg_quote(match (true) {

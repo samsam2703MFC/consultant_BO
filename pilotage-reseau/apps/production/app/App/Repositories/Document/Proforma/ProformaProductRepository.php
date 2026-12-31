@@ -2,7 +2,6 @@
 
 namespace App\Repositories\Document\Proforma;
 
-use App\Models\ApiCURL;
 use App\Core\Helpers\BaseRepository;
 
 /**

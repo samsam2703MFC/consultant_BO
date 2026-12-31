@@ -1,7 +1,6 @@
 <?php
 namespace App\Repositories\Document\Proforma;
 
-use App\Models\ApiCURL;
 use App\Core\Helpers\BaseRepository;
 
 /**
@@ -166,17 +165,6 @@ class ProformaRepository extends BaseRepository
 
         $customerOrderModel = new CustomerOrderModel();
         $customerOrderModel->update($data['id_order'], ["id_proforma" => null]);
-    }
-
-    public function insertProformaNum($data)
-    {
-        $apiCurl = new ApiCURL();
-
-        $url = APIPREFIXE."Proforma/insertProformaDataFromProduction";
-
-        $res = $apiCurl->insert(json_encode($data), $url);
-
-        return $res['success'];
     }
 
     public function genProformaPDF($data)

@@ -2,7 +2,6 @@
 
 namespace App\Repositories\Product\Price;
 
-use App\Models\ApiCURL;
 use App\Core\Helpers\BaseRepository;
 use App\Models\Client\PriceList\PriceListItemModel;
 use App\Repositories\Client\ClientRepository;
@@ -21,16 +20,6 @@ class FinalProductCustomerPriceRepository extends BaseRepository
         'price',
         'available'
     ];
-
-    public function updateFranchiseePrice($data)
-    {
-        $apiCurl = new ApiCURL();
-
-        $url = APIPREFIXE . "/ShopMaterialPrice/updateSLFoodPrice";
-
-        $res = $apiCurl->insert(json_encode($data), $url);
-        return $res['success'];
-    }
 
     public function selectProductPriceArrByCustomer($idClient)
     {
