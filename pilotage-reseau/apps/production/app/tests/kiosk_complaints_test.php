@@ -17,6 +17,7 @@ declare(strict_types=1);
  * structures recopiées depuis TFB_TEST_SOURCE_DB (défaut erp). La base erp_kc_test est recréée puis supprimée.
  */
 require_once __DIR__ . '/../public/vendor/autoload.php';
+require_once __DIR__ . '/support/test_erp_database.php';
 require_once __DIR__ . '/../App/Core/functions.php';
 
 use App\Core\Api\Workshop\ApiContext;
@@ -95,10 +96,11 @@ $pdo->exec("DROP DATABASE IF EXISTS {$testDb}");
 $pdo->exec("CREATE DATABASE {$testDb} CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci");
 try {
     foreach (['complaint', 'complaint_attachment', 'final_product', 'customer', 'n_prod_item', 'n_prod_product_settings', 'n_prod_group',
-                 'n_complaint_translation', 'n_translation_log', 'n_app_secret'] as $table) {
+                 'n_complaint_translation', 'n_complaint_seen', 'n_prod_employee', 'production_employee', 'n_translation_log', 'n_app_secret'] as $table) {
         $pdo->exec("CREATE TABLE {$testDb}.{$table} LIKE {$source}.{$table}");
     }
     $pdo->exec("USE {$testDb}");
+    testErpComplaintColumns($pdo);
     $pdo->exec("SET SESSION sql_mode = ''");
     // Grupy : Piekarnia (dział 1, pierwsza aktywna), Rogal (dział 2), stara nieaktywna w dziale 1.
     $pdo->exec("INSERT INTO n_prod_group (id, code, name_pl, name_fr, active, id_section) VALUES

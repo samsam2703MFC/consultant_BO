@@ -101,7 +101,7 @@ try {
         (13, 'FP-00004/19/08/2026', 1, '{$old(73)}', 'issued'), (14, 'FP-00005/01/09/2026', 2, '{$old(60)}', 'issued'), (15, 'FP-00009/01/06/2026', 3, '{$old(150)}', 'paid')");
     $pdo->exec("INSERT INTO document_proforma_product (id_proforma, product_name, quantity, total_price_net) VALUES
         (11, 'Bagietka', 10, 150.00), (11, 'Croissant', 2, 46.95), (12, 'Cookie', 4, 62.68), (13, 'Tarta', 6, 212.81), (14, 'Chleb', 5, 100.00), (15, 'Chleb', 1, 10.00)");
-    $pdo->exec("INSERT INTO communication_message (id_customer, id_proforma, message_type, status, created_at) VALUES (1, 11, 'proforma_reminder_1', 'sent', NOW()), (1, 11, 'proforma_reminder_2', 'sent', NOW())");
+    $pdo->exec("INSERT INTO communication_message (id_customer, id_proforma, message_type, variables_json, status, created_at) VALUES (1, 11, 'proforma_reminder_1', '{}', 'sent', NOW()), (1, 11, 'proforma_reminder_2', '{}', 'sent', NOW())");
     $pdo->exec("INSERT INTO n_user_mail (id, id_user, folder, uid_validity, uid, from_email, from_name, subject, sent_at, has_attachments, id_customer, body_text, size) VALUES
         (501, 7, 'INBOX', 1, 1, 'ksiegowosc@klient-a.example.invalid', 'Księgowość Klient A', 'RE: Proforma FP-00001/28/07/2026 — potwierdzenie płatności', '{$day} 09:14:00', 1, 1, 'W załączeniu potwierdzenie przelewu.', 50000),
         (502, 7, 'INBOX', 1, 2, 'ksiegowosc@klient-a.example.invalid', 'Księgowość Klient A', 'Paiement', '{$yesterday} 17:40:00', 1, 1, 'Ci-joint la preuve de virement.', 900000),

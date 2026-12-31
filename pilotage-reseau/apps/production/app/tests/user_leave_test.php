@@ -10,6 +10,7 @@ declare(strict_types=1);
  *   php tests/user_leave_test.php
  */
 require_once __DIR__ . '/../public/vendor/autoload.php';
+require_once __DIR__ . '/support/test_erp_database.php';
 
 use App\Core\Api\Workshop\WorkshopConfig;
 use App\Exceptions\CustomException;
@@ -69,7 +70,7 @@ try {
         (950, {$kier}, 'Plan na jutro', 'x', 'daily', 20, NULL, '/production/tomorrow', 0, 'due', 1, 1)");
 
     $b = new DI\ContainerBuilder();
-    $b->addDefinitions([PDO::class => $pdo, WorkshopConfig::class => new WorkshopConfig(['PRODUCTION_JWT_SECRET' => str_repeat('t', 48), 'API_BASE_URL' => 'https://erp.test'])]);
+    $b->addDefinitions([PDO::class => $pdo, WorkshopConfig::class => new WorkshopConfig(['PRODUCTION_JWT_SECRET' => str_repeat('t', 48), 'API_BASE_URL' => 'https://erp.test'])] + testErpNoSend());
     $c = $b->build();
     $_SESSION = [];
     $leave = $c->get(UserLeaveService::class);
@@ -109,7 +110,7 @@ try {
     expectL(str_starts_with(codeL(fn() => $leave->approve($r['id'], 4)), '409'), 'deuxième décision refusée');
 
     // --- Pendant le congé : tâches de Finanse chez Kasia, bandeau, blocage.
-    $c2 = (new DI\ContainerBuilder())->addDefinitions([PDO::class => $pdo, WorkshopConfig::class => new WorkshopConfig(['PRODUCTION_JWT_SECRET' => str_repeat('t', 48), 'API_BASE_URL' => 'https://erp.test'])])->build();
+    $c2 = (new DI\ContainerBuilder())->addDefinitions([PDO::class => $pdo, WorkshopConfig::class => new WorkshopConfig(['PRODUCTION_JWT_SECRET' => str_repeat('t', 48), 'API_BASE_URL' => 'https://erp.test'])] + testErpNoSend())->build();
     $tasks = $c2->get(App\Services\Organization\PositionTaskService::class);
     $w = $tasks->week(3, new DateTimeImmutable('2026-11-17'));
     $all = json_encode($w, JSON_UNESCAPED_UNICODE);

@@ -339,7 +339,7 @@ final class ManagerService
             $haccp = $this->haccp($period['from'], min($period['to'], $today), $plan);
             $section = ['code' => $code, 'weight' => $def['weight'], 'period' => $period, 'indicators' => [], 'attainment' => null, 'coefficient' => null,
                 'presence' => null, 'share' => null, 'amount' => null, 'status' => 'ok', 'haccp_blocking' => $haccp['blocking'],
-                'provisional' => $period['to'] > $today];
+                'provisional' => ManagerIndicators::provisional($period['to'], $today)];
             $measured = $this->measure($period['from'], min($period['to'], $today), $plan);
             $atts = [];
             foreach ($def['indicators'] as $ind) {
@@ -680,7 +680,7 @@ final class ManagerService
         // Nowe produkty rentowne po 6 miesiącach : wprowadzone 6 miesięcy przed okresem ; marża w okresie ≥ marża min.
         // z wprowadzenia (inaczej próg marży planu) ; bez sprzedaży w okresie = nierentowny.
         $cohortFrom = date('Y-m-d', strtotime($from . ' -' . self::NEW_PRODUCT_MONTHS . ' months'));
-        $cohortTo = date('Y-m-d', strtotime($to . ' -' . self::NEW_PRODUCT_MONTHS . ' months'));
+        $cohortTo = ManagerIndicators::endMonthsBefore($to, self::NEW_PRODUCT_MONTHS);
         $cohort = array_filter($this->repo->launches($cohortFrom), function ($l) use ($cohortFrom, $cohortTo) {
             $d = $l['launch_date'] ?? $l['created'];
             return $d !== null && $d >= $cohortFrom && $d <= $cohortTo;

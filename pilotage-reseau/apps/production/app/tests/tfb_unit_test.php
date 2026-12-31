@@ -199,6 +199,10 @@ check(DemandCalculator::netStock(['a' => ['due_date' => '2026-11-24', 'qty' => 4
 check(DemandCalculator::roundBatch(2400, null, 240) / 240 === 10.0, 'refill 2400 with batches of 240 = 10 batches');
 $cap = DemandCalculator::capFreezer([['key' => 'a', 'qty' => 600, 'ppc' => 60, 'multiple' => 60], ['key' => 'b', 'qty' => 240, 'ppc' => 24, 'multiple' => 24]], 1010, 1000);
 check($cap['limited'] && ($cap['lines']['a'] / 60 + $cap['lines']['b'] / 24) <= 10, 'freezer: proposed cartons fit the free space');
+$cap = DemandCalculator::capFreezer([['key' => 'a', 'qty' => 60, 'ppc' => 60, 'multiple' => 160, 'load' => 160]], 1001, 1000);
+check($cap['limited'] && $cap['lines']['a'] == 0.0, 'freezer: 1 carton missing but a whole batch of 2.7 cartons made → does not fit 1 free place');
+$cap = DemandCalculator::capFreezer([['key' => 'a', 'qty' => 60, 'ppc' => 60, 'multiple' => 160, 'load' => 160]], 1003, 1000);
+check(!$cap['limited'] && $cap['lines']['a'] == 60.0, 'freezer: the whole batch fits 3 free places → need unchanged');
 check(DemandCalculator::capFreezer([['key' => 'a', 'qty' => 600, 'ppc' => 60, 'multiple' => null]], 0, 99999)['limited'] === false, 'freezer capacity not set: no limit');
 check(PlanningService::convert(4800, 'g', 'kg') === 4.8 && PlanningService::convert(3, 'szt', 'kg') === 3.0, 'unit conversion');
 
@@ -342,6 +346,9 @@ $b = ManagerIndicators::sectionBonus(24000, 'development', 0.5, 1.2);
 check(abs($b['share'] - 1800) < 1e-9 && abs($b['amount'] - 2160) < 1e-9, 'semester section, half the period present: 24 000 × 30 % × 6/12 × 0.5 = 1 800, × 1.2');
 check(ManagerIndicators::sectionPeriod('development', '2026-Q3') === null && ManagerIndicators::sectionPeriod('development', '2026-Q4')['from'] === '2026-07-01'
     && ManagerIndicators::sectionPeriod('logistics', '2026-Q1') === ['key' => '2026-Q1', 'from' => '2026-01-01', 'to' => '2026-03-31'], 'periods: quarter, semester only in Q2 and Q4');
+check(ManagerIndicators::endMonthsBefore('2026-12-31', 6) === '2026-06-30' && ManagerIndicators::endMonthsBefore('2027-06-30', 6) === '2026-12-31' && ManagerIndicators::endMonthsBefore('2026-11-12', 6) === '2026-05-12',
+    'new products cohort: ends on 30.06 for the second half-year, on 31.12 for the first (none counted twice or forgotten)');
+check(ManagerIndicators::provisional('2026-12-31', '2026-12-31') && ManagerIndicators::provisional('2026-12-31', '2026-10-01') && !ManagerIndicators::provisional('2026-12-31', '2027-01-01'), 'bonus provisional until the last day of the period included (31.12)');
 check(array_sum(ManagerIndicators::DEFAULT_MISSION_HOURS) == ManagerIndicators::DEFAULT_MONTHLY_HOURS && array_keys(ManagerIndicators::DEFAULT_MISSION_HOURS) === ManagerIndicators::MISSIONS,
     'default hours: every mission, 168 h a month in total');
 check(array_sum(array_column(ManagerIndicators::SECTIONS, 'weight')) === 100, 'section weights add up to 100 %');

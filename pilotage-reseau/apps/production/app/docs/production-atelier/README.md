@@ -137,7 +137,20 @@ php Bin/tfb_role.php list
 ```
 php tests/tfb_unit_test.php   # JWT, validation, shifts, découpage SQL, traductions, OpenAPI à jour
 php tests/tfb_api_test.php    # bout en bout sur une base jetable erp_tfb_test
+bash tests/run_all.sh         # tous les tests du dossier, 4 à la fois (environ 2 minutes)
+bash tests/run_all.sh mail    # seulement les tests dont le nom contient « mail »
 ```
+
+`run_all.sh` affiche une ligne par échec puis le résumé (bons, en échec, incomplets, durée) ; code de sortie 0 si tout est bon,
+1 au moindre échec, 2 si rien n'a pu être lancé (pas de serveur, base source absente). Un test incomplet (« SKIPPED ») est nommé.
+Les journaux restent dans le dossier indiqué en cas d'échec.
+- Il lit `TFB_TEST_DSN`, `TFB_TEST_USER`, `TFB_TEST_PASS` et `TFB_TEST_SOURCE_DB` (défaut `erp`) : la structure de cette base est
+  recopiée, elle n'est jamais modifiée. Il suffit d'une base avec les tables de l'ERP, sans aucune donnée de client.
+- Un verrou par test, et un par ressource partagée (base de test de même nom, `GET_LOCK` du collecteur, de la file d'envoi, des
+  réseaux franchisés, des crons) : plusieurs lancements en même temps sur un serveur ne se gênent pas (`TFB_TEST_LOCKS`).
+- Nouveau test qui charge `App/Core/bootstrap.php` : appeler d'abord `testErpDatabase('erp_…_test', 'testErpSampleData')`
+  (`tests/support/test_erp_database.php`), sinon il lit et modifie la base du `.env`. Dates relatives à aujourd'hui ou horloge
+  fixée (`SET TIMESTAMP`), port par `testErpPort()`, aucun envoi (`testErpNoSend()`).
 
 `tfb_api_test` lit la base dans `TFB_TEST_DSN`, `TFB_TEST_USER` et `TFB_TEST_PASS`, et copie la structure des tables ERP depuis `TFB_TEST_SOURCE_DB`. Il couvre :
 - les migrations : rejeu, empreinte modifiée ;

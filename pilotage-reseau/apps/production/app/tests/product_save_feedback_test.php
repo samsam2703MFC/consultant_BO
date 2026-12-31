@@ -10,6 +10,7 @@ require_once __DIR__ . '/../public/vendor/autoload.php';
 
 use App\Controllers\Web\Product\ProductController;
 use App\Services\Employee\Section\ProductionSectionService;
+use App\Services\Integration\FranchiseApplicationService;
 use App\Services\Product\Category\ProductCategoryService;
 use App\Services\Product\ProductService;
 
@@ -33,7 +34,8 @@ $controller = new class extends ProductController {
 };
 $sections = new class extends ProductionSectionService { public function __construct() {} public function getAll() { return []; } };
 $categories = new class extends ProductCategoryService { public function __construct() {} public function findAll() { return []; } };
-foreach (['productService' => $products, 'productionSectionService' => $sections, 'productCategoryService' => $categories] as $name => $service) {
+$franchise = new class extends FranchiseApplicationService { public function __construct() {} public function autoPushTargets(): array { return []; } };
+foreach (['productService' => $products, 'franchise' => $franchise, 'productionSectionService' => $sections, 'productCategoryService' => $categories] as $name => $service) {
     (new ReflectionProperty(ProductController::class, $name))->setValue($controller, $service);
 }
 $_POST = ['name' => 'Produkt', 'id_category' => '1'];

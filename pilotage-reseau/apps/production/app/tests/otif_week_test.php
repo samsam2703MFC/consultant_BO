@@ -251,9 +251,12 @@ $ctl = $di->get(OtifWeekController::class);
 $pdo->exec("INSERT INTO n_prod_user_role (id_user, role_code, id_group) VALUES (1, 'prod_admin', NULL)");
 $pdo->exec('INSERT INTO n_user_position VALUES (2, 2), (3, 1)');
 $pdo->exec("INSERT INTO n_page_access (id_position, page_key) VALUES (1, 'orders'), (2, 'logistics')");
+// Le contrôleur lit la vraie date : une commande OTIF dans la semaine réellement contrôlée aujourd'hui.
+$realWeek = OtifWeekService::reviewedWeek(date('Y-m-d'));
+$order(990, 1, $realWeek, [10 => 5], ['status' => 2, 'wdt' => 990]); $wdt(990, 1, $realWeek, [10 => 5], $realWeek . ' 18:00:00');
 $call = function (int $user, string $method) use ($ctl) { $_SESSION['USER'] = ['id' => $user, 'login' => 'u' . $user]; $res = $ctl->$method(); return [$res->getStatusCode(), json_decode((string) $res->getContent(), true)]; };
 [$code, $body] = $call(1, 'data');
-$check($code === 200 && $body['data']['week_start'] === OtifWeekService::reviewedWeek(date('Y-m-d')) && isset($body['data']['totals']['otif_pct']), 'controller data() (admin) : 200, real week');
+$check($code === 200 && $body['data']['week_start'] === OtifWeekService::reviewedWeek(date('Y-m-d')) && isset($body['data']['totals']['otif_pct']), 'controller data() (admin) : 200, real week, OTIF measured');
 [$code3, $body3] = $call(3, 'data');
 [$code2, $body2] = $call(2, 'data');
 $check($code3 === 200 && $code2 === 403 && $body2['message'] === 'Brak dostępu do zamówień klientów.', 'controller: « orders » right required (Kierownik operacyjny 200, Logistyka 403)');

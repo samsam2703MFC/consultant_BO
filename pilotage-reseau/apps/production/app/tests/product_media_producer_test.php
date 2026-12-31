@@ -3,9 +3,13 @@ declare(strict_types=1);
 /*
  * Karta produktu → tablet : zdjęcie produktu i 4 etapy ze zdjęciem (zapis obrazu i opisu, odrzucenie złego pliku,
  * usuwanie, tablet w języku PL / FR) ; grupa przygotowująca półprodukt (zapis, usunięcie, lista grupy).
- * Na kopii lokalnej ERP ; wszystko, co test tworzy, jest usuwane.
+ * Baza jednorazowa (tests/support/test_erp_database.php), nigdy ta z .env.
  *   php tests/product_media_producer_test.php
  */
+require_once __DIR__ . '/../public/vendor/autoload.php';
+require_once __DIR__ . '/support/test_erp_database.php';
+$server = testErpServer() !== null;
+if ($server) testErpDatabase('erp_product_media_producer_test', 'testErpSampleData'); // avant init.php et bootstrap.php : base jetable, jamais celle du .env
 require_once __DIR__ . '/../App/Core/init.php';
 
 use App\Exceptions\CustomException;
@@ -18,6 +22,7 @@ function expectMedia(bool $condition, string $message): void
 }
 
 try {
+    if (!$server) throw new RuntimeException('no test database server');
     $container = require __DIR__ . '/../App/Core/bootstrap.php';
     $pdo = $container->get(PDO::class);
 } catch (Throwable $e) {

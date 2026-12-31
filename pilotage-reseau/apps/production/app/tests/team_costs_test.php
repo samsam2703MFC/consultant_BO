@@ -92,9 +92,10 @@ try {
     $v = $costs->view(false, $today);
     $g = array_column($v['groups'], null, 'id');
     expectTc($v['month'] === '2026-11' && $v['day'] === 11 && $v['days'] === 30 && $v['show_bonuses'] === true, 'month view: 11th day of 30, bonuses shown by default');
-    expectTc($g[1]['people'] === 2 && $g[1]['cost'] === 15000.0 && $g[2]['people'] === 2 && $g[2]['cost'] === 13500.0, 'cost per group: active people only (primary group or team)');
+    expectTc($g[1]['people'] === 2 && $g[1]['cost'] === 15000.0 && $g[2]['people'] === 1 && $g[2]['cost'] === 6500.0,
+        'cost per group: active employees of its dział [449] — helping in another group\'s team does not move the person\'s cost there, inactive people excluded');
     expectTc(array_column($g[1]['persons'], 'cost', 'name') === ['Basia Testowa' => 7000.0, 'Adam Testowy' => 8000.0], 'cost per person');
-    expectTc($v['totals']['people'] === 3 && $v['totals']['cost'] === 21500.0, 'a person of two groups counted once in the total');
+    expectTc($v['totals']['people'] === 3 && $v['totals']['cost'] === 21500.0, 'a person working in two groups counted once in the total');
     // Mois sans ventes ni personnes payées (coûts du mois non saisis) : pas de palier, pas de prime, la ligne reste lisible.
     expectTc($g[1]['next'] === null && $g[1]['below_min'] === false && $g[1]['tier'] === null && $g[1]['bonus_person'] === 0.0 && $g[1]['persons'][0]['bonus'] === 0.0, 'month without figures: no tier, no bonus');
     expectTc($v['manager']['pct'] === 0.3 && $v['manager']['now'] === 0.0 && $v['company']['staff_target'] !== null && array_key_exists('missing', $v['company']), 'Kierownik bonus = 0,3 % of the company sales ; staff cost target of the company');

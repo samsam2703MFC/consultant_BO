@@ -46,7 +46,7 @@ $pdo->exec("DROP DATABASE IF EXISTS {$testDb}");
 $pdo->exec("CREATE DATABASE {$testDb} CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci");
 try {
     foreach (['n_prod_param', 'carrier', 'carrier_vehicle', 'n_vehicle', 'n_tour', 'n_tour_vehicle', 'n_tour_customer', 'n_shipping_assignment', 'customer', 'customer_order',
-                 'customer_order_product', 'final_product', 'palets_delivery', 'document_cmr', 'final_product_ppwr_sales_packaging', 'carton_dimension', 'raw_material',
+                 'customer_order_product', 'final_product', 'palets_delivery', 'document_cmr', 'document_wdt', 'final_product_ppwr_sales_packaging', 'carton_dimension', 'raw_material',
                  'category_product', 'carton_stock', 'carton_pallet_connection', 'n_pallet_entry', 'n_packing_count', 'n_load_plan', 'n_load_check', 'n_prod_item',
                  'n_prod_routing_step', 'n_prod_group', 'n_prod_employee', 'n_prod_team', 'n_prod_team_member', 'n_prod_clock', 'user', 'production_employee',
                  'n_carton', 'n_prod_item_logistics', 'flattened_recipe_ingredient', 'category_material', 'n_mixed_pallet', 'n_mixed_pallet_item'] as $table) {

@@ -6,10 +6,11 @@
  *  - clés S3 : .env (AWS_*) d'abord, sinon erp_cles (portail pil puis commun), sinon rien ;
  *  - sans clés S3 : les réponses aux réclamations partent, les proformas restent en file sans tentative perdue ;
  *  - un travail resté « processing » (passage coupé) repart ; system.auto_send = 0 : rien ne part.
- * Base : utilisateur TCP tfbtest / tfbtest sur 127.0.0.1 (TFB_TEST_TCP_*), base erp_outbox_test recréée puis supprimée.
+ * Base : TFB_TEST_DSN (le script lancé lit la même base de test, jamais celle du .env) ; erp_outbox_test recréée puis supprimée.
  */
 declare(strict_types=1);
 require_once __DIR__ . '/../public/vendor/autoload.php';
+require_once __DIR__ . '/support/test_erp_database.php';
 
 use App\Services\Document\ProformaStorageConfig;
 
@@ -42,7 +43,10 @@ $root->exec('DELETE FROM erp_cles');
 $tmp = sys_get_temp_dir() . '/tfb_outbox_' . getmypid();
 @mkdir($tmp);
 file_put_contents("$tmp/router.php", "<?php file_put_contents(__DIR__ . '/calls.log', parse_url(\$_SERVER['REQUEST_URI'], PHP_URL_PATH) . ' ' . (\$_SERVER['HTTP_X_SIGNATURE'] ?? '') . ' ' . file_get_contents('php://input') . \"\\n\", FILE_APPEND); http_response_code(200); echo '{}';");
-$port = 19000 + getmypid() % 1000;
+// Même après une erreur fatale, la boutique simulée s'arrête : restée en vie, elle garde le verrou du test et bloque les suivants.
+$srv = null;
+register_shutdown_function(function () use (&$srv, $tmp) { if (is_resource($srv)) proc_terminate($srv); array_map('unlink', glob("$tmp/*") ?: []); @rmdir($tmp); });
+$port = testErpPort();
 $srv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", "$tmp/router.php"], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
 for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port); $i++) usleep(100000);
 
@@ -56,8 +60,9 @@ $job('complaint.update', $complaint('C-1'), 'C-1');
 $job('complaint.update', $complaint('C-2'), 'C-2', 'processing', 'NOW() - INTERVAL 1 HOUR');
 
 $run = function () use ($db): string {
-    $env = ['DB_HOST' => '127.0.0.1', 'DB_NAME' => $db, 'DB_USER' => getenv('TFB_TEST_TCP_USER') ?: 'tfbtest', 'DB_PASS' => getenv('TFB_TEST_TCP_PASS') ?: 'tfbtest', 'PATH' => getenv('PATH')];
-    $p = proc_open([PHP_BINARY, __DIR__ . '/../Bin/worker_outbox.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, __DIR__ . '/..', $env);
+    // Clés S3 vides : celles d'un .env de serveur ne sont jamais reprises par le script lancé ici.
+    $env = testErpEnv($db) + ['AWS_ACCESS_KEY_ID' => '', 'AWS_SECRET_ACCESS_KEY' => '', 'AWS_S3_BUCKET' => ''];
+    $p = proc_open([...testErpPhp(), __DIR__ . '/../Bin/worker_outbox.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, __DIR__ . '/..', $env);
     $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
     proc_close($p);
     return $out;
@@ -82,15 +87,13 @@ $check(substr_count($calls, '/webhooks/complaints/update') === 2 && str_contains
 $check((int) $root->query("SELECT COUNT(*) FROM complaint WHERE notified_at IS NOT NULL")->fetchColumn() === 2, 'complaints marked notified');
 
 // Deux passages simultanés : le second sort tout de suite.
-$lock = new PDO('mysql:host=127.0.0.1;dbname=' . $db, 'tfbtest', 'tfbtest');
+$lock = testErpServer();
 $lock->query("SELECT GET_LOCK('erp_outbox_worker', 0)");
 $job('complaint.update', $complaint('C-1'), 'C-1b');
 $run();
 $check($root->query("SELECT status FROM outbox WHERE dedup_key = 'C-1b'")->fetchColumn() === 'pending', 'second pass while one runs : exits without touching the queue');
 $lock = null;
 
-proc_terminate($srv);
-array_map('unlink', glob("$tmp/*")); @rmdir($tmp);
 $src = (string) file_get_contents(__DIR__ . '/../../deploy/server.sh');
 $check(str_contains($src, '*/5 * * * * ${CRON_RUN} Bin/worker_outbox.php >> /var/log/production-erp-mail.log 2>&1') && strpos($src, 'Bin/worker_outbox.php >>') > strpos($src, 'poller_line="*/5'),
     'server cron : the worker runs every 5 minutes with the order collection (shops reconnected, not in cohabitation)');

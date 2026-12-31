@@ -84,10 +84,10 @@ try {
         (201, 900, 'Croissant', 10, 20, 200), (202, 900, 'Croissant', 5, 20, 100), (203, 901, 'Chleb', 3, 15, 45), (204, 900, 'Croissant', 2, 0, 0),
         (205, 901, 'Chleb', 4, 15, 60), (206, 901, 'Chleb', 1, 15, 15)");
     // Proforma 205 : deux rappels déjà envoyés → le 3e est dû 14 jours après la proforma.
-    $pdo->exec("INSERT INTO communication_message (id, message_type, id_customer, id_proforma, recipient_email, subject_text, body_text, status, attempts, created_at, next_try_at) VALUES
-        (11, 'proforma_reminder_1', 52, 205, 'b@k.test', 'R1', 'x', 'sent', 1, '2026-09-05 10:00:00', '2026-09-05 10:00:00'),
-        (12, 'proforma_reminder_2', 52, 205, 'b@k.test', 'R2', 'x', 'sent', 1, '2026-09-09 10:00:00', '2026-09-09 10:00:00'),
-        (13, 'wdt', 51, NULL, 'a@k.test', 'WDT', 'x', 'failed', 5, '2026-10-25 09:00:00', '2026-10-25 16:00:00')");
+    $pdo->exec("INSERT INTO communication_message (id, message_type, id_customer, id_proforma, recipient_email, subject_text, body_text, variables_json, status, attempts, created_at, next_try_at) VALUES
+        (11, 'proforma_reminder_1', 52, 205, 'b@k.test', 'R1', 'x', '{}', 'sent', 1, '2026-09-05 10:00:00', '2026-09-05 10:00:00'),
+        (12, 'proforma_reminder_2', 52, 205, 'b@k.test', 'R2', 'x', '{}', 'sent', 1, '2026-09-09 10:00:00', '2026-09-09 10:00:00'),
+        (13, 'wdt', 51, NULL, 'a@k.test', 'WDT', 'x', '{}', 'failed', 5, '2026-10-25 09:00:00', '2026-10-25 16:00:00')");
     $pdo->exec("UPDATE communication_message SET error_message = 'SMTP 550' WHERE id = 13");
     $pdo->exec("INSERT INTO palets_delivery (id_palet, client, delivery_date, status, id_customer) VALUES
         (1, '', '2026-10-25', 2, 52), (2, '', '2026-10-25', 2, 52), (3, '', '2026-09-01', 2, 52), (4, '', '2026-10-25', 3, 51)");

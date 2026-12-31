@@ -11,6 +11,7 @@ declare(strict_types=1);
  * structures recopiées depuis TFB_TEST_SOURCE_DB (défaut erp). La base erp_monthly_test est recréée puis supprimée.
  */
 require_once __DIR__ . '/../public/vendor/autoload.php';
+require_once __DIR__ . '/support/test_erp_database.php';
 
 use App\Core\Web\PageAccess;
 use App\Exceptions\CustomException;
@@ -60,6 +61,7 @@ try {
         $pdo->exec("CREATE TABLE {$testDb}.{$table} LIKE {$source}.{$table}");
     }
     $pdo->exec("USE {$testDb}");
+    testErpComplaintColumns($pdo);
     $pdo->exec("INSERT INTO production_sections (id, name, depreciation, water_cost, power_supply_cost, fuel_cost, other_cost) VALUES (1, 'Piekarnia', 0, 0, 0, 0, 0)");
     (new MigrationRunner($pdo, __DIR__ . '/../migrations/tfb'))->apply();
 
@@ -76,10 +78,10 @@ try {
         (1, 500, 'Croissant 70 g', 100, 20), (2, 500, 'Croissant 70 g', 50, 20), (3, 500, 'Croissant 70 g', 80, 20)");
     $pdo->exec("INSERT INTO complaint (complaint_key, complaint_type, complaint_reason, requested_action, id_customer, id_product, accepted_quantity, single_purchase_price,
             acceptance_status, reported_at, acceptance_timestamp, accepted_at, closed_on) VALUES
-        (UUID(), 'PRODUCT', 'product_quality', 'CREDIT', 3, 500, 5, 20, 'ACCEPTED', '2026-09-10 08:00:00', '2026-09-10 09:00:00', '2026-09-12 08:00:00', NULL),
+        (UUID(), 'PRODUCT', 'product_quality', 'CREDIT', 3, 500, 300, 20, 'ACCEPTED', '2026-09-10 08:00:00', '2026-09-10 09:00:00', '2026-09-12 08:00:00', NULL),
         (UUID(), 'PRODUCT', 'broken_packaging', 'REFUND', 3, 500, 0, 20, 'REJECTED', '2026-09-20 08:00:00', '2026-09-20 09:00:00', NULL, '2026-09-21 08:00:00'),
         (UUID(), 'PRODUCT', 'product_quality', 'REPLACEMENT', 3, 500, 0, 20, 'NEW', '2026-09-28 08:00:00', '2026-09-28 08:00:00', NULL, NULL),
-        (UUID(), 'PRODUCT', 'other', 'CREDIT', 3, 500, 2, 20, 'ACCEPTED', '2026-08-05 08:00:00', '2026-08-06 08:00:00', NULL, NULL)");
+        (UUID(), 'PRODUCT', 'other', 'CREDIT', 3, 500, 120, 20, 'ACCEPTED', '2026-08-05 08:00:00', '2026-08-06 08:00:00', NULL, NULL)");
     $pdo->exec("INSERT INTO n_nc (number, reported_at, source, description, severity, cost_impact, status) VALUES ('NC-T-1', '2026-09-05', 'production', 'Test', 'major', 50, 'open')");
     // Nowy produkt (czerwiec 2026), sprzedany w lipcu ; produkt w rozwoju z etapem.
     $pdo->exec("INSERT INTO final_product (id, name, id_category, weight, ppc, id_section, active, create_timestamp) VALUES (501, 'Nouveauté 2026', 1, 80, 40, 1, 1, '2026-06-10 09:00:00')");
@@ -119,7 +121,7 @@ try {
     expectRep(abs($k['revenue']['trend_ly']['delta'] - 25) < 0.01, 'revenue +25 % vs N-1');
     expectRep((int) $k['cartons']['values']['cur'] === 100 && $k['customers']['values']['cur'] === 1, 'cartons and customers');
     expectRep($k['complaints']['values']['cur'] === 3 && $k['complaints']['values']['prev'] === 1 && $k['complaints']['trend_prev']['good'] === false, 'complaints count, more = worse');
-    expectRep(abs($k['complaint_value']['values']['cur'] - 100) < 0.01 && abs($k['complaint_value']['values']['prev'] - 40) < 0.01, 'accepted complaint value = qty × price');
+    expectRep(abs($k['complaint_value']['values']['cur'] - 100) < 0.01 && abs($k['complaint_value']['values']['prev'] - 40) < 0.01, 'accepted complaint value = started cartons × carton price [363] (300 pcs / 60 = 5 cartons × 20)');
     expectRep(abs($k['complaint_rate']['values']['cur'] - 5) < 0.01, 'complaints / revenue = 5 %');
     expectRep(abs($k['complaint_days']['values']['cur'] - 1.5) < 0.01, 'days to decision (accepted 2 d, rejected 1 d)');
     expectRep($d['complaints']['totals']['cur']['undated'] === 0 && $d['complaints']['totals']['prev']['undated'] === 1 && $k['complaint_days']['values']['prev'] === null,

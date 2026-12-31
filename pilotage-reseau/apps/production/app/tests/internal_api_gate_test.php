@@ -4,10 +4,11 @@
  * API ». Journal d'abord (décision du 29.11.2026) : sans clé valable, l'appel est noté (n_api_unauth_call) et accepté tant
  * que api.internal_auth_enforce = 0 ; à 1, refusé (401 / 403). Vrai répertoire des appareils, vraie migration 261, et un
  * appel HTTP réel à public/api.php (php -S) pour le refus.
- * Base : TFB_TEST_DSN (socket local) + utilisateur TCP tfbtest pour api.php ; base erp_api_gate_test recréée puis supprimée.
+ * Base : TFB_TEST_DSN (api.php lancé sur la même base de test, jamais celle du .env) ; erp_api_gate_test recréée puis supprimée.
  */
 declare(strict_types=1);
 require_once __DIR__ . '/../public/vendor/autoload.php';
+require_once __DIR__ . '/support/test_erp_database.php';
 
 use App\Repositories\Integration\InternalApiDeviceRepository;
 use App\Services\Api\InternalApiGate;
@@ -21,7 +22,6 @@ $pdo = new PDO(getenv('TFB_TEST_DSN') ?: 'mysql:unix_socket=/run/mysqld/mysqld.s
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $db = 'erp_api_gate_test';
 $pdo->exec("DROP DATABASE IF EXISTS {$db}"); $pdo->exec("CREATE DATABASE {$db}"); $pdo->exec("USE {$db}");
-try { $pdo->exec("GRANT ALL ON {$db}.* TO 'tfbtest'@'127.0.0.1'"); } catch (PDOException) {}
 $pdo->exec('CREATE TABLE n_prod_param (code VARCHAR(80) PRIMARY KEY, value TEXT, default_value TEXT, value_type VARCHAR(16), unit VARCHAR(16) NULL, description_pl TEXT, description_fr TEXT)');
 foreach (['../migrations/031_internal_production_api.sql', '../migrations/tfb/261_internal_api_auth.sql', '../migrations/tfb/261_internal_api_auth.sql'] as $f) {
     foreach (MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . '/' . $f)) as $sql) $pdo->exec($sql);
@@ -53,13 +53,14 @@ $check($gate->check('/api/internal/v1/client-orders', $srv()) === ['status' => 4
 $check(in_array(['/api/internal/v1/client-orders', '192.168.1.20', 'MISSING_DEVICE_CREDENTIALS', 1, 1], $log(), true), 'enforced : refusals recorded apart (« odrzucone »)');
 
 // Appel HTTP réel : public/api.php refuse avant tout contrôleur.
-$port = 20000 + getmypid() % 1000;
-$env = ['DB_HOST' => '127.0.0.1', 'DB_NAME' => $db, 'DB_USER' => getenv('TFB_TEST_TCP_USER') ?: 'tfbtest', 'DB_PASS' => getenv('TFB_TEST_TCP_PASS') ?: 'tfbtest', 'PATH' => getenv('PATH')];
+$port = testErpPort();
+$env = testErpEnv($db);
 // api.php lit .env (présent sur le serveur) : fichier temporaire de test s'il n'y en a pas, jamais un .env existant remplacé.
 $dotEnv = __DIR__ . '/../.env';
 $tempEnv = !is_file($dotEnv);
+register_shutdown_function(function () use (&$web, $tempEnv, $dotEnv) { if (is_resource($web)) proc_terminate($web); if ($tempEnv) @unlink($dotEnv); });
 if ($tempEnv) file_put_contents($dotEnv, "# test temporaire (tests/internal_api_gate_test.php)\nAPP_ENV=test\n");
-$web = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", '-t', __DIR__ . '/../public', __DIR__ . '/../public/api.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, __DIR__ . '/../public', $env);
+$web = proc_open([...testErpPhp(), '-S', "127.0.0.1:$port", '-t', __DIR__ . '/../public', __DIR__ . '/../public/api.php'], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, __DIR__ . '/../public', $env);
 for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port); $i++) usleep(100000);
 $ctx = stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 10]]);
 $body = @file_get_contents("http://127.0.0.1:$port/api/internal/v1/client-orders", false, $ctx);

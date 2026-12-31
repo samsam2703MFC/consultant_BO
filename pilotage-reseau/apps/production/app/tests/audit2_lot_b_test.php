@@ -18,6 +18,7 @@ declare(strict_types=1);
  */
 require_once __DIR__ . '/../public/vendor/autoload.php';
 require_once __DIR__ . '/../App/Core/functions.php';
+require_once __DIR__ . '/support/test_erp_database.php';
 
 use App\Core\Web\PageTabs;
 use App\Domain\Client\Order\CustomerOrderStatus;
@@ -78,8 +79,8 @@ try {
                  'document_proforma', 'document_invoice'] as $table) {
         $pdo->exec("CREATE TABLE {$testDb}.{$table} LIKE {$source}.{$table}");
     }
-    $pdo->exec("INSERT INTO {$testDb}.customer_order_status_type SELECT * FROM {$source}.customer_order_status_type");
     $pdo->exec("USE {$testDb}");
+    testErpOrderStatuses($pdo);
     $pdo->exec("INSERT INTO user (id, name, surname, displayed_name, email, phone, permission, login, password) VALUES (1, 'Anna', 'K', 'Anna K.', 'a@x.test', '1', 0, 'anna', 'x')");
     $pdo->exec("INSERT INTO production_sections (id, name, depreciation, water_cost, power_supply_cost, fuel_cost, other_cost) VALUES (1, 'Piekarnia', 0, 0, 0, 0, 0)");
     (new MigrationRunner($pdo, __DIR__ . '/../migrations/tfb'))->apply();
@@ -105,7 +106,7 @@ try {
     }
     $pdo->exec("INSERT INTO document_cmr (id, id_document_wz, id_customer, id_carrier) VALUES (801, 1, 61, 0)");
     $pdo->exec("INSERT INTO document_wdt_product (id, id_document_wdt, id_palette, id_product, name, quantity, price_carton, ppc) VALUES
-        (1, 501, 1, 7, 'Bagietka', 12, 30, 20), (2, 501, 1, 8, 'Rogal', 5, 25, 24), (3, 506, 2, 7, 'Bagietka', 3, 30, 20)");
+        (1, 501, 1, 7, 'Bagietka', 12, 30, 20), (2, 501, 1, 8, 'Rogal', 5, 25, 24), (3, 506, 2, 7, 'Bagietka', 3, 30, 20), (4, 503, 3, 7, 'Bagietka', 2, 30, 20)");
 
     $builder = new DI\ContainerBuilder();
     $builder->addDefinitions([PDO::class => $pdo]);

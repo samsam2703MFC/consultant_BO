@@ -316,6 +316,9 @@ $call = function (?int $user, string $method, ?object $c = null) use ($ctl) {
 };
 // Poczta : liste INBOX réellement servie par MailController::messages() (même requête que l'écran).
 $poczta = function (?int $user) use ($call, $mailCtl) { $_GET = ['folder' => 'INBOX']; [$c, $b] = $call($user, 'messages', $mailCtl); $_GET = []; return [$c, $c === 200 ? array_column($b['rows'], 'id') : []]; };
+// Le contrôleur lit la vraie date : les e-mails datés de novembre 2026 sortent un jour des 30 jours de l'assistant. Reçus il y a
+// deux jours (101, 102) et une semaine (104) par rapport à aujourd'hui, le contrôle reste vrai à toute date.
+$pdo->exec("UPDATE n_user_mail SET sent_at = NOW() - INTERVAL IF(id = 104, 7, 2) DAY WHERE id IN (101, 102, 104)");
 $erp3 = $sum();
 [$c2, $b2] = $call(2, 'data');
 [$p2, $ids2] = $poczta(2);

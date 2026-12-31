@@ -166,8 +166,8 @@ try {
     $res = $access()->saveMenuState(3, ['reset' => true], 1);
     expectRail($access()->railMenu(3) === null && $res['states']['mail'] === 'menu', 'całe menu : bez własnego menu');
     $m = $access()->menuMatrix();
-    expectRail(array_column($m['columns'], 'name') === ['Specjalista ds. jakości', 'Kierownik produkcji', 'Bez stanowiska'] && count(array_merge(...array_column($m['sections'], 'items'))) === 32,
-        'macierz : stanowiska biurowe + bez stanowiska × 32 pozycje');
+    expectRail(array_column($m['columns'], 'name') === ['Specjalista ds. jakości', 'Kierownik produkcji', 'Bez stanowiska'] && count($cells = array_column(array_merge(...array_column($m['sections'], 'items')), 'key')) === Rail::count()
+        && array_diff(array_keys(Rail::ITEMS), $cells) === [], 'macierz : stanowiska biurowe + bez stanowiska × każda pozycja railu, raz (' . count($cells) . ')');
     echo "rail_menu_test: OK\n";
 } finally {
     $_SESSION = [];
