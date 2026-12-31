@@ -85,6 +85,12 @@ function old_values_with_same_name($post, $assoc, $keyId = 'id', $keyName = 'nam
     return $oldValues;
 }
 
+/** Nazwa zalogowanej osoby (wyświetlana, inaczej login) : pasek, rail, autor wysyłki ; null = nikt (cron, kiosk). */
+function operator_name(): ?string
+{
+    return trim((string) user('displayed_name')) ?: (user('login') ?: null);
+}
+
 function user($key = '')
 {
 

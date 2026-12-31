@@ -1,7 +1,6 @@
 <?php
 namespace App\Controllers\Web\Communication;
 
-use App\Core\Helpers\GlobalRegistry;
 use App\Core\Web\BaseController;
 use App\Services\Communication\CommunicationService;
 use App\Services\Communication\EmailAccountService;
@@ -16,7 +15,7 @@ class CommunicationController extends BaseController
                                 private \App\Services\Mail\PositionMailboxService $positionBoxes,
                                 private \App\Services\Client\ClientMessageLogService $journal,
                                 private \App\Services\Document\WDTService $wdts) {}
-    private function author(): ?string { $user = GlobalRegistry::get('user'); return $user ? $user->getDisplayName() : null; }
+    private function author(): ?string { return operator_name(); }
     public function templates() { $this->view('communication/templates', ['templates' => $this->service->templates(), 'languages' => $this->service->languages(), 'templateTypes' => $this->service->templateTypes()]); }
     /** [341] Un compte d'envoi par usage : finance (accounting@), logistyka@, produkcja@. */
     public function emailSettings() { $this->view('communication/email-settings', ['accounts' => $this->emailAccounts->byPurpose(), 'purposes' => EmailAccountService::PURPOSES,

@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace App\Controllers\Web\Dashboard;
 
-use App\Core\Helpers\GlobalRegistry;
 use App\Core\Web\BaseController;
 use App\Core\Web\JsonErrors;
 use App\Repositories\Analysis\MonthlyReportRepository;
@@ -56,8 +55,7 @@ class MonthlyReportController extends BaseController
     public function send()
     {
         try {
-            $user = GlobalRegistry::get('user');
-            $author = mb_substr($user ? (string) $user->getDisplayName() : 'ERP', 0, 160);
+            $author = mb_substr(operator_name() ?? 'ERP', 0, 160);
             $result = $this->reports->send($this->getJson(Request::createFromGlobals()), $author);
             return $this->json(['message' => 'Raport w kolejce do wysłania : ' . implode(', ', $result['recipients']) . '.', 'data' => $result]);
         } catch (\Throwable $e) {

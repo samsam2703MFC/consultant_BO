@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace App\Controllers\Web\Shipping;
 
-use App\Core\Helpers\GlobalRegistry;
 use App\Core\Web\BaseController;
 use App\Services\Client\Order\ShipmentMailService;
 use App\Services\Shipping\ShipmentDispatchControlService;
@@ -41,8 +40,7 @@ final class ShipmentMailController extends BaseController
         if (!str_starts_with((string) $request->headers->get('Content-Type', ''), 'application/json')) {
             return $this->json(['ok' => false, 'message' => 'Nieprawidłowe żądanie.'], 415);
         }
-        $user = GlobalRegistry::get('user');
-        $result = $this->mail->forShipment((int) $id, true, $user ? $user->getDisplayName() : null, true);
+        $result = $this->mail->forShipment((int) $id, true, operator_name(), true);
         if ($result['status'] === 'queued') {
             return $this->json(['ok' => true, 'data' => $result, 'message' => 'E-mail z WZ dodany do kolejki wysyłki (wysyłka w ciągu kilku minut).']);
         }

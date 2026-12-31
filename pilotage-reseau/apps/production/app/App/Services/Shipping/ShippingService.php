@@ -484,9 +484,8 @@ class ShippingService
         // explicite de l'assistant (shipment_mail = true), rien n'est préparé.
         if ($id && $wdtId > 0 && !$network) {
             try {
-                $user = \App\Core\Helpers\GlobalRegistry::get('user');
                 $this->lastShipmentMail = $this->shipmentMail->forShipment((int) $id, ($data['shipment_mail'] ?? false) === true,
-                    $user ? 'Wyślij dzień : ' . $user->getDisplayName() : 'Wyślij dzień');
+                    function_exists('operator_name') && operator_name() !== null ? 'Wyślij dzień : ' . operator_name() : 'Wyślij dzień');
             } catch (\Throwable $e) {
                 error_log('[shipment-mail] ' . get_class($e));
                 $this->lastShipmentMail = ['status' => 'error', 'reason' => 'Nie udało się przygotować e-maila z WZ.'];

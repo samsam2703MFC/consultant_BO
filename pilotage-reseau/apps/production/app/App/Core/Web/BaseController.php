@@ -60,12 +60,8 @@ class BaseController
         $data['currency_symbol'] = CURRENCY_SYMBOL;
 
 
-        $user = GlobalRegistry::get('user');
-
-        $data['user'] = [
-            'displayName' => $user ? $user->getDisplayName() : null,
-            'role' => $user ? $user->getRole() : null,
-        ];
+        // Zalogowana osoba (wiersz user z sesji) : pasek u góry i stopka railu.
+        $data['user'] = ['displayName' => operator_name()];
 
 
 
