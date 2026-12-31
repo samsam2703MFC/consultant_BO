@@ -135,8 +135,15 @@ try {
     expectE($state['enabled'] && $state['clocked_in'] && $state['since'] === substr($in['data']['clock']['clock_in'], 11, 5) && $state['first_name'] === 'Ewa' && $state['plan_minutes'] >= 60,
         'barre du haut : « W pracy od … »');
     $pdo->exec("UPDATE n_prod_clock SET clock_in = NOW() - INTERVAL 500 MINUTE WHERE id = {$in['data']['clock']['id']}");
+    $in0 = (int) $in['data']['clock']['id'];
     $state = $s->state(2);
     expectE($state['minutes'] >= 499 && $state['overtime_minutes'] === max(0, $state['minutes'] - $state['plan_minutes']), 'Zakończ dzień : minutes du jour et heures sup.');
+    // Nuit du Nouvel An : entrée à 22:00, minuit ne remet pas le compteur à zéro ; entrée d'il y a trois jours = sortie oubliée.
+    $night = fn(string $in, string $now) => [$pdo->exec("UPDATE n_prod_clock SET clock_in = '{$in}' WHERE id = {$in0}"), $s->state(2, new DateTimeImmutable($now))][1];
+    expectE($night('2026-12-31 22:00:00', '2027-01-01 01:30:00')['minutes'] === 210, 'nuit du 31 décembre : 22:00 → 01:30 = 3 h 30');
+    $forgotten = $night('2026-12-29 08:00:00', '2027-01-01 10:00:00');
+    expectE($forgotten['clocked_in'] && $forgotten['minutes'] === 0 && $forgotten['overtime_minutes'] === 0, 'sortie oubliée depuis trois jours : pas 74 heures de travail');
+    $pdo->exec("UPDATE n_prod_clock SET clock_in = NOW() - INTERVAL 500 MINUTE WHERE id = {$in0}");
 
     // 3. Soir : même QR → sortie (marchandise « Nie ») → verrou
     $q2 = $s->qr(2, $base);

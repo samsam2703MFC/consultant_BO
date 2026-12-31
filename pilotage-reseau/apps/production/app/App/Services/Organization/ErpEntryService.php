@@ -47,8 +47,14 @@ final class ErpEntryService
         $s = $this->subject($userId);
         if ($s === null) return ['enabled' => false];
         $open = $this->repo->openClock($s['employee_id']);
+        // Entrée d'hier soir encore ouverte : la journée est celle de l'entrée (comme la fiche de temps), minuit ne remet pas le
+        // compteur à zéro. Au-delà de kiosk.max_shift_hours, c'est une sortie oubliée (à corriger), pas du travail.
+        $day = $now->format('Y-m-d');
+        if ($open !== null && strtotime((string) $open['clock_in']) >= $now->getTimestamp() - 3600 * max(1, (int) $this->params->get('kiosk.max_shift_hours', '16'))) {
+            $day = substr((string) $open['clock_in'], 0, 10);
+        }
         $minutes = 0;
-        foreach ($this->repo->dayClocks($s['employee_id'], $now->format('Y-m-d')) as $c) {
+        foreach ($this->repo->dayClocks($s['employee_id'], $day) as $c) {
             $end = $c['clock_out'] !== null ? strtotime((string) $c['clock_out']) : $now->getTimestamp();
             $minutes += max(0, intdiv($end - strtotime((string) $c['clock_in']), 60));
         }
