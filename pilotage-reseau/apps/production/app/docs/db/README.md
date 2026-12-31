@@ -1974,6 +1974,12 @@ tâches de poste `n_position_task.title_pl`, descriptions des paramètres `n_pro
   (rechargées à l'ouverture), `payload` = photo des chiffres. Rien d'autre n'est modifié (ni min./maks., ni achats).
 - Paramètres : `stock_plan.buffer_days` (2), `build_weeks` (4), `shelf_pct` (50), `new_shop_share` (80).
 
+## Historique des synchronisations (migration 284)
+
+`cron_runs` (ERP d'origine) reçoit deux issues (`partial_success`, `interrupted`), `scope_key` (`global` ou `connection:<id>`) et
+`result_json` (compteurs et codes d'erreur ; jamais de contenu, d'adresse ni de secret). Écrit par `CronRunService::track()`, qui
+tient un verrou de base par opération et par portée ; lu par `SynchronizationStatusService`. Repris de l'ERP d'origine, même forme.
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).
