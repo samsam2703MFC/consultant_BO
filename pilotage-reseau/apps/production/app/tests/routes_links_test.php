@@ -14,8 +14,6 @@ require_once $root . '/public/vendor/autoload.php';
 
 use App\Core\Routes\Api\WorkshopApiRoutes;
 
-// Fichiers attendus d'un autre lot : absents du dépôt, la page le dit à l'écran. À retirer d'ici quand le fichier est livré.
-const MISSING_ASSETS = ['/assets/vendor/ksef-pdf-generator/ksef-fe-invoice-converter.min.js'];
 // Textes qui commencent comme une adresse sans en être une : droit d'accès, racine d'un service externe, écran d'une même page.
 const NOT_LINKS = [
     'App/Controllers/Web/Production/CapacityController.php' => ['/production/capacity/full'],
@@ -181,7 +179,6 @@ sort($files);
 $prefixes = ['App/Core/Web/PageAccess.php', 'App/Core/Web/Rail.php', 'App/Core/App.php'];
 $checkFile = function (string $url, string $where) use ($root, $problem, &$count) {
     $count['fichiers']++;
-    if (in_array($url, MISSING_ASSETS, true)) return;
     $path = $root . '/public' . $url;
     if (str_contains($url, ANY) ? !glob(str_replace(ANY, '*', $path)) : !is_file($path)) $problem("{$where} : le fichier {$url} n'existe pas");
 };

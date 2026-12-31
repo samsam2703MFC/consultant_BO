@@ -131,7 +131,7 @@ class ClientSpaceRepository extends BaseRepository
                            WHERE p.id_customer = :c AND p.established_date >= :from AND p.doc_num LIKE :q",
             'wdt' => "SELECT w.id, COALESCE(w.invoiced_date, w.established_date) AS date, w.doc_num AS number,
                              (SELECT SUM(l.quantity * l.price_carton) FROM document_wdt_product l WHERE l.id_document_wdt = w.id) AS amount,
-                             UPPER(COALESCE(NULLIF(w.currency, ''), 'EUR')) AS currency, k.status,
+                             UPPER(COALESCE(NULLIF(w.currency, ''), 'EUR')) AS currency, IF(k.environment = 'test', 'test', k.status) AS status,
                              IF(sup.id_document_wdt IS NULL, NULL, 'zastąpiona') AS note
                       FROM document_wdt w
                       LEFT JOIN ksef_submission k ON k.id_document_wdt = w.id

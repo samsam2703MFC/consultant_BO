@@ -83,7 +83,14 @@ final class MailAutomationService
     {
         $n = 0;
         foreach ($this->rules->enabled() as $rule) {
-            if (in_array($rule['event'], MailEventSource::DATED, true)) continue;
+            if (in_array($rule['event'], MailEventSource::DATED, true)) {
+                // Livraison prévue : ne concerne que les jours à venir. Les autres repartent de maintenant, comme à l'activation.
+                if ($rule['event'] === 'delivery_planned') continue;
+                $this->rules->update((int) $rule['id'], ['enabled_at' => date('Y-m-d H:i:s')]);
+                $this->events->acknowledgePresent($rule['event']);
+                $n++;
+                continue;
+            }
             $last = $this->events->lastRefId($rule['event']);
             if ((string) $last !== (string) $rule['start_ref_id']) {
                 $this->rules->update((int) $rule['id'], ['start_ref_id' => $last]);
@@ -123,6 +130,7 @@ final class MailAutomationService
                 // Activer = à partir de maintenant : les documents déjà émis ne partent pas.
                 $data['start_ref_id'] = $this->events->lastRefId($rule['event']);
                 $data['enabled_at'] = date('Y-m-d H:i:s');
+                $this->events->acknowledgePresent($rule['event']);
             }
         }
         $this->rules->update($ruleId, $data);

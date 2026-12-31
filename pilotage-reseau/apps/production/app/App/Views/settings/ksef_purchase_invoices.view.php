@@ -1,6 +1,6 @@
 <?php
 $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Warsaw'));
-$from = $today->modify('-90 days')->format('Y-m-d');
+$from = $today->modify('-80 days')->format('Y-m-d');
 $to = $today->format('Y-m-d');
 $root = rtrim(ROOT, '/');
 ?>
@@ -29,7 +29,7 @@ $root = rtrim(ROOT, '/');
                     <div class="col-md-2"><label class="form-label" for="purchase-currency">Waluta</label><input class="form-control text-uppercase" id="purchase-currency" maxlength="3" placeholder="PLN"></div>
                     <div class="col-md-6 d-flex align-items-end"><button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> Wyszukaj w KSeF</button></div>
                 </form>
-                <p class="small text-muted mb-0 mt-3">Maksymalny zakres jednego zapytania: mniej niż 3 miesiące. Kolejne 25 dokumentów zostanie pobrane automatycznie podczas przewijania listy.</p>
+                <p class="small text-muted mb-0 mt-3">Maksymalny zakres jednego zapytania: mniej niż 3 miesiące. Lista pokazuje po 25 dokumentów ; kolejne pobiera przycisk pod tabelą.</p>
             </div>
         </div>
     </section>
@@ -50,11 +50,9 @@ $root = rtrim(ROOT, '/');
     </section>
 </div>
 <?php $this->view('page_components/footer'); ?>
-<?php // Oficjalny generator PDF Ministerstwa Finansów : plik spoza repozytorium (katalogi vendor/ są pomijane
-      // przez .gitignore) — bez niego przycisk PDF wyjaśnia brak zamiast błędu skryptu. ?>
-<?php if (is_file(__DIR__ . '/../../../public/assets/vendor/ksef-pdf-generator/ksef-fe-invoice-converter.min.js')): ?>
-<script src="<?= $root ?>/assets/vendor/ksef-pdf-generator/ksef-fe-invoice-converter.min.js"></script>
-<?php endif; ?>
+<?php // Oficjalny generator PDF Ministerstwa Finansów (CIRFMF/ksef-pdf-generator, licencja MIT obok pliku) : poza katalogiem
+      // vendor/, który .gitignore pomija. ?>
+<script src="<?= $root ?>/assets/js/ksef-pdf-generator/ksef-fe-invoice-converter.min.js"></script>
 <script>
 (() => {
     const root = <?= json_encode($root) ?>;
@@ -81,7 +79,7 @@ $root = rtrim(ROOT, '/');
 
     async function downloadOfficialPdf(button) {
         const converter = window['ksef-fe-invoice-converter'];
-        if (!converter || typeof converter.generateInvoice !== 'function') throw new Error('Brak oficjalnego generatora PDF KSeF na tym serwerze (plik assets/vendor/ksef-pdf-generator) — pobierz XML.');
+        if (!converter || typeof converter.generateInvoice !== 'function') throw new Error('Brak oficjalnego generatora PDF KSeF na tym serwerze (plik assets/js/ksef-pdf-generator) — pobierz XML.');
         const ksefNumber = button.dataset.ksefNumber;
         const response = await fetch(root + '/settings/ksef/purchase-invoices/' + encodeURIComponent(ksefNumber), {credentials:'same-origin'});
         if (!response.ok) throw new Error((await response.text()) || 'Nie udało się pobrać XML z KSeF.');
@@ -106,7 +104,7 @@ $root = rtrim(ROOT, '/');
             const invoices = Array.isArray(data.invoices) ? data.invoices : [];
             body.insertAdjacentHTML('beforeend', invoices.map(row).join(''));
             loaded += invoices.length;
-            offset += invoices.length;
+            offset += 1; // pageOffset = numer strony, nie liczba faktur (CIRFMF ksef-docs, open-api.json)
             hasMore = Boolean(data.hasMore) && invoices.length > 0;
             empty.classList.toggle('d-none', loaded !== 0);
             loadMore.classList.toggle('d-none', !hasMore);

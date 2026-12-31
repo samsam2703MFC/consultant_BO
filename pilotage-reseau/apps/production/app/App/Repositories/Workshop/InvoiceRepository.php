@@ -143,6 +143,18 @@ final class InvoiceRepository extends WorkshopRepository
         return $this->all("SELECT MAX(issue_date) AS d FROM n_inv WHERE source = 'ksef'")[0]['d'] ?? null;
     }
 
+    /** « Pobierz nowe z KSeF » : wszystko, co KSeF zapisał do tej chwili (UTC), jest już pobrane ; null = jeszcze nigdy. */
+    public function ksefSyncedUntil(string $environment): ?string
+    {
+        return $this->all('SELECT stored_until FROM n_ksef_purchase_sync WHERE environment = ?', [$environment])[0]['stored_until'] ?? null;
+    }
+
+    /** Punkt wznowienia nigdy się nie cofa. */
+    public function setKsefSyncedUntil(string $environment, string $until): void
+    {
+        $this->db->prepare('INSERT INTO n_ksef_purchase_sync (environment, stored_until) VALUES (?, ?) ON DUPLICATE KEY UPDATE stored_until = GREATEST(stored_until, VALUES(stored_until))')->execute([$environment, $until]);
+    }
+
     /** @return list<string> numery KSeF już zaimportowane */
     public function importedKsef(array $numbers): array
     {

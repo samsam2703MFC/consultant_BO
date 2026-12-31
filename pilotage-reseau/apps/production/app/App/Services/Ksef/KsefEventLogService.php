@@ -35,6 +35,17 @@ final class KsefEventLogService
         }
     }
 
+    /** Informacja bez błędu (np. dane nabywcy odczytane na nowo przed ponowną wysyłką). @param array<string,mixed> $details */
+    public function info(?int $submissionId, int $shipmentId, string $stage, string $message, array $details = []): void
+    {
+        try {
+            $this->events->record(['id_ksef_submission' => $submissionId, 'id_shipment_log' => $shipmentId, 'level' => 'info', 'stage' => $stage, 'message' => mb_substr($message, 0, 4000),
+                'details_json' => $details === [] ? null : json_encode($details, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        } catch (\Throwable $e) {
+            error_log('Nie udało się zapisać logu KSeF: ' . $e->getMessage());
+        }
+    }
+
     /** @return list<array<string,mixed>> */
     public function latest(): array { return $this->events->latest(); }
 }

@@ -14,7 +14,8 @@ class CommunicationController extends BaseController
                                 private \App\Repositories\Client\ClientRepository $clients, private \App\Services\Communication\PaymentReminderAutoService $autoReminders,
                                 private \App\Services\Communication\CommunicationImapSyncWorker $imapSync,
                                 private \App\Services\Mail\PositionMailboxService $positionBoxes,
-                                private \App\Services\Client\ClientMessageLogService $journal) {}
+                                private \App\Services\Client\ClientMessageLogService $journal,
+                                private \App\Services\Document\WDTService $wdts) {}
     private function author(): ?string { $user = GlobalRegistry::get('user'); return $user ? $user->getDisplayName() : null; }
     public function templates() { $this->view('communication/templates', ['templates' => $this->service->templates(), 'languages' => $this->service->languages(), 'templateTypes' => $this->service->templateTypes()]); }
     /** [341] Un compte d'envoi par usage : finance (accounting@), logistyka@, produkcja@. */
@@ -89,6 +90,7 @@ class CommunicationController extends BaseController
                 // język z karty klienta (można zmienić w formularzu)
                 'selected_language' => $_GET['language'] ?? $this->clients->communicationLang((int) ($prepared['id_customer'] ?? 0)),
                 'back_url' => $backUrl,
+                'ksef_warning' => $source === 'wdt' ? $this->wdts->ksefEmailWarning($id) : null,
                 'queue_success_redirect' => match ($source) {
                     'proforma' => ROOT . '/proforma-documents',
                     'invoice' => ROOT . '/invoice-documents',

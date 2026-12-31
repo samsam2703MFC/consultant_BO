@@ -27,11 +27,11 @@ final class InvoicesKsefDayRepository extends WorkshopRepository
 
     /**
      * Jour de la première expédition envoyée à KSeF (null = KSeF jamais utilisé) : avant, les WDT sont hors KSeF — même
-     * règle que OrderQueueRepository::ksefPending.
+     * règle que OrderQueueRepository::ksefPending. Seul le vrai KSeF compte (pas les essais de l'environnement de test).
      */
     public function ksefSince(): ?string
     {
-        $r = $this->all('SELECT MIN(s.shipment_date) AS d FROM ksef_submission k INNER JOIN shipment_log s ON s.id = k.id_shipment_log')[0]['d'] ?? null;
+        $r = $this->all('SELECT MIN(s.shipment_date) AS d FROM ksef_submission k INNER JOIN shipment_log s ON s.id = k.id_shipment_log WHERE k.environment = \'production\'')[0]['d'] ?? null;
         return $r ? substr((string) $r, 0, 10) : null;
     }
 
@@ -42,7 +42,7 @@ final class InvoicesKsefDayRepository extends WorkshopRepository
      */
     public function shipments(string $from, string $to, ?string $openOnly = null): array
     {
-        $open = $openOnly === null ? '' : " AND (w.id IS NULL OR w.invoiced_date IS NULL OR k.id IS NULL OR k.status <> 'accepted' OR c.checked_on = ?)";
+        $open = $openOnly === null ? '' : " AND (w.id IS NULL OR w.invoiced_date IS NULL OR k.id IS NULL OR k.status <> 'accepted' OR k.environment <> 'production' OR c.checked_on = ?)";
         $params = [$from, $to];
         if ($openOnly !== null) $params[] = $openOnly;
         return $this->all("SELECT sl.id, sl.shipment_date, sl.id_customer, sl.id_wdt AS sl_id_wdt,

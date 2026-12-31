@@ -138,16 +138,16 @@ try {
         'changed order : old proforma and its queued copy cancelled, new one queued for the shop');
 
     // 3b. Wpłata częściowa : przechodzi na nową proformę ; cofnięta nie blokuje archiwizacji.
-    $order(190, 1, 'ORD-190'); $proformas->insertFromOrder(190); $old = $pfOf(190);
+    $order(99, 1, 'ORD-99'); $proformas->insertFromOrder(99); $old = $pfOf(99);
     $pdo->exec("INSERT INTO n_proforma_payment (id_proforma, paid_on, amount, recorded_at) VALUES ({$old['id']}, CURDATE(), 10, NOW())");
-    $pdo->exec('UPDATE customer_order_product SET quantity_carton = 6 WHERE id_order = 190');
-    $orders->regenerateUnpaidProforma(190);
-    $new190 = $pfOf(190);
-    $check($new190['uuid'] !== $old['uuid'] && $new190['status'] === 'issued' && $jobs($old['uuid'])[0]['status'] === 'cancelled' && (int) $col('SELECT id_proforma FROM n_proforma_payment') === (int) $new190['id'],
+    $pdo->exec('UPDATE customer_order_product SET quantity_carton = 6 WHERE id_order = 99');
+    $orders->regenerateUnpaidProforma(99);
+    $new99 = $pfOf(99);
+    $check($new99['uuid'] !== $old['uuid'] && $new99['status'] === 'issued' && $jobs($old['uuid'])[0]['status'] === 'cancelled' && (int) $col('SELECT id_proforma FROM n_proforma_payment') === (int) $new99['id'],
         'changed order with a partial payment : the payment follows the new proforma, the old copy is withdrawn');
-    $check($refused(fn() => $fulfilment->archiveWithoutShipping(190, 'x'))?->getCode() === 409, 'partial payment : archive refused');
+    $check($refused(fn() => $fulfilment->archiveWithoutShipping(99, 'x'))?->getCode() === 409, 'partial payment : archive refused');
     $pdo->exec('UPDATE n_proforma_payment SET cancelled_at = NOW()');
-    $check($refused(fn() => $fulfilment->archiveWithoutShipping(190, 'x')) === null && $status(190) === S::ARCHIVED, 'payment taken back (Cofnij wpłatę) : archive accepted');
+    $check($refused(fn() => $fulfilment->archiveWithoutShipping(99, 'x')) === null && $status(99) === S::ARCHIVED, 'payment taken back (Cofnij wpłatę) : archive accepted');
     $pdo->exec('DELETE FROM n_proforma_payment');
 
     // 4. Archiver, supprimer.

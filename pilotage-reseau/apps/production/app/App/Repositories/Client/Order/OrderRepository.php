@@ -459,7 +459,7 @@ class OrderRepository extends BaseRepository
                        (SELECT MIN(sl2.id) FROM shipment_log sl2 WHERE sl2.id_wdt = co.id_wdt) AS id_shipment,
                        w.doc_num       AS wdt_num,
                        w.invoiced_date AS wdt_at,
-                       (SELECT ks.status FROM ksef_submission ks WHERE ks.id_document_wdt = co.id_wdt ORDER BY ks.id DESC LIMIT 1) AS ksef_status,
+                       (SELECT IF(ks.environment = 'production', ks.status, 'test') FROM ksef_submission ks WHERE ks.id_document_wdt = co.id_wdt ORDER BY ks.id DESC LIMIT 1) AS ksef_status,
                        (SELECT ks2.ksef_number FROM ksef_submission ks2 WHERE ks2.id_document_wdt = co.id_wdt ORDER BY ks2.id DESC LIMIT 1) AS ksef_number,
                        -- P6 : livraison confirmée sur la tablette chauffeur, écart d'expédition de la WDT
                        (SELECT ds.status FROM n_delivery_stop ds WHERE ds.id_customer = co.id_customer

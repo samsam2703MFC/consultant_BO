@@ -314,7 +314,7 @@ try {
     $check(($r = $fix($wid, 1, ['price_carton' => '9', 'old_price' => '11.50'])) instanceof CustomException && $r->getCode() === 409, 'ancien prix périmé (second onglet) : refus');
     foreach (['', 'abc', '-1', null, [1], '1e5'] as $bad) $check($fix($wid, 1, ['price_carton' => $bad]) instanceof CustomException, 'prix refusé : ' . json_encode($bad));
     foreach (['ready' => true, 'failed' => true, 'rejected' => true, 'submitted' => false, 'processing' => false, 'accepted' => false] as $status => $open) {
-        $pdo->exec("DELETE FROM ksef_submission"); $row('ksef_submission', ['id_document_wdt' => $wid, 'id_shipment_log' => $first, 'status' => $status, 'invoice_xml' => 'x']);
+        $pdo->exec("DELETE FROM ksef_submission"); $row('ksef_submission', ['id_document_wdt' => $wid, 'id_shipment_log' => $first, 'status' => $status, 'environment' => 'production', 'invoice_xml' => 'x']);
         $check(is_array($fix($wid, 1, ['price_carton' => '12.35'])) === $open && $wdtSvc->isLockedForEditing($wid) === !$open, "KSeF {$status} : " . ($open ? 'modifiable' : 'verrouillé'));
         if ($status === 'ready') $check($one('SELECT status FROM ksef_submission') === 'failed', 'XML préparé avant la correction : ne part plus tel quel');
     }

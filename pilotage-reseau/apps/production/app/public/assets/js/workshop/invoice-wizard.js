@@ -518,7 +518,9 @@
                 b.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>${esc(t('inv.ksef_syncing'))}`;
                 try {
                     const res = await api.post('/supply/invoices/ksef/sync', {});
-                    ui.notify(!res.errors.length, t('inv.ksef_synced', {n: res.imported.length, found: res.found, from: day(res.from), to: day(res.to)}));
+                    ui.notify(!res.errors.length, t('inv.ksef_synced', {n: res.imported.length, found: res.found, from: day(res.from), to: day(res.to)})
+                        + (res.more ? ' ' + t('inv.ksef_more', {n: res.more}) : '')
+                        + (res.errors.length ? ' ' + t('inv.ksef_errors', {list: res.errors.map(x => x.ksef_number + ' — ' + (x.message === 'NOT_KSEF_XML' ? t('inv.ksef_unreadable') : x.message)).join(' ; ')}) : ''));
                 } catch (err) { ui.notify(false, errText(err)); }
                 return load();
             }

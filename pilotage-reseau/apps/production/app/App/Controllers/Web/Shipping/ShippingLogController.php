@@ -3,6 +3,8 @@ namespace App\Controllers\Web\Shipping;
 
 
 use App\Core\Web\BaseController;
+use App\Repositories\Ksef\KsefSubmissionRepository;
+use App\Services\Ksef\KsefIntegrationSettingsService;
 use App\Services\Shipping\Pallet\PalletDeliveryService;
 use App\Services\Shipping\ShippingLogService;
 use App\Services\Shipping\ShippingService;
@@ -12,7 +14,9 @@ class ShippingLogController extends BaseController
     private ShippingLogService $shippingLogService;
 
     public function __construct(
-        ShippingLogService $shippingLogService
+        ShippingLogService $shippingLogService,
+        private KsefIntegrationSettingsService $ksefSettings,
+        private KsefSubmissionRepository $ksefSubmissions
     )
     {
         $this->shippingLogService = $shippingLogService;
@@ -24,6 +28,8 @@ class ShippingLogController extends BaseController
         $this->view('document/shipping/overview', [
             'generated_docs' => $this->shippingLogService->getAllShippings(),
             'docType' => (string) ($_GET['type'] ?? ''),
+            'ksef' => $this->ksefSettings->getPublicSettings(),
+            'ksefShared' => $this->ksefSubmissions->sharedKsefNumbers(),
         ]);
     }
 

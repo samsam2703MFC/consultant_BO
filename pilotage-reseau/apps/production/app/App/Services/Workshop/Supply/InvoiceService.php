@@ -11,6 +11,7 @@ use App\Repositories\Workshop\FinanceRepository;
 use App\Repositories\Workshop\InvoiceRepository;
 use App\Repositories\Workshop\ParamRepository;
 use App\Repositories\Workshop\SupplyRepository;
+use App\Services\Ksef\KsefApiException;
 use App\Services\Material\MaterialPriceService;
 use App\Services\Purchasing\CostOptimizationService;
 use App\Services\Workshop\Finance\CostCategories;
@@ -403,40 +404,81 @@ final class InvoiceService
         elseif (count($numbers) > 50) $v->add('ksef_numbers', 'TOO_MANY', ['max' => 50]);
         elseif (array_filter($numbers, fn($n) => !is_string($n) || !preg_match('/^[\w\-]{10,64}$/', $n))) $v->add('ksef_numbers', 'INVALID_CHOICE', ['allowed' => 'KSeF numbers']);
         $v->throwIfInvalid();
-        $imported = [];
+        $result = $this->importKsefNumbers($numbers, $context);
+        unset($result['handled']);
+        return $result;
+    }
+
+    /**
+     * Import po numerach KSeF, po kolei. $autoFrom : faktury wystawione wcześniej nie są przetwarzane automatycznie. handled = numery
+     * załatwione (zaimportowane, już w systemie, albo XML nie do odczytania) ; limit KSeF (429) kończy pętlę, reszta następnym razem.
+     */
+    private function importKsefNumbers(array $numbers, ApiContext $context, ?string $autoFrom = null): array
+    {
+        $imported = $errors = $auto = $handled = [];
         $skipped = 0;
-        $errors = [];
-        $auto = [];
         foreach (array_unique($numbers) as $n) {
-            if ($this->repo->findDuplicate($n, null, null) !== null) { $skipped++; continue; }
+            if ($this->repo->findDuplicate($n, null, null) !== null) { $skipped++; $handled[] = $n; continue; }
             try {
                 $xml = $this->ksef->xml($n);
                 $parsed = InvoiceParser::ksefXml($xml);
                 $dup = $this->repo->findDuplicate(null, $parsed['seller_nip'], $parsed['number']);
-                if ($dup !== null) { $skipped++; continue; }
+                if ($dup !== null) { $skipped++; $handled[] = $n; continue; }
                 $id = $this->create($parsed, 'ksef', $n, ['filename' => $n . '.xml', 'mime' => 'application/xml', 'content' => $xml, 'text' => null], $context);
                 $imported[] = $id;
+                $handled[] = $n;
+                if ($autoFrom !== null && (string) ($parsed['issue_date'] ?? '') < $autoFrom) continue;
                 if ($done = $this->autoProcess($id, $context)) $auto[] = ['id' => $id, 'number' => $parsed['number']] + $done;
             } catch (\Throwable $e) {
-                $errors[] = ['ksef_number' => $n, 'message' => $e instanceof \InvalidArgumentException ? 'NOT_KSEF_XML' : mb_substr($e->getMessage(), 0, 300)];
+                $unreadable = $e instanceof \InvalidArgumentException && $e->getMessage() === 'NOT_KSEF_XML';
+                if ($unreadable) $handled[] = $n;
+                $errors[] = ['ksef_number' => $n, 'message' => $unreadable ? 'NOT_KSEF_XML' : mb_substr($e->getMessage(), 0, 300)];
+                if ($e instanceof KsefApiException && $e->httpStatus() === 429) break;
             }
         }
-        return ['imported' => $imported, 'skipped' => $skipped, 'errors' => $errors, 'auto' => $auto];
+        return ['imported' => $imported, 'skipped' => $skipped, 'errors' => $errors, 'auto' => $auto, 'handled' => $handled];
     }
 
     /**
-     * « Pobierz nowe z KSeF » jednym kliknięciem : od ostatniej zaimportowanej faktury KSeF (− 7 dni ; inaczej 30 dni,
-     * najwyżej 89 dni wstecz) do dziś, import wszystkich nowych (do 50) z przetwarzaniem automatycznym.
+     * « Pobierz nowe z KSeF » jednym kliknięciem : wszystkie faktury zapisane w KSeF od ostatniego pełnego pobrania (pierwszy
+     * raz : ostatnie 89 dni), od najstarszej, do 50 na kliknięcie ; punkt wznowienia przesuwa się tylko za faktury już
+     * załatwione. Przetwarzanie automatyczne jak dotąd tylko dla bieżących (od ostatniej pobranej − 7 dni, inaczej 30 dni).
      */
     public function ksefSync(ApiContext $context): array
     {
         $to = date('Y-m-d');
         $last = $this->repo->lastKsefIssueDate();
-        $from = max($last !== null ? date('Y-m-d', strtotime($last . ' -7 days')) : date('Y-m-d', strtotime('-30 days')), date('Y-m-d', strtotime('-89 days')));
-        $found = $this->ksefSearch(['from' => $from, 'to' => $to], $context)['invoices'];
-        $fresh = array_column(array_filter($found, fn($r) => !$r['imported']), 'ksef_number');
-        $result = $fresh ? $this->ksefImport(['ksef_numbers' => array_slice($fresh, 0, 50)], $context) : ['imported' => [], 'skipped' => 0, 'errors' => [], 'auto' => []];
-        return ['from' => $from, 'to' => $to, 'found' => count($found), 'more' => max(0, count($fresh) - 50)] + $result;
+        $autoFrom = max($last !== null ? date('Y-m-d', strtotime($last . ' -7 days')) : date('Y-m-d', strtotime('-30 days')), date('Y-m-d', strtotime('-89 days')));
+        if (!$this->ksef instanceof KsefIncrementalSource) {
+            $from = date('Y-m-d', strtotime('-89 days'));
+            $found = ['invoices' => $this->ksefSearch(['from' => $from, 'to' => $to], $context)['invoices'], 'complete' => true];
+        } else {
+            $since = $this->repo->ksefSyncedUntil($this->ksef->environment()) ?? gmdate('Y-m-d H:i:s', time() - 89 * 86400);
+            $from = date('Y-m-d', (int) strtotime($since . ' UTC'));
+            try {
+                $found = $this->ksef->storedSince($since);
+            } catch (\Throwable $e) {
+                throw new ApiException('KSEF_UNAVAILABLE', 422, [], ['reason' => mb_substr($e->getMessage(), 0, 300)]);
+            }
+        }
+        $rows = $found['invoices'];
+        $done = array_flip($this->repo->importedKsef(array_column($rows, 'ksef_number')));
+        $fresh = array_values(array_filter(array_column($rows, 'ksef_number'), fn($n) => !isset($done[$n])));
+        $result = $this->importKsefNumbers(array_slice($fresh, 0, 50), $context, $autoFrom);
+        $done += array_flip($result['handled']);
+        $left = 0;
+        $until = null;
+        foreach ($rows as $r) {
+            if (!isset($done[$r['ksef_number']])) $left++;
+            elseif ($left === 0) $until = $r['stored_at'] ?? null;
+        }
+        if ($this->ksef instanceof KsefIncrementalSource) {
+            if ($left === 0) $until = $found['until'];
+            if ($until !== null) $this->repo->setKsefSyncedUntil($this->ksef->environment(), $until);
+        }
+        unset($result['handled']);
+        $failed = count(array_filter($result['errors'], fn($e) => $e['message'] !== 'NOT_KSEF_XML'));
+        return ['from' => $from, 'to' => $to, 'found' => count($rows), 'more' => max(0, $left - $failed) + ($found['complete'] ? 0 : 1)] + $result;
     }
 
     /**

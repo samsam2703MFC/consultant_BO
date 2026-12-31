@@ -13,7 +13,7 @@ $locked = !empty($isLocked);
     <section class="section">
         <div class="card">
             <div class="card-body">
-                <?php if ($locked): ?><div class="alert alert-warning"><span class="tag-warn">Zablokowane</span> Pozycje tego WDT są zablokowane, ponieważ dokument został przekazany do KSeF. Zmiany wymagają faktury korygującej.</div><?php endif; ?>
+                <?php if ($locked): ?><div class="alert alert-warning"><span class="tag-warn">Zablokowane</span> <?= $e($lockReason ?? 'Pozycje tej faktury są zablokowane.') ?></div><?php endif; ?>
                 <?php if (!empty($errors)): ?>
                     <div class="alert alert-danger" role="alert"><?= implode("<br>", array_map($e, $errors)) ?></div>
                 <?php endif; ?>

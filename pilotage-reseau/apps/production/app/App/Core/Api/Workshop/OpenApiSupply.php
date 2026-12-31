@@ -60,7 +60,7 @@ final class OpenApiSupply
             'POST /supply/invoices/ksef/import' => ['tag' => $t, 'id' => 'importKsefPurchaseInvoices', 'summary' => 'Import faktur z KSeF / Import de factures KSeF', 'body' => 'KsefImportInput', 'response' => 'KsefImportResult', 'ok' => 201, 'errors' => [400, 422],
                 'description' => 'XML de chaque facture (FA) lu dans KSeF, lignes et fournisseur ; correspondances mémorisées appliquées ; factures déjà importées ignorées.'],
             'POST /supply/invoices/ksef/sync' => ['tag' => $t, 'id' => 'syncKsefPurchaseInvoices', 'summary' => 'Pobierz nowe z KSeF (jedno kliknięcie) / Récupérer les nouvelles factures KSeF', 'response' => 'KsefSyncResult', 'errors' => [422],
-                'description' => "Recherche depuis la dernière facture KSeF importée (− 7 jours ; sinon 30 jours, au plus 89 jours) jusqu'à aujourd'hui, import de toutes les nouvelles (50 max), traitement automatique des factures entièrement reconnues. KSEF_UNAVAILABLE (422)."],
+                'description' => "Factures enregistrées dans KSeF depuis la dernière récupération complète (première fois : 89 derniers jours), import des nouvelles par date d'enregistrement (50 par appel ; more > 0 : rappeler), traitement automatique des factures récentes entièrement reconnues. KSEF_UNAVAILABLE (422)."],
             'POST /supply/invoices/process-ready' => ['tag' => $t, 'id' => 'processReadyPurchaseInvoices', 'summary' => 'Zatwierdź gotowe faktury / Valider les factures prêtes', 'body' => 'InvoiceProcessInput', 'response' => 'InvoiceProcessReadyResult',
                 'description' => 'Toutes les factures ouvertes sans blocage ni avertissement (fournisseur connu, toutes les lignes reliées, sans écart, sans hausse de prix, totaux cohérents) : comme POST /supply/invoices/{id}/process.'],
             'GET /supply/invoices/wizard' => ['tag' => $t, 'id' => 'getPurchaseInvoiceWizard', 'summary' => 'Asystent faktur : wszystkie pozycje / Assistant factures : toutes les lignes', 'response' => 'InvoiceWizard',
@@ -364,7 +364,7 @@ final class OpenApiSupply
                 'left' => ['type' => 'integer', 'description' => 'factures ouvertes restantes (à relier ou à confirmer)'],
             ]],
             'KsefSyncResult' => ['type' => 'object', 'properties' => [
-                'from' => $date, 'to' => $date, 'found' => ['type' => 'integer'], 'more' => ['type' => 'integer', 'description' => 'nouvelles factures au-delà de 50 (cliquer encore)'],
+                'from' => $date, 'to' => $date, 'found' => ['type' => 'integer'], 'more' => ['type' => 'integer', 'description' => 'nouvelles factures restantes (cliquer encore)'],
                 'imported' => ['type' => 'array', 'items' => ['type' => 'integer']], 'skipped' => ['type' => 'integer'],
                 'errors' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true]], 'auto' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true]],
             ]],

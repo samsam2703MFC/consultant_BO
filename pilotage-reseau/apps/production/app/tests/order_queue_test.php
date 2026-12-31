@@ -169,6 +169,16 @@ try {
     $later = $queue->overview('ksef', 'all', false, 1, new DateTimeImmutable('2026-10-26 11:00:00'));
     expectOq($later['counts']['ksef'] === 3 && $later['items'][2]['detail'] === 'bez odpowiedzi KSeF od 26.10 09:30' && $later['items'][2]['actions'][0]['url'] === '/shipments',
         'no KSeF answer for more than an hour: shown, no resend');
+    // Envoi à l'issue inconnue : à vérifier, sans renvoi ; facture datée d'un jour à venir : pas encore à envoyer.
+    $pdo->exec("UPDATE ksef_submission SET status = 'uncertain' WHERE status = 'processing'");
+    $later = $queue->overview('ksef', 'all', false, 1, new DateTimeImmutable('2026-10-26 11:00:00'));
+    expectOq(str_starts_with($later['items'][2]['detail'], 'do sprawdzenia w KSeF') && !isset($later['items'][2]['actions'][0]['post']), 'uncertain send: shown to check, no resend');
+    $pdo->exec("UPDATE document_wdt SET invoiced_date = CURDATE() + INTERVAL 3 DAY WHERE id = (SELECT id_wdt FROM shipment_log WHERE id = 803)");
+    expectOq($queue->overview('ksef', 'all', false, 1, $now)['counts']['ksef'] === 1, 'future invoice date: not asked to be sent yet');
+    $pdo->exec("UPDATE document_wdt SET invoiced_date = NULL WHERE id = (SELECT id_wdt FROM shipment_log WHERE id = 803)");
+    // Premier envoi au vrai KSeF : les essais faits dans l'environnement de test ne valent plus rien.
+    $pdo->exec("UPDATE ksef_submission SET environment = 'production' WHERE id_shipment_log = (SELECT id FROM (SELECT MIN(id_shipment_log) AS id FROM ksef_submission WHERE status = 'accepted') x)");
+    expectOq($queue->overview('ksef', 'all', false, 1, $now)['counts']['ksef'] >= 3, 'a shipment accepted only by the test environment is still to be sent');
 
     // --- Rien n'est modifié par la lecture
     expectOq((int) $pdo->query("SELECT COUNT(*) FROM document_proforma WHERE status = 'issued'")->fetchColumn() === 4

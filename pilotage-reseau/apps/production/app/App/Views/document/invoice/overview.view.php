@@ -5,6 +5,8 @@
         <h3>Faktury</h3>
         <p class="text-subtitle text-muted">Faktury sprzedaży poza wysyłką : PDF i e-mail do klienta.</p>
     </div>
+    <?php /* ERP wysyła do KSeF tylko faktury WDT (KsefWdtInvoiceXmlMapper) : tej faktury nie ma w KSeF. */ ?>
+    <div class="alert alert-warning">Faktury z tej strony <strong>nie trafiają do KSeF</strong> : ERP wysyła tam tylko faktury WDT. Fakturę dla klienta w Polsce wystaw także w programie księgowym.</div>
     <section class="section">
         <div class="card">
             <div class="card-header">

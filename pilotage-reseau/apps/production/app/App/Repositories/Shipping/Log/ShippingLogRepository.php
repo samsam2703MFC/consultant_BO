@@ -103,6 +103,9 @@ class ShippingLogRepository extends BaseRepository
         ks.error_message AS ksef_error_message,
         COUNT(DISTINCT CASE WHEN spi.calculation_status <> 'COMPLETE' THEN spi.id END) AS packaging_issue_count,
         COUNT(DISTINCT CASE WHEN spi.ppwr_calculation_status <> 'COMPLETE' THEN spi.id END) AS ppwr_issue_count,
+        ks.environment AS ksef_environment,
+        MAX(ks.check_count) AS ksef_check_count,
+        (SELECT w.invoiced_date FROM document_wdt w WHERE w.id = sl.id_wdt) AS wdt_invoiced_date,
         (NULLIF(cs.franchisee_uid, '') IS NOT NULL OR COALESCE(cs.franchise_network_id, 0) <> 0) AS network_customer,
         (SELECT m.status FROM communication_message m WHERE m.id_wdt = sl.id_wdt AND m.message_type = 'shipment_notice'
             ORDER BY m.id DESC LIMIT 1) AS shipment_mail_status
@@ -112,7 +115,7 @@ class ShippingLogRepository extends BaseRepository
         LEFT JOIN shipment_packaging_record spr ON spr.id_shipment_log = sl.id
         LEFT JOIN shipment_packaging_item spi ON spi.id_shipment_packaging_record = spr.id
         LEFT JOIN ksef_submission ks ON ks.id_shipment_log = sl.id
-        GROUP BY sl.id, sl.shipment_date, sl.id_customer, sl.id_wz, sl.id_cmr, sl.id_wdt, sl.id_diff, cs.company, cs.franchisee_uid, cs.franchise_network_id, spr.status, spr.evidence_basis, spr.ppwr_evidence_basis, spr.ppwr_generated_at, ks.status, ks.ksef_number, ks.error_message
+        GROUP BY sl.id, sl.shipment_date, sl.id_customer, sl.id_wz, sl.id_cmr, sl.id_wdt, sl.id_diff, cs.company, cs.franchisee_uid, cs.franchise_network_id, spr.status, spr.evidence_basis, spr.ppwr_evidence_basis, spr.ppwr_generated_at, ks.status, ks.ksef_number, ks.error_message, ks.environment
         ORDER BY shipment_date DESC, cs.company ASC";
         return $this->query($sql);
     }

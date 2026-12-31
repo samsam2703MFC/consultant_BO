@@ -10,11 +10,11 @@ final class ShippingDayRepository extends WorkshopRepository
 {
     protected string $table = 'shipment_log';
 
-    /** Wysyłki dnia (dokumenty WZ / CMR / WDT) : klient => [id wysyłki, status KSeF]. */
+    /** Wysyłki dnia (dokumenty WZ / CMR / WDT) : klient => [id wysyłki, status w prawdziwym KSeF]. */
     public function shipments(string $date): array
     {
         $out = [];
-        foreach ($this->all('SELECT sl.id, sl.id_customer, k.status AS ksef FROM shipment_log sl
+        foreach ($this->all('SELECT sl.id, sl.id_customer, IF(k.environment = \'production\', k.status, NULL) AS ksef FROM shipment_log sl
                 LEFT JOIN ksef_submission k ON k.id_shipment_log = sl.id WHERE sl.shipment_date = ? ORDER BY sl.id', [$date]) as $r) {
             $out[(int) $r['id_customer']] = ['id' => (int) $r['id'], 'ksef' => $r['ksef']];
         }

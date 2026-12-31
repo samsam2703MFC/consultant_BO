@@ -23,7 +23,7 @@ use App\Repositories\Workshop\ParamRepository;
  *          comme OrderQueueRepository::ksefPending) ; dernière erreur du journal KSeF affichée (validation refusée) ;
  *        - ksef_rejected : soumission « rejected » (error_code, error_message) ;
  *        - ksef_failed : soumission « failed » (error_message) ;
- *        - ksef_pending : « submitted » / « processing » sans réponse depuis ksef_day.pending_days jours (submitted_at,
+ *        - ksef_pending : « submitted » / « processing » / « uncertain » (envoi coupé, à vérifier) sans réponse depuis ksef_day.pending_days jours (submitted_at,
  *          sinon updated_at) ;
  *      plus les expéditions des jours précédents (au plus ksef_day.lookback_days jours) dont un signal reste ouvert et
  *      qui n'ont pas de résultat définitif (« zaległe ») ;
@@ -45,7 +45,7 @@ final class InvoicesKsefDayService
         'ksef_rejected' => 'odrzucona przez KSeF', 'ksef_failed' => 'błąd wysyłki do KSeF', 'ksef_pending' => 'bez odpowiedzi KSeF'];
     /** Statuts KSeF (ksef_submission.status, migration 053) : libellés de OrderTimelineService / OrderQueueService. */
     public const KSEF_LABELS = ['accepted' => 'przyjęta', 'submitted' => 'w toku', 'processing' => 'w toku', 'ready' => 'przygotowana, niewysłana',
-        'rejected' => 'odrzucona', 'failed' => 'błąd wysyłki'];
+        'rejected' => 'odrzucona', 'failed' => 'błąd wysyłki', 'uncertain' => 'do sprawdzenia'];
     /** Écrans existants : liste des expéditions (bouton « Wyślij KSeF », filtre « KSeF : nieprzyjęte ») et prix de la WDT. */
     public const SHIPMENTS_LINK = '/shipments';
     public const SHIPMENTS_KSEF_LINK = '/shipments?type=ksef-pending';
@@ -139,6 +139,9 @@ final class InvoicesKsefDayService
         $wdt = $r['wdt_id'] !== null ? ['id' => (int) $r['wdt_id'], 'number' => trim((string) $r['wdt_num']) !== '' ? trim((string) $r['wdt_num']) : ('#' . (int) $r['wdt_id']),
             'invoiced' => self::date($r['invoiced_date'])] : null;
         $status = $r['ksef_status'] !== null ? (string) $r['ksef_status'] : null;
+        // Próba w środowisku testowym KSeF : dla prawdziwego KSeF faktura nie jest wysłana.
+        $test = $status !== null && ($r['ksef_env'] ?? 'production') === 'test';
+        if ($test) $status = null;
         $signals = [];
         $sig = function (string $code, string $detail) use (&$signals) { $signals[] = ['code' => $code, 'label' => self::SIGNALS[$code], 'detail' => $detail]; };
         $out = false;
@@ -151,7 +154,8 @@ final class InvoicesKsefDayService
             $out = $status === null && ($since === null || $date < $since);
             $age = self::days($wdt['invoiced'], $today);
             if (!$out && $age >= $pendingDays) {
-                $detail = $wdt['number'] . ' z ' . self::dmy($wdt['invoiced']) . ' · ' . $age . ' ' . self::pl($age, 'dzień', 'dni', 'dni') . ($status === 'ready' ? ' · przygotowana, niewysłana' : '');
+                $detail = $wdt['number'] . ' z ' . self::dmy($wdt['invoiced']) . ' · ' . $age . ' ' . self::pl($age, 'dzień', 'dni', 'dni') . ($status === 'ready' ? ' · przygotowana, niewysłana' : '')
+                    . ($test ? ' · wysłana tylko do testowego KSeF' : '');
                 if ($r['last_event'] !== null && $r['last_event'] !== '') {
                     [$at, $stage, $msg] = array_pad(explode('|', (string) $r['last_event'], 3), 3, '');
                     $detail .= ' · ostatni błąd (' . trim($stage) . ', ' . self::dm($at) . ') : ' . mb_substr(trim($msg), 0, 200);
@@ -162,10 +166,10 @@ final class InvoicesKsefDayService
             $sig('ksef_rejected', trim(($r['error_code'] !== null && $r['error_code'] !== '' ? 'kod ' . $r['error_code'] . ' : ' : '') . mb_substr(trim((string) $r['error_message']), 0, 240)) ?: 'bez komunikatu KSeF');
         } elseif ($status === 'failed') {
             $sig('ksef_failed', mb_substr(trim((string) $r['error_message']), 0, 240) ?: 'bez komunikatu');
-        } elseif ($status === 'submitted' || $status === 'processing') {
+        } elseif (in_array($status, ['submitted', 'processing', 'uncertain'], true)) {
             $at = (string) ($r['submitted_at'] ?? $r['ksef_updated_at'] ?? '');
             $age = $at !== '' ? self::days(substr($at, 0, 10), $today) : 0;
-            if ($age >= $pendingDays) $sig('ksef_pending', 'wysłana ' . self::dm($at) . ' ' . self::hm($at) . ' · ' . $age . ' ' . self::pl($age, 'dzień', 'dni', 'dni') . ' bez odpowiedzi (status ' . $status . ')');
+            if ($age >= $pendingDays) $sig('ksef_pending', 'wysłana ' . self::dm($at) . ' ' . self::hm($at) . ' · ' . $age . ' ' . self::pl($age, 'dzień', 'dni', 'dni') . ' bez odpowiedzi (' . self::KSEF_LABELS[$status] . ')');
         }
         $ck = $r['result'] !== null ? ['result' => (string) $r['result'], 'label' => self::RESULTS[$r['result']] ?? (string) $r['result'], 'note' => $r['note'],
             'flags' => $r['flags'], 'ksef' => $r['check_ksef_status'], 'by' => $r['check_by'], 'on' => substr((string) $r['checked_on'], 0, 10), 'at' => self::hm((string) $r['check_at'])] : null;
@@ -183,7 +187,7 @@ final class InvoicesKsefDayService
         return ['id' => (int) $r['id'], 'key' => (string) (int) $r['id'], 'shipment_date' => $date, 'day_label' => self::label($date), 'today' => $date === $today, 'carried' => $carried,
             'customer' => ['id' => $r['id_customer'] !== null ? (int) $r['id_customer'] : null, 'name' => $r['customer'] ?? ('klient #' . (int) $r['id_customer'])],
             'wdt' => $wdt,
-            'ksef' => ['status' => $status, 'label' => $out ? 'poza KSeF' : ($status === null ? 'nie wysłano' : (self::KSEF_LABELS[$status] ?? $status)), 'out' => $out,
+            'ksef' => ['status' => $status, 'label' => $out ? 'poza KSeF' : ($status === null ? ($test ? 'tylko test' : 'nie wysłano') : (self::KSEF_LABELS[$status] ?? $status)), 'out' => $out,
                 'env' => $r['ksef_env'] ?? null, 'number' => $r['ksef_number'] ?? null, 'age' => $age],
             'signals' => $signals, 'review' => $review, 'check' => $ck, 'waiting' => $review && !$valid, 'links' => $links];
     }

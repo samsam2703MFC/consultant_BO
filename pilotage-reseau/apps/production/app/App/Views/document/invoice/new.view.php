@@ -17,6 +17,8 @@ foreach (($price_list ?? []) as $item) {
         <p class="text-subtitle text-muted">Faktura sprzedaży dla klienta : produkty, ilości, ceny.</p>
     </div>
     <div class="mb-3"><a class="btn btn-outline-secondary btn-sm" href="<?= ROOT ?>/invoice-documents"><i class="bi bi-list-ul me-1"></i>Wszystkie faktury</a></div>
+    <?php /* ERP wysyła do KSeF tylko faktury WDT (KsefWdtInvoiceXmlMapper) : tej faktury nie ma w KSeF. */ ?>
+    <div class="alert alert-warning">Faktury z tej strony <strong>nie trafiają do KSeF</strong> : ERP wysyła tam tylko faktury WDT. Fakturę dla klienta w Polsce wystaw także w programie księgowym.</div>
     <section class="section">
 
         <?php if (!empty($client)): ?>

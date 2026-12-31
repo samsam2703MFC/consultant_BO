@@ -314,7 +314,10 @@ final class DocumentDistributionService
         $used = array_flip($this->moments());
         foreach ($this->repo->distributionRules() as $event => $rule) {
             $want = isset($used[$event]);
-            if ($want && !$rule['enabled']) $this->repo->setRuleEnabled((int) $rule['id'], true, $this->events->lastRefId($event), $author);
+            if ($want && !$rule['enabled']) {
+                $this->repo->setRuleEnabled((int) $rule['id'], true, $this->events->lastRefId($event), $author);
+                $this->events->acknowledgePresent($event);
+            }
             if (!$want && $rule['enabled']) $this->repo->setRuleEnabled((int) $rule['id'], false, null, $author);
         }
     }
