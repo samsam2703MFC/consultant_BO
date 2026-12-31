@@ -40,7 +40,6 @@ class WDTProductRepository extends BaseRepository
         return $q->fetchColumn() !== false;
     }
 
-    /** Modification des lignes seulement avant la réception par la boutique (commandes du WDT verrouillées pendant l'écriture). */
     /**
      * Sklep zna inne ceny niż WDT : ostatnie dane dostawy (wysłane albo w kolejce) mają stare ceny. Zwraca zamówienie, z którego
      * wysyła się nową wersję (« Wyślij ponownie dane z WDT »), albo null.
@@ -54,12 +53,19 @@ class WDTProductRepository extends BaseRepository
         $products = $last ? (json_decode((string) $last['payload_json'], true)['products'] ?? null) : null;
         if (!is_array($products)) return null;
         $prices = static function (array $rows, string $sku, string $price): array {
-            $out = array_map(static fn(array $r) => (int) ($r[$sku] ?? 0) . '|' . number_format((float) ($r[$price] ?? 0), 2, '.', '') . '|' . (int) ($r['quantity'] ?? 0), $rows);
-            sort($out);
+            // Suma kartonów na produkt i cenę : starsze wiadomości mają jeden wiersz na produkt, WDT jeden na paletę.
+            $out = [];
+            foreach ($rows as $r) {
+                $key = (int) ($r[$sku] ?? 0) . '|' . number_format((float) ($r[$price] ?? 0), 2, '.', '');
+                $out[$key] = ($out[$key] ?? 0) + (int) ($r['quantity'] ?? 0);
+            }
+            ksort($out);
             return $out;
         };
         return $prices($products, 'sku', 'price_net') === $prices($this->getShipmentRows($idWdt), 'id_product', 'price_carton') ? null : (int) $last['id_order'];
     }
+
+    /** Modification des lignes seulement avant la réception par la boutique (commandes du WDT verrouillées pendant l'écriture). */
     private function editBeforeReceipt(int $idWdt, callable $edit): mixed
     {
         $own = !$this->db->inTransaction();

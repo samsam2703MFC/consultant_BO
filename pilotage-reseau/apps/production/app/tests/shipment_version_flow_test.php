@@ -216,6 +216,16 @@ try {
     $check($wdt->orderWithOldShopPrices(40) === 9, 'prix corrigé : la page du WDT propose le nouvel envoi');
     $check($fulfilment->notifyShop(9, 'x')['mode'] === 'resend' && $wdt->orderWithOldShopPrices(40) === null
         && json_decode((string) $col('SELECT payload_json FROM webhook_outbox_shipments WHERE id_order=9 ORDER BY id DESC LIMIT 1'), true)['products'][0]['price_net'] === '13.10', 'nouvelle version en file : nouveau prix');
+    // Message d'avant les livraisons groupées : une ligne par produit, sommée sur les palettes.
+    $pdo->exec("INSERT INTO document_wdt VALUES (46, 9, 'WDT/46/2026')");
+    $pdo->exec("INSERT INTO document_wdt_product (id_document_wdt, id_palette, id_product, name, quantity, ppc, price_carton) VALUES (46, 1, 42, 'Croissant', 2, 8, 12.50), (46, 2, 42, 'Croissant', 3, 8, 12.50)");
+    $pdo->exec("INSERT INTO customer_order (id, id_customer, reference, status, expected_shipping_date, id_wdt) VALUES (12, 9, 'ORD-12', 3, '2026-12-20', 46)");
+    $pdo->exec("INSERT INTO webhook_outbox_shipments (id_order, shop_uid, url, event_id, payload_json, status, attempts, next_try, created_at, updated_at)
+        VALUES (12, 'shop-9', 'x', '" . str_repeat('e', 64) . "', '{\"order_key\":\"ORD-12\",\"products\":[{\"sku\":42,\"quantity\":5,\"price_net\":12.5}]}', 'sent', 1, NOW(), NOW(), NOW())");
+    $check($wdt->orderWithOldShopPrices(46) === null, 'ancien message, prix inchangé sur deux palettes : pas de fausse alerte');
+    $pdo->exec('UPDATE document_wdt_product SET price_carton=13 WHERE id_document_wdt=46');
+    $check($wdt->orderWithOldShopPrices(46) === 12, 'ancien message, prix corrigé : signalé');
+    $pdo->exec('DELETE FROM customer_order WHERE id=12'); $pdo->exec('DELETE FROM webhook_outbox_shipments WHERE id_order=12');
     $check($wdt->orderWithOldShopPrices(99) === null, 'boutique jamais prévenue : rien à signaler');
 
     // 6b. Commande du jour décochée dans l'assistant : ni WDT, ni statut, ni avis ; elle part avec le WDT suivant.
