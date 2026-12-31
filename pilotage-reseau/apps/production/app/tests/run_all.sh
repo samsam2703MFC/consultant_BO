@@ -35,7 +35,7 @@ run_one() {
   "${cmd[@]}" "tests/$t" > "$log" 2>&1 < /dev/null; code=$?
   if [ "$code" -ne 0 ] || grep -qE '^FAIL' "$log"; then state=KO
   elif [ ! -s "$log" ]; then state=KO; code=muet
-  elif grep -qE '(SKIPPED|PARTIAL)' "$log"; then state=SKIP
+  elif grep -qE '\b(SKIPPED|PARTIAL)\b' "$log"; then state=SKIP
   else state=OK; fi
   printf '%s\t%s\t%s\t%s\n' "$state" "$t" "$code" "$((SECONDS - start))" >> "$TFB_RUN_DIR/results"
   if [ "$state" = KO ]; then
