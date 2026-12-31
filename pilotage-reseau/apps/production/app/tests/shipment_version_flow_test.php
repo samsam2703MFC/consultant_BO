@@ -216,6 +216,11 @@ try {
     $check($wdt->orderWithOldShopPrices(40) === 9, 'prix corrigé : la page du WDT propose le nouvel envoi');
     $check($fulfilment->notifyShop(9, 'x')['mode'] === 'resend' && $wdt->orderWithOldShopPrices(40) === null
         && json_decode((string) $col('SELECT payload_json FROM webhook_outbox_shipments WHERE id_order=9 ORDER BY id DESC LIMIT 1'), true)['products'][0]['price_net'] === '13.10', 'nouvelle version en file : nouveau prix');
+    // Livraison confirmée par le chauffeur avant la réception par la boutique : la correction part encore, le statut reste.
+    $pdo->exec('UPDATE document_wdt_product SET price_carton=14.20 WHERE id_document_wdt=45');
+    $check($wdt->orderWithOldShopPrices(45) === 10 && $fulfilment->notifyShop(10, 'x')['mode'] === 'resend' && $status(10) === 2 && $status(11) === 2 && $wdt->orderWithOldShopPrices(45) === null
+        && json_decode((string) $col('SELECT payload_json FROM webhook_outbox_shipments WHERE id_order=10 ORDER BY id DESC LIMIT 1'), true)['revision'] === 2, 'commande terminée, prix corrigé : version 2 en file, statut gardé');
+    $check($refused(fn() => $fulfilment->notifyShop(10, 'x')) !== null, 'rien de changé depuis : pas de version inutile');
     // Message d'avant les livraisons groupées : une ligne par produit, sommée sur les palettes.
     $pdo->exec("INSERT INTO document_wdt VALUES (46, 9, 'WDT/46/2026')");
     $pdo->exec("INSERT INTO document_wdt_product (id_document_wdt, id_palette, id_product, name, quantity, ppc, price_carton) VALUES (46, 1, 42, 'Croissant', 2, 8, 12.50), (46, 2, 42, 'Croissant', 3, 8, 12.50)");
@@ -225,6 +230,8 @@ try {
     $check($wdt->orderWithOldShopPrices(46) === null, 'ancien message, prix inchangé sur deux palettes : pas de fausse alerte');
     $pdo->exec('UPDATE document_wdt_product SET price_carton=13 WHERE id_document_wdt=46');
     $check($wdt->orderWithOldShopPrices(46) === 12, 'ancien message, prix corrigé : signalé');
+    $pdo->exec('UPDATE customer_order SET status=2 WHERE id=12');
+    $check($wdt->orderWithOldShopPrices(46) === null, 'ancien message, commande terminée : plus de nouvel envoi possible, pas de bouton');
     $pdo->exec('DELETE FROM customer_order WHERE id=12'); $pdo->exec('DELETE FROM webhook_outbox_shipments WHERE id_order=12');
     $check($wdt->orderWithOldShopPrices(99) === null, 'boutique jamais prévenue : rien à signaler');
 

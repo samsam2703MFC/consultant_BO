@@ -196,7 +196,10 @@ class InTransitPusher
 
     private function assertOpen(array $order): void
     {
-        if ((int) $order['status'] !== CustomerOrderStatus::IN_TRANSIT || $order['franchise_receipt_locked']
+        // « Zrealizowane » (chauffeur) avant la réception par la boutique : nouvel envoi seulement si elle a d'autres prix que le WDT.
+        $open = (int) $order['status'] === CustomerOrderStatus::IN_TRANSIT || ((int) $order['status'] === CustomerOrderStatus::COMPLETED
+            && !empty($order['shipment_key']) && !empty($order['id_wdt']) && $this->WDTProductRepository->orderWithOldShopPrices((int) $order['id_wdt']) !== null);
+        if (!$open || $order['franchise_receipt_locked']
             || $order['franchise_delivered_at'] || in_array($order['franchise_status'], ['DELIVERED', 'CANCELLED', 'ARCHIVED'], true)) {
             throw new DomainException('Ponowienie jest możliwe tylko dla wysłanej dostawy przed pierwszym przyjęciem.');
         }

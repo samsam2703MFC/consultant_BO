@@ -2,6 +2,7 @@
 namespace App\Repositories\Document\Wdt;
 
 use App\Core\Helpers\BaseRepository;
+use App\Domain\Client\Order\CustomerOrderStatus;
 use App\Exceptions\CustomException;
 use App\Repositories\Document\ProductCnCode;
 use App\Repositories\Shipping\PaletDeliveryRepository;
@@ -42,14 +43,16 @@ class WDTProductRepository extends BaseRepository
 
     /**
      * Sklep zna inne ceny niż WDT : ostatnie dane dostawy (wysłane albo w kolejce) mają stare ceny. Zwraca zamówienie, z którego
-     * wysyła się nową wersję (« Wyślij ponownie dane z WDT »), albo null.
+     * wysyła się nową wersję (« Wyślij ponownie dane z WDT »), albo null ; także wtedy, gdy nowej wersji nie da się już wysłać.
      */
     public function orderWithOldShopPrices(int $idWdt): ?int
     {
-        $q = $this->db->prepare('SELECT s.id_order, s.payload_json FROM webhook_outbox_shipments s JOIN customer_order o ON o.id = s.id_order
+        $q = $this->db->prepare('SELECT s.id_order, s.payload_json, o.status, o.shipment_key FROM webhook_outbox_shipments s JOIN customer_order o ON o.id = s.id_order
             WHERE o.id_wdt = ? ORDER BY s.id DESC LIMIT 1');
         $q->execute([$idWdt]);
         $last = $q->fetch(\PDO::FETCH_ASSOC);
+        // Zrealizowane : nowa wersja tylko dla dostawy z kluczem (InTransitPusher::assertOpen).
+        if ($last && (int) $last['status'] !== CustomerOrderStatus::IN_TRANSIT && !((int) $last['status'] === CustomerOrderStatus::COMPLETED && $last['shipment_key'])) return null;
         $products = $last ? (json_decode((string) $last['payload_json'], true)['products'] ?? null) : null;
         if (!is_array($products)) return null;
         $prices = static function (array $rows, string $sku, string $price): array {
