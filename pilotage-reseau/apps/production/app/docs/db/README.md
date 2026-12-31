@@ -2050,6 +2050,16 @@ n'est pas reliée à un réseau. L'assistant prix liste alors les prix à report
 Surveillance : `App\Services\Cron\CronHealthService` (« Dzisiaj » pour les administrateurs, tableau de Stan wysyłek), liste des tâches et
 délais : `CronSchedule`. Réglage : `App\Core\ShopCollector`.
 
+## Prawa przy wywołaniach w tle (305)
+
+| Table / colonne | Contenu |
+|---|---|
+| `n_prod_param` `access.ajax_check` | `log` (départ) : une action `/ajax/…` faite sans droit à aucune de ses pages passe, et elle est notée ; `block` : refusée (403) ; `off` : pas de contrôle |
+| `n_access_refusal` | une ligne par personne, méthode et adresse (sans numéros) : droit qui suffirait, nombre de fois, première et dernière fois, `blocked` = la dernière a été refusée |
+
+Quelle adresse vient de quelles pages : `App\Core\Web\AjaxAccess` (le droit à une seule suffit ; toute nouvelle route `/ajax` y est déclarée,
+`tests/ajax_access_test.php` le vérifie). Lecture : Uprawnienia i menu › « Wywołania bez prawa ».
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).

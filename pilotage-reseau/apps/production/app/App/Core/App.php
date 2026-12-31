@@ -15,18 +15,36 @@ class App
 	private function countPageView($container, string $uri, array $vars): void
 	{
 		try {
-			$segments = explode('/', $uri);
-			foreach ($segments as &$segment) {
-				$name = array_search($segment, array_map('strval', $vars), true);
-				if ($name !== false && $segment !== '') $segment = '{' . $name . '}';
-			}
-			$route = implode('/', $segments) ?: '/';
+			$route = self::routeName($uri, $vars);
 			$userId = (int) (user('id') ?? 0);
 			$profile = $userId ? $container->get(\App\Services\Organization\PageAccessService::class)->trackingProfile($userId) : 'none';
 			$container->get(\App\Repositories\Settings\PageViewRepository::class)->hit($route, $uri, $userId, $profile);
 		} catch (\Throwable $e) {
 			error_log('[page-view] ' . $e->getMessage());
 		}
+	}
+
+	/** Adres z parametrami zastąpionymi nazwami : /products/12/edit → /products/{id}/edit. */
+	private static function routeName(string $uri, array $vars): string
+	{
+		$segments = explode('/', $uri);
+		foreach ($segments as &$segment) {
+			$name = array_search($segment, array_map('strval', $vars), true);
+			if ($name !== false && $segment !== '') $segment = '{' . $name . '}';
+		}
+		return implode('/', $segments) ?: '/';
+	}
+
+	/** Wywołanie w tle bez prawa do strony, z której się je wykonuje : odmowa tylko przy access.ajax_check = block (na start sam zapis). */
+	private function ajaxRefused($container, string $method, string $uri, string $address): bool
+	{
+		if (!str_starts_with($uri, '/ajax/') || empty($_SESSION['USER'])) return false;
+		$message = $container->get(\App\Services\Organization\AjaxAccessService::class)->refuse((int) (user('id') ?? 0), $method, $uri, $address);
+		if ($message === null) return false;
+		http_response_code(403);
+		header('Content-Type: application/json; charset=utf-8');
+		echo json_encode(['message' => $message], JSON_UNESCAPED_UNICODE);
+		return true;
 	}
 
 	/**
@@ -172,6 +190,8 @@ class App
                         return;
                     }
 
+                    if ($this->ajaxRefused($container, $method, $uri, self::routeName($uri, $vars))) return;
+
                     // [275] Wejście do ERP przez QR : stanowisko z opcją, konto powiązane z pracownikiem, wejście jeszcze nie
                     // odbite → tylko ekran kodu QR (i wylogowanie). Błąd (np. migracja 174 jeszcze nie wykonana) : bez blokady.
                     $free = $uri === '/erp-entry' || $uri === '/logout' || str_starts_with($uri, '/ajax/erp-entry/') || str_starts_with($uri, '/ajax/activity/')
@@ -255,6 +275,7 @@ class App
                 break;
 
             case Dispatcher::METHOD_NOT_ALLOWED:
+                if ($this->ajaxRefused($container, $method, $uri, (string) \App\Core\Web\AjaxAccess::rule($method, $uri))) return;
                 http_response_code(405);
                 echo "405 Method Not Allowed";
                 return;
@@ -263,6 +284,7 @@ class App
             default:
             // Jeśli to żądanie AJAX / API — zwróć 404 w JSON ($uri bez podkatalogu aplikacji)
             if (str_starts_with($uri, '/ajax/')) {
+                if ($this->ajaxRefused($container, $method, $uri, (string) \App\Core\Web\AjaxAccess::rule($method, $uri))) return;
                 http_response_code(404);
                 header('Content-Type: application/json');
                 echo json_encode(['message' => 'Endpoint not found']);

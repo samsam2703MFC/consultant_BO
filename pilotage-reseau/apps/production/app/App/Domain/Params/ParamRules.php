@@ -156,6 +156,7 @@ final class ParamRules
     /** Paramètres à choix : code => valeurs admises (liste déroulante dans « Wszystkie parametry »). */
     public const CHOICES = [
         'shops.collector' => ['auto', 'tak', 'nie'],
+        'access.ajax_check' => ['off', 'log', 'block'],
     ];
 
     /** [code bas, code haut, code d'erreur API, message ERP] : la valeur haute ne peut pas être inférieure à la basse. */
