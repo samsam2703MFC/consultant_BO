@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Client\Order;
 
+use App\Domain\Payments\ProformaBalance;
 use App\Repositories\Workshop\WorkshopRepository;
 
 /** [312] Zamówienia klientów : płatność proformy zamówienia (przełącznik) i przypomnienia e-mail / SMS.
@@ -15,7 +16,8 @@ final class OrderPaymentRepository extends WorkshopRepository
         return $this->all("SELECT co.id, co.id_proforma, co.is_freebie, doc.doc_num, LOWER(TRIM(doc.status)) AS proforma_status,
                 c.id AS id_customer, c.company, c.phone_head, c.phone_alt, COALESCE(NULLIF(c.communication_lang, ''), 'fr') AS language,
                 COALESCE(NULLIF(c.default_currency, ''), 'EUR') AS currency,
-                (SELECT ROUND(SUM(p.total_price_net), 2) FROM document_proforma_product p WHERE p.id_proforma = co.id_proforma) AS proforma_amount
+                (SELECT ROUND(SUM(p.total_price_net), 2) FROM document_proforma_product p WHERE p.id_proforma = co.id_proforma) AS proforma_amount,
+                " . ProformaBalance::paidSql('co.id_proforma') . " AS paid_amount
             FROM customer_order co JOIN customer c ON c.id = co.id_customer LEFT JOIN document_proforma doc ON doc.id = co.id_proforma
             WHERE co.id = ?", [$orderId])[0] ?? null;
     }

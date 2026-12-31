@@ -68,15 +68,21 @@ class ProformaController extends BaseController
     {
         // [462] A-18 : même enregistrement que Przypomnienia płatności (ProformaPaidService : idempotent, journalisé).
         $state = null;
-        $result = $this->handleAction(function () use ($id, &$state) {
+        $close = ($this->getJson(Request::createFromGlobals())['close_balance'] ?? null) === true;
+        $result = $this->handleAction(function () use ($id, &$state, $close) {
             $userId = user('id');
-            $state = $this->paid->markOne((int) $id, $userId ? (int) $userId : null, 'proforma_documents');
+            $state = $this->paid->markOne((int) $id, $userId ? (int) $userId : null, 'proforma_documents', $close);
             return true;
         }, default: false);
 
         $status = (int) ($result['code'] ?? 500);
         if (!empty($result['ok'])) {
             return $this->json(['message' => $state === 'already' ? 'Proforma była już opłacona — bez zmian.' : 'Proforma została oznaczona jako opłacona. Jej pozycje są teraz niezmienne.'], 200);
+        }
+
+        if (($result['error'] ?? null) === \App\Services\Document\ProformaPaidService::PARTIAL) {
+            $number = (string) ($this->proformaService->getById((int) $id)['doc_num'] ?? '');
+            return $this->json(['message' => \App\Services\Document\ProformaPaidService::partialText($number, (float) $this->paid->missing((int) $id)), 'partial' => true], 409);
         }
 
         return $this->json(['message' => isset($result['error']) ? 'Nie udało się oznaczyć proformy jako opłaconej : ' . \App\Services\Document\ProformaPaidService::reasonText((string) $result['error']) . '.' : 'Nie udało się oznaczyć proformy jako opłaconej.'], $status);

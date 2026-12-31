@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services\Finances\PaymentProof;
 
+use App\Core\TransactionManager;
 use App\Exceptions\CustomException;
 use App\Repositories\Finances\PaymentProofRepository;
 use App\Services\Finances\PaymentsDayService;
@@ -29,6 +30,7 @@ final class PaymentProofService
         private PaymentProofCipher $cipher,
         private PaymentsDayService $payments,
         private UserMailService $mail,
+        private TransactionManager $tx,
     ) {
     }
 
@@ -46,7 +48,7 @@ final class PaymentProofService
             $read = null;
             foreach ($proofs as $p) if ($p['status'] === 'to_check' && ($read === null || $p['read_amount'] !== null)) $read = $p;
             $match = $read ? $this->suggest($unpaid, $read['read_numbers'] ? explode(',', $read['read_numbers']) : [], $read['read_amount'] !== null ? (float) $read['read_amount'] : null) : null;
-            $expected = $match ? array_sum(array_map(fn($p) => (float) $p['total'], $match)) : null;
+            $expected = $match ? array_sum(array_map(fn($p) => (float) $p['balance'], $match)) : null;
             $state = 'unread';
             if ($read) {
                 if ($read['read_amount'] === null) $state = 'no_amount';
@@ -55,7 +57,7 @@ final class PaymentProofService
             }
             $rows[] = [
                 'mail_id' => (int) $m['id'], 'subject' => $m['subject'], 'from' => $m['from_name'] ?: $m['from_email'], 'date' => $m['sent_at'],
-                'customer' => ['id' => $cid, 'name' => $m['company']], 'unpaid' => ['count' => count($unpaid), 'sum' => round(array_sum(array_map(fn($p) => (float) $p['total'], $unpaid)), 2)],
+                'customer' => ['id' => $cid, 'name' => $m['company']], 'unpaid' => ['count' => count($unpaid), 'sum' => round(array_sum(array_map(fn($p) => (float) $p['balance'], $unpaid)), 2)],
                 'proof' => $read ? ['id' => (int) $read['id'], 'filename' => $read['filename'], 'amount' => $read['read_amount'] !== null ? (float) $read['read_amount'] : null,
                     'currency' => $read['read_currency'], 'date' => $read['read_date'], 'method' => $read['method']] : null,
                 'match' => $match ? array_map(fn($p) => $p['doc_num'], $match) : [], 'expected' => $expected !== null ? round($expected, 2) : null,
@@ -196,8 +198,9 @@ final class PaymentProofService
     }
 
     /**
-     * « Zatwierdź wpłatę » : proformy (jedna albo kilka) opłacone — data i kwota (jedna proforma : kwota z wyciągu ; kilka :
-     * kwota każdej proformy) ; dowód przy proformach ; przypomnienia zatrzymane (proforma opłacona).
+     * « Zatwierdź wpłatę » : wpłata przy proformach — data i kwota (jedna proforma : kwota z wyciągu ; kilka : saldo każdej,
+     * od najstarszej, aż do wyczerpania przelewu). Proforma jest opłacona dopiero, gdy wpłaty pokrywają jej kwotę ; dowód przy
+     * proformach. Kwota większa niż do zapłaty : « over » (potwierdzone w oknie).
      */
     public function confirm(int $userId, int $id, array $in, ?string $today = null): array
     {
@@ -219,16 +222,30 @@ final class PaymentProofService
             if (!in_array($b['status'], ['paid', 'cancelled', 'archived'], true)) $unpaid[(int) $b['id']] ??= $b;
         }
         foreach ($ids as $pid) if (!isset($unpaid[$pid])) throw new CustomException('Proforma nie należy do tego klienta albo jest już opłacona.', 'errors', 422);
+        usort($ids, fn($a, $b) => [$unpaid[$a]['established_date'], $a] <=> [$unpaid[$b]['established_date'], $b]);
         $items = [];
-        foreach ($ids as $pid) $items[] = ['id' => $pid, 'paid_on' => $paidOn, 'amount' => count($ids) === 1 ? round($amount, 2) : round((float) $unpaid[$pid]['total'], 2)];
+        $rest = round($amount, 2);
+        foreach ($ids as $pid) {
+            $part = count($ids) === 1 ? $rest : min($rest, round((float) $unpaid[$pid]['balance'], 2));
+            if ($part <= 0) throw new CustomException('Kwota wpłaty nie wystarcza na wszystkie zaznaczone proformy — odznacz ' . $unpaid[$pid]['doc_num'] . '.', 'errors', 422);
+            $items[] = ['id' => $pid, 'paid_on' => $paidOn, 'amount' => $part, 'over' => ($in['over'] ?? null) === true];
+            $rest = round($rest - $part, 2);
+        }
+        return $this->tx->execute(fn(): array => $this->confirmItems($userId, $id, $items, $unpaid, $customerId, $paidOn, $amount, $today));
+    }
+
+    private function confirmItems(int $userId, int $id, array $items, array $unpaid, ?int $customerId, string $paidOn, float $amount, string $today): array
+    {
+        if (!$this->repo->claim($id)) throw new CustomException('To potwierdzenie ktoś już rozpatrzył — odśwież listę.', 'errors', 409);
+        $ids = array_column($items, 'id');
         $res = $this->payments->markPaid($items, $today, $userId);
-        if ($res['paid'] === 0) throw new CustomException('Nie udało się oznaczyć proformy jako opłaconej.', 'errors', 422);
+        if ($res['paid'] === 0 && !$res['partial']) throw new CustomException('Nie udało się zapisać wpłaty : ' . implode(' ; ', array_unique($res['errors'])) . '.', 'errors', 422);
         foreach ($items as $it) if (!in_array($it['id'], $res['failed'], true)) $this->repo->linkProforma($id, $it['id'], $it['amount']);
         $this->repo->updateProof($id, ['status' => 'confirmed', 'paid_on' => $paidOn, 'amount' => round($amount, 2), 'decided_by' => $userId, 'decided_at' => date('Y-m-d H:i:s'),
             'id_customer' => $customerId ?? (int) $unpaid[$ids[0]]['id_customer']]);
         $numbers = array_map(fn($pid) => $unpaid[$pid]['doc_num'], array_filter($ids, fn($pid) => !in_array($pid, $res['failed'], true)));
-        return ['paid' => $res['paid'], 'failed' => $res['failed'], 'numbers' => array_values($numbers), 'amount' => round($amount, 2), 'paid_on' => $paidOn,
-            'diff' => count($ids) > 1 ? round($amount - array_sum(array_map(fn($pid) => (float) $unpaid[$pid]['total'], $ids)), 2) : null];
+        return ['paid' => $res['paid'], 'partial' => $res['partial'], 'failed' => $res['failed'], 'errors' => $res['errors'], 'numbers' => array_values($numbers), 'amount' => round($amount, 2), 'paid_on' => $paidOn,
+            'diff' => count($ids) > 1 ? round($amount - array_sum(array_map(fn($pid) => (float) $unpaid[$pid]['balance'], $ids)), 2) : null];
     }
 
     /** « To nie jest wpłata » : potwierdzenie (albo cała wiadomość, bez odczytu) znika z listy. */
@@ -278,15 +295,16 @@ final class PaymentProofService
         $byNum = array_values(array_filter($unpaid, fn($u) => in_array($u['doc_num'], $numbers, true)));
         if ($byNum) return $byNum;
         if ($amount === null) return [];
-        $same = array_values(array_filter($unpaid, fn($u) => abs((float) $u['total'] - $amount) < 0.01));
+        $same = array_values(array_filter($unpaid, fn($u) => abs((float) $u['balance'] - $amount) < 0.01));
         if (count($same) === 1) return $same;
-        if (count($unpaid) > 1 && abs(array_sum(array_map(fn($u) => (float) $u['total'], $unpaid)) - $amount) < 0.01) return $unpaid;
+        if (count($unpaid) > 1 && abs(array_sum(array_map(fn($u) => (float) $u['balance'], $unpaid)) - $amount) < 0.01) return $unpaid;
         return [];
     }
 
     private static function proformaRow(array $u, string $state): array
     {
-        return ['id' => (int) $u['id'], 'number' => $u['doc_num'], 'date' => $u['established_date'], 'days' => (int) $u['days'], 'amount' => round((float) $u['total'], 2),
+        return ['id' => (int) $u['id'], 'number' => $u['doc_num'], 'date' => $u['established_date'], 'days' => (int) $u['days'], 'amount' => round((float) $u['balance'], 2),
+            'total' => round((float) $u['total'], 2), 'paid' => round((float) $u['total'] - (float) $u['balance'], 2),
             'reminders' => (int) $u['reminders'], 'state' => $state, 'in_document' => false];
     }
 

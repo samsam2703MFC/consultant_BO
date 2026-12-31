@@ -7,6 +7,7 @@ return function (RouteCollector $r) {
     $r->addRoute('GET', '/finances/payments-day', ['controller' => $p, 'method' => 'index']);
     $r->addRoute('GET', '/ajax/finances/payments-day', ['controller' => $p, 'method' => 'data']);
     $r->addRoute('POST', '/ajax/finances/payments-day/paid', ['controller' => $p, 'method' => 'paid']);
+    $r->addRoute('POST', '/ajax/finances/payments-day/payments/{id:\d+}/cancel', ['controller' => $p, 'method' => 'cancel']);
     $r->addRoute('POST', '/ajax/finances/payments-day/finish', ['controller' => $p, 'method' => 'finish']);
 
     // Wpłata z e-maila [233] (makieta 9) : potwierdzenia przelewów klientów z Poczty.

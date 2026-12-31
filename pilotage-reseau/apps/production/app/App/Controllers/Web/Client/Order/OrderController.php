@@ -521,10 +521,13 @@ class OrderController extends BaseController
     {
         try {
             // [462] Stan wprost (true / false) : brak pola nie może już cofnąć « opłacona ».
-            $paid = $this->getJson(Request::createFromGlobals())['paid'] ?? null;
+            $in = $this->getJson(Request::createFromGlobals());
+            $paid = $in['paid'] ?? null;
             if (!is_bool($paid)) return $this->json(['message' => 'Brak stanu płatności (opłacona : tak / nie).'], 422);
-            return $this->json($this->payments->setPaid((int) $id, $paid, user('id') ? (int) user('id') : null));
+            return $this->json($this->payments->setPaid((int) $id, $paid, user('id') ? (int) user('id') : null, ($in['close_balance'] ?? null) === true));
         } catch (CustomException $e) {
+            // Wpłacono tylko część : ekran pyta, czy zamknąć bez reszty (close_balance).
+            if ($e->getMessage() === \App\Services\Document\ProformaPaidService::PARTIAL) return $this->json(['message' => $this->payments->partialText((int) $id), 'partial' => true], 409);
             $reason = \App\Services\Document\ProformaPaidService::reasonText($e->getMessage());
             $message = match (true) { $reason === $e->getMessage() => $reason, $reason === 'błąd zapisu' => 'Nie udało się zapisać płatności.',
                 default => 'Proforma ' . $reason . ' — nie można jej oznaczyć jako opłaconej.' };

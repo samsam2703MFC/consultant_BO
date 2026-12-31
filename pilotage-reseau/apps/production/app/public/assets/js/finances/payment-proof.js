@@ -209,16 +209,16 @@
             const on = state.selected.has(p.id);
             return `<label class="pp-pf ${on ? 'on' : ''} ${can ? '' : 'off'}"><input type="checkbox" data-pp-pick="${p.id}" ${on ? 'checked' : ''} ${can && !decided ? '' : 'disabled'}>
                 <span><b>${esc(p.number)}</b>${p.in_document ? ' <span class="pp-chip ok">w dokumencie</span>' : ''}${p.state === 'paid' ? ' <span class="pp-chip warn">już opłacona</span>' : ''}${p.state === 'other_client' ? ` <span class="pp-chip bad">${esc(p.client || 'inny klient')}</span>` : ''}
-                <small>wystawiona ${dmy(p.date)} · ${p.days} dni${p.reminders ? ` · ${p.reminders} ${p.reminders === 1 ? 'przypomnienie wysłane' : 'przypomnienia wysłane'}` : ''}</small></span><b class="pp-amt">${money(p.amount)}</b></label>`;
+                <small>wystawiona ${dmy(p.date)} · ${p.days} dni${p.reminders ? ` · ${p.reminders} ${p.reminders === 1 ? 'przypomnienie wysłane' : 'przypomnienia wysłane'}` : ''}${p.paid > 0 ? ` · wpłacono ${money(p.paid)} z ${money(p.total)}` : ''}</small></span><b class="pp-amt">${money(p.amount)}</b></label>`;
         }).join('') || '<p class="at-empty">Klient nie ma proform do zapłaty.</p>';
         const head = v.mail ? `<div class="pp-sub"><i class="bi bi-envelope"></i> ${esc(v.mail.subject || '(bez tematu)')} · ${esc(v.mail.from || '')}${v.customer ? ' · <b>' + esc(v.customer.name || '') + '</b>' : ''}</div>` : '';
         const banner = decided ? `<div class="pp-done ${decided.status}">${decided.status === 'confirmed'
-            ? `<i class="bi bi-check-circle"></i> Wpłata zatwierdzona ${dmy(decided.at ? decided.at.slice(0, 10) : null)} : ${esc(decided.proformas.join(', '))} — ${money(decided.amount)}, opłacona ${dmy(decided.paid_on)}.`
+            ? `<i class="bi bi-check-circle"></i> Wpłata zatwierdzona ${dmy(decided.at ? decided.at.slice(0, 10) : null)} : ${esc(decided.proformas.join(', '))} — ${money(decided.amount)}, data wpłaty ${dmy(decided.paid_on)}.`
             : '<i class="bi bi-x-circle"></i> Odrzucone : to nie jest wpłata.'}</div>` : '';
         shell(`${head}${banner}<div class="pp-grid">${docPane(v)}<div class="pp-form">${rows}
             <div class="pp-h">Proformy klienta <small>(zaznacz, gdy przelew za kilka albo inny numer)</small></div><div class="pp-list">${list}</div>
             <div class="pp-sum">Zaznaczone : ${sel.length} · ${money(selSum)}${amount !== null && sel.length ? ` · wpłata ${money(amount)}` : ''}</div></div></div>
-            ${decided ? '' : `<p class="pp-note">Zatwierdź = proforma « opłacona » (data + kwota, jak w Płatnościach dnia), dowód (PDF / zdjęcie) zapisany przy proformie, przypomnienia zatrzymane, wpis na karcie klienta.</p>
+            ${decided ? '' : `<p class="pp-note">Zatwierdź = wpłata zapisana (data + kwota, jak w Płatnościach dnia), dowód (PDF / zdjęcie) przy proformie, wpis na karcie klienta. Cała kwota : proforma opłacona, przypomnienia zatrzymane. Mniejsza kwota : proforma czeka na resztę.</p>
             <div class="pp-actions"><button type="button" class="tt-link" data-pp-reject>To nie jest wpłata</button><button type="button" class="kw-btn pri" data-pp-confirm ${sel.length && amount ? '' : 'disabled'}><i class="bi bi-check2"></i> Zatwierdź wpłatę</button></div>`}`, true);
     }
 
@@ -254,8 +254,11 @@
         }
         const cf = t.closest('[data-pp-confirm]');
         if (cf && state) {
+            const due = Math.round(state.view.proformas.filter(p => state.selected.has(p.id)).reduce((a, p) => a + p.amount, 0) * 100) / 100;
+            const over = num(state.amount) > due + 0.01;
+            if (Math.abs(num(state.amount) - due) > 0.01 && !window.confirm(`Wpłata ${money(num(state.amount))}, do zapłaty ${money(due)}. ${over ? 'Kwota jest większa niż zaznaczone proformy.' : 'To wpłata częściowa : reszta zostaje do zapłaty.'} Zapisać?`)) return;
             cf.disabled = true;
-            const r = await send(`/ajax/finances/payment-proofs/${state.view.proof.id}/confirm`, 'POST', {proformas: [...state.selected], paid_on: state.paid_on, amount: num(state.amount)});
+            const r = await send(`/ajax/finances/payment-proofs/${state.view.proof.id}/confirm`, 'POST', {proformas: [...state.selected], paid_on: state.paid_on, amount: num(state.amount), over});
             notify(r.ok, r.message);
             if (!r.ok) { cf.disabled = false; return; }
             close();

@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace App\Services\Document;
 
 use App\Core\TransactionManager;
+use App\Domain\Payments\ProformaBalance;
 use App\Exceptions\CustomException;
 use App\Repositories\Document\Proforma\ProformaPaidRepository;
+use App\Repositories\Finances\PaymentsDayRepository;
 use App\Repositories\Workshop\AuditLogRepository;
 
 /**
@@ -24,17 +26,22 @@ use App\Repositories\Workshop\AuditLogRepository;
  * Décisions du 04.12.2026 : pas de wpłata de Płatności dnia écrite ici (n_proforma_payment : data i kwota z wyciągu,
  * saisie dans Płatności dnia) ; un rappel de paiement encore en file est annulé (ProformaService::markPaid, pour tous
  * les chemins) ; le retour à « wystawiona » garde la wpłata et la potwierdzenie déjà enregistrées.
+ * Proforma payée en partie (n_proforma_payment < montant) : « opłacona » seulement avec $closeBalance, après une question qui
+ * montre ce qui manque ; le journal garde le solde abandonné.
  */
 final class ProformaPaidService
 {
     public const SOURCES = ['payment_reminders', 'client_orders', 'proforma_documents'];
     public const MAX_BATCH = 200;
+    /** Refus : zapisana wpłata częściowa, zamknięcie bez reszty wymaga potwierdzenia. */
+    public const PARTIAL = 'PROFORMA_PARTIALLY_PAID';
 
     /** Raisons d'un refus, en polonais (codes de ProformaService::markPaid). */
     private const REASONS = [
         'PROFORMA_NOT_FOUND' => 'nie istnieje',
         'CANCELLED_PROFORMA_CANNOT_BE_PAID' => 'anulowana',
         'PROFORMA_PRODUCTS_NOT_FOUND' => 'bez pozycji',
+        self::PARTIAL => 'wpłacono tylko część — zapisz resztę w Płatnościach dnia albo potwierdź zamknięcie bez reszty',
     ];
 
     public function __construct(
@@ -42,6 +49,7 @@ final class ProformaPaidService
         private ProformaPaidRepository $repo,
         private AuditLogRepository $log,
         private TransactionManager $tx,
+        private PaymentsDayRepository $payments,
     ) {
     }
 
@@ -49,7 +57,7 @@ final class ProformaPaidService
      * « Oznacz jako opłacone » en lot : chaque proforma dans sa propre transaction (un refus n'arrête pas les autres).
      * @return array{paid: list<int>, already: list<int>, failed: array<int, string>} failed : id => raison
      */
-    public function markPaid(array $ids, ?int $userId, string $source): array
+    public function markPaid(array $ids, ?int $userId, string $source, bool $closeBalance = false): array
     {
         // Seuls des entiers ou des chiffres : intval() ferait d'un tableau la proforma n° 1.
         $ids = array_values(array_unique(array_filter(array_map(fn($x) => is_int($x) || (is_string($x) && ctype_digit($x)) ? (int) $x : 0, $ids), fn(int $id) => $id > 0)));
@@ -58,7 +66,7 @@ final class ProformaPaidService
         $out = ['paid' => [], 'already' => [], 'failed' => []];
         foreach ($ids as $id) {
             try {
-                $out[$this->markOne($id, $userId, $source)][] = $id;
+                $out[$this->markOne($id, $userId, $source, $closeBalance)][] = $id;
             } catch (\Throwable $e) {
                 if (!$e instanceof CustomException) error_log('[proforma-paid] ' . $id . ' : ' . $e->getMessage());
                 $out['failed'][$id] = self::reason($e);
@@ -68,16 +76,45 @@ final class ProformaPaidService
     }
 
     /** @return 'paid'|'already' */
-    public function markOne(int $id, ?int $userId, string $source): string
+    public function markOne(int $id, ?int $userId, string $source, bool $closeBalance = false): string
     {
         self::assertSource($source);
-        return $this->tx->execute(function () use ($id, $userId, $source): string {
+        return $this->tx->execute(function () use ($id, $userId, $source, $closeBalance): string {
             $row = $this->repo->lockForPayment($id) ?? throw new CustomException('PROFORMA_NOT_FOUND', 'errors', 404);
             $before = self::status($row['status']);
             if (ProformaSnapshotPolicy::isPaid($row)) return 'already';
+            $a = $this->payments->amounts($id);
+            $b = $a !== null ? ProformaBalance::of($a['total'], $a['paid']) : null;
+            $missing = $b !== null && $b['paid'] > 0 ? $b['balance'] : null;
+            if ($missing !== null && !$closeBalance && $before !== 'cancelled') throw new CustomException(self::PARTIAL, 'errors', 409);
             if (!$this->proformas->markPaid($id)) throw new CustomException('PROFORMA_UPDATE_FAILED', 'errors', 500);
-            $this->log->record($userId, 'paid', 'proforma', $id, ['status' => $before], ['status' => 'paid', 'source' => $source], null);
+            $this->log->record($userId, 'paid', 'proforma', $id, ['status' => $before], ['status' => 'paid', 'source' => $source] + ($missing !== null ? ['missing' => $missing] : []), null);
             return 'paid';
+        });
+    }
+
+    /** Brakująca kwota proformy zapłaconej częściowo (null = nic nie zapisano). */
+    public function missing(int $id): ?float
+    {
+        $a = $this->payments->amounts($id);
+        if ($a === null) return null;
+        $b = ProformaBalance::of($a['total'], $a['paid']);
+        return $b['paid'] > 0 ? $b['balance'] : null;
+    }
+
+    /**
+     * Nowa proforma w miejsce anulowanej (zmienione zamówienie) : wpłaty częściowe przechodzą na nową, a gdy pokrywają jej
+     * kwotę, jest opłacona. Wpłata proformy cofniętej do « wystawiona » zostaje przy starej (historia).
+     */
+    public function movePayments(int $fromId, int $toId): void
+    {
+        $this->tx->execute(function () use ($fromId, $toId): void {
+            $old = $this->payments->amounts($fromId);
+            if ($old === null || ProformaBalance::of($old['total'], $old['paid'])['paid'] <= 0) return;
+            $moved = $this->payments->movePayments($fromId, $toId);
+            $new = $this->payments->amounts($toId);
+            $full = $new !== null && ProformaBalance::covers($new['total'], $new['paid']) && $this->proformas->markPaid($toId);
+            $this->log->record(null, 'move_payments', 'proforma', $toId, ['from' => $fromId], ['payments' => $moved, 'paid' => $new['paid'] ?? null, 'status' => $full ? 'paid' : 'issued'], null);
         });
     }
 
@@ -92,6 +129,11 @@ final class ProformaPaidService
             $this->log->record($userId, 'unpaid', 'proforma', $id, ['status' => self::status($row['status'])], ['status' => 'issued', 'source' => $source], null);
             return true;
         });
+    }
+
+    public static function partialText(string $number, float $missing): string
+    {
+        return 'Proforma ' . $number . ' jest zapłacona tylko częściowo : brakuje ' . number_format($missing, 2, ',', ' ') . ' €. Zamknąć ją jako opłaconą mimo to?';
     }
 
     public static function reason(\Throwable $e): string

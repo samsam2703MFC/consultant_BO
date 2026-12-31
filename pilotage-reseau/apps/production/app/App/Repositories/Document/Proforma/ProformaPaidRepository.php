@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories\Document\Proforma;
 
+use App\Domain\Payments\ProformaBalance;
 use App\Repositories\Workshop\WorkshopRepository;
 
 /**
@@ -25,13 +26,14 @@ final class ProformaPaidRepository extends WorkshopRepository
         $this->db->prepare('UPDATE document_proforma SET status = ? WHERE id = ?')->execute([$status, $proformaId]);
     }
 
-    /** Proformas de la liste : statut, date d'émission, délai de paiement du client (jours, null = non renseigné). */
+    /** Proformas de la liste : statut, date d'émission, délai de paiement du client (jours, null = non renseigné), montant, versements. */
     public function states(array $proformaIds): array
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $proformaIds))));
         if (!$ids) return [];
         $in = implode(',', array_fill(0, count($ids), '?'));
-        return $this->all("SELECT dp.id, LOWER(TRIM(COALESCE(dp.status, 'issued'))) AS status, dp.established_date, c.payment_termin
+        return $this->all("SELECT dp.id, LOWER(TRIM(COALESCE(dp.status, 'issued'))) AS status, dp.established_date, c.payment_termin,
+                (SELECT COALESCE(SUM(p.total_price_net), 0) FROM document_proforma_product p WHERE p.id_proforma = dp.id) AS total, " . ProformaBalance::paidSql('dp.id') . " AS paid_amount
             FROM document_proforma dp LEFT JOIN customer c ON c.id = dp.id_customer WHERE dp.id IN ($in)", $ids);
     }
 }

@@ -42,9 +42,11 @@ class PaymentReminderController extends BaseController
     public function markPaid()
     {
         try {
-            $ids = (array) ($this->getJson(Request::createFromGlobals())['ids'] ?? []);
+            $in = $this->getJson(Request::createFromGlobals());
+            $ids = (array) ($in['ids'] ?? []);
             $id = user('id');
-            $r = $this->paid->markPaid($ids, $id ? (int) $id : null, 'payment_reminders');
+            // close_balance : lista pokazała w pytaniu, ile brakuje do pełnej kwoty.
+            $r = $this->paid->markPaid($ids, $id ? (int) $id : null, 'payment_reminders', ($in['close_balance'] ?? null) === true);
         } catch (\Throwable $e) {
             return $this->jsonError($e);
         }

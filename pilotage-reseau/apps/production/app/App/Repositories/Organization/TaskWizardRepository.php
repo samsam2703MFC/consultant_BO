@@ -169,7 +169,7 @@ final class TaskWizardRepository extends WorkshopRepository
 
     public function paymentsRecorded(string $day): int
     {
-        return (int) ($this->all('SELECT COUNT(*) AS n FROM n_proforma_payment WHERE recorded_at >= ? AND recorded_at < DATE_ADD(?, INTERVAL 1 DAY)', [$day, $day])[0]['n'] ?? 0);
+        return (int) ($this->all('SELECT COUNT(*) AS n FROM n_proforma_payment WHERE cancelled_at IS NULL AND recorded_at >= ? AND recorded_at < DATE_ADD(?, INTERVAL 1 DAY)', [$day, $day])[0]['n'] ?? 0);
     }
 
     /** [369] Zamówienia dnia : résultats enregistrés pour le jour (n_order_check). */

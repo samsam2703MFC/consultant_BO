@@ -2038,6 +2038,19 @@ connexion active n'est plus servi par `PricelistPusher` (`FranchisePriceChannel`
 n'est pas reliée à un réseau. L'assistant prix liste alors les prix à reporter à la main. Envois et lectures dans `cron_runs` : `price_sync`,
 `price_reconciliation`.
 
+## Płatności dnia : une ligne par versement (migration 302)
+
+- `n_proforma_payment` : une ligne par versement (l'index unique par proforma est retiré). `cancelled_at` / `cancelled_by` :
+  « Cofnij wpłatę », la ligne reste mais ne compte plus. `request_key` : clé d'un envoi de l'écran, unique par proforma — un
+  double clic ou une reprise après coupure n'écrit pas un second versement. Toute lecture filtre `cancelled_at IS NULL`.
+- Reste à payer = lignes de la proforma − versements : `App\Domain\Payments\ProformaBalance` (tolérance 0,01), seule règle pour
+  Płatności dnia, rappels (e-mail et SMS), confirmations de virement, Płynność, liste des commandes. La proforma passe à `paid` quand
+  les versements couvrent son montant ; la fermer avant demande une confirmation, et le journal garde la somme manquante (`missing`).
+- « Opłacona » annulée après un versement complet : tout le montant est de nouveau dû, un nouveau versement remplace l'ancien.
+- Proforma refaite après un changement de commande : les versements partiels passent sur la nouvelle.
+- « Po terminie » : `App\Services\Finances\PaymentTerms` (date de la proforma + `customer.payment_termin`, sinon
+  `liquidity.client_terms_days`), le même calcul partout. Les rappels 1–5 restent comptés depuis la date de la proforma.
+
 ## Conventions
 
 - Préfixe `n_` pour toute nouvelle table ; migrations versionnées dans `migrations/tfb` (le nom du dossier et des scripts `Bin/tfb_*.php` reste, ce ne sont pas des tables).

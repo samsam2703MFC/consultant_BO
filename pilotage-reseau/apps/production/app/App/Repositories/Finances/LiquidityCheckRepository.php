@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Repositories\Finances;
 
 use App\Domain\Client\Order\OpenOrders;
+use App\Domain\Payments\ProformaBalance;
 use App\Repositories\Workshop\WorkshopRepository;
 
 /**
@@ -35,17 +36,21 @@ final class LiquidityCheckRepository extends WorkshopRepository
         }
     }
 
-    /** Proformas non payées (ni payées, ni annulées, ni archivées) avec le délai et la devise du client. */
+    /** Proformas non payées (ni payées, ni annulées, ni archivées) avec le délai et la devise du client ; amount = reste à payer. */
     public function unpaidProformas(): array
     {
-        return $this->all("SELECT dp.id, dp.doc_num, dp.established_date, dp.id_customer, c.company, c.payment_termin,
-                COALESCE(NULLIF(c.default_currency, ''), 'EUR') AS currency, COALESCE(SUM(dpp.total_price_net), 0) AS amount
+        $rows = $this->all("SELECT dp.id, dp.doc_num, dp.established_date, dp.id_customer, c.company, c.payment_termin,
+                COALESCE(NULLIF(c.default_currency, ''), 'EUR') AS currency, COALESCE(SUM(dpp.total_price_net), 0) AS amount,
+                " . ProformaBalance::paidSql('dp.id') . " AS paid
             FROM document_proforma dp
             INNER JOIN customer c ON c.id = dp.id_customer
             LEFT JOIN document_proforma_product dpp ON dpp.id_proforma = dp.id
             WHERE LOWER(COALESCE(dp.status, 'issued')) NOT IN ('paid', 'cancelled', 'archived') AND dp.established_date IS NOT NULL
             GROUP BY dp.id, dp.doc_num, dp.established_date, dp.id_customer, c.company, c.payment_termin, c.default_currency
             ORDER BY dp.established_date, dp.id");
+        foreach ($rows as &$r) $r['amount'] = ProformaBalance::of((float) $r['amount'], (float) $r['paid'])['balance'];
+        unset($r);
+        return $rows;
     }
 
     /** Dernier niveau de rappel envoyé par proforma (1–5) et sa date. @return array<int, array{level:int, last_at:string}> */

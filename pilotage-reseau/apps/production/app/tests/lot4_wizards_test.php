@@ -183,15 +183,15 @@ try {
     expect4($w->state('receiving_checked', ...$dayRange)['done'], 'task still done with 3 of 3');
 
     // --- Płatności dnia
-    $pdo->exec("INSERT INTO customer (id, company) VALUES (1, 'Sklep Test')");
+    $pdo->exec("INSERT INTO customer (id, company, payment_termin) VALUES (1, 'Sklep Test', 7)");
     $d10 = date('Y-m-d', strtotime('-10 days'));
     $d2 = date('Y-m-d', strtotime('-2 days'));
     $pdo->exec("INSERT INTO document_proforma (id, doc_num, id_customer, established_date, status) VALUES (10, 'PF/T/10', 1, '{$d10}', 'issued'), (11, 'PF/T/11', 1, '{$d2}', 'issued'), (12, 'PF/T/12', 1, '{$d10}', 'paid')");
     $pdo->exec("INSERT INTO document_proforma_product (id_proforma, id_product, product_name, quantity, total_price_net) VALUES (10, 1, 'A', 10, 1200.50), (11, 1, 'A', 5, 600), (12, 1, 'A', 1, 99)");
-    $pdo->exec("INSERT INTO communication_message (id_proforma, message_type, status, created_at) VALUES (10, 'proforma_reminder_1', 'sent', DATE_SUB(NOW(), INTERVAL 3 DAY))");
+    $pdo->exec("INSERT INTO communication_message (id_proforma, message_type, status, variables_json, created_at) VALUES (10, 'proforma_reminder_1', 'sent', '{}', DATE_SUB(NOW(), INTERVAL 3 DAY))");
     $pay = $container->get(PaymentsDayService::class);
     $d = $pay->data($today);
-    expect4($d['totals']['count'] === 2 && $d['totals']['unpaid'] == 1800.5 && $d['totals']['overdue'] == 1200.5 && $d['proformas'][0]['id'] === 10 && $d['proformas'][0]['level'] === 1, 'payments: 2 unpaid, 1 overdue (> 7 days), sorted by age');
+    expect4($d['totals']['count'] === 2 && $d['totals']['unpaid'] == 1800.5 && $d['totals']['overdue'] == 1200.5 && $d['proformas'][0]['id'] === 10 && $d['proformas'][0]['level'] === 1, 'payments: 2 unpaid, 1 overdue (client term 7 days), sorted by age');
     expect4(count($d['reminders']) === 1 && $d['reminders'][0]['next_level'] === 2 && !$d['reminders'][0]['auto'] && $d['done'] === null, 'payments: reminder level 2 due (manual, auto off)');
     $st = $w->state('payments_reviewed', ...$dayRange);
     expect4(!$st['done'] && $st['step'] === null, 'payments task: open');

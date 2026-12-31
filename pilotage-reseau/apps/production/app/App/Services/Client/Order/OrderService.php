@@ -58,6 +58,7 @@ class OrderService
         private PickingListAuditService $pickingListAuditService,
         private AppNotificationService $appNotificationService,
         private \App\Repositories\Client\Order\OrderCollectIssueRepository $collectIssues,
+        private \App\Services\Document\ProformaPaidService $proformaPaid,
     )
     {
         $this->orderRepository = $orderRepository;
@@ -560,7 +561,10 @@ class OrderService
             if (!$this->orderRepository->update($idOrder, ['id_proforma' => null])) {
                 throw new CustomException("ORDER_UPDATE_FAILED", 'errors', 500);
             }
-            return (int) $this->proformaService->insertFromOrder($idOrder);
+            $newProformaId = (int) $this->proformaService->insertFromOrder($idOrder);
+            // Wpłaty częściowe starej proformy liczą się przy nowej ; gdy ją pokrywają, nowa jest od razu opłacona.
+            $this->proformaPaid->movePayments($oldProformaId, $newProformaId);
+            return $newProformaId;
         });
     }
 

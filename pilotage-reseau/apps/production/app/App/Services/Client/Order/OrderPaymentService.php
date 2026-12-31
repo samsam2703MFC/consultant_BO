@@ -3,14 +3,14 @@ declare(strict_types=1);
 
 namespace App\Services\Client\Order;
 
-use App\Domain\Params\ParamRules;
+use App\Domain\Payments\ProformaBalance;
 use App\Exceptions\CustomException;
 use App\Repositories\Client\Order\OrderPaymentRepository;
 use App\Repositories\Communication\CommunicationMessageRepository;
 use App\Repositories\Document\Proforma\ProformaPaidRepository;
-use App\Repositories\Workshop\ParamRepository;
 use App\Services\Communication\CommunicationService;
 use App\Services\Document\ProformaPaidService;
+use App\Services\Finances\PaymentTerms;
 use App\Services\Logistics\Sms\SmsTransport;
 
 /**
@@ -29,9 +29,6 @@ final class OrderPaymentService
         'en' => '{company}: reminder — proforma {num} ({amount} {currency}) is awaiting payment. Thank you.',
     ];
     private const CLOSED = ['paid', 'cancelled', 'archived'];
-    /** Termin płatności bez wpisu na karcie klienta : ten sam parametr co Płynność i gotówka. */
-    private const TERMS_PARAM = 'liquidity.client_terms_days';
-    private const TERMS_DEFAULT = 14;
 
     public function __construct(
         private OrderPaymentRepository $repo,
@@ -40,17 +37,17 @@ final class OrderPaymentService
         private SmsTransport $sms,
         private ProformaPaidRepository $proformaStates,
         private CommunicationMessageRepository $messages,
-        private ParamRepository $params,
+        private PaymentTerms $terms,
     ) {
     }
 
     /** @return array{paid:bool, message:string} */
-    public function setPaid(int $orderId, bool $paid, ?int $userId = null): array
+    public function setPaid(int $orderId, bool $paid, ?int $userId = null, bool $closeBalance = false): array
     {
         $o = $this->proformaOrder($orderId);
         if ($paid) {
             // Déjà « paid » : rien ne change (ProformaPaidService est idempotent).
-            $this->paid->markOne((int) $o['id_proforma'], $userId, 'client_orders');
+            $this->paid->markOne((int) $o['id_proforma'], $userId, 'client_orders', $closeBalance);
         } else {
             // Cofnięcie (pomyłka) : proforma wraca do « wystawiona » — przypomnienia znów możliwe.
             $this->paid->unmark((int) $o['id_proforma'], $userId, 'client_orders');
@@ -58,9 +55,16 @@ final class OrderPaymentService
         return ['paid' => $paid, 'message' => $paid ? 'Proforma ' . $o['doc_num'] . ' opłacona.' : 'Proforma ' . $o['doc_num'] . ' znów nieopłacona.'];
     }
 
+    /** Pytanie przed zamknięciem proformy zapłaconej częściowo. */
+    public function partialText(int $orderId): string
+    {
+        $o = $this->proformaOrder($orderId);
+        return ProformaPaidService::partialText((string) $o['doc_num'], (float) $this->paid->missing((int) $o['id_proforma']));
+    }
+
     /**
      * [462] Stan płatności proform listy zamówień : id_proforma => [status, paid, level (przypomnienia e-mail 1–5),
-     * days_over (dni po terminie : data proformy + termin płatności klienta, inaczej parametr Płynności), archived].
+     * days_over (dni po terminie, reguła PaymentTerms), part_paid / balance (wpłaty częściowe, zostało), archived].
      */
     public function paymentStates(array $proformaIds, ?string $today = null): array
     {
@@ -68,25 +72,15 @@ final class OrderPaymentService
         $rows = $this->proformaStates->states($proformaIds);
         if (!$rows) return [];
         $levels = $this->messages->proformaReminderLevels(array_column($rows, 'id'));
-        $default = $this->defaultTerms();
+        $default = $this->terms->defaultDays();
         $out = [];
         foreach ($rows as $r) {
-            $terms = $r['payment_termin'] !== null && $r['payment_termin'] !== '' ? max(0, (int) $r['payment_termin']) : $default;
-            $issued = substr((string) $r['established_date'], 0, 10);
-            $over = preg_match('/^\d{4}-\d{2}-\d{2}$/', $issued) ? (int) floor((strtotime($today) - strtotime($issued . ' +' . $terms . ' days')) / 86400) : 0;
+            $b = ProformaBalance::of((float) $r['total'], (float) $r['paid_amount']);
             $out[(int) $r['id']] = ['status' => $r['status'], 'paid' => $r['status'] === 'paid', 'level' => (int) ($levels[(int) $r['id']]['level'] ?? 0),
-                'days_over' => max(0, $over), 'archived' => $r['status'] === 'archived', 'cancelled' => $r['status'] === 'cancelled'];
+                'days_over' => PaymentTerms::daysOver($r['established_date'], $r['payment_termin'], $default, $today),
+                'part_paid' => $b['paid'], 'balance' => $b['balance'], 'archived' => $r['status'] === 'archived', 'cancelled' => $r['status'] === 'cancelled'];
         }
         return $out;
-    }
-
-    private function defaultTerms(): int
-    {
-        $raw = trim($this->params->get(self::TERMS_PARAM, (string) self::TERMS_DEFAULT));
-        if (!is_numeric($raw)) return self::TERMS_DEFAULT;
-        $v = (int) round((float) $raw);
-        [$min, $max] = ParamRules::RANGES[self::TERMS_PARAM] ?? [0, 365];
-        return $v < $min || $v > $max ? self::TERMS_DEFAULT : $v;
     }
 
     /** @return array{channel:string, message:string} */
@@ -105,7 +99,8 @@ final class OrderPaymentService
         $phone = implode(' ; ', array_filter([trim((string) $o['phone_head']), trim((string) $o['phone_alt'])]));
         if ($phone === '') throw new CustomException('Brak numeru telefonu klienta (fiche klienta : telefon).', 'errors', 422);
         $lang = isset(self::SMS[$o['language']]) ? $o['language'] : 'fr';
-        $amount = $o['proforma_amount'] !== null ? number_format((float) $o['proforma_amount'], 2, ',', ' ') : '—';
+        // Kwota do zapłaty : proforma minus wpłaty już zapisane.
+        $amount = $o['proforma_amount'] !== null ? number_format(ProformaBalance::of((float) $o['proforma_amount'], (float) $o['paid_amount'])['balance'], 2, ',', ' ') : '—';
         $body = strtr(self::SMS[$lang], ['{company}' => $this->repo->companyName() ?: '—', '{num}' => (string) $o['doc_num'], '{amount}' => $amount, '{currency}' => strtoupper((string) $o['currency'])]);
         $result = $this->sms->send($phone, $body, ['customer' => (int) $o['id_customer'], 'context' => 'payment_reminder', 'ref' => (int) $o['id_proforma'], 'author' => $author]);
         $this->repo->logSms(['id_proforma' => (int) $o['id_proforma'], 'id_order' => $orderId, 'recipient' => mb_substr($phone, 0, 40), 'language' => $lang,

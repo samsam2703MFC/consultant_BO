@@ -3,6 +3,7 @@ namespace App\Repositories\Document\Proforma;
 
 use App\Models\ApiCURL;
 use App\Core\Helpers\BaseRepository;
+use App\Domain\Payments\ProformaBalance;
 
 /**
  * User class
@@ -79,18 +80,29 @@ class ProformaRepository extends BaseRepository
         $this->query("UPDATE document_proforma SET is_sent_to_client = 1, sent_to_client_at = COALESCE(sent_to_client_at, NOW()), send_method = :m WHERE id = :id", ['m' => $method, 'id' => $id]);
     }
 
+    /**
+     * Proformas non payées : total_price_net = montant du document, paid_amount = versements enregistrés (Płatności dnia),
+     * balance = reste à payer (ProformaBalance), payment_termin = délai du client (null = paramètre).
+     */
     public function getUnpaidForReminder(): array
     {
-        return $this->query(
-            "SELECT dp.id, dp.doc_num, dp.established_date, dp.id_customer, c.company,
-                    COALESCE(SUM(dpp.total_price_net), 0) AS total_price_net
+        $rows = $this->query(
+            "SELECT dp.id, dp.doc_num, dp.established_date, dp.id_customer, c.company, c.payment_termin,
+                    COALESCE(SUM(dpp.total_price_net), 0) AS total_price_net, " . ProformaBalance::paidSql('dp.id') . " AS paid_amount
              FROM document_proforma dp
              INNER JOIN customer c ON c.id = dp.id_customer
              LEFT JOIN document_proforma_product dpp ON dpp.id_proforma = dp.id
              WHERE LOWER(COALESCE(dp.status, 'issued')) NOT IN ('paid', 'cancelled', 'archived')
-             GROUP BY dp.id, dp.doc_num, dp.established_date, dp.id_customer, c.company
+             GROUP BY dp.id, dp.doc_num, dp.established_date, dp.id_customer, c.company, c.payment_termin
              ORDER BY dp.established_date DESC, dp.id DESC"
         ) ?: [];
+        foreach ($rows as &$row) {
+            $b = ProformaBalance::of((float) $row['total_price_net'], (float) $row['paid_amount']);
+            $row['paid_amount'] = $b['paid'];
+            $row['balance'] = $b['balance'];
+        }
+        unset($row);
+        return $rows;
     }
 
 

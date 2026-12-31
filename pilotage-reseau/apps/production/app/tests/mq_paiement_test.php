@@ -52,8 +52,8 @@ $check(substr_count($rem, 'btn btn-primary') === 1 && str_contains($rem, 'Oznacz
     && !str_contains($rem, "btn-primary' : 'btn-outline-primary'"), 'Przypomnienia : une action principale « Oznacz jako opłacone (n) » confirmée, plus de primaire par ligne');
 $check(str_contains($rem, 'reminder-proforma') && substr_count($rem, 'role="button" tabindex="0"') === 5 && str_contains($rem, "get('proforma')"), 'niveaux 1–5 gardés (menu « ⋯ »), en-têtes triables, ?proforma= coche la ligne');
 $ctl = $src('App/Controllers/Web/Communication/PaymentReminderController.php');
-$check(str_contains($ctl, "->markPaid(\$ids, \$id ? (int) \$id : null, 'payment_reminders')") && !str_contains($ctl, 'ProformaService'), 'Przypomnienia → ProformaPaidService');
-$check(str_contains($src('App/Controllers/Web/Document/ProformaController.php'), "->markOne((int) \$id, \$userId ? (int) \$userId : null, 'proforma_documents')"), '/proforma-documents/{id}/paid (Do obsłużenia, frise, liste des proformas) → même service');
+$check(str_contains($ctl, "->markPaid(\$ids, \$id ? (int) \$id : null, 'payment_reminders', ") && !str_contains($ctl, 'ProformaService'), 'Przypomnienia → ProformaPaidService');
+$check(str_contains($src('App/Controllers/Web/Document/ProformaController.php'), "->markOne((int) \$id, \$userId ? (int) \$userId : null, 'proforma_documents', \$close)"), '/proforma-documents/{id}/paid (Do obsłużenia, frise, liste des proformas) → même service');
 $check(str_contains($src('App/Controllers/Web/Client/Order/OrderController.php'), "if (!is_bool(\$paid))"), 'interrupteur : sans « paid » explicite, rien n\'est décoché (avant : champ absent = « nieopłacona »)');
 
 // --- Base jetable --------------------------------------------------------------------------------------------------
@@ -84,7 +84,7 @@ $fixture = function () use ($pdo, $db, $ago): void {
         "CREATE TABLE category_product (id INT PRIMARY KEY, name VARCHAR(80))",
         "CREATE TABLE customer_order (id INT PRIMARY KEY, id_customer INT, id_proforma INT NULL, is_freebie TINYINT DEFAULT 0)",
         "CREATE TABLE n_proforma_payment (id INT AUTO_INCREMENT PRIMARY KEY, id_proforma INT NOT NULL, paid_on DATE NOT NULL, amount DECIMAL(12,2) NULL, recorded_by INT NULL,
-            recorded_at DATETIME NOT NULL, UNIQUE KEY (id_proforma))",
+            recorded_at DATETIME NOT NULL, cancelled_at DATETIME NULL, cancelled_by INT NULL, request_key VARCHAR(40) NULL, KEY (id_proforma), UNIQUE KEY (request_key, id_proforma))",
         "CREATE TABLE communication_message (id INT AUTO_INCREMENT PRIMARY KEY, id_customer INT NULL, id_proforma INT NULL, message_type VARCHAR(60), status VARCHAR(20), created_by VARCHAR(60) NULL,
             created_at DATETIME NOT NULL, error_message TEXT NULL, locked_at DATETIME NULL, locked_by VARCHAR(80) NULL, attempts INT NOT NULL DEFAULT 0)",
         "CREATE TABLE n_proforma_sms (id INT AUTO_INCREMENT PRIMARY KEY, id_proforma INT, id_order INT, recipient VARCHAR(40), language VARCHAR(5), body VARCHAR(400), status VARCHAR(20),

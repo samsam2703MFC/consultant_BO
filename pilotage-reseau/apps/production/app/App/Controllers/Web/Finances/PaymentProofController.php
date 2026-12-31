@@ -55,8 +55,9 @@ final class PaymentProofController extends BaseController
     {
         return $this->run(function (int $u) use ($id) {
             $r = $this->proofs->confirm($u, (int) $id, $this->getJson(Request::createFromGlobals()));
-            return $r + ['message' => 'Wpłata zatwierdzona : ' . implode(', ', $r['numbers']) . ' — opłacona ' . date('d.m.Y', strtotime($r['paid_on']))
-                . ($r['failed'] ? ' · nie udało się : ' . count($r['failed']) : '') . '.'];
+            return $r + ['message' => 'Wpłata zatwierdzona : ' . implode(', ', $r['numbers']) . ' — ' . ($r['paid'] ? 'opłacona ' : 'wpłata częściowa ') . date('d.m.Y', strtotime($r['paid_on']))
+                . ($r['partial'] ? ' · zostaje do zapłaty ' . number_format(array_sum($r['partial']), 2, ',', ' ') . ' €' : '')
+                . ($r['failed'] ? ' · nie udało się : ' . count($r['failed']) . ' (' . implode(' ; ', array_unique($r['errors'])) . ')' : '') . '.'];
         });
     }
 

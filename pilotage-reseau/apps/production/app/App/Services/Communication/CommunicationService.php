@@ -134,7 +134,7 @@ class CommunicationService
 
     public function prepareComposer(string $source, int $sourceId, string $messageType, array $params = []): array
     {
-        $context = $this->contextFor($source, $sourceId, $params);
+        $context = $this->contextFor($source, $sourceId, $params, $messageType);
         if (!array_key_exists($messageType, self::TEMPLATE_TYPES)) {
             throw new CustomException('Nieprawidłowy typ wiadomości.', 'errors', 422);
         }
@@ -197,7 +197,7 @@ class CommunicationService
     /** Saves a document/reminder snapshot and optionally queues it for SMTP delivery. */
     public function saveMessage(string $source, int $sourceId, string $messageType, array $data, ?string $author, array $params = []): array
     {
-        $context = $this->contextFor($source, $sourceId, $params);
+        $context = $this->contextFor($source, $sourceId, $params, $messageType);
         $this->assertReminderEligibility($source, $messageType, $context);
         $templateId = filter_var($data['template_id'] ?? null, FILTER_VALIDATE_INT);
         $template = $templateId ? $this->templates->first(['id' => $templateId, 'template_type' => $messageType, 'is_active' => 1]) : [];
@@ -269,7 +269,7 @@ class CommunicationService
     {
         if ($level < 1 || $level > 5) throw new CustomException('Nieprawidłowy poziom przypomnienia.', 'errors', 422);
         $type = 'proforma_reminder_' . $level;
-        $context = $this->proformaContexts->forProforma($proformaId);
+        $context = $this->proformaContexts->forProforma($proformaId, true);
         $template = $this->templates->getDefault($type, (string) ($context['language'] ?? 'fr')) ?: $this->templates->getDefault($type, 'fr');
         if ($template === []) throw new CustomException('Brak aktywnego szablonu przypomnienia ' . $level . '/5.', 'errors', 404);
         if (!filter_var($context['recipient_email'], FILTER_VALIDATE_EMAIL)) throw new CustomException('Brak adresu e-mail klienta (księgowość, szef, handlowiec).', 'errors', 422);
@@ -291,11 +291,11 @@ class CommunicationService
         return $message;
     }
 
-    private function contextFor(string $source, int $sourceId, array $params = []): array
+    private function contextFor(string $source, int $sourceId, array $params = [], string $messageType = ''): array
     {
         return match ($source) {
             'sales_goal' => $this->salesGoalContexts->forCustomer($sourceId, (string) ($params['month'] ?? ''), (string) ($params['source'] ?? 'wdt')),
-            'proforma' => $this->proformaContexts->forProforma($sourceId),
+            'proforma' => $this->proformaContexts->forProforma($sourceId, str_starts_with($messageType, 'proforma_reminder_') || str_starts_with($messageType, 'proforma_payment_reminder')),
             'invoice' => $this->documentContexts->forInvoice($sourceId),
             'wdt' => $this->documentContexts->forWdt($sourceId),
             'difference' => $this->contexts->forDifference($sourceId),

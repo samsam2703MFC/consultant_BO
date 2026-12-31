@@ -22,8 +22,6 @@ class ClientVolumeService
     public const DECLINE_ALERT_PCT = -15.0;
     /** Marża po surowcach niższa od średniej firmy o tyle punktów = alert. */
     public const MARGIN_GAP_PP = 10.0;
-    /** Proforma nieopłacona dłużej niż tyle dni = alert. */
-    public const UNPAID_DAYS = 7;
 
     public function __construct(
         private WdtSalesRepository $sales,
@@ -31,6 +29,7 @@ class ClientVolumeService
         private ClientVolumeRepository $repo,
         private ProformaRepository $proformas,
         private PaymentReminderContextService $differences,
+        private PaymentTerms $terms,
     ) {
     }
 
@@ -107,7 +106,7 @@ class ClientVolumeService
                 $alerts[] = ['level' => 'info', 'client' => $c['name'], 'id' => $id, 'text' => sprintf('średnia cena kartonu %s %% r/r', self::fmt($c['kpi']['price_delta_pct'], 1))];
             }
             if ($c['unpaid']['overdue'] > 0) {
-                $alerts[] = ['level' => 'danger', 'client' => $c['name'], 'id' => $id, 'text' => sprintf('%d proform(y) bez płatności ponad %d dni (%s €)', $c['unpaid']['overdue'], self::UNPAID_DAYS, self::fmt($c['unpaid']['overdue_amount']))];
+                $alerts[] = ['level' => 'danger', 'client' => $c['name'], 'id' => $id, 'text' => sprintf('%d proform(y) po terminie płatności (%s €)', $c['unpaid']['overdue'], self::fmt($c['unpaid']['overdue_amount']))];
             }
             if ($c['differences']['count'] > 0) {
                 $alerts[] = ['level' => 'warning', 'client' => $c['name'], 'id' => $id, 'text' => sprintf('dopłaty różnic do odzyskania : %s €', self::fmt($c['differences']['amount']))];
@@ -134,7 +133,7 @@ class ClientVolumeService
             'year' => $year, 'years' => $this->years(), 'last_month' => $lastMonth, 'current' => $current,
             'clients' => array_values($clients), 'company' => $company, 'alerts' => $alerts,
             'full_cost' => $basis !== null, 'cost_months' => $basis['month_ids'] ?? [], 'rate' => $rate,
-            'thresholds' => ['decline' => self::DECLINE_ALERT_PCT, 'margin_gap' => self::MARGIN_GAP_PP, 'unpaid_days' => self::UNPAID_DAYS, 'recent_days' => self::RECENT_DAYS],
+            'thresholds' => ['decline' => self::DECLINE_ALERT_PCT, 'margin_gap' => self::MARGIN_GAP_PP, 'recent_days' => self::RECENT_DAYS],
         ];
     }
 
@@ -195,14 +194,15 @@ class ClientVolumeService
     private function unpaidByClient(string $today): array
     {
         $out = [];
+        $default = $this->terms->defaultDays();
         foreach ($this->proformas->getUnpaidForReminder() as $p) {
             $id = (int) $p['id_customer'];
             $out[$id] ??= ['count' => 0, 'amount' => 0.0, 'overdue' => 0, 'overdue_amount' => 0.0, 'older' => 0];
             $days = (int) floor((strtotime($today) - strtotime((string) $p['established_date'])) / 86400);
             if ($days > self::RECENT_DAYS) { $out[$id]['older']++; continue; }
             $out[$id]['count']++;
-            $out[$id]['amount'] += (float) $p['total_price_net'];
-            if ($days > self::UNPAID_DAYS) { $out[$id]['overdue']++; $out[$id]['overdue_amount'] += (float) $p['total_price_net']; }
+            $out[$id]['amount'] += (float) $p['balance'];
+            if (PaymentTerms::daysOver($p['established_date'], $p['payment_termin'], $default, $today) > 0) { $out[$id]['overdue']++; $out[$id]['overdue_amount'] += (float) $p['balance']; }
         }
         return $out;
     }

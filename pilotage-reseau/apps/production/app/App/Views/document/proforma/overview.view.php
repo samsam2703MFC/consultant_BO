@@ -195,11 +195,18 @@
             return;
         }
 
-        const response = await fetch(`<?= ROOT ?>/ajax/proforma-documents/${id}/paid`, {
+        const send = (body) => fetch(`<?= ROOT ?>/ajax/proforma-documents/${id}/paid`, {
             method: 'POST',
-            headers: { 'Accept': 'application/json' }
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
         });
-        const payload = await response.json().catch(() => ({}));
+        let response = await send({});
+        let payload = await response.json().catch(() => ({}));
+        if (!response.ok && payload.partial) {
+            if (!window.confirm(payload.message)) return;
+            response = await send({ close_balance: true });
+            payload = await response.json().catch(() => ({}));
+        }
         if (!response.ok) {
             alert(payload.message || 'Nie udało się oznaczyć proformy jako opłaconej.');
             return;
