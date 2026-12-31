@@ -69,15 +69,17 @@ final class SendStatusService
     /**
      * @param string $filter todo | error | stuck | resolved | all
      * @param ?int $days fenêtre en jours (null = send_status.lookback_days, 0 = tout)
+     * @param list<string> $hidden rodzaje e-maili, których ta osoba nie widzi : błąd zostaje do obsłużenia, bez adresu i treści
      */
-    public function overview(string $filter = 'todo', ?string $source = null, ?int $days = null, ?DateTimeImmutable $now = null): array
+    public function overview(string $filter = 'todo', ?string $source = null, ?int $days = null, ?DateTimeImmutable $now = null, array $hidden = []): array
     {
         $now ??= new DateTimeImmutable();
         $filter = array_key_exists($filter, self::FILTERS) || $filter === 'all' ? $filter : 'todo';
         $source = isset(self::SOURCES[$source]) ? $source : null;
         $lookback = $this->int('send_status.lookback_days', 30, 1);
         $days = $days === null ? $lookback : max(0, $days);
-        $all = $this->items($now, $days);
+        $all = array_map(fn($i) => $i['source'] === 'email' && in_array($i['kind'], $hidden, true)
+            ? ['recipient' => null, 'url' => null, 'error' => '', 'what' => 'Wiadomość do pracownika (szczegóły : prawo « Czas pracy »)'] + $i : $i, $this->items($now, $days));
 
         $tiles = [];
         $last = $this->repo->lastSuccess();

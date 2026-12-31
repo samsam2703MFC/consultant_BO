@@ -17,14 +17,19 @@ final class ClientMessageLogRepository extends WorkshopRepository
     /**
      * E-maile z Komunikacji : klienta (wprost albo przez jego proformę / WDT / fakturę), albo wszystkich klientów
      * ($customerId null : dziennik wysyłek /communication/messages). Szkice tylko na żądanie ($drafts).
+     * $hidden : rodzaje, których ta osoba nie widzi (RestrictedMessages).
      */
-    public function emails(?int $customerId, ?string $since, int $limit, bool $drafts = false): array
+    public function emails(?int $customerId, ?string $since, int $limit, bool $drafts = false, array $hidden = []): array
     {
         $date = 'COALESCE(cm.sent_at, cm.queued_at, cm.created_at)';
         $owner = 'COALESCE(cm.id_customer, (SELECT id_customer FROM document_proforma WHERE id = cm.id_proforma),
                 (SELECT id_customer FROM document_wdt WHERE id = cm.id_wdt), (SELECT id_customer FROM document_invoice WHERE id = cm.id_invoice))';
         $where = $drafts ? '1 = 1' : "cm.status <> 'draft'";
         $params = $since ? ['since' => $since] : [];
+        foreach (array_values($hidden) as $i => $type) {
+            $where .= " AND cm.message_type <> :h{$i}";
+            $params["h{$i}"] = $type;
+        }
         if ($customerId !== null) {
             $where .= ' AND (cm.id_customer = :c
                    OR cm.id_proforma IN (SELECT id FROM document_proforma WHERE id_customer = :c2)

@@ -33,8 +33,9 @@ final class ClientMessageLogService
     /**
      * [454] Dziennik wysyłek — jedyny (audyt UX A-14) : e-maile (Komunikacja, automatyczne), Poczta i SMS, wszystkich klientów
      * albo jednego ($customerId), filtr kanału, okresu i statusu. Szkice tylko z filtrem « Szkice ». Błędy obsługuje Stan wysyłek.
+     * $hidden : rodzaje e-maili, których ta osoba nie widzi (godziny pracowników).
      */
-    public function journal(?int $customerId, array $query): array
+    public function journal(?int $customerId, array $query, array $hidden = []): array
     {
         $channel = array_key_exists((string) ($query['channel'] ?? ''), self::CHANNELS) ? (string) ($query['channel'] ?? '') : '';
         $period = array_key_exists((string) ($query['period'] ?? ''), self::PERIODS) ? (string) $query['period'] : ($customerId === null ? '3m' : '12m');
@@ -43,7 +44,7 @@ final class ClientMessageLogService
         $drafts = $status === 'draft';
 
         $rows = [];
-        if ($channel !== 'sms') $rows = array_merge($this->repo->emails($customerId, $since, self::LIMIT, $drafts), $drafts ? [] : $this->repo->mailbox($customerId, $since, self::LIMIT));
+        if ($channel !== 'sms') $rows = array_merge($this->repo->emails($customerId, $since, self::LIMIT, $drafts, $hidden), $drafts ? [] : $this->repo->mailbox($customerId, $since, self::LIMIT));
         if ($channel !== 'email' && !$drafts) $rows = array_merge($rows, $this->repo->sms($customerId, $since, self::LIMIT));
         usort($rows, fn($a, $b) => strcmp((string) $b['at'], (string) $a['at']));
 

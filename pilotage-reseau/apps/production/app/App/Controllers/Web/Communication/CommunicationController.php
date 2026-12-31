@@ -14,8 +14,11 @@ class CommunicationController extends BaseController
                                 private \App\Services\Communication\CommunicationImapSyncWorker $imapSync,
                                 private \App\Services\Mail\PositionMailboxService $positionBoxes,
                                 private \App\Services\Client\ClientMessageLogService $journal,
+                                private \App\Services\Communication\RestrictedMessages $restricted,
                                 private \App\Services\Document\WDTService $wdts) {}
     private function author(): ?string { return operator_name(); }
+    /** Rodzaje wiadomości, których zalogowana osoba nie widzi (godziny pracowników bez prawa do Czasu pracy). */
+    private function hiddenTypes(): array { return $this->restricted->hiddenFrom((int) (user('id') ?? 0)); }
     public function templates() { $this->view('communication/templates', ['templates' => $this->service->templates(), 'languages' => $this->service->languages(), 'templateTypes' => $this->service->templateTypes()]); }
     /** [341] Un compte d'envoi par usage : finance (accounting@), logistyka@, produkcja@. */
     public function emailSettings() { $this->view('communication/email-settings', ['accounts' => $this->emailAccounts->byPurpose(), 'purposes' => EmailAccountService::PURPOSES,
@@ -157,11 +160,12 @@ class CommunicationController extends BaseController
     public function messages()
     {
         $client = ctype_digit((string) ($_GET['client'] ?? '')) ? (int) $_GET['client'] : null;
-        $this->view('communication/messages', ['journal' => $this->journal->journal($client, $_GET), 'customers' => $this->journal->customers()]);
+        $this->view('communication/messages', ['journal' => $this->journal->journal($client, $_GET, $this->hiddenTypes()), 'customers' => $this->journal->customers()]);
     }
     public function sendMessageNow(int $id)
     {
         try {
+            $this->service->message($id, $this->hiddenTypes());
             $result = $this->deliveryWorker->processMessageNow($id);
             if ($result['status'] !== 'sent') return $this->json($result, 422);
             return $this->json($result);
@@ -171,8 +175,11 @@ class CommunicationController extends BaseController
     }
     public function message(int $id)
     {
-        try { $this->view('communication/message', ['message' => $this->service->message($id)]); }
-        catch (\Throwable $e) { $this->errors[] = $e->getMessage(); $this->messages(); }
+        try { $this->view('communication/message', ['message' => $this->service->message($id, $this->hiddenTypes())]); }
+        catch (\Throwable $e) {
+            if ($e->getCode() === 404) http_response_code(404);
+            $this->errors[] = $e->getMessage(); $this->messages();
+        }
     }
     public function saveTemplate()
     {

@@ -81,6 +81,20 @@ $r = $erp->request('POST', $u . '/validate', $chief, ['mail' => true]);
 $all = $mails();
 $check('revalidé : seule la personne corrigée, « Poprawione »', count($all) === 4 && $all[3]['recipient_email'] === 'bartek@example.invalid' && str_contains($all[3]['subject_text'], 'Poprawione') && str_contains($all[3]['body_text'], '15:10'), array_column($all, 'subject_text'));
 $db->exec("UPDATE communication_message SET status = 'failed' WHERE message_type = 'time_day' AND recipient_email = 'celina@example.invalid'");
+// Droit « Komunikacja » sans « Czas pracy » : ni heures ni adresse privée ; l'envoi en erreur reste à traiter.
+$office = $erp->user(953, 'ADMINISTRACJA');
+$failed = (int) $db->query("SELECT id FROM communication_message WHERE status = 'failed' AND message_type = 'time_day'")->fetchColumn();
+$db->exec("UPDATE communication_message SET error_message = 'celina@example.invalid odrzucona' WHERE id = {$failed}");
+$seen = fn(string $b) => preg_match('/@example\.invalid|Wejście 0|godziny (pracy|z dnia)|Nieobecność zapisana/u', $b) === 1;
+foreach (['/communication/messages' => 200, "/communication/messages?status=failed&period=all" => 200, "/communication/messages/{$failed}" => 404, '/communication/outbox?filter=all' => 200] as $path => $status) {
+    $r = $erp->request('GET', $path, $office);
+    $check("sans « Czas pracy » : {$path} sans heures ni adresse", $r['status'] === $status && !$seen($r['body']), $r['status']);
+    $r = $erp->request('GET', $path, $chief);
+    $check("avec « Czas pracy » : {$path} complet", $r['status'] === 200 && $seen($r['body']), $r['status']);
+}
+$check('envoi en erreur : signalé et renvoyable, sans détail', str_contains($erp->request('GET', '/communication/outbox?filter=all', $office)['body'], 'Wiadomość do pracownika'));
+$check('« Wyślij teraz » refusé', $erp->request('POST', "/ajax/communication/messages/{$failed}/send-now", $office)['json']['message'] === 'Nie znaleziono wiadomości.');
+
 $r = $erp->request('POST', $u . '/mail', $chief);
 $check('envoi échoué : peut repartir', $r['json']['data']['queued'] === 1 && count($mails()) === 5, $r['body']);
 

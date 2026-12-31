@@ -282,10 +282,11 @@ class CommunicationService
 
     public function messages(): array { return $this->messages->recent(); }
 
-    public function message(int $id): array
+    /** @param list<string> $hidden rodzaje niewidoczne dla tej osoby : odpowiedź jak przy braku wiadomości */
+    public function message(int $id, array $hidden = []): array
     {
         $message = $this->messages->find($id);
-        if ($message === []) throw new CustomException('Nie znaleziono wiadomości.', 'errors', 404);
+        if ($message === [] || in_array($message['message_type'], $hidden, true)) throw new CustomException('Nie znaleziono wiadomości.', 'errors', 404);
         $message['incoming'] = $this->incoming->forMessage($id);
         $message['attachments'] = $this->attachments->metadataForMessage($id);
         return $message;

@@ -15,7 +15,7 @@ class SendStatusController extends BaseController
     use JsonErrors;
 
     public function __construct(private SendStatusService $status, private \App\Services\Cron\CronHealthService $cron,
-        private \App\Services\Cron\SynchronizationStatusService $sync)
+        private \App\Services\Cron\SynchronizationStatusService $sync, private \App\Services\Communication\RestrictedMessages $restricted)
     {
     }
 
@@ -30,7 +30,7 @@ class SendStatusController extends BaseController
             error_log('[send-status] cron : ' . $e->getMessage());
             $jobs = [];
         }
-        $this->view('communication/outbox', $this->status->overview($q('filter') ?? 'todo', $q('source'), $days)
+        $this->view('communication/outbox', $this->status->overview($q('filter') ?? 'todo', $q('source'), $days, null, $this->restricted->hiddenFrom($this->userId()))
             + ['collector' => $this->sync->collector(), 'jobs' => $jobs]);
     }
 
