@@ -34,6 +34,14 @@
 | Recettes chiffrées | 68 % (170 à chiffrer) | 100 % fin janvier |
 | Invendus déclarés | presque rien | chaque jour |
 
+### CA par équivalent temps plein, 2026
+
+| Janv. | Févr. | Mars | Avr. | Mai | Juin | Juil. | Août | Sept. | Oct. | Nov. | Déc. | Moyenne |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 18,8 | 17,1 | 16,1 | 17,7 | 16,3 | 17,1 | 16,6 | 15,2 | 14,7 | 16,1 | 19,8 | 24,1 | 17,3 |
+
+~ En k€ TTC par mois. Moyenne du réseau : 14,8 k€. CA TTC du panel ÷ heures du planning ; un temps plein = 38 h par semaine.
+
 ### Ce qu'on fait en 2027
 
 - Développer la vente, le commercial, la finition des produits et la formation du personnel.
@@ -67,6 +75,14 @@
 | Tâches rendues sur la tablette | 42 % | 100 % au 1er mars |
 | Recettes chiffrées | 71 % (153 à chiffrer) | 100 % fin janvier |
 | Pièces jetées (entremets, pâtisserie) | 11 % | moins de 5 % |
+
+### CA par équivalent temps plein, 2026
+
+| Janv. | Févr. | Mars | Avr. | Mai | Juin | Juil. | Août | Sept. | Oct. | Nov. | Déc. | Moyenne |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 11,3 | 9,6 | 9,7 | 10,6 | 12,6 | 10,5 | 10,3 | 11,0 | 10,9 | 13,6 | 13,9 | 15,0 | 11,6 |
+
+~ En k€ TTC par mois. Moyenne du réseau : 14,8 k€. CA TTC du panel ÷ heures du planning ; un temps plein = 38 h par semaine.
 
 ### Ce qu'on fait en 2027
 
@@ -108,6 +124,14 @@
 | Recettes chiffrées | 53 % (233 à chiffrer) | 100 % fin janvier |
 | Invendus déclarés | peu | chaque jour |
 
+### CA par équivalent temps plein, 2026
+
+| Janv. | Févr. | Mars | Avr. | Mai | Juin | Juil. | Août | Sept. | Oct. | Nov. | Déc. | Moyenne |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| — | — | 10,0 | 12,1 | 15,8 | 12,5 | 14,5 | 12,1 | — | — | — | — | 12,6 |
+
+~ En k€ TTC par mois. Février : ouverture le 20. Septembre à décembre : vides, une partie de l'équipe n'est pas rattachée au magasin dans le planning. Moyenne du réseau : 14,8 k€. CA TTC du panel ÷ heures du planning ; un temps plein = 38 h par semaine.
+
 ### Ce qu'on fait en 2027
 
 - Développer la vente, le commercial, la finition des produits et la formation du personnel.
@@ -138,6 +162,14 @@
 | Tâches rendues sur la tablette | aucune | 100 % au 1er mars |
 | Recettes chiffrées | 70 % (152 à chiffrer) | 100 % fin janvier |
 | Pièces jetées (entremets, pâtisserie) | 5,5 % | moins de 5 % |
+
+### CA par équivalent temps plein, 2026
+
+| Janv. | Févr. | Mars | Avr. | Mai | Juin | Juil. | Août | Sept. | Oct. | Nov. | Déc. | Moyenne |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 15,8 | 13,1 | 12,9 | 13,1 | 12,6 | 12,7 | 12,5 | 13,8 | 14,7 | 15,4 | 17,1 | 18,0 | 14,3 |
+
+~ En k€ TTC par mois. Moyenne du réseau : 14,8 k€. CA TTC du panel ÷ heures du planning ; un temps plein = 38 h par semaine.
 
 ### Ce qu'on fait en 2027
 
