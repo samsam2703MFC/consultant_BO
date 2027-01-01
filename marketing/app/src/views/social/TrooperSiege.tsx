@@ -150,7 +150,7 @@ export default function TrooperSiege(props: TrooperSiegeProps) {
           ...c,
           prop: { ...r.proposition, heure: c.prop.heure },
           vu: r.voir ?? '',
-          vue: { image: r.image, pages: r.pages, options: r.options, instagram: r.instagram ?? null, textes: r.textes ?? null, anime: r.anime ?? null },
+          vue: { image: r.image, pages: r.pages, options: r.options, instagram: r.instagram ?? null, textes: r.textes ?? null, anime: r.anime ?? null, langues: r.langues ?? [] },
           charge: false,
         }))
       })
@@ -578,7 +578,7 @@ export default function TrooperSiege(props: TrooperSiegeProps) {
         ) : null}
       </div>
       {!cartes.length ? <span className="muted">Aucune proposition : dis-lui ce que tu veux, ou change les jours.</span> : null}
-      <div className="fcm__cartes tsg__cartes">
+      <div className={`fcm__cartes tsg__cartes${auMagasin ? '' : ' tsg__cartes--lignes'}`}>
         {cartes.map((c) => {
           const j = c.prop.jour
           const vuNom = magasins.find((m) => m.id === c.vu)
@@ -605,6 +605,8 @@ export default function TrooperSiege(props: TrooperSiegeProps) {
               auMagasin={auMagasin}
               pub={pub}
               onIllustrations={(produit) => api.illustrations(produit, c.vu)}
+              onEnregistrerAnimation={api.animations ? async (nom, compo) => (await api.animations!.enregistrer(nom, compo)).id : undefined}
+              onRetirerAnimation={api.animations ? async (id) => void (await api.animations!.retirer(id)) : undefined}
               catalogue={catalogue?.cle === cleCatalogue ? catalogue.l : null}
               catalogueErreur={catalogue?.cle === cleCatalogue ? catalogue.erreur : ''}
               onCatalogue={lireCatalogue}
