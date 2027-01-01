@@ -32,7 +32,7 @@
 | Nombre de Masters | 2 en 2027, dont un pour les magasins néerlandophones ; 5 au maximum |
 | Taille de la zone | 10 magasins au plus par Master |
 | Zone | des codes postaux ; un code postal n'a qu'un seul Master |
-| Rémunération | une part du CA des magasins de sa zone, un bonus si le scoring et le CA sont tenus, une prime par franchisé formé |
+| Rémunération | la part assistance des royalties (1,5 % du CA des magasins de sa zone, bonus compris si le scoring et le CA sont tenus), une prime par franchisé formé |
 | Magasin en difficulté | sous 70 / 100 de scoring trois mois de suite, il revient à la marque jusqu'à ce qu'il remonte à 80 |
 
 >! [Ce que le Master ne fait pas (proposition)] Il ne remplace pas le franchisé dans son magasin : le quotidien reste au franchisé. Il ne fixe ni les produits ni les prix : c'est la marque.

@@ -117,7 +117,7 @@ Gâteau à la part, 3,90 € · Quiches et tartes entières à 24,90 € · Déb
 3. Plus de magasins, donc plus de volume à l'usine.
 4. À partir du 7e magasin (2028), les prix d'achat baissent de 5 % à chaque ouverture, jusqu'au 11e (2030).
 5. Tout produit trop cher en matière est repris en production par la centrale.
-6. Les mêmes conditions pour tous : redevance, application, paiement chaque semaine.
+6. Les mêmes conditions pour tous : royalties de 5 %, application, paiement chaque semaine.
 7. Le paiement intégré par Stripe, une condition pour avoir droit aux 33 % : moins de frais de suivi des factures et de l'argent.
 
 ~ Conseil : avec le paiement intégré, organisez-vous dès maintenant avec votre banque pour un crédit de caisse ou d'exploitation.
@@ -175,7 +175,7 @@ Gâteau à la part, 3,90 € · Quiches et tartes entières à 24,90 € · Déb
 | Nombre de Masters | 2 en 2027, dont un pour les magasins néerlandophones ; 5 au maximum |
 | Taille de la zone | 10 magasins au plus par Master |
 | Zone | des codes postaux ; un code postal n'a qu'un seul Master |
-| Rémunération | une part du CA des magasins de sa zone, un bonus si le scoring et le CA sont tenus, une prime par franchisé formé |
+| Rémunération | la part assistance des royalties (1,5 % du CA des magasins de sa zone, bonus compris si le scoring et le CA sont tenus), une prime par franchisé formé |
 | Magasin en difficulté | sous 70 / 100 de scoring trois mois de suite, il revient à la marque jusqu'à ce qu'il remonte à 80 |
 
 >! [Ce que le Master ne fait pas (proposition)] Il ne remplace pas le franchisé dans son magasin : le quotidien reste au franchisé. Il ne fixe ni les produits ni les prix : c'est la marque.
@@ -200,6 +200,12 @@ La marque n'est pas obligée d'investir dans les magasins. Tous les 5 ans, elle 
 5. une évaluation trimestrielle positive.
 
 ~ Chaque franchisé choisit : il paie 5 % de royalties et peut profiter de la participation, ou il ne le fait pas et n'y a pas droit. Chaque nouveau contrat signé prévoit 5 % minimum.
+
+| Royalties standard : 5 % du CA | Pour quoi |
+| --- | --- |
+| 1,5 % | le marketing |
+| 1,5 % | l'assistance : les Masters, bonus compris |
+| 2 % | la marque |
 
 - Les dates de rénovation se décident magasin par magasin (document 2).
 
