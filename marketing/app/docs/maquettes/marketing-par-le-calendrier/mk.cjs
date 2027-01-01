@@ -29,7 +29,7 @@ const CSS = `
 
 /* ── la frise de l'année : 12 mois, quelques lignes ───────────────────── */
 .mq__an{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px 12px;margin-bottom:14px}
-.mq__grille{display:grid;grid-template-columns:118px repeat(12,1fr);gap:0 3px;align-items:stretch}
+.mq__grille{display:grid;grid-template-columns:142px repeat(12,1fr);gap:0 3px;align-items:stretch}
 .mq__mois{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);text-align:center;padding:0 0 7px;font-weight:600}
 .mq__ligne{font-size:11px;color:var(--muted);display:flex;align-items:center;padding:5px 10px 5px 0;white-space:nowrap}
 .mq__case{min-height:30px;border-radius:7px;margin:2px 0;display:flex;align-items:center;justify-content:center;
@@ -38,6 +38,8 @@ const CSS = `
 .mq__case.op{background:#fff;border-color:var(--line);color:var(--ink)}
 .mq__case.op.is-on{border-color:var(--accent);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .mq__case.trou{border:1px dashed var(--pill-line);color:var(--faint);background:transparent}
+.mq__case.camp{background:#fff;border-color:var(--line);color:var(--muted-2);font-weight:500}
+.mq__case.camp.is-on{border-color:var(--accent);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .mq__case.fil{background:var(--total-line);border-color:var(--line);color:var(--muted)}
 .mq__sep{grid-column:1 / -1;height:1px;background:var(--row-line);margin:4px 0}
 
@@ -72,6 +74,17 @@ const CSS = `
 
 /* ── l'escalier : année, opération, surfaces, pièces ─────────────────── */
 .mq__pas{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.mq__semaines{display:grid;grid-template-columns:repeat(13,1fr);gap:5px}
+.mq__sem{border:1px solid var(--line);border-radius:6px;background:#fff;padding:7px 6px 8px;min-width:0;
+  display:flex;flex-direction:column;overflow-wrap:break-word}
+.mq__sem .n{font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:0 0 4px}
+.mq__sem .t{font-size:10.5px;font-weight:600;line-height:1.25;margin:0 0 3px;letter-spacing:-.01em}
+.mq__sem .p{font-size:10.5px;color:var(--muted);line-height:1.25;margin:0 0 auto}
+.mq__sem .j{align-self:flex-start;font-size:10px;font-weight:600;color:var(--accent);
+  border:1px solid var(--accent);border-radius:4px;padding:0 4px;line-height:15px;margin-top:8px}
+.mq__sem .j.gris{color:var(--faint);border-color:var(--line)}
+.mq__sem.is-pic{border-color:#d9c2c6}
+.mq__sem.is-on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .mq__etape{border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px 14px}
 .mq__etape.is-on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .mq__etape .n{width:20px;height:20px;border-radius:6px;border:1px solid var(--line);display:inline-flex;align-items:center;
@@ -102,28 +115,36 @@ const CSS = `
 
 /**
  * Le rail du « après » : mêmes entrées, mêmes icônes (on recopie les vraies, par leur libellé actuel),
- * mais rangées par le calendrier et non par canal.
- *   [libellé voulu, entrée réelle dont on reprend l'icône, entrée allumée]
+ * mais rangées par la campagne commerciale du trimestre et non par canal.
+ *   [libellé voulu, entrée réelle dont on reprend l'icône]
+ * L'entrée allumée est donnée écran par écran (champ `actif` de capturer.cjs).
  */
 const RAIL_APRES = [
-  ['L’année', [['Calendrier marketing', 'Calendrier marketing', true], ['Tableau de bord', 'Tableau de bord'], ['Médiathèque', 'Médiathèque']]],
-  ['Les opérations', [['Opérations', 'Campagnes'], ['Offres & promos', 'Offres'], ['Lots à valider', 'Contrôle des publications']]],
+  ['Le trimestre', [['Campagne commerciale', 'Campagnes'], ['Calendrier de l’année', 'Calendrier marketing'],
+    ['Tableau de bord', 'Tableau de bord'], ['Médiathèque', 'Médiathèque']]],
+  ['Les opérations', [['Opérations', 'Grille Instagram'], ['Actions & promos', 'Offres'],
+    ['Bingo & fidélité', 'Fidélité & CRM'], ['Lots à valider', 'Contrôle des publications']]],
   ['Les surfaces', [['Réseaux sociaux', 'Calendrier éditorial'], ['Écrans magasin', 'Marketing en magasin'],
     ['Imprimés & bâches', 'Imprimés'], ['Newsletter & SMS', 'Formulaires de leads'], ['Publicités Meta', 'Publicités Meta']]],
   ['Mesure', [['Retour par opération', 'Performance'], ['Fonds marketing', 'Fonds marketing'], ['Bilan des boutiques', 'Bilan des boutiques']]],
-  ['Administration', [['Agents IA & droits', 'Fidélité & CRM'], ['Paramètres & connexions', 'Paramètres & connexions']]],
+  ['Administration', [['Agents IA & droits', 'Espace franchisé'], ['Paramètres & connexions', 'Paramètres & connexions']]],
 ]
 
 // ── Les opérations de l'année, posées pour la maquette (exemple, sauf la galette) ──
 const AN = [
-  ['Temps forts', [
-    [1, 1, 'Galette des rois', 'on'], [2, 1, 'Saint-Valentin'], [3, 1, 'Carnaval'], [4, 1, 'Pâques'],
-    [5, 1, 'Fête des mères'], [6, 2, 'L’été à emporter'], [8, 1, 'La rentrée'], [9, 1, 'Semaine du goût'],
-    [10, 1, 'Halloween'], [11, 1, 'Saint-Nicolas'], [12, 1, 'Fêtes de fin d’année'],
+  // Les quatre saisons de 13 semaines du bingo (shared/src/data/fidelite_bingo.json) : ce sont les trimestres.
+  ['Campagne commerciale', [
+    [1, 2, 'Hiver 26‑27 · 13 sem.', 'camp is-on'], [3, 3, 'Printemps 27 · 13 sem.', 'camp'],
+    [6, 3, 'Été 27 · 13 sem.', 'camp'], [9, 3, 'Automne 27 · 13 sem.', 'camp'], [12, 1, 'Hiver 27‑28', 'camp'],
   ]],
-  ['Promos & offres', [
-    [1, 1, 'Janvier calme', 'trou'], [2, 1, '', 'trou'], [3, 2, 'Menu de midi'], [5, 2, 'Bundle goûter'],
-    [7, 2, 'Glaces & boissons'], [9, 2, 'Carte de fidélité'], [11, 2, 'Bons de commande'],
+  ['Temps forts', [
+    [1, 1, 'Galette des rois', 'on'], [2, 1, 'Valentin, Carnaval'], [3, 1, 'Pâques'], [4, 1, 'à combler', 'trou'],
+    [5, 1, 'Fête des mères'], [6, 2, 'L’été à emporter'], [8, 1, 'à combler', 'trou'], [9, 1, 'La rentrée'],
+    [10, 1, 'Halloween'], [11, 1, 'L’Avent, le cougnou'], [12, 1, 'Saint‑Nicolas, Noël'],
+  ]],
+  ['Actions & promos', [
+    [1, 2, '« 2 galettes » · Chandeleur'], [3, 3, 'Menu de midi'], [6, 3, 'Glaces & boissons'],
+    [9, 2, 'Bundle goûter'], [11, 2, 'Bons de commande'],
   ]],
   ['Toujours là', [[1, 12, 'Pain, viennoiserie, traiteur · les posts du quotidien, les écrans, le webshop — un lot par mois', 'fil']]],
 ]
@@ -167,9 +188,9 @@ const ECRANS = {
         <span class="mq__port"><img src="__PORTRAIT_CM__" alt=""></span>
         <div style="flex:1">
           <p class="mq__qui">Community manager · MET‑26</p>
-          <p class="mq__q petit">J’ai posé 2027 sur vos ventes produit par produit, la progression de chaque magasin et le trafic de 2026. Trois choses à regarder.</p>
+          <p class="mq__q petit">J’ai posé les quatre trimestres de 2027 sur vos ventes produit par produit, la progression de chaque magasin et le trafic de 2026. Trois choses à regarder.</p>
           <div class="mq__trois">
-            <div class="mq__fait"><span>Trafic</span><span class="att">4 semaines creuses après les Rois</span></div>
+            <div class="mq__fait"><span>Trafic</span><span class="att">avril et août : rien de posé</span></div>
             <div class="mq__fait"><span>Fête des mères</span><span class="gris">+ 22 % de tickets, 1 seul post</span></div>
             <div class="mq__fait"><span>Gosselies</span><span class="gris">− 4 % de tickets sur l’année</span></div>
           </div>
@@ -187,10 +208,103 @@ const ECRANS = {
         <thead><tr><th>Opération</th><th>Dates</th><th>Met en avant</th><th class="num">Pièces</th><th>Objectif</th><th>État</th></tr></thead>
         <tbody>
           <tr class="is-on"><td class="nom">Galette des rois</td><td>29 déc → 6 janv</td><td class="gris">Galette frangipane, pommes</td><td class="num">27</td><td class="gris">+ 12 % de tickets</td><td class="ok"><span class="mq__pt"></span>En cours</td></tr>
-          <tr><td class="nom">Saint‑Valentin</td><td>7 → 14 févr</td><td class="gris">Pâtisseries à partager</td><td class="num">18</td><td class="gris">+ 8 % de tickets</td><td class="att"><span class="mq__pt att"></span>À produire</td></tr>
-          <tr><td class="nom">Carnaval</td><td>6 → 17 mars</td><td class="gris">Beignets, gaufres</td><td class="num">16</td><td class="faible">à fixer</td><td class="faible"><span class="mq__pt off"></span>Posée</td></tr>
+          <tr><td class="nom">Carnaval</td><td>3 → 9 févr</td><td class="gris">Beignets, gaufres</td><td class="num">16</td><td class="gris">+ 8 % de tickets</td><td class="att"><span class="mq__pt att"></span>À produire</td></tr>
+          <tr><td class="nom">Saint‑Valentin</td><td>10 → 14 févr</td><td class="gris">Pâtisseries à partager</td><td class="num">18</td><td class="faible">à fixer</td><td class="faible"><span class="mq__pt off"></span>Posée</td></tr>
         </tbody>
-        <tfoot><tr><td colspan="3">Reste de l’année</td><td class="num">19 opérations</td><td colspan="2">le trafic, semaine par semaine</td></tr></tfoot>
+        <tfoot><tr><td colspan="3">Reste de l’année</td><td class="num">18 opérations</td><td colspan="2">le trafic, semaine par semaine</td></tr></tfoot>
+      </table>
+    </div>
+  </div>`,
+
+  // ── 4 · LE TRIMESTRE : la campagne commerciale, le chef d'orchestre ────────────
+  trimestre: `
+  <div class="mq">
+    <div class="mq__barre">
+      <button class="mq__btn">Poser le trimestre</button>
+      <button class="mq__btn sec">Relier une action TF Buddy</button>
+      <span class="mq__note" style="margin:0 0 0 auto">Hiver 2026 – 2027 · 13 semaines, du 23 novembre au 21 février · tirage du bingo le 22 février</span>
+    </div>
+
+    <div class="mq__carte">
+      <div class="mq__agent">
+        <span class="mq__port"><img src="__PORTRAIT_CM__" alt=""></span>
+        <div style="flex:1">
+          <p class="mq__qui">Community manager · MET‑26</p>
+          <p class="mq__q petit">Un trimestre a son rythme : un pic chaque week‑end, et sept jours de fête sur treize semaines. Voilà où sont les pics et le creux.</p>
+          <div class="mq__trois">
+            <div class="mq__fait"><span>Le pic de la semaine</span><span class="gris">samedi et dimanche</span></div>
+            <div class="mq__fait"><span>Les pointes</span><span class="gris">S5 Noël, S7 Épiphanie</span></div>
+            <div class="mq__fait"><span>Le creux</span><span class="att">S8 à S10, sans fête</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mq__carte">
+      <p class="mq__lab">Les treize semaines · un jour spécifique par semaine</p>
+      <div class="mq__semaines">
+        <div class="mq__sem is-pic"><p class="n">S1</p><p class="t">Le cougnou est là</p><p class="p">1er dimanche de l’Avent</p><span class="j">29/11</span></div>
+        <div class="mq__sem is-pic"><p class="n">S2</p><p class="t">Saint-Nicolas</p><p class="p">spéculoos et massepain</p><span class="j">06/12</span></div>
+        <div class="mq__sem"><p class="n">S3</p><p class="t">Le chocolat chaud</p><p class="p">produit de la semaine</p><span class="j gris">sam‑dim</span></div>
+        <div class="mq__sem"><p class="n">S4</p><p class="t">Le pain d’épices</p><p class="p">produit de la semaine</p><span class="j gris">sam‑dim</span></div>
+        <div class="mq__sem is-pic"><p class="n">S5</p><p class="t">Noël</p><p class="p">la bûche</p><span class="j">25/12</span></div>
+        <div class="mq__sem is-on"><p class="n">S6</p><p class="t">Nouvel An</p><p class="p">les petits fours</p><span class="j">01/01</span></div>
+        <div class="mq__sem is-pic"><p class="n">S7</p><p class="t">Épiphanie</p><p class="p">la galette des rois</p><span class="j">06/01</span></div>
+        <div class="mq__sem"><p class="n">S8</p><p class="t">Le bon pain</p><p class="p">produit de la semaine</p><span class="j gris">sam‑dim</span></div>
+        <div class="mq__sem"><p class="n">S9</p><p class="t">Blue Monday</p><p class="p">un éclair pour le moral</p><span class="j gris">sam‑dim</span></div>
+        <div class="mq__sem"><p class="n">S10</p><p class="t">Le croissant</p><p class="p">produit de la semaine</p><span class="j gris">sam‑dim</span></div>
+        <div class="mq__sem is-pic"><p class="n">S11</p><p class="t">Chandeleur</p><p class="p">les crêpes</p><span class="j">02/02</span></div>
+        <div class="mq__sem is-pic"><p class="n">S12</p><p class="t">Saint-Valentin</p><p class="p">beignets de Mardi gras</p><span class="j">14/02</span></div>
+        <div class="mq__sem"><p class="n">S13</p><p class="t">La tarte du dimanche</p><p class="p">produit de la semaine</p><span class="j gris">sam‑dim</span></div>
+      </div>
+      <p class="mq__note" style="padding:0 2px">Sept semaines ont leur <b>jour de fête</b>, daté. Les six autres tiennent sur le <b>produit de la semaine</b>,
+        et le pic reste le <b>samedi‑dimanche</b>. C’est sur ces jours que se posent les posts, les écrans et les offres —
+        pas sur une date choisie au hasard. Les treize semaines sont celles de la carte de bingo de la saison.</p>
+    </div>
+
+    <div class="mq__colonnes">
+      <div class="mq__fiche">
+        <h3>Le bingo de la saison</h3>
+        <div class="mq__l"><span>Une case</span><b>par semaine, dès 10 € d’achats</b></div>
+        <div class="mq__l"><span>Un bon</span><b>toutes les 3 cases — 2 €</b></div>
+        <div class="mq__l"><span>13 / 13</span><b>le super bon — 10 €</b></div>
+        <div class="mq__l"><span>Les points</span><b class="gris">× 2 la semaine où la case est cochée</b></div>
+        <div class="mq__l"><span>Les quatre bons</span><b class="gris">Avent, Rois, hiver, carte pleine</b></div>
+        <p class="mq__note">Valeurs de départ, à valider. Les quatre saisons du bingo <b>sont</b> les quatre trimestres : même découpage, mêmes treize semaines.</p>
+      </div>
+
+      <div class="mq__fiche">
+        <h3>La gamme du trimestre</h3>
+        <div class="mq__l"><span>Fêtes</span><b>cougnou, spéculoos, bûche, petits fours, galette</b></div>
+        <div class="mq__l"><span>Semaines creuses</span><b>chocolat chaud, pain d’épices, pain, éclair, croissant, tarte</b></div>
+        <div class="mq__l"><span>Février</span><b>crêpes, beignets de Mardi gras</b></div>
+        <div class="mq__l"><span>Photos</span><b class="gris">médiathèque TF Buddy, détourées</b></div>
+        <p class="mq__note">Un produit par semaine : c’est lui qu’on met en avant sur toutes les surfaces de la semaine.</p>
+      </div>
+
+      <div class="mq__fiche">
+        <h3>Ce qui en descend</h3>
+        <div class="mq__l"><span>Opérations</span><b>4 — Noël, Nouvel An, Galette, Saint‑Valentin</b></div>
+        <div class="mq__l"><span>Actions &amp; promos</span><b>5, dont 4 bons du bingo</b></div>
+        <div class="mq__l"><span>Surfaces par opération</span><b>9</b></div>
+        <div class="mq__l"><span>Pièces à produire</span><b>environ 150 sur le trimestre</b></div>
+        <div class="mq__l"><span>Décors IA</span><b>4 — un par opération</b></div>
+        <p class="mq__note">Rien n’est produit tant que le trimestre n’est pas validé.</p>
+      </div>
+    </div>
+
+    <div class="mq__carte">
+      <p class="mq__lab">Actions &amp; promotions · reprises de TF Buddy</p>
+      <table>
+        <thead><tr><th>ACTION</th><th>TYPE</th><th>PRODUITS</th><th>QUAND</th><th>RELIÉE À</th><th>ÉTAT</th></tr></thead>
+        <tbody>
+          <tr><td class="nom">« 2 galettes, la 3ᵉ offerte »</td><td class="gris">X achetés = Y</td><td class="gris">Galette frangipane, pommes</td><td>S6 → S7</td><td>Galette des rois</td><td class="ok"><span class="mq__pt ok"></span>Reliée</td></tr>
+          <tr><td class="nom">Bon des Rois — 2 €</td><td class="gris">Bon du bingo</td><td class="gris">tous</td><td>dès 3 cases</td><td>Bingo · S7</td><td class="ok"><span class="mq__pt ok"></span>Reliée</td></tr>
+          <tr><td class="nom">Menu de midi</td><td class="gris">Bundle</td><td class="gris">Sandwich, boisson, dessert</td><td>toute la saison</td><td class="gris">Toujours là</td><td class="ok"><span class="mq__pt ok"></span>Reliée</td></tr>
+          <tr><td class="nom">La crêpe du 2 février</td><td class="gris">Remise quantité</td><td class="gris">Crêpes</td><td>S11</td><td class="att">Chandeleur — opération à créer</td><td class="att"><span class="mq__pt att"></span>À relier</td></tr>
+          <tr><td class="nom">Bon carte pleine — 10 €</td><td class="gris">Bon du bingo</td><td class="gris">tous</td><td>13 / 13</td><td>Bingo · tirage 22/02</td><td class="ok"><span class="mq__pt ok"></span>Reliée</td></tr>
+        </tbody>
+        <tfoot><tr><td colspan="5">Les actions viennent de TF Buddy : on les relie, on ne les ressaisit pas</td><td class="nom">5</td></tr></tfoot>
       </table>
     </div>
   </div>`,
@@ -204,27 +318,27 @@ const ECRANS = {
           <span class="mq__port"><img src="__PORTRAIT_MKT__" alt=""></span>
           <div style="flex:1">
             <p class="mq__qui">Community manager · MET‑26</p>
-            <p class="mq__q">Combien de temps forts voulez‑vous par mois ?</p>
+            <p class="mq__q">Sur ce trimestre, combien de jours spécifiques tenir ?</p>
             <div class="mq__rep">
-              <button>Un</button>
-              <button class="is-on">Un, deux les gros mois</button>
-              <button>Deux</button>
+              <button>Les 7 jours de fête</button>
+              <button class="is-on">Les 7 fêtes + un produit les 6 autres semaines</button>
+              <button>Deux par semaine</button>
               <button>Je les pose moi‑même</button>
             </div>
-            <p class="mq__note">Je propose un par mois, deux en mai, septembre et décembre : ce sont vos trois meilleurs mois en caisse en 2026. Un temps fort, c’est en moyenne 27 pièces à produire.</p>
+            <p class="mq__note">L’hiver a sept jours de fête sur treize semaines. Les six autres, je propose un produit de la semaine, pour que chaque semaine ait son jour spécifique — c’est déjà ce que fait la carte de bingo. Le pic du week‑end ne se décide pas : il est là chaque semaine.</p>
           </div>
         </div>
       </div>
 
       <div class="mq__carte">
         <p class="mq__lab">Déjà répondu</p>
-        <div class="mq__fait"><span>L’année</span><span>2027</span></div>
+        <div class="mq__fait"><span>Le trimestre</span><span>Hiver 2026 – 2027 · 13 semaines</span></div>
         <div class="mq__fait"><span>Les magasins</span><span>Halle, Corbais, Sombreffe, Gosselies</span></div>
         <div class="mq__fait"><span>Les langues</span><span>FR partout, NL à Halle</span></div>
-        <div class="mq__fait"><span>Ce qu’on reprend</span><span>Les fêtes, et ce qui a marché en 2026</span></div>
+        <div class="mq__fait"><span>Ce qu’on reprend</span><span>Les fêtes, et ce qui a marché l’hiver dernier</span></div>
         <div class="mq__fait"><span>Ce qu’on vise</span><span>Le trafic en magasin, semaine par semaine</span></div>
         <div class="mq__fait"><span>Les surfaces d’office</span><span>Facebook, Instagram, écrans, webshop</span></div>
-        <p class="mq__note">Une question à la fois. On revient en arrière à tout moment ; rien n’est produit tant que l’année n’est pas validée.</p>
+        <p class="mq__note">Une question à la fois. On revient en arrière à tout moment ; rien n’est produit tant que le trimestre n’est pas validé. Les quatre trimestres se posent l’un après l’autre.</p>
       </div>
     </div>
 
@@ -239,12 +353,13 @@ const ECRANS = {
     </div>
 
     <div class="mq__fiche">
-      <h3>L’année qui se dessine</h3>
-      <div class="mq__l"><span>Temps forts</span><b>15</b></div>
-      <div class="mq__l"><span>Promos &amp; offres</span><b>6</b></div>
-      <div class="mq__l"><span>Semaines sans rien</span><b class="att">4 — janvier, février</b></div>
-      <div class="mq__l"><span>Pièces à produire</span><b>environ 560 sur l’année</b></div>
-      <div class="mq__l"><span>Décors IA à payer</span><b>21 — un par opération</b></div>
+      <h3>Le trimestre qui se dessine</h3>
+      <div class="mq__l"><span>Jours spécifiques</span><b>13 — 7 fêtes, 6 produits</b></div>
+      <div class="mq__l"><span>Opérations</span><b>4</b></div>
+      <div class="mq__l"><span>Actions &amp; promos reliées</span><b>5</b></div>
+      <div class="mq__l"><span>Semaines sans fête</span><b class="att">6 — dont 3 en janvier</b></div>
+      <div class="mq__l"><span>Pièces à produire</span><b>environ 150 sur le trimestre</b></div>
+      <div class="mq__l"><span>Décors IA à payer</span><b>4 — un par opération</b></div>
       <div class="mq__l"><span>Photos produits</span><b class="gris">prises dans la médiathèque</b></div>
       <p class="mq__note">Le décor se paie une fois par opération ; les 27 pièces s’en déduisent par recadrage. Les produits ne sont jamais redessinés : c’est la photo détourée de la fiche TF Buddy qui est posée dessus.</p>
     </div>
@@ -257,7 +372,7 @@ const ECRANS = {
     <p class="mq__sous" style="margin-top:2px">29 décembre → 6 janvier · 4 magasins · FR et NL — la même fiche pour toutes les opérations de l’année.</p>
 
     <div class="mq__pas">
-      <div class="mq__etape"><span class="n">1</span><p class="t">L’année</p><p class="d">Le calendrier marketing 2027</p></div>
+      <div class="mq__etape"><span class="n">1</span><p class="t">Le trimestre</p><p class="d">La campagne commerciale · Hiver 26‑27</p></div>
       <div class="mq__etape is-on"><span class="n">2</span><p class="t">L’opération</p><p class="d">Un brief : produits, message, dates</p></div>
       <div class="mq__etape"><span class="n">3</span><p class="t">Les surfaces</p><p class="d">Où elle se voit, et en quel format</p></div>
       <div class="mq__etape"><span class="n">4</span><p class="t">Le lot</p><p class="d">Les pièces produites, validées une par une</p></div>

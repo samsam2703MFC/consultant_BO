@@ -43,8 +43,8 @@ async function page(b, h = 1000) {
 }
 
 /** Pose la feuille de la maquette, réécrit le rail et le titre, remplace le corps de la page. */
-async function poser(p, cle, { rail, titre, sousTitre }) {
-  await p.evaluate(({ css, html, rail, titre, sousTitre }) => {
+async function poser(p, cle, { rail, titre, sousTitre, actif }) {
+  await p.evaluate(({ css, html, rail, titre, sousTitre, actif }) => {
     const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st)
 
     // ── le rail : on garde les VRAIES entrées (leur icône, leur style) et on les range autrement
@@ -63,12 +63,12 @@ async function poser(p, cle, { rail, titre, sousTitre }) {
         tete.className = 'sidebar__group-label'
         tete.textContent = libelle
         g.appendChild(tete)
-        for (const [nom, source, actif] of items) {
+        for (const [nom, source] of items) {
           const base = parNom.get(source)
           if (!base) { manquants.push(source); continue }
           const e = base.cloneNode(true)
           e.querySelector('.sidebar__item-label').textContent = nom
-          e.className = 'sidebar__item' + (actif ? ' is-active' : '')
+          e.className = 'sidebar__item' + (nom === actif ? ' is-active' : '')
           g.appendChild(e)
         }
 
@@ -92,17 +92,19 @@ async function poser(p, cle, { rail, titre, sousTitre }) {
     // ── le corps
     const corps = document.querySelector('main.app__body')
     if (corps) corps.innerHTML = '<div class="mc">' + html + '</div>'
-  }, { css: CSS, html: ECRANS[cle].replaceAll('__PORTRAIT_MKT__', MKT22).replaceAll('__PORTRAIT_CM__', CM26), rail, titre, sousTitre })
+  }, { css: CSS, html: ECRANS[cle].replaceAll('__PORTRAIT_MKT__', MKT22).replaceAll('__PORTRAIT_CM__', CM26), rail, titre, sousTitre, actif })
   await p.waitForTimeout(400)
 }
 
+// [clé de l'écran, fichier, titre, sur-titre, hauteur, entrée allumée du rail]
 const APRES = [
-  ['annee', '3-apres-annee.png', 'Calendrier marketing', 'VUE RÉSEAU', 940],
-  ['agent', '4-apres-agent-pose-l-annee.png', 'Poser l’année', 'COMMUNITY MANAGER', 1000],
-  ['operation', '5-apres-une-operation.png', 'Galette des rois', 'OPÉRATION', 1010],
-  ['lot', '6-apres-le-lot.png', 'Lots à valider', 'OPÉRATION · GALETTE DES ROIS', 940],
-  ['retour', '7-apres-retour-par-operation.png', 'Retour par opération', 'OPÉRATION · GALETTE DES ROIS', 940],
-  ['agents', '8-apres-qui-fait-quoi.png', 'Agents IA & droits', 'ADMINISTRATION', 1000],
+  ['annee', '3-apres-annee.png', 'Calendrier de l’année', 'VUE RÉSEAU', 960, 'Calendrier de l’année'],
+  ['trimestre', '4-apres-campagne-du-trimestre.png', 'Campagne commerciale', 'HIVER 2026 – 2027', 1240, 'Campagne commerciale'],
+  ['agent', '5-apres-agent-pose-le-trimestre.png', 'Poser le trimestre', 'COMMUNITY MANAGER', 1010, 'Campagne commerciale'],
+  ['operation', '6-apres-une-operation.png', 'Galette des rois', 'OPÉRATION · HIVER 26‑27 · S7', 1010, 'Opérations'],
+  ['lot', '7-apres-le-lot.png', 'Lots à valider', 'OPÉRATION · GALETTE DES ROIS', 940, 'Lots à valider'],
+  ['retour', '8-apres-retour-par-operation.png', 'Retour par opération', 'OPÉRATION · GALETTE DES ROIS', 940, 'Retour par opération'],
+  ['agents', '9-apres-qui-fait-quoi.png', 'Agents IA & droits', 'ADMINISTRATION', 1000, 'Agents IA & droits'],
 ]
 
 async function avant(b) {
@@ -117,11 +119,11 @@ async function avant(b) {
 }
 
 async function apres(b) {
-  for (const [cle, fichier, titre, sousTitre, h] of APRES) {
+  for (const [cle, fichier, titre, sousTitre, h, actif] of APRES) {
     const p = await page(b, h)
     await p.goto(MKT + '?ecran=calendar', { waitUntil: 'load' })
     await p.waitForTimeout(1800)
-    await poser(p, cle, { rail: RAIL_APRES, titre, sousTitre })
+    await poser(p, cle, { rail: RAIL_APRES, titre, sousTitre, actif })
     await p.screenshot({ path: path.join(ICI, fichier) })
     await p.close()
     console.log('après  ·', fichier)
@@ -130,9 +132,9 @@ async function apres(b) {
 
 /** La planche : l'avant et l'après côte à côte, à la même échelle. */
 async function planche(b) {
-  const fichiers = ['1-avant-calendrier-marketing.png', '3-apres-annee.png', '5-apres-une-operation.png', '6-apres-le-lot.png']
-  const titres = ['AVANT · Calendrier marketing (2 mois, ce qui est déjà prévu)', 'APRÈS · L’année, d’où tout part',
-    'APRÈS · Une opération, la même structure pour toutes', 'APRÈS · Le lot, validé pièce par pièce']
+  const fichiers = ['1-avant-calendrier-marketing.png', '3-apres-annee.png', '4-apres-campagne-du-trimestre.png', '6-apres-une-operation.png']
+  const titres = ['AVANT · Calendrier marketing (2 mois, ce qui est déjà prévu)', 'APRÈS · L’année, quatre trimestres',
+    'APRÈS · La campagne du trimestre, le chef d’orchestre', 'APRÈS · Une opération, la même structure pour toutes']
   const imgs = fichiers.map((f) => 'data:image/png;base64,' + fs.readFileSync(path.join(ICI, f)).toString('base64'))
   const p = await b.newPage({ viewport: { width: 2000, height: 1400 }, deviceScaleFactor: 1 })
   await p.setContent(`<!doctype html><meta charset="utf-8"><style>

@@ -1,4 +1,4 @@
-# Maquette — Le marketing par le calendrier de l'année, avec le Spécialiste marketing (01/01/2027)
+# Maquette — Le marketing par la campagne commerciale du trimestre (01/01/2027)
 
 **Statut : maquette, rien n'est codé.** À valider ou à corriger avant toute ligne de code.
 
@@ -21,7 +21,13 @@ fidélité) et l'alimente.
 Une seule descente, la même pour tout ce que le marketing produit :
 
 ```
-  L'ANNÉE              le calendrier marketing 2027 : les temps forts, les promos, ce qui tourne toujours
+  L'ANNÉE              quatre trimestres : le calendrier de 2027 en une frise
+      ↓
+  LA CAMPAGNE          le chef d'orchestre : un trimestre = 13 semaines = une carte de bingo
+  COMMERCIALE          · les jours spécifiques : 7 jours de fête datés, 6 produits de la semaine
+  DU TRIMESTRE         · le pic de la semaine : samedi et dimanche, chaque semaine
+                       · la gamme du trimestre, décidée là
+                       · les actions et promotions de TF Buddy, reliées là
       ↓
   UNE OPÉRATION        un brief : produits, message, dates, magasins, langues
       ↓
@@ -36,8 +42,35 @@ Une seule descente, la même pour tout ce que le marketing produit :
   LA MÉDIATHÈQUE       chaque pièce validée y retourne étiquetée — l'année suivante repart de là
 ```
 
+**La base, c'est le trimestre** (Sam, 01/01/2027 : « la base, c'est un trimestre, c'est qui est relié au bingo
+aussi […] le chef d'orchestre de toute l'année, c'est la campagne commerciale par trimestre pour les magasins »).
+L'année n'est que la vue des quatre campagnes ; c'est dans le trimestre qu'on décide les moments, les produits et
+les promotions, et c'est de là que tout descend.
+
 La boucle se referme : le retour d'une opération est ce qui pose celle de l'année suivante. Et elle se juge au
 **trafic et à l'expérience client** d'abord — le chiffre d'affaires et le panier viennent après.
+
+### Le trimestre existe déjà : c'est la saison du bingo
+
+`shared/src/data/fidelite_bingo.json` découpe déjà l'année en **quatre saisons de treize semaines**, une carte de
+bingo chacune : Hiver 2026‑2027 (23/11 → tirage le 22/02), Printemps 2027 (22/02 → 24/05), Été 2027 (24/05 → 23/08),
+Automne 2027 (23/08 → 22/11). Chaque semaine y porte déjà **son titre, son produit et, quand il y en a un, son jour
+de fête daté** : cougnou 29/11, Saint‑Nicolas 06/12, Noël 25/12, Nouvel An 01/01, Épiphanie 06/01, Chandeleur 02/02,
+Saint‑Valentin 14/02. La campagne commerciale du trimestre **est** cette saison : même découpage, mêmes treize
+semaines, même carte. Rien à inventer — il reste à y accrocher les opérations, les surfaces et les promotions.
+
+### La périodicité et les pics
+
+Dans un trimestre il y a un rythme, et les posts se posent dessus, pas sur une date choisie au hasard (Sam,
+01/01/2027 : « dans un trimestre, il y a une périodicité avec des pics […] des jours spécifiques, à introduire »).
+Trois niveaux, visibles sur l'écran 4 :
+
+- **le pic de la semaine** — samedi et dimanche, toutes les semaines, sans décision à prendre ;
+- **les jours de fête** — datés, sept sur les treize semaines de l'hiver ;
+- **le produit de la semaine** — pour les six semaines sans fête, pour qu'aucune semaine ne soit vide.
+
+Le creux se voit alors tout seul : S8 à S10 (11 → 31 janvier), trois semaines sans fête. C'est ce que MET‑26
+surveille, puisque son KPI est le trafic.
 
 Ce que cela change, en une phrase : aujourd'hui le module est rangé **par canal** (Réseaux sociaux, Imprimés,
 Marketing en magasin, Offres), chacun avec son calendrier et son chemin de création ; après, il est rangé **par
@@ -49,12 +82,13 @@ moment**, et les canaux deviennent des *surfaces* d'une opération.
 | --- | --- |
 | `1-avant-calendrier-marketing.png` | **Écran réel.** Le calendrier marketing d'aujourd'hui : une frise de **deux mois**, une ligne par canal, qui montre ce qui est **déjà prévu**. On ne pose pas une année dedans, et rien ne s'y crée. |
 | `2-avant-calendrier-editorial.png` | **Écran réel.** Le calendrier éditorial des posts — le deuxième endroit où l'on pose des dates. La régie des écrans et les imprimés en ont chacun un troisième et un quatrième. **Sam l'a tranché : celui-ci disparaît.** |
-| `3-apres-annee.png` | **Maquette.** L'année entière sur une frise de 12 mois : temps forts, promos, ce qui tourne toujours. MET-26 l'a posée sur les ventes produit par produit, la progression de chaque magasin et le trafic ; il signale les creux. Le rail est réorganisé : L'année · Les opérations · Les surfaces · Mesure · Administration. |
-| `4-apres-agent-pose-l-annee.png` | **Maquette.** MET-26 pose l'année **une question à la fois**, comme il le fait déjà pour publier. À droite : **ce qu'il regarde** (produits vendus, progression des magasins, trafic, avis Google) et son KPI principal, puis l'année qui se dessine. |
-| `5-apres-une-operation.png` | **Maquette.** Une opération (la galette). Le brief en haut, **les surfaces dessous** : neuf lignes, chacune avec son format, qui la fait et où elle en est. **C'est la même fiche pour les 21 opérations de l'année.** |
-| `6-apres-le-lot.png` | **Maquette.** Le lot produit : 27 pièces, validées **une par une**. Le Community manager (MET-26) a écrit les textes FR et NL et rendu les films ; rien ne part sans accord. |
-| `7-apres-retour-par-operation.png` | **Maquette.** Ce que l'opération a fait entrer, magasin par magasin : tickets, nouveaux visiteurs, note Google ; le panier vient après. MET-26 tire la leçon et la remonte dans l'année. |
-| `8-apres-qui-fait-quoi.png` | **Maquette.** Le partage des rôles entre postes de Troop, ce sur quoi MET-26 est jugé, et ce que le calendrier de l'année remplace. |
+| `3-apres-annee.png` | **Maquette.** L'année sur une frise de 12 mois, **quatre campagnes commerciales** en première ligne, puis les temps forts, les actions et ce qui tourne toujours. MET-26 l'a posée sur les ventes produit par produit, la progression de chaque magasin et le trafic ; il signale les mois vides (avril, août). Le rail est réorganisé : Le trimestre · Les opérations · Les surfaces · Mesure · Administration. |
+| `4-apres-campagne-du-trimestre.png` | **Maquette — l'écran central.** La campagne commerciale de l'hiver 2026‑2027 : **les treize semaines**, chacune avec son jour spécifique (une fête datée, ou le samedi‑dimanche et son produit) ; le bingo de la saison ; la gamme du trimestre ; ce qui en descend ; et **les actions et promotions reprises de TF Buddy**, reliées à une opération ou encore libres. |
+| `5-apres-agent-pose-le-trimestre.png` | **Maquette.** MET-26 pose le trimestre **une question à la fois**, comme il le fait déjà pour publier. À droite : **ce qu'il regarde** (produits vendus, progression des magasins, trafic, avis Google) et son KPI principal, puis le trimestre qui se dessine. |
+| `6-apres-une-operation.png` | **Maquette.** Une opération (la galette, semaine 7 de l'hiver). Le brief en haut, **les surfaces dessous** : neuf lignes, chacune avec son format, qui la fait et où elle en est. **C'est la même fiche pour toutes les opérations.** |
+| `7-apres-le-lot.png` | **Maquette.** Le lot produit : 27 pièces, validées **une par une**. Le Community manager (MET-26) a écrit les textes FR et NL et rendu les films ; rien ne part sans accord. |
+| `8-apres-retour-par-operation.png` | **Maquette.** Ce que l'opération a fait entrer, magasin par magasin : tickets, nouveaux visiteurs, note Google ; le panier vient après. MET-26 tire la leçon et la remonte dans le trimestre. |
+| `9-apres-qui-fait-quoi.png` | **Maquette.** Le partage des rôles entre postes de Troop, ce sur quoi MET-26 est jugé, et ce que la campagne du trimestre remplace. |
 | `planche.png` | L'avant et l'après côte à côte. |
 
 ## Ce qui est vrai, et ce qui est un exemple
@@ -66,15 +100,30 @@ moment**, et les canaux deviennent des *surfaces* d'une opération.
   6/01/2027, neuf films FR et NL**, les dégustations des 2 et 3 janvier, l'ouverture des 1er et 3 janvier, le
   6 janvier comme jour des Rois ; les formats (post 1080 × 1350, story et écran 1080 × 1920, film léger
   720 × 1280) ; les règles tenues (photo détourée de la fiche TF Buddy, jamais de noir, ni prix ni nom de magasin,
-  validation un post à la fois, médiathèque de TF Buddy et pas de stockage OVH).
+  validation un post à la fois, médiathèque de TF Buddy et pas de stockage OVH) ; **les quatre saisons du bingo, leurs
+  dates, les treize semaines de l'hiver avec leurs titres, leurs produits et leurs jours de fête, et les règles du
+  bingo** (une case par semaine dès 10 €, un bon toutes les 3 cases, le super bon à 13/13, × 2 points la semaine
+  cochée, les quatre bons nommés) — tout cela est lu dans `shared/src/data/fidelite_bingo.json`, où les valeurs en
+  euros sont marquées « valeurs de départ, à valider ».
 - **Exemple, posé pour la maquette** : les 21 opérations de 2027 et leurs dates ; **tous les chiffres** (27 pièces,
   18 validées, 560 pièces sur l'année, « 18 % des tickets galette », « + 22 % de tickets à la Fête des mères », et
-  tout l'écran du retour : tickets, CA, notes, − 2 % à Gosselies) ; les états de chaque surface. **Aucun n'a été lu
+  tout l'écran du retour : tickets, CA, notes, − 2 % à Gosselies) ; les états de chaque surface ; les cinq actions et promotions « reprises de TF Buddy » de l'écran 4, et leur
+  état relié ou non. **Aucun n'a été lu
   en caisse, chez Google ni chez Meta** : ils sont là pour montrer la forme de l'écran, pas pour être crus.
 - **Données vides** : le module n'a pas de base ici ; ses routes répondent vide par interception. C'est pour cela que
   l'« avant » ne montre aucune campagne. Ce qui est comparé, c'est la **structure**, pas le contenu.
 
 ## Tranché par Sam le 01/01/2027, devant la maquette
+
+- **La base est le trimestre, et c'est le chef d'orchestre.** « 4 trimestres. […] La base, c'est le trimestre. On
+  choisit les moments importants pour les produits. S'il y a des événements type fête des mères, Pâques, on les met.
+  Là, on décide des produits, donc la gamme spécifique pour le trimestre. […] Il faut aussi pouvoir relier les
+  actions et promotions de TF Buddy Happy Promotion sur la campagne commerciale. […] Le chef d'orchestre de toute
+  l'année, c'est la campagne commerciale par trimestre pour les magasins. » La maquette en fait l'écran central
+  (écran 4), au-dessus de l'opération, et le cale sur les quatre saisons du bingo.
+- **La périodicité et les jours spécifiques.** « Dans un trimestre, il y a une périodicité avec des pics, donc […]
+  des jours spécifiques, à introduire. » Trois niveaux : le pic du week-end, les jours de fête datés, le produit de
+  la semaine pour les semaines sans fête.
 
 - **« Les batchs » = les bâches.** Réponse de Sam : « les bâches, oui ». La bâche de vitrine (100 × 150 cm, une par
   magasin) est donc une **surface de l'opération**, au même titre que Facebook ou les écrans. Elle passe par
@@ -87,16 +136,19 @@ moment**, et les canaux deviennent des *surfaces* d'une opération.
 
 ## Ce qu'il reste à trancher (questions pour Sam)
 
-1. **Qui pose l'année ?** Ici : MET-26 propose, Sam valide. Variante possible : Sam pose, MET-26 ne fait que signaler
-   les creux de trafic.
-3 bis. **MET-22 garde-t-il l'offre ?** La maquette lui laisse promotions, bundles, bons et fidélité, et fait de MET-26
+1. **Qui pose le trimestre ?** Ici : MET-26 propose, Sam valide, trimestre après trimestre. Variante possible :
+   Sam pose, MET-26 ne fait que signaler les creux de trafic.
+2. **MET-22 garde-t-il l'offre ?** La maquette lui laisse promotions, bundles, bons et fidélité, et fait de MET-26
    l'agent du marketing. Si tout doit passer à MET-26, c'est une ligne à changer.
 3. **Le franchisé** voit l'année en lecture et reçoit les pièces de ses magasins. Peut-il demander une opération
    locale (une fête de quartier, une ouverture) ?
 4. **Jusqu'où va l'agent sans demander ?** La maquette s'arrête à « il produit, vous validez ». Faut-il qu'il
    programme tout seul les surfaces sans risque (écrans magasin, bandeau webshop) ?
-5. **Reprise de l'existant.** Les 21 opérations de 2027 doivent-elles être remontées des campagnes déjà saisies, ou
-   l'année se pose-t-elle à blanc ?
+5. **Reprise de l'existant.** Les opérations de 2027 doivent-elles être remontées des campagnes déjà saisies, ou
+   chaque trimestre se pose-t-il à blanc ?
+7. **« Happy Promotion ».** Ce nom n'existe nulle part dans le dépôt : l'écran 4 reprend donc les promotions telles
+   que le module les connaît (bundles, X achetés = Y, remise quantité, bons). Si « Happy Promotion » est un module
+   de TF Buddy avec ses propres objets et sa propre API, il faut son nom exact et sa route avant de coder le lien.
 6. **Le trafic, d'où le lit-on ?** La maquette compte les **tickets de caisse** (API TF Buddy) comme mesure du trafic,
    faute de compteur d'entrées. « Visiteurs nouveaux » suppose de reconnaître un client d'un ticket à l'autre : c'est
    possible par la carte de fidélité, pas pour un client de passage. À confirmer avant de promettre ce chiffre.
