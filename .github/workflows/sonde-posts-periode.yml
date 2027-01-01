@@ -77,9 +77,9 @@ jobs:
           printf 'page\tdate\tauteur\ttype\tid\tlien\tdebut_du_texte\n' > sortie/posts.tsv
           grep -a '^POST\t' sortie/rapport.txt | cut -f2- >> sortie/posts.tsv || true
           # Le journal ne montre que les comptages ; les textes des posts restent dans l'artefact.
-          sed -n '/COMBIEN, PAR PAGE ET PAR MOIS/,$p' sortie/rapport.txt > sortie/tableaux.txt || true
-          if [ -s sortie/tableaux.txt ]; then cat sortie/tableaux.txt; else grep -av '^POST\t' sortie/rapport.txt; fi
-          resume=$(tail -c 6000 sortie/tableaux.txt | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
+          grep -av '^POST\t' sortie/rapport.txt > sortie/tableaux.txt || true
+          cat sortie/tableaux.txt
+          resume=$(head -c 40000 sortie/tableaux.txt | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
           echo "::notice title=Qui a posté quoi::$resume"
           exit $rc
 

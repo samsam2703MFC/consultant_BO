@@ -47,6 +47,8 @@ $jeux = [$base . ',admin_creator{id,name},from{id,name}', $base . ',admin_creato
 $parPage = [];      // page => [mois => n]
 $parAuteur = [];    // page => [auteur => n]
 $auteursTous = [];  // auteur => n
+$auteurMois = [];   // auteur => [mois => n]
+$pageAuteurMois = [];  // page => [auteur => [mois => n]]
 $total = 0;
 $champsUtilises = [];
 
@@ -88,6 +90,8 @@ foreach ($pages as $pid => $p) {
         $parPage[$nomPage][$moisDe($t)] = ($parPage[$nomPage][$moisDe($t)] ?? 0) + 1;
         $parAuteur[$nomPage][$auteur] = ($parAuteur[$nomPage][$auteur] ?? 0) + 1;
         $auteursTous[$auteur] = ($auteursTous[$auteur] ?? 0) + 1;
+        $auteurMois[$auteur][$moisDe($t)] = ($auteurMois[$auteur][$moisDe($t)] ?? 0) + 1;
+        $pageAuteurMois[$nomPage][$auteur][$moisDe($t)] = ($pageAuteurMois[$nomPage][$auteur][$moisDe($t)] ?? 0) + 1;
         echo "POST\t" . $nomPage . "\t" . $t->format('Y-m-d H:i') . "\t" . $auteur . "\t" . ($x['status_type'] ?? '?')
             . "\t" . $x['id'] . "\t" . ($x['permalink_url'] ?? '') . "\t" . mb_substr($propre($x['message'] ?? ''), 0, 140) . "\n";
     }
@@ -128,4 +132,31 @@ foreach ($auteursTous as $auteur => $nb) {
     echo '  ' . str_pad((string) $nb, 5, ' ', STR_PAD_LEFT) . '  ' . str_pad((string) round($nb * 100 / max(1, $total)) . ' %', 6, ' ', STR_PAD_LEFT) . '  ' . $auteur . "\n";
 }
 echo "\n  {$total} post(s) au total.\n";
+
+$grille = static function (array $par) use ($mois, $lig): void {
+    $col = array_merge([30], array_fill(0, count($mois), 9), [7]);
+    echo $lig($col, array_merge(['Qui'], array_map(static fn ($m) => substr($m, 5) . '/' . substr($m, 2, 2), $mois), ['Total'])) . "\n";
+    $tri = [];
+    foreach ($par as $auteur => $x) { $tri[$auteur] = array_sum($x); }
+    arsort($tri);
+    foreach (array_keys($tri) as $auteur) {
+        $l = [$auteur]; $s = 0;
+        foreach ($mois as $m) { $l[] = (string) ($par[$auteur][$m] ?? 0); $s += (int) ($par[$auteur][$m] ?? 0); }
+        $l[] = (string) $s;
+        echo $lig($col, $l) . "\n";
+    }
+};
+
+echo "\n================ QUI A POSTÉ, MOIS PAR MOIS (TOUT LE RÉSEAU) ================\n";
+$grille($auteurMois);
+
+echo "\n================ QUI A POSTÉ, MOIS PAR MOIS, PAGE PAR PAGE ================\n";
+foreach ($pageAuteurMois as $pg => $par) { echo "\n  — {$pg}\n"; $grille($par); }
+
+echo "\n================ COMMENT LIRE « QUI » ================\n";
+echo "  Meta rend le champ `admin_creator` : l'APPLICATION qui a publié le post.\n";
+echo "  · « Metricool » — l'outil de programmation de Collectif Marketing.\n";
+echo "  · un autre nom d'application — publié par cet outil ou ce portail.\n";
+echo "  · « (non communiqué par Meta) » — aucune application : le post a été publié À LA MAIN\n";
+echo "    par une personne ayant les droits sur la Page. Meta ne dit jamais laquelle.\n";
 foreach ($champsUtilises as $pg => $etat) { if (!str_contains($etat, 'avec')) { echo "  ATTENTION : {$pg} — Meta n'a pas rendu l'auteur.\n"; } }
