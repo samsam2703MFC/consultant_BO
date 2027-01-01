@@ -1,0 +1,277 @@
+# Les films au trait du Community manager — conception (01/01/2027)
+
+Demande de Sam du 01/01/2027, en trois messages :
+
+1. « Dans le Community Manager, toutes les nouveautés réalisées avec Highfields pour la génération de vidéos avec les
+   illustrations animées comme dans Red Bull. Rajoute tout ça dans le Community Manager Trooper Agent. »
+2. « On va finalement utiliser tous les agents IA Trooper et dans la marque pour les consultants et le PDG et les
+   franchisés, avec évidemment des blocages qui doivent être dans le back-office des agents IA. »
+3. « Il faut intégrer aussi High Fields dans le module Signage, donc marketing en magasin, pour éditer des films qui
+   passeraient sur les écrans dans les magasins. Donc l'intégrer. »
+
+Ses choix du même jour, en réponse aux deux questions posées avant de concevoir :
+
+- **Moteur** : « Trait animé + décor IA ». Les illustrations au trait du design system, animées et rendues en MP4 par la
+  régie ; Higgsfield ne fait **que le décor et le mouvement**, la vraie photo détourée et les textes se posent par-dessus.
+  C'est sa règle du 27/12/2026 (« toujours utiliser le design system en place et les média de la médiathèque », ne pas
+  déformer l'apparence des produits).
+- **Qui s'en sert** : les trois — lui dans `/trooper`, les magasins dans l'Assistant IA du dashboard, le siège dans le
+  module Marketing. Avec la régie (message 3), cela fait **quatre surfaces**, et les blocages au back office des agents.
+
+## 1. L'état des lieux, vérifié le 01/01/2027
+
+| | Ce qui existe | Où |
+|---|---|---|
+| Visuels fixes au design system | `design_system_visuels`, `modele_visuel`, `essayer_visuel`, `preparer_post_facebook`, `preparer_affiche` | `trooper/src/visuel.php`, `facebook.php`, `affiches_boutique.php` |
+| Post animé (SVG animé par CSS) | 4 modèles (`entree`, `zoom`, `prix`, `defile`) et « Composer… » (PR #786, ouverte) | `marketing/app/api/social/src/anime.php` |
+| Rendu d'un film en MP4 | Chromium sans écran + ffmpeg, scène rejouée à l'instant t | `signage/server/story-render.js`, route interne `/api/v1/rendus-svg` |
+| Éditeur de film à scènes | calques `photo` (dont `mediaKind: video`, `motion: kenburns`), `text`, `price` ; entrées `none, hand, type, fade, slideUp, slideLeft` ; polices `hand` (Playwrite DEVA), `title` (Vank), `gotham` | `signage/public/js/scenes.js`, `film-editor.js` |
+| Story du community manager | rendue 1080 × 1920 par la régie, versée dans la médiathèque de TF Buddy | `marketing/app/api/social/src/cmpublication.php` |
+
+**Higgsfield n'existe nulle part dans le dépôt** (vérifié : 0 occurrence). Le compte contient trois générations, toutes
+du 27/12/2026 — une image `nano_banana_3`, deux vidéos `kling_4_5_preview`. Les neuf films galette du 29/12 au 6/01 n'en
+viennent donc pas : ils ont été faits **au trait**, hors dépôt, livrés dans la conversation. « Tout ça » n'existe
+aujourd'hui ni en code ni en fichier : c'est la **méthode** qu'il faut verser dans l'agent.
+
+## 2. Les nouveautés à verser (« tout ça »)
+
+Relevées dans les sessions du 24 au 29/12/2026. Chacune devient soit une règle de la fiche du poste MET-26, soit un
+réglage, soit du code.
+
+| # | La nouveauté | Où elle va |
+|---|---|---|
+| 1 | **Le décor seul est généré par l'IA.** La vraie photo détourée se pose dessus, puis le logo et les textes aux polices de la charte. Un générateur qui dessine le produit le redessine. | Règle de la fiche + garde serveur |
+| 2 | **Pour une vidéo** : partir de l'image sans texte, reporter le mouvement et la lumière de l'IA sur la photo nette, poser les textes après. | Règle de la fiche + grammaire du film |
+| 3 | **Films verticaux au trait**, un par jour, FR et NL (série galette du 29/12 au 6/01, validée le 28/12). | Grammaire du film + modèles |
+| 4 | **Version légère pour Facebook** : 720 × 1280, 30 i/s, H.264 **Main 3.1**, ~4 Mo, AAC 44,1 kHz, un fichier par film. C'est celle qui passe chez Sam. | Sortie obligatoire du rendu |
+| 5 | **Playwrite NZ** (400, un peu agrandie) remplace Playwrite DE VA, jugée peu lisible ; garder le « 1 » de DE VA. | Polices de la régie et des visuels |
+| 6 | **Jamais de noir** (fonds ni textes) : crème, abricot, bordeaux Ruby, brun. | Garde serveur (palette) |
+| 7 | **Un seul produit, deux au plus** ; trois si chacun porte son nom ; pas de chevauchement. | Règle de la fiche |
+| 8 | **Ni prix ni nom de magasin** pour les posts de saison, ni sur le visuel ni dans le texte ; un visuel par langue. | Règle de la fiche |
+| 9 | **La galette garde son papier** blanc au détourage. | Garde du détourage |
+| 10 | **Logo néerlandais** pour Halle (« ZOET · ZOUT · ALTIJD MEE »), pas le français. | Choix du logo selon la langue |
+| 11 | **Rectangles aux coins arrondis**, jamais de pastilles ; jamais de bande de couleur au bord. | Grammaire du film |
+| 12 | **Les photos gardent la même taille et la même place**, que le titre tienne sur une ou deux lignes. | Grammaire du film |
+| 13 | **L'aperçu Facebook coupe 7 % de la hauteur** : garder 45 px de fond vide en haut et en bas d'un 1080 × 1350 ; pour une story, les bandes de 250 px et 300 px. | Garde de mise en page |
+| 14 | **Higgsfield, ce qui passe et ce qui ne passe pas** (27/12) : Kling 2.6 et Seedance 2.0 mini refusés au compte gratuit ; Kling 4.5 en brouillon 480p passe, 5 crédits les 5 s. | Réglages du back office |
+
+## 3. La grammaire du film au trait — « comme dans Red Bull »
+
+Le design system de la marque est **entièrement au trait** : les illustrations (`DS_ILLUS`), les saisonnières
+(couronne des rois…) et les photos de démonstration sont des dessins d'un seul trait continu. C'est exactement le
+vocabulaire de Red Bull. Six gestes suffisent, tous **rejouables à l'instant t** (la règle de la régie : la même scène
+donne toujours le même film, jamais de lecture en temps réel) :
+
+| Geste | Ce qu'il fait | Comment |
+|---|---|---|
+| `tracer` | le trait apparaît comme sous un crayon | un dégradé à biseau balaye le masque de l'illustration |
+| `bouillon` | la main qui tremble | le trait saute entre trois dessins, 10 fois par seconde |
+| `ecrire` | le manuscrit s'écrit | découverte de gauche à droite, comme un stylo |
+| `entrer` | un texte arrive | il monte en fondu, courbe `easeOutCubic` |
+| `respirer` | rien n'est figé | oscillation lente de l'échelle, ±1 % |
+| `poser` | un calque se range | interpolation entre deux positions, `easeInOutCubic` |
+
+L'illustration est un **masque** : le PNG porte le trait, la couleur vient du fond — donc toute illustration du design
+system se recolore dans la palette (`DS_TRAITS`) sans être redessinée.
+
+**Éprouvé le 01/01/2027** : `galette_trait.mp4`, 1080 × 1920, 8 s, 240 images — couronne et galette du design system,
+Vank, Gotham, Playwrite NZ, crème / Ruby / abricot, zéro noir, étiquette en rectangle arrondi, tout entre 250 px et
+1620 px. Et sa version légère 720 × 1280 H.264 Main 3.1 + AAC. Code de démonstration :
+`film.html` (scène, `window.seek(t)`) et `rendre.cjs` (Chromium + ffmpeg), la méthode de `story-render.js`.
+
+## 4. Où ça vit — les quatre surfaces
+
+Un seul moteur, la régie ; un seul agent, le community manager MET-26. Les quatre surfaces l'appellent.
+
+### a. L'agent dans `/trooper` (le PDG, les consultants, les franchisés)
+
+Une fonction nouvelle au sens de `TR_FONCTIONS` (`trooper/src/acces.php`) :
+
+```
+'films' => ['Films au trait', "Composer un film au trait du design system, le faire rendre en MP4 par la régie ;
+            un décor IA en option, jamais le produit", ['modele_film', 'essayer_film', 'preparer_film', 'decor_ia'], true]
+```
+
+- `modele_film` — les modèles éprouvés (la série galette, l'annonce, le produit), comme `modele_visuel`.
+- `essayer_film` — **il voit son film** : trois images rendues (début, milieu, fin) reviennent à Claude dans le résultat
+  de l'outil, comme `essayer_visuel` ; trois essais au plus, rien n'est créé.
+- `preparer_film` — la scène part à la régie, action `film` en attente ; le MP4 et sa version légère sont rangés ;
+  rien n'est publié.
+- `decor_ia` — le décor seul par Higgsfield ; le produit n'y est jamais.
+
+Le code : `trooper/src/film.php`, sur le modèle de `affiches_boutique.php`. La fiche du poste MET-26 gagne ses lignes de
+savoir-faire et ses règles (§2). `TR_ROLES` et `TR_ROLES_MOTS` apprennent les mots du film (film, vidéo, story, reel,
+animation, clip).
+
+### b. Les blocages — back office des agents (message 2)
+
+Rien d'ouvert par défaut : la fonction `films` est **sensible**, donc absente de `TR_PROFILS_DEFAUT`. C'est le PDG qui
+ouvre, dans **`/trooper/admin/` → Accès**, déjà bâti pour ça :
+
+| Niveau | Où | Effet |
+|---|---|---|
+| Par profil | Accès → matrice fonctions × profils | ouvre `films` au consultant, au franchisé, ou à personne |
+| Par personne | Personnes → tiroir → fonctions Profil / Oui / Non | une exception pour quelqu'un |
+| Budget | Accès (par profil), Personnes (par personne), Budget (réseau) | 0 € = Troop ne répond pas |
+| Magasins | Personnes → magasins | un franchisé ne fait un film que pour ses magasins |
+| Plafond des films | Budget → carte « Les films » (nouvelle) | films par jour et par personne, durée maximale, décor IA permis ou non |
+
+`tr_outils_permis` filtre les outils envoyés à Claude et `tr_outil_executer` refuse un outil hors droits même appelé :
+les deux gardes existantes suffisent, il n'y a rien à inventer.
+
+### c. Les magasins — Assistant IA du dashboard
+
+Comme les affiches du 10/12/2026 : op `film` de `public/trooper/api/boutique.php`, conversation `btq_film`, outils
+imposés par `$ctx['permis']`, au budget du mois de la boutique (402 sans appel à Claude quand il est épuisé), 
+fichier rendu à la seule boutique qui l'a demandé. Rien n'est publié : le dashboard le remet au Marketing au clic du
+franchisé, et **Sam valide chaque post un par un**.
+
+### d. Le siège — module Marketing
+
+« Film au trait » s'ajoute aux sources d'une publication, à côté de « Composer… » et de « Mon animation ». Le film passe
+par la validation du franchiseur (`mar_sa_validation`) comme les stories : rien ne part sans approbation.
+
+### e. La régie — « Marketing en magasin » (message 3)
+
+C'est là que Higgsfield s'intègre, parce que la régie est déjà le moteur de rendu **et** l'éditeur de film. Trois ajouts,
+petits et ciblés :
+
+1. **Un calque `trait`** (4ᵉ sorte, à côté de `photo`, `text`, `price`) : une illustration du design system en masque,
+   une couleur de `DS_TRAITS`, et deux entrées nouvelles dans `ANIMS_IN` — `trace` (le crayon) et `bouillon`.
+2. **Un calque de décor IA** : un clip Higgsfield rangé comme média, posé en calque `photo` `mediaKind: video` —
+   `story-render.js` sait déjà caler une vidéo sur l'instant de l'image (`currentTime`, attente de `seeked`). Rien à
+   réécrire dans le moteur de rendu.
+3. **Playwrite NZ** à la place de Playwrite DE VA pour la police `hand` (nouveauté 5) — en gardant le « 1 » de DE VA,
+   dont celui de NZ ressemble à une barre oblique. Deux `@font-face` suffisent : Playwrite NZ pour tout, puis
+   Playwrite DE VA limitée à `unicode-range: U+0031`. Pas de retouche de fichier de police.
+
+L'éditeur de film (`film-editor.js`) gagne donc « + Trait » et « + Décor IA », et les films ainsi composés passent sur
+les écrans des magasins comme n'importe quel film de la régie — c'est la demande.
+
+## 5. Higgsfield : ce qu'on lui demande, et ce qui bloque aujourd'hui
+
+**Ce qu'on lui demande** : un décor et un mouvement, 5 s, sans produit, sans texte, sans logo, sans personne
+reconnaissable. Le prompt est construit par le serveur à partir de la scène (saison, ambiance, couleurs de la palette) —
+jamais écrit librement par le modèle.
+
+### Les modèles, relevés le 01/01/2027
+
+| Besoin | Modèle | Ce qu'il prend |
+|---|---|---|
+| Créer un mini-film (décor) | `auto` (Happy Wan) ou `seedance_2_6` | texte ; 2–45 s ; 480p / 720p / 1080p ; **9:16** et 16:9 |
+| Prolonger ou retoucher un mini-film | les mêmes, modes `video_extend` / `video_edit` | **`video_references`** (jusqu'à 10, 45 s en tout) |
+| **Poser le mouvement de l'IA sur la vraie photo** | **`hf_mult_motion_control` (Genjutsu)** | 1 à 49 **images de référence** (la photo détourée) + **exactement une vidéo** de référence (le mini-film) |
+
+La dernière ligne mérite d'être soulignée : **la méthode que Sam a inventée à la main le 27/12/2026** — « partir de
+cette image sans texte, puis reporter le mouvement et la lumière de l'IA sur la photo nette » — est exactement ce que
+fait Genjutsu, nativement. Le produit n'est donc jamais redessiné : c'est sa vraie photo qui reçoit le mouvement. Cela
+règle d'un coup la règle n° 1 et la règle n° 2 du §2.
+
+La boucle du §6 se lit alors ainsi : un mini-film se **crée** au texte, se **prolonge** par `video_extend`, et
+s'**applique** à un produit par Genjutsu. Trois usages, une seule bibliothèque.
+
+**Deux obstacles, à lever avant de coder cette partie :**
+
+1. **Le compte est en plan gratuit, 0,08 crédit** (relevé le 01/01/2027) ; les générations illimitées ne sont pas
+   ouvertes (`unlim.available: false`), il ne reste que 2 générations gratuites de type `cameo`. Kling 2.6 et
+   Seedance 2.0 mini étaient déjà refusés le 27/12 (abonnement) ; Kling 4.5 en brouillon 480p passait, 5 crédits les
+   5 s. En l'état, **aucun mini-film ne peut être généré**.
+2. **La clé.** Le connecteur de cette session passe par OAuth. Pour que le serveur appelle Higgsfield tout seul, il lui
+   faut une clé API durable, rangée dans `erp_cles` (`higgsfield_api_key`) et lue par `erpCle()` comme les autres.
+   L'hôte de Higgsfield n'est pas joignable depuis une session cloud : à vérifier depuis le serveur.
+
+**Conséquence de conception, et c'est voulu** : le film au trait **ne dépend pas** de Higgsfield. Le décor IA est une
+option. Sans crédits et sans clé, les quatre surfaces fonctionnent quand même — c'est ce que prouve `galette_trait.mp4`,
+fait sans aucun appel à l'IA.
+
+## 6. La bibliothèque de mini-films (demande du 01/01/2027)
+
+Quatrième message de Sam : « un module via [Higgsfield] pour pouvoir mettre des films et exporter et taguer dans la
+médiathèque. API TFBuddy adapte la médiathèque et adapte l'intégration de [Higgsfield] pour l'export de mini-films qui
+seront réutilisés après par le même [Higgsfield] pour créer des films dans Signage. »
+
+C'est **la réponse au problème des crédits** : on ne paie pas un décor par film, on constitue une fois un fonds de
+mini-films, on le tague, et on y puise ensuite sans repayer.
+
+### La boucle
+
+```
+  Higgsfield ──► mini-film 5 s ──► taguer ──► médiathèque TF Buddy ──► régie (Signage) ──► film sur les écrans
+  (décor seul)     sans produit    saison,      (la source de vérité)    calque décor          │
+        ▲                          moment,                                                     │
+        └──────────── repris en ENTRÉE d'une nouvelle génération ◄───────────────────────────-─┘
+```
+
+### Ce qu'est un mini-film
+
+5 s au plus, **un décor et un mouvement** : une ambiance, une lumière, une matière, une texture. Jamais de produit,
+jamais de texte, jamais de logo, jamais une personne reconnaissable — la règle du 27/12/2026 tient ici aussi. C'est la
+toile de fond sur laquelle le trait, la vraie photo et les textes se posent ensuite.
+
+### Mettre, exporter, taguer — par l'API de TF Buddy
+
+Le dépôt passe par **la voie déjà éprouvée** (stories du community manager, PR #777) : la régie rend ou reçoit le MP4,
+le Social le verse avec son compte admin. Aucune voie d'authentification nouvelle, aucun secret de plus.
+
+- `POST /api/v1/admin/media-library`, multipart construit par cURL (`CURLFile` / `CURLStringFile`) : `file`,
+  `title` ≤ 100, `description` ≤ 300, `category` ≤ 48, `profile` en JSON, `video_width` / `video_height`, `poster`.
+- **Jamais le champ `cutout`** : c'est lui, et lui seul, qui rendait `MEDIA_INVALID` le 11/12/2026 (diagnostic du 12/12).
+  Ni `source`, ni rendus à la création.
+- Le classement se fait par un **second POST avec `id`**, repris champ par champ s'il est refusé.
+- Vocabulaire de TF Buddy, lu dans `GET /admin/media-library/studio/references` : saisons `spring, summer, autumn,
+  winter, christmas, easter` ; moments `morning, midday, afternoon` ; usages `screens, social, catalogue, webshop,
+  print`. Les fêtes sans code (Épiphanie, Saint-Valentin, Fête des mères, Saint-Nicolas) partent en étiquette libre.
+- **Étiquettes propres aux mini-films**, à ajouter : `mini-film`, le geste (`decor`, `lumiere`, `matiere`, `texture`),
+  l'orientation (la médiathèque a déjà `orientation`), et le modèle qui l'a fait. Usage : `screens` **et** `social`,
+  puisqu'un mini-film sert aux deux.
+
+### Adapter la médiathèque
+
+| Ce qui manque | Ce qu'on fait |
+|---|---|
+| La médiathèque du Marketing recopie TF Buddy en lecture seule, **photos d'abord** | lui faire porter les vidéos : `kind`, durée, `poster`, `video_width/height` |
+| Les liens signés de TF Buddy **expirent en 15 min** | ne jamais ranger un lien signé : toujours le lien stable `GET /api/v1/public/marketing/media-files/{hash}` (302 vers le signé) — règle déjà posée le 10/12/2026 |
+| Le tiroir « Médiathèque » de l'éditeur de film a quatre sources | une cinquième : **« Mini-films »**, filtrable par saison, moment, geste et orientation |
+| Un média ajouté est **copié chez la régie** (`media-store.js`, `mar_sig_media_sources`) | rien à changer : c'est ce qui fait qu'un mini-film voyage dans le cache hors ligne des écrans |
+
+### Réutiliser — « par le même Higgsfield »
+
+Un mini-film de la médiathèque peut repartir **en entrée** d'une nouvelle génération (vidéo → vidéo : prolonger,
+enchaîner, changer la lumière ou la saison) au lieu de repartir d'un texte. Deux gains : la continuité visuelle d'une
+série, et le coût — une reprise part d'un acquis au lieu de créer.
+
+Dans la régie, le mini-film est un calque `photo` `mediaKind: video` ; `story-render.js` sait déjà le caler sur
+l'instant de l'image. C'est donc la **même brique** qui sert aux écrans des magasins, aux stories et aux posts.
+
+### Où vit le module
+
+Dans la régie — « Marketing en magasin » —, parce que c'est là que les films s'éditent et que Sam a demandé
+l'intégration. Son écran : **Mini-films** (la bibliothèque, ses filtres, « Créer un mini-film », « Verser dans la
+médiathèque », les étiquettes, le coût en crédits avant de lancer). Le dépôt chez TF Buddy passe par le Social.
+
+## 7. Les règles que l'agent ne franchit jamais
+
+Gardes serveur, pas consignes de prompt (un prompt se contourne) :
+
+- la palette du design system, **jamais de noir** ; les polices de la charte seulement ;
+- **le produit n'est jamais dessiné par un modèle** : photo réelle de TF Buddy, détourée, ou illustration du design
+  system — rien d'autre ;
+- **la galette garde son papier** ;
+- ni prix, ni nom de magasin, ni lien, ni @, ni # qui ne soient dans les faits ;
+- le logo officiel, jamais déformé ; le logo **néerlandais** pour une Page en néerlandais ;
+- la mise en page reste dans les zones sûres (45 px pour un 1080 × 1350 ; 250 / 300 px pour une story) ;
+- **rien n'est publié par l'agent** : il prépare, Sam valide un par un.
+
+## 8. Ce qui reste à valider (Sam)
+
+1. **Le film de démonstration** : le style « au trait » tel que rendu est-il celui qu'il veut comme modèle de série ?
+2. **Les lots.** Proposé :
+   - **lot 1 — le moteur** : calque `trait` (`trace`, `bouillon`) et Playwrite NZ dans la régie, + l'agent dans
+     `/trooper` (fonction `films`, fermée par défaut, ouverte au back office). Ne dépend pas de Higgsfield.
+   - **lot 2 — les surfaces** : les magasins (Assistant IA) et le siège (Marketing).
+   - **lot 3 — la bibliothèque de mini-films** : l'écran de la régie, le versement et le taguage dans la médiathèque de
+     TF Buddy, la cinquième source du tiroir.
+   - **lot 4 — la génération** : le décor IA et la reprise vidéo → vidéo, le jour où la clé et les crédits existent.
+3. **Higgsfield** : prend-il un abonnement ? Sans lui, les lots 1 à 3 tiennent (la bibliothèque se remplit à la main,
+   ou depuis une session), mais le lot 4 reste une option morte.
+4. **Les maquettes avant / après** de chaque écran touché, avant tout code — sa règle.
