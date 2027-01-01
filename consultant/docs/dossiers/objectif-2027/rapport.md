@@ -13,7 +13,7 @@ Ce qui est décidé :
 - Webshop et fidélité dans tous les magasins.
 - Anderlues ouvre en mars, sous réserve. Dour suit en 2028.
 - Le premier robot de cuisson installé avant fin 2027.
-- La marque aide aux transformations d'un magasin seulement s'il respecte tout le standard.
+- La marque participe au rafraîchissement d'un magasin seulement s'il respecte tout le standard.
 - Les posts passent uniquement par le module Social media de l'application ; un post publié en dehors est supprimé.
 
 >! [L'objectif chiffré] 60 % de marge brute pour chaque magasin en 2030, contre 48 % aujourd'hui. En 2027, les quiches et tartes à 24,90 € la portent à 51,4 %.
@@ -75,16 +75,15 @@ Ce qui est décidé :
 | Début du RFID | 2027 |
 | Premier robot de cuisson installé | fin 2027 |
 
-### L'aide de la marque aux transformations
+### La participation de la marque au rafraîchissement
 
-La marque n'est pas obligée d'investir dans les magasins. Elle peut investir, ou prendre en charge une partie des transformations d'un magasin, seulement si tous ces points sont respectés :
+La marque n'est pas obligée d'investir dans les magasins. Tous les 3 à 5 ans, elle peut participer au rafraîchissement d'un magasin : 1 pour 1000 du chiffre d'affaires annuel de l'année précédente. Seulement si tous ces points sont respectés, sinon c'est non :
 
-- les procédures et les produits du réseau ;
-- l'utilisation stricte du module Social media de l'application (partie 5) ;
-- un scoring positif ;
-- une évaluation trimestrielle positive.
-
-Si ces points sont respectés, la participation de la marque au rafraîchissement du magasin est de 1 pour 1000 du chiffre d'affaires annuel de l'année précédente.
+1. payer au moins 5 % de royalties ;
+2. utiliser tous les outils de l'application, et correctement, sur le terrain : webshop, planning, frais, module Social media (aucun post Facebook publié en dehors) ;
+3. respecter les procédures et les produits du réseau ;
+4. un scoring positif ;
+5. une évaluation trimestrielle positive.
 
 >> [Rester dans la franchise, c'est un choix] Chaque franchisé décide lui-même s'il veut continuer dans la franchise. S'il reste, il suit la structure et les contrôles de la marque. La marque ne met pas en place de structure chez ceux qui vont à contre-courant.
 
@@ -213,7 +212,7 @@ Gâteau à la part, 3,90 € · Quiches et tartes entières à 24,90 € · Déb
 
 - On publie uniquement par le module Social media de l'application, avec le design system en place.
 - Un post Facebook publié en dehors du module est supprimé automatiquement.
-- Respecter le module est une condition de l'aide de la marque aux transformations (partie 2).
+- Respecter le module est une condition de la participation de la marque au rafraîchissement (partie 2).
 
 ### Les campagnes 2027
 
