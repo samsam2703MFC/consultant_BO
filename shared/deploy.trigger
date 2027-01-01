@@ -827,3 +827,4 @@
 2026-12-29T19:33:30Z Dashboard magasin : la page Concurrence resserrée (ordinateur, téléphone, photos, A4)
 2026-12-30T04:01:04Z Manuels du 30/12 : dashboard magasin, mode d'emploi de la page Concurrence (documentation seulement)
 2026-12-31T04:20:49Z SOP du dashboard magasin : article v1.22 (la page Concurrence resserrée, parties 36 et 40), SOP v1.12 inchangée
+2027-01-01T04:33:41Z SOP du dashboard magasin : article v1.18 (inchangé au serveur), SOP v1.12 — les parties 36 et 40 reviennent sur la page Concurrence servie (la page resserrée du 29/12 n'est pas en ligne : livraison bloquée depuis le 19/12, ssh port 22)
