@@ -59,7 +59,7 @@
 | Production et produits | arrêt des produits qui ne se vendent pas, gâteau à la part, un produit par saison, début des glaces, tubes de biscuits en juin | pain cuit en magasin, boissons du réseau | la même gamme partout, cuite par les robots (depuis 2030) |
 | Process | le même standard partout, invendus chaque jour, contrôles, helpdesk, paiement intégré Stripe, tournées fixes pour les bureaux | tous les process automatisés, prix d'achat en baisse à chaque ouverture | 40 % de coûts au plus (depuis 2030), 3e camion, 5 Masters au plus |
 | Marque et visualisation | une seule charte graphique, écrans dans chaque magasin, la marque gère les réseaux sociaux de tous les magasins, 3 entreprises par magasin | rafraîchissement des magasins, sous conditions | à définir |
-| Technologie | tablette pour toute l'équipe, webshop et fidélité, début du RFID, premier robot de cuisson | RFID en place, factures et paiements automatiques, abonnement pour les bureaux | robots de cuisson dans les magasins, livraison robotisée |
+| Technologie | tablette pour toute l'équipe, pointage de chacun dans Kitchen, webshop et fidélité, début du RFID, premier robot de cuisson | RFID en place, coût du personnel par production et par produit, factures et paiements automatiques, abonnement pour les bureaux | robots de cuisson dans les magasins, livraison robotisée |
 
 ### Les objectifs 2027
 
@@ -71,10 +71,8 @@
 | Toutes les recettes chiffrées | fin janvier |
 | Invendus déclarés partout, moins de 5 % jetés | 1er mars |
 | Produits qui ne se vendent pas : coupés | janvier |
-| Tous les supports à la charte | fin juin |
-| Webshop et fidélité dans tous les magasins | 2027 |
-| Écrans dans chaque magasin | fin juin |
-| Tournées fixes pour les bureaux, 3 entreprises par magasin | 2027 |
+| Tous les supports à la charte, écrans dans chaque magasin | fin juin |
+| Webshop et fidélité partout, tournées fixes pour les bureaux (3 entreprises par magasin) | 2027 |
 | Début du RFID | 2027 |
 | Premier robot de cuisson installé | fin 2027 |
 
@@ -226,7 +224,7 @@ La marque n'est pas obligée d'investir dans les magasins. Tous les 5 ans, elle 
 | --- | --- | --- |
 | Ouverture | check-list, photo des comptoirs | objectifs du jour |
 | Journée | production, fiches recette | prix, allergènes |
-| Clôture | invendus | commande du lendemain |
+| Clôture | invendus | commande du lendemain, par la tablette |
 
 ### Le planogramme
 
@@ -243,8 +241,7 @@ La marque n'est pas obligée d'investir dans les magasins. Tous les 5 ans, elle 
 
 ### Si les outils ne sont pas utilisés
 
-1. Mise en demeure.
-2. Sans amélioration : redevance majorée, jusqu'à ce que le magasin remonte.
+Mise en demeure, puis, sans amélioration, redevance majorée jusqu'à ce que le magasin remonte.
 
 ### Les demandes au bureau
 
@@ -253,17 +250,17 @@ La marque n'est pas obligée d'investir dans les magasins. Tous les 5 ans, elle 
 - La demande et son suivi gardent une trace.
 - Un problème que le magasin peut régler seul, il le règle seul.
 
-### Nouveaux franchisés et achats
+### L'application Kitchen : le pointage de chacun
 
-- Les nouveaux franchisés se forment dans nos magasins.
-- Toutes les commandes passent par la tablette.
+- Chacun pointe sa prise de poste sur la tablette de production. Chaque production, cuisson et inventaire est signé à son nom. C'est déjà en place.
+- Si chaque personne pointe, on sait ce que chacun coûte et rapporte, et le pourcentage de personnel par production et par produit. Ce calcul est à venir.
+- Sans le pointage de tous, le chiffre est faux. C'est un outil pour gérer la production, pas pour surveiller les gens : le personnel en est informé.
 
 >? [Pour votre magasin]
 - [ ] Toute l'équipe sur tablette au 1er mars
 - [ ] Invendus déclarés chaque jour
 - [ ] Comptoir monté selon le planogramme
 
-~ Détail des contrôles : annexes C1 et C2 du rapport de réunion.
 
 ## 7. Qui fait quoi {Rôles | le franchiseur, le franchisé}
 
