@@ -1769,3 +1769,49 @@ d'une campagne récupérée). Client : `lib/social/api-publicites.ts` (`reprendr
 Recette : « Reprendre ou copier une campagne faite hors du module » dans `api/social/bin/tests.php` — ciblage entier
 relu, langue/plateformes/rayon, textes et bouton, objectif et budget, création en pause, ce qui manque nommé, dark
 post signalé, duplication profonde en pause, 404 sur une pub inconnue.
+
+## Le community manager monte une campagne publicitaire (01/01/2027)
+
+Deuxième lot de la demande de Sam, après « reprendre » et « copier ». Ses trois choix devant la maquette, en trois
+mots — « Met 26 / créer en pause / siège » : l'agent est le **Community manager (MET‑26)**, il **crée la campagne en
+pause** chez Meta, et c'est le **siège seul**. Spec
+`docs/superpowers/specs/2027-01-01-campagnes-pub-agent-cm-design.md` de la racine.
+
+Le mécanisme est celui de la publication FB/IG validée le 18/12/2026 (`src/cmpublication.php`, `PanneauCm.tsx`) :
+une question à la fois, déterministe côté serveur, conversation gardée (`mar_sa_pub_conversation`) et reprise à la
+dernière question, sur ce poste ou un autre. Ce que l'écran sait déjà n'est pas redemandé.
+
+L'agent n'a **aucun chemin à lui vers Meta** : il remplit le même `spec` que l'assistant, le fait passer par les
+mêmes contrôles (`socPubControles`) et le pose dans la même table ; c'est `socAdCreate` qui crée, et `PAUSED` y est
+déjà le défaut. Rien n'est inventé : les magasins viennent du réseau, le minimum quotidien du compte publicitaire
+chez Meta, les visuels des publications que le module a réellement publiées, le bénéficiaire DSA du réglage
+`meta_dsa`.
+
+Sous `{social}/api/v1/social`, session du siège (`src/pubagent.php`) :
+
+| Route | Rôle |
+|---|---|
+| `POST /pub/agent/conversations` `{origine: publicites\|campagne, campagneId?, pour?, magasins?}` | ouvre la conversation ; ce que l'écran sait déjà est posé en réponse et n'est plus demandé |
+| `GET /pub/agent/conversations/en-cours` | la dernière conversation en cours de la personne, ou null (reprise) |
+| `GET /pub/agent/conversations/{id}` | la conversation : `question` (texte, choix, libre, multiple, note), `connu` (ce qui est déjà répondu, en clair), `compte` (devise et minimum quotidien chez Meta) |
+| `POST /pub/agent/conversations/{id}/reponses` `{cle, valeur}` | 409 si ce n'est pas la question en cours (un autre onglet, un autre poste) ; 422 si la valeur n'est pas permise |
+| `POST /pub/agent/conversations/{id}/abandon` | la conversation, abandonnée |
+| `POST /pub/agent/conversations/{id}/creer` | passe les contrôles, puis crée la campagne **en pause**. Trois sorties : `{adId, statut: PAUSED, pub}` ; `{aSuivre: 'etape4', spec}` quand le visuel reste à choisir — l'agent ne décide pas à votre place de ce qui est montré ; `{aSuivre: 'controles', controles}` quand un contrôle bloque, et **rien n'est créé** |
+
+Les sept questions, dans l'ordre : **pour qui** (un magasin, plusieurs, la marque), **lesquels** (sautée pour la
+marque : c'est le compte réseau qui paie, donc tous les magasins, même ceux sans compte à eux), **elle doit faire
+quoi** (les cinq buts de `BUTS` de l'écran, copiés à l'identique pour que les deux chemins donnent la même
+campagne), **le visuel** (vos publications parues sur **toutes** les Pages visées — Meta fait la pub Page par Page,
+une publication qui manque à l'une ferait échouer la création), **le nom**, **la durée**, **le budget** (refusé sous
+le minimum que Meta impose au compte, dit en clair avec le plancher).
+
+Table : `mar_sa_pub_conversation` (`src/schema.php`). Écran : `PanneauCmPub.tsx`, qui reprend le CSS et le portrait
+du panneau de la publication (`panneau-cm.css`, `PORTRAIT_CM`) ; entrée « Avec le community manager » dans
+`PublicitesView.tsx`. Client : `lib/social/api-pub-agent.ts`.
+
+Écarts au standard : ceux du module (préfixe sans segment `{app}`, pas d'enveloppe `{success, data, meta}`).
+
+Recette : « Le community manager monte une campagne publicitaire » dans `api/social/bin/tests.php` — l'ordre des
+questions, le refus hors des choix, le 409 sur une question dépassée, « Un magasin » qui en refuse deux, « La
+marque » qui vise tous les magasins et paie sur le compte réseau, le minimum de Meta dit et appliqué, la reprise,
+la création en pause vérifiée sur l'appel à Meta, et le refus de créer sans visuel.

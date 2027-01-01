@@ -35,6 +35,7 @@ import {
 import type { CommentaireDark, ComptesPub, DarkPost, Demandes, ImportMeta, Meilleurs, PostBoost, ReglesPause } from '../../lib/social/api-publicites'
 import Erreur, { TexteAvecRemedes } from '../../components/Erreur'
 import NouvellePub from './NouvellePub'
+import PanneauCmPub from './PanneauCmPub'
 
 export interface PublicitesViewProps {
   /** « Gérer les formulaires de leads → » : l'écran Leads du module. */
@@ -291,6 +292,8 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
   const [replaceId, setReplaceId] = useState<string | null>(null)
   /** Le nouvel assistant (« Nouvelle publicité ») ; l'ancien reste derrière « Mode avancé » (wizOpen). */
   const [npub, setNpub] = useState<{ initial: Assistant; reprendre: boolean; etape?: number; replace: string | null; cle: number } | null>(null)
+  /** Le community manager qui monte la campagne (01/01/2027) : 0 = fermé, sinon la clé d'ouverture. */
+  const [cmPub, setCmPub] = useState(0)
   const [toast, setToast] = useState('')
   const toastT = useRef<number | undefined>(undefined)
   const boostT = useRef<number | undefined>(undefined)
@@ -779,6 +782,14 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
           >
             {imp ? 'Récupération…' : 'Récupérer les campagnes Meta'}
           </button>
+          <button
+            type="button"
+            className="btn"
+            title="Le community manager pose une question à la fois, puis crée la campagne en pause chez Meta"
+            onClick={() => setCmPub(Date.now())}
+          >
+            Avec le community manager
+          </button>
           <button type="button" className="btn btn--primary" onClick={() => openWiz('')}>
             Nouvelle publicité
           </button>
@@ -1237,6 +1248,23 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
           }}
           onAutre={() => ouvrirNouvelle(assistantNeuf(''))}
           onDupliquer={(x) => setNpub({ initial: x, reprendre: false, etape: 6, replace: null, cle: Date.now() })}
+        />
+      ) : null}
+
+      {cmPub ? (
+        <PanneauCmPub
+          ouverture={cmPub}
+          onFerme={() => setCmPub(0)}
+          onEtape4={(spec) => {
+            setCmPub(0)
+            ouvrirNouvelle(spec, { etape: 4, nouvelle: false })
+          }}
+          onCreee={(fin) => {
+            setCmPub(0)
+            dire(fin.message)
+            void charger()
+            if (fin.adId) setSelId(fin.adId)
+          }}
         />
       ) : null}
 

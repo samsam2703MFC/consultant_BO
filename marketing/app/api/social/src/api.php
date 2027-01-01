@@ -57,6 +57,7 @@ require_once __DIR__ . '/repost.php';
 require_once __DIR__ . '/mediatheque.php';
 require_once __DIR__ . '/pubassistant.php';
 require_once __DIR__ . '/pubreprise.php';
+require_once __DIR__ . '/pubagent.php';
 require_once __DIR__ . '/trooper.php';
 require_once __DIR__ . '/pubposts.php';
 require_once __DIR__ . '/verifcm.php';
@@ -249,6 +250,8 @@ function socRoute(string $method, string $path): array
     if ($method === 'POST' && $path === '/messages/repondre') { $b = body(); return [200, socMsgRepondre((string) ($b['id'] ?? ''), (string) ($b['texte'] ?? ''))]; }
     if ($method === 'POST' && $path === '/messages/traiter') { $b = body(); return [200, socMsgTraiter((string) ($b['id'] ?? ''), !empty($b['traite']))]; }
     if ($method === 'POST' && $path === '/messages/attribuer') { $b = body(); return [200, socMsgAttribuer((string) ($b['id'] ?? ''), (string) ($b['shop'] ?? ''), (string) ($b['note'] ?? ''))]; }
+    // Le community manager qui monte une campagne (src/pubagent.php, 01/01/2027) — avant /pub/, qui est plus large.
+    if (str_starts_with($path, '/pub/agent')) { return socPubAgentRoute($method, $path); }
     // L'assistant « Nouvelle publicité » : brouillon, liens et UTM, répartition, contrôles, estimation, traduction (src/pubassistant.php).
     if (str_starts_with($path, '/pub/') && ($r = socPubRoute($method, $path)) !== null) { return $r; }
     // Reprendre ou copier une campagne faite hors du module (src/pubreprise.php, 01/01/2027).

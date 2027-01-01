@@ -59,6 +59,21 @@ options) ; les montants restent **en złotys, sans conversion**.
 - Le compte publicitaire est **impayé** (`account_status` 3) : tout ce qui sera créé existera sans diffuser. Les
   écrans le disent déjà, il faut que l'agent le dise aussi avant de créer.
 
+## Fait le 01/01/2027
+
+Lot 1 — `api/social/src/pubreprise.php` : `GET /pub/reprise/{id}` et `POST /pub/copier`, plus l'ouverture de
+« Repartir d'une pub existante » aux campagnes de l'agence et le bouton de copie fidèle.
+
+Lot 2 — `api/social/src/pubagent.php` et `src/views/social/PanneauCmPub.tsx` : le Community manager, sept questions,
+création en pause. Trois choses que le code a apprises en chemin, et qui n'étaient pas dans la maquette :
+
+- **Le ciblage entier est lisible** chez Meta (l'import ne demandait que la zone) : la maquette disait faux, elle est
+  corrigée.
+- **Le bénéficiaire DSA** est obligatoire pour diffuser dans l'UE et les contrôles du module le tenaient déjà :
+  l'agent reprend le réglage `meta_dsa` plutôt que de l'inventer, et sans lui il ne crée pas.
+- **Pour la marque**, c'est le compte réseau qui paie : les magasins n'ont pas besoin du leur, et les écarter aurait
+  vidé la liste.
+
 ## Ce qu'on ne fait pas dans ce lot
 
 - Pas de création depuis l'espace boutique, pas de plafond par magasin.
