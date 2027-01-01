@@ -42,6 +42,11 @@ avec `deploy/server.sh`, sur le même serveur que le cockpit :
   servi ; vider `ERP_ENTREE_LIBRE` remet les mots de passe de l'ERP ;
 - les comptes de la copie reçoivent des mots de passe aléatoires, écrits dans
   `/root/erp_import/MOTS_DE_PASSE_ERP.txt` (lisible par root seulement, jamais dans les logs) ;
+- **code modifié sur le serveur** : la livraison compare d'abord les fichiers en place avec ce qu'elle a livré
+  (`deploy/controle_serveur.php`). Un écart arrête la livraison de l'ERP sans rien toucher ; les fichiers sont copiés dans
+  `/var/backups/erp-ecarts/<date>/` (root seul). Pour repartir : reprendre la modification dans le dépôt, puis ajouter les
+  lignes affichées à `deploy/ecarts_repris.txt`. Au premier contrôle d'un serveur, la référence est `deploy/empreintes.txt.gz`
+  (toutes les versions de l'historique ; `php deploy/controle_serveur.php historique <dépôt> deploy/empreintes.txt.gz`) ;
 - PHP 8.1 suffit : `composer.lock` est figé sur `config.platform.php = 8.1.2` ;
 - **MySQL** (le serveur) et non MariaDB (l'ERP d'origine) : l'import convertit deux syntaxes
   de valeurs par défaut (`deploy/mariadb_vers_mysql.pl`) et le `.env` reçoit `DB_SQL_MODE`, le
