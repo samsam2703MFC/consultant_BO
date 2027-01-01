@@ -10,11 +10,22 @@ maquette qui intègre le spécialiste en marketing des agents IA ? »
 
 Précision de Sam, dans la foulée : « Le MET‑26, donc l'agent AI pour le marketing, fait des analyses produits qui ont
 été vendus l'année passée, analyse les montées de chiffre d'affaires ou les progressions de magasins et vérifie tout le
-temps les KPI de trafic. C'est son KPI principal, c'est le trafic et l'expérience client. » **L'agent du marketing est
-donc MET‑26, le Community manager** — celui qui tient déjà Facebook, la publication et, depuis le 01/01/2027, les
-campagnes publicitaires. La maquette le met partout : c'est lui qui analyse, qui pose l'année, qui produit et qui
-rend des comptes sur le trafic. MET‑22, le Spécialiste marketing, garde l'offre (promotions, bundles, bons,
-fidélité) et l'alimente.
+temps les KPI de trafic. C'est son KPI principal, c'est le trafic et l'expérience client. »
+
+**Corrigé par Sam le 01/01/2027**, la maquette faite : « Ce que je voulais dire, l'agent IA responsable marketing, pas
+le community manager. Le community manager rédige les posts et crée les designs suivant le design system. Le marketing
+décide quoi, quand et combien. » Son « MET‑26 » visait donc le poste marketing — comme sa demande du départ, « le
+spécialiste en marketing des agents IA ». D'où le partage que la maquette montre maintenant :
+
+- **MET‑22, le Spécialiste marketing, est l'agent du marketing** : il analyse les ventes, les progressions et le
+  trafic, pose l'année, décide de chaque opération — quoi, quand, combien — et rend des comptes sur le trafic et
+  l'expérience client. Il garde l'offre (promotions, bundles, bons, fidélité), la newsletter, le site public et les
+  campagnes publicitaires.
+- **MET‑26, le Community manager, rédige et dessine** : les textes FR et NL, les visuels, les stories et les films au
+  trait, au design system ; il programme, publie et répond aux commentaires et aux avis.
+
+La même correction a été faite le même jour sur l'assistant de campagnes publicitaires, lui déjà codé
+(`../agent-marketing-campagnes-pub/`).
 
 ## La structure proposée
 
@@ -49,12 +60,12 @@ moment**, et les canaux deviennent des *surfaces* d'une opération.
 | --- | --- |
 | `1-avant-calendrier-marketing.png` | **Écran réel.** Le calendrier marketing d'aujourd'hui : une frise de **deux mois**, une ligne par canal, qui montre ce qui est **déjà prévu**. On ne pose pas une année dedans, et rien ne s'y crée. |
 | `2-avant-calendrier-editorial.png` | **Écran réel.** Le calendrier éditorial des posts — le deuxième endroit où l'on pose des dates. La régie des écrans et les imprimés en ont chacun un troisième et un quatrième. **Sam l'a tranché : celui-ci disparaît.** |
-| `3-apres-annee.png` | **Maquette.** L'année entière sur une frise de 12 mois : temps forts, promos, ce qui tourne toujours. MET-26 l'a posée sur les ventes produit par produit, la progression de chaque magasin et le trafic ; il signale les creux. Le rail est réorganisé : L'année · Les opérations · Les surfaces · Mesure · Administration. |
-| `4-apres-agent-pose-l-annee.png` | **Maquette.** MET-26 pose l'année **une question à la fois**, comme il le fait déjà pour publier. À droite : **ce qu'il regarde** (produits vendus, progression des magasins, trafic, avis Google) et son KPI principal, puis l'année qui se dessine. |
+| `3-apres-annee.png` | **Maquette.** L'année entière sur une frise de 12 mois : temps forts, promos, ce qui tourne toujours. MET-22 l'a posée sur les ventes produit par produit, la progression de chaque magasin et le trafic ; il signale les creux. Le rail est réorganisé : L'année · Les opérations · Les surfaces · Mesure · Administration. |
+| `4-apres-agent-pose-l-annee.png` | **Maquette.** MET-22 pose l'année **une question à la fois**, comme le community manager le fait déjà pour publier. À droite : **ce qu'il regarde** (produits vendus, progression des magasins, trafic, avis Google) et son KPI principal, puis l'année qui se dessine. |
 | `5-apres-une-operation.png` | **Maquette.** Une opération (la galette). Le brief en haut, **les surfaces dessous** : neuf lignes, chacune avec son format, qui la fait et où elle en est. **C'est la même fiche pour les 21 opérations de l'année.** |
 | `6-apres-le-lot.png` | **Maquette.** Le lot produit : 27 pièces, validées **une par une**. Le Community manager (MET-26) a écrit les textes FR et NL et rendu les films ; rien ne part sans accord. |
-| `7-apres-retour-par-operation.png` | **Maquette.** Ce que l'opération a fait entrer, magasin par magasin : tickets, nouveaux visiteurs, note Google ; le panier vient après. MET-26 tire la leçon et la remonte dans l'année. |
-| `8-apres-qui-fait-quoi.png` | **Maquette.** Le partage des rôles entre postes de Troop, ce sur quoi MET-26 est jugé, et ce que le calendrier de l'année remplace. |
+| `7-apres-retour-par-operation.png` | **Maquette.** Ce que l'opération a fait entrer, magasin par magasin : tickets, nouveaux visiteurs, note Google ; le panier vient après. MET-22 tire la leçon et la remonte dans l'année. |
+| `8-apres-qui-fait-quoi.png` | **Maquette.** Le partage des rôles entre postes de Troop, ce sur quoi MET-22 est jugé, et ce que le calendrier de l'année remplace. |
 | `planche.png` | L'avant et l'après côte à côte. |
 
 ## Ce qui est vrai, et ce qui est un exemple
@@ -87,10 +98,11 @@ moment**, et les canaux deviennent des *surfaces* d'une opération.
 
 ## Ce qu'il reste à trancher (questions pour Sam)
 
-1. **Qui pose l'année ?** Ici : MET-26 propose, Sam valide. Variante possible : Sam pose, MET-26 ne fait que signaler
+1. **Qui pose l'année ?** Ici : MET-22 propose, Sam valide. Variante possible : Sam pose, MET-22 ne fait que signaler
    les creux de trafic.
-3 bis. **MET-22 garde-t-il l'offre ?** La maquette lui laisse promotions, bundles, bons et fidélité, et fait de MET-26
-   l'agent du marketing. Si tout doit passer à MET-26, c'est une ligne à changer.
+2. **Où s'arrête le marketing, où commence le community manager ?** La maquette suit le mot de Sam : MET-22 décide
+   quoi, quand et combien (offre, newsletter, site public, campagnes Meta comprises), MET-26 rédige et dessine. La
+   newsletter et le bandeau du webshop sont les deux lignes les moins évidentes : à dire s'il les veut chez MET-26.
 3. **Le franchisé** voit l'année en lecture et reçoit les pièces de ses magasins. Peut-il demander une opération
    locale (une fête de quartier, une ouverture) ?
 4. **Jusqu'où va l'agent sans demander ?** La maquette s'arrête à « il produit, vous validez ». Faut-il qu'il
