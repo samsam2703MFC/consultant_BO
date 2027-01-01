@@ -3081,7 +3081,7 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
 // recrutement 5.000, marketing 2.500) au chapitre II et en annexe 17, marchandises à l'art. 8.1 du contrat (annexe 7) et dans sa
 // citation, investissement global + 15.000 €. `droit_entree_detail` = non : les textes d'avant, pour un candidat qui a déjà
 // reçu le DIP (crm_dip_v71_2027_01). FR + NL.
-const DIP_LIB_VERSION = 71;
+const DIP_LIB_VERSION = 72; // v72 : redevances 2 % marque, 1,5 % assistance, 1,5 % marketing (Sam, 01/01/2027) ; v71 : droit d’entrée à 30.000 € et son détail
 /** Empreintes des versions NL précédentes par modèle : une NL retouchée n'est jamais écrasée. */
 const DIP_ANCIENS_NL = ['dip-page-garde' => ['a06c8961b76df812f1924724ab6f64d65e64738e', 'd27e45212bf8110f3e4c3da26e351a1b6589a8f3'], 'dip' => ['41b544900ad5b3dcbef3f9f7580b05fc5b4fe94f', 'd5323b6d0edcb1679ff64decb79cf7b5db9e7dfb', '04e4e564a3e16434bc90989e1eff825778cd83f4', '5556e420c35a56bceb0f26b134d7cf0950ca5a26', 'b8208eb69054face04fbb3666f25a1e83804dd79', 'c4715053168a7e57283d0235c1d4fcfddf2a1fbe', '8d29f140cfb5d3c91c2c792b091e08d8181f09f5', 'c417aef85efc567d613639860a211042152e993e', 'db7313323c689ff9ae2dcc2bb0a0d2178bef7a3b', '5623fb1471214230ae55d8a37eaced55f618cd07', 'dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '622b059885a64f062339abb178ed11a27f3800da', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7', '99bbdeee0d0f953808fe4274563b67d883b623e6', 'e847680e0885b1010d397f663dbbf886aa69d62f', '21706426d925dbca0038cbe1aa6d7169d1e8f7f3', '369c7a62d440adb8d01b514f1078487ff5bb3245', 'c76d4ce552c96bb8f96165d3cf5b14e1066c5765', '0d174b4630bb2e9886fd305d79b791e37d5ef07c', 'a80084c86d541daa37974914b14ff20653681e6c', '43749f8c272ec813989c22d5e715ab2ff4222fd5', '20beece80340fe7b5b9c2a805cdf8413a9517658', '5ce374b250da044718e2d621f6125f25f7b42e8e', 'f1bb3c556e4507f4fd62afb4ee17aa647af2693a', 'da20c139025f57c05157370880e29abcd225b174', 'ca6677b2ae161c448bc2f9f5b734aff353622fcb', 'd3412e3364440e1529e7507fc4572df6a9f2d144', 'edc1934f8e3c51fe49973c865f00dbf10ea8423d', '8d69ca1256aafa8c002d454bf2d7ce369d249ec2'], 'dip-annexe-4' => ['a43e3227cd09b8362dd904d78c428305176d7c6c', 'e46351d7f3cfff50e71f6513ae4c47d922a1a0f5', '0e33f560e4103bd96c46b91053d56ad0ff45f780'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6', '2e044e0d75a31dcf8fedf54a6add43a712603e97'], 'dip-annexe-7' => ['15df92204d70552e918ea9fcb752bec390bc7ddc', '636ed8d28d36f68659c3d5ef2ff8197b749f0505', '130e0784c850e92f84d7989ea03a596d12ba76fb', '9fd06e23946d68e4bd029108b3f66077cdd2a9eb', '149f3bdb4ff79dfa90c29bd30ac81183053a4f1b', '0781282461b4e3f6655ab13ae5b7d8fda30c1c92', '65cf55c0bd8b3a0b04fac12f35195fe9b91f8dca', '6170e41a28ae8bfcd4e2123793b338f5ebefa500', 'c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b', '26f40c857a6a54045764d914ac87ade3ddbcfb2b', '6e85ede0aadee2347f3b9fc06eb11a2473a74e91', '730f9683192cae5ccff79430fafd5ad7e74449aa', '2a482791ea1f95a99fefdcc38b5f8051015966dd', '7e357bbcd4502f8ea1447eec15ad40531bd98ca8', '7bbee9792c0365c900c71736722f24043ccd9cd1', 'f1963b7fc08d5cba432a6e77b5666031c1b8d5df', 'f768afedb0bf1e3ba5ec0e957c40e83576960255', '185d18c83b337e567e94a2c49440a773027372af', 'c84a0e4bd07d747ec87e55c17db6fd47c2a32098', 'c8ad9c38cc4c7af608827f4327f7e555b542046b', 'ebe4d543d7e9385474652c27b4e6df59bdcc40bc'], 'dip-annexe-13' => ['c03de96784ee9527d58700824f743130d339863d', '91d4fb7ba6653f05d07f1f396eee5676cd13550e', '831ead95723bbf7dc9970d969b148ecb489791d6', '672973905fb43ec9e7227074a85cfabe0f03d2ac', '6f95fcae3834d644423ce484b213504b25b59174', '57cef7cc7ef473d6e237d0538fccf06f42208383', '29cd170494de9f6616ee5b43515a6bd3d304e55a', '885e8bb329b4f5965b0251444d30f6f92ee9730b', '1a016df9a3f51f38611d2465315a2e05ba0d8f87'], 'dip-annexe-1' => ['f83e8757588b11841024c55c10ce506f78b6639b'], 'contrat-associe' => ['a78f95d94873c82a23ba91ba8a2c248816efad9a', '2ed5d466b0277d96921718a3b2c24169fc573ad8', 'bcb284a5cdc136fa086ffaae311860a5ad058f75'], 'dip-annexe-11' => ['ffa83714a503ce6fb63fc55b4b0f932571ee5061'], 'guide-pre-ouverture-annexe-1' => ['54a3e84f4725eba9a1ab7733ec157bcb92f5c8ca', '2b5ac16ccdf9acf7492e087a83466746ae77c932', 'cdf47f02dd8cec6e7aa799310c0651fd61195141', 'b6f566ebec1bc388b2ee52897178f209da0f96b5', '083ac375cd862e31f91bafbc5c3ffa940c0ec051', '1c4c30fd4dc62f1bf5faf81e061eb490ff573f17', '943dcc5e1b3a6c806206d31ca9c558093032cef4'], 'guide-pre-ouverture' => ['6dbfdbd3dd103ff4bc20db2b405e29d23092048d', '2a49c244e8e297116a040a6fa9eff269db448fbc'], 'guide-pre-ouverture-annexe-2' => ['d31c9ebc61e1e618a22fbe38233b6b274a9d7648', 'e3e8164bf519727c7be4c5e2c57b1286189c8205', '0ff78f2e9a31d2a15bb61ad9bf368348e5a58e17'], 'dip-annexe-9' => ['d2b5f2f5101cf85fc11e7c0565a42b658f832cf2'], 'guide-formations-competences' => ['752765b688721bc0e7269694fac01ced40ff473a', '4ba80c1b5ff333452f3b10e29d3f2331792d8ab1', '971c9b1cc9b16984acd96786cc0bc3c15576ab66', 'b186f812b4411f6de7632a566a289d41e33e51c8', '47e334e3974416ebe49125d7784511f2a4cc2341', 'a4b52bb3a286cf5cdf8142f84738fda3b88ed182', 'f4e43bf7ca9c549f6f736ee8c21b9d85758221fc', '7e85023d4251e187f93f607d8e0d0c47cf2b9dd4', 'e17f0fc41e434a72ca8dd13a9dcf291053a13d54', '2836f3d2a6b987dc35c4fb55ebce3218417daaf6'], 'dip-annexe-17' => ['12ca7bce545b6d7318a5ef030a127e7fc8304a1a', 'e058d9f390178103331f4235f71bd86a36992112', '18d35409d8ff22b077c143348b386967c4c620be', '4ef474dbf42425da8343cd4accbb818f8887aaaa', 'e1f9540c7254f101a5e93dbbd63920dfc471cb34', '9b9eb4668b8401289d9c3a67d89e1f1d07a32c36', '81dc580af78d449e8176707c2c4201e42637c9f4', 'c912a164583e21cb876df631b57567752790866d', '247328ebeb274584264a005e38be1c3c68272d9c', 'abcc1694ee3fa9ecbe32d162da2d96077fc717d5', 'ea1485684b1f5193ebb0be67e5468a25ba95f607'], 'dip-annexe-8' => ['e5684e6144bbafb6397e1d38676efb60df0f86aa', 'e94e69dbfbbdeebc002cb9a670773281adaaed76', 'f6bd691aa52de71e1c79304ba95402facce1f6b0', '282e0a9a3b8d442dfc81e7867a05646c4ce08aab', 'd3aeebfe7de2e55fec63d41d18a7e71ab377f336', '49d33e7b39bc90af2d85830d5f808e079fc66b0f'], 'dip-annexe-0' => ['a5c59f0375656a0204985ccd61f3aec5180740ef', 'd7a3270f3583ec9ca78f08935465d65b4dd71a49', '42a21e5c41a2446f1f0430d6dd913dcb9dda36e2', '2c14d8c5eefb1087c495b88ff15a358ee6efed2f'], 'dip-annexe-10' => ['980a192047ea53e3b7345a7b63a917e1a3f3e6c1', '06eacb2d3ea3e4b1493391be77e6049d906ee88d', '80c2e655edd338064616c00913f14bfd276162fe'], 'convention-pret' => ['4c9272f331d2d39b4d15d2ae33bdb68b78cea286'], 'pacte-actionnaires' => ['6e22e63f72c5946cb5cc134418be1b2f03477492'], 'avenant-contrat' => ['f6e573883f493f5499bedda391ffe7d56df39e85'], 'dip-annexe-19' => ['6a0fd1f38e440ea1f5544e6e68a56afad247fe53'], 'dip-annexe-20' => ['afd0b4fb916aff07cf5f08aeef1adf6e34751a8f']];
 const DIP_ANCIENS_NOMS_NL = ['guide-pre-ouverture-annexe-1' => ['DIP · Bijlage 19 — Retroplanning van de opening'], 'guide-pre-ouverture-annexe-2' => ['DIP · Bijlage 20 — Commerciële begeleiding bij de opening en getrouwheid'], 'dip' => ['DIP — Precontractueel informatiedocument'], 'dip-page-garde' => ['DIP · Titelpagina'], 'dip-annexe-0' => ['DIP · Bijlage 0 — Voorstelling van het project'], 'dip-annexe-1' => ['DIP · Bijlage 1 — Toegekend grondgebied'], 'dip-annexe-2' => ['DIP · Bijlage 2 — Merkcertificaten'], 'dip-annexe-3' => ['DIP · Bijlage 3 — Algemene marktsituatie'], 'dip-annexe-4' => ['DIP · Bijlage 4 — Lokale marktsituatie'], 'dip-annexe-5' => ['DIP · Bijlage 5 — Jaarrekeningen'], 'dip-annexe-6' => ['DIP · Bijlage 6 — Ondernemingen van het netwerk'], 'dip-annexe-8' => ['DIP · Bijlage 8 — Inrichtingskosten en uitgaven verbonden aan het uithangbord'], 'dip-annexe-9' => ['DIP · Bijlage 9 — Opleidingsprogramma en te verwerven competenties'], 'dip-annexe-10' => ['DIP · Bijlage 10 — Kader voor de handelshuurovereenkomst en voorbeeld van huurovereenkomst'], 'dip-annexe-11' => ['DIP · Bijlage 11 — Indicatief budget over vijf jaar'], 'dip-annexe-12' => ['DIP · Bijlage 12 — Zoeken naar subsidies en overheidssteun'], 'dip-annexe-13' => ['DIP · Bijlage 13 — Ontvangstbevestiging van het DIP'], 'dip-annexe-17' => ['DIP · Bijlage 17 — Wat de instapvergoeding en de vergoedingen omvatten'], 'dip-annexe-18' => ['DIP · Bijlage 18 — Controlerooster van het verkooppunt']];
@@ -3162,7 +3162,7 @@ const DIP_ANCIENS_NOMS = ['guide-pre-ouverture-annexe-1' => ['DIP · Annexe 19 �
 /** Valeurs par défaut des versions précédentes : remplacées, jamais un choix du client. */
 /** Défaut du territoire d'avant le 5 nov. 2026 (« L'emplacement exacte… » : faute d'accord). */
 const DIP_TERRITOIRE_DEFAUT_AVANT = 'L’emplacement exacte n’étant pas encore défini avec précision, le territoire sera défini à la signature du contrat';
-const DIP_ANCIENS_DEFAUTS = ['droit_entree' => ['15.000 € HT (quinze mille euros hors taxes)'], 'investissement_global' => ['entre 302.500 € et 338.300 € hors TVA', 'entre 240.000 € et 285.000 € hors TVA', 'entre 262.500 € et 298.300 € hors TVA'], 'ligne_credit_conseillee' => ['30.000 € (trente mille euros)'], 'lieu_remise' => ['……………………'], 'garantie_bancaire' => ['40.000 € (quarante mille euros)'], 'redevance_marketing' => ['1,5 % (un et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré', '2,5 % (deux et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'], 'franchiseur_bce' => [''], 'franchiseur_siege' => [''], 'ref_territoire' => ['l’annexe « Zone de chalandise »'], 'territoire' => [DIP_TERRITOIRE_DEFAUT_AVANT]];
+const DIP_ANCIENS_DEFAUTS = ['droit_entree' => ['15.000 € HT (quinze mille euros hors taxes)'], 'investissement_global' => ['entre 302.500 € et 338.300 € hors TVA', 'entre 240.000 € et 285.000 € hors TVA', 'entre 262.500 € et 298.300 € hors TVA'], 'ligne_credit_conseillee' => ['30.000 € (trente mille euros)'], 'lieu_remise' => ['……………………'], 'garantie_bancaire' => ['40.000 € (quarante mille euros)'], 'redevance_assistance' => ['2 % (deux pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'], 'redevance_marketing' => ['2 % (deux pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré', '2,5 % (deux et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'], 'franchiseur_bce' => [''], 'franchiseur_siege' => [''], 'ref_territoire' => ['l’annexe « Zone de chalandise »'], 'territoire' => [DIP_TERRITOIRE_DEFAUT_AVANT]];
 
 /** Type de document d'un modèle de la lib : « dip » (défaut) ou « contrat » (créé s'il manque). */
 function dip_type_de(array $m): int
@@ -3389,6 +3389,7 @@ function crm_dip_maj(): void
         crm_dip_v52_2026_11();
         crm_dip_v53_2026_11();
         crm_dip_v71_2027_01();
+        crm_dip_v72_2027_01();
         setting_put('dip_lib_version', (string) DIP_LIB_VERSION);
         setting_put('dip_maj_bilan', json_encode(['version' => DIP_LIB_VERSION, 'modeles' => $bilan], JSON_UNESCAPED_UNICODE));
     } catch (Throwable $e) { error_log('dip_maj: ' . $e->getMessage()); }
@@ -3623,6 +3624,22 @@ const DIP_V71 = [
     'investissement_global' => ['entre 302.500 € et 338.300 € hors TVA', 'entre 317.500 € et 353.300 € hors TVA'],
     'investissement_global.nl' => ['tussen 302.500 € en 338.300 € exclusief btw', 'tussen 317.500 € en 353.300 € exclusief btw'],
 ];
+/** Les emplacements dont un candidat ouvert a déjà un DIP remis ou envoyé, et Dour (DIP envoyé le 26/11/2026). */
+function crm_dip_lieux_remis(array &$b): array
+{
+    $pdo = db();
+    $lieux = [];
+    try {
+        $q = $pdo->query("SELECT DISTINCT c.name, c.opp_id FROM crm_documents d JOIN crm_candidates c ON c.name = d.prospect WHERE d.piece IN ('dip-docusign', 'dip-remise') AND c.closed = 0");
+        foreach ($q->fetchAll() as $c) {
+            if ((int) $c['opp_id'] > 0) $lieux[(int) $c['opp_id']] = true;
+            else $b['sans_emplacement'] = ($b['sans_emplacement'] ?? 0) + 1;
+        }
+    } catch (Throwable $e) { $b['pieces'] = 'non lues'; }
+    foreach ($pdo->query("SELECT id FROM crm_cd_opportunities WHERE LOWER(TRIM(city)) = 'dour'")->fetchAll() as $o) $lieux[(int) $o['id']] = true;
+    return $lieux;
+}
+
 function crm_dip_v71_2027_01(): void
 {
     if (setting('dip_v71_2027_01') !== null) return;
@@ -3637,15 +3654,7 @@ function crm_dip_v71_2027_01(): void
         $avant = [];
         foreach (DIP_V71 as $k => [$de]) $avant[$k] = $val('reseau', $k) ?? $de;
         // Les lieux dont un candidat a déjà reçu le DIP : les conditions d'avant
-        $lieux = [];
-        try {
-            $q = $pdo->query("SELECT DISTINCT c.name, c.opp_id, c.zone FROM crm_documents d JOIN crm_candidates c ON c.name = d.prospect WHERE d.piece IN ('dip-docusign', 'dip-remise') AND c.closed = 0");
-            foreach ($q->fetchAll() as $c) {
-                if ((int) $c['opp_id'] > 0) $lieux[(int) $c['opp_id']] = true;
-                else $b['sans_emplacement'] = ($b['sans_emplacement'] ?? 0) + 1;
-            }
-        } catch (Throwable $e) { $b['pieces'] = 'non lues'; }
-        foreach ($pdo->query("SELECT id FROM crm_cd_opportunities WHERE LOWER(TRIM(city)) = 'dour'")->fetchAll() as $o) $lieux[(int) $o['id']] = true;
+        $lieux = crm_dip_lieux_remis($b);
         foreach (array_keys($lieux) as $id) {
             $portee = 'opp:' . $id;
             foreach ($avant + ['droit_entree_detail' => 'non'] as $k => $a) {
@@ -3675,6 +3684,51 @@ function crm_dip_v71_2027_01(): void
         setting_put('dip_v71_2027_01_bilan', json_encode($b, JSON_UNESCAPED_UNICODE));
         audit_log('dip_v71', 'legal', 'DIP v71', $b);
     } catch (Throwable $e) { error_log('dip_v71_2027_01 : ' . $e->getMessage()); }
+}
+
+/**
+ * Reprise UNE fois du DIP v72 (Sam, 01/01/2027 : « 1,5% de marketing, 1,5% d'assistance [...] et 2% pour la marque ») :
+ * conditions du réseau et défauts des modèles, FR et NL. Les lieux déjà servis (crm_dip_lieux_remis) gardent les taux
+ * d'avant ; un lieu adapté n'est pas touché. Drapeau `dip_v72_2027_01`, bilan `dip_v72_2027_01_bilan`.
+ */
+const DIP_V72 = [
+    'redevance_marque' => ['2 % (deux pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré', '2 % (deux pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'],
+    'redevance_marque.nl' => ['2 % (twee procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', '2 % (twee procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand'],
+    'redevance_assistance' => ['2 % (deux pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré', '1,5 % (un et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'],
+    'redevance_assistance.nl' => ['2 % (twee procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', '1,5 % (anderhalf procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand'],
+    'redevance_marketing' => ['2 % (deux pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré', '1,5 % (un et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'],
+    'redevance_marketing.nl' => ['2 % (twee procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', '1,5 % (anderhalf procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand'],
+];
+function crm_dip_v72_2027_01(): void
+{
+    if (setting('dip_v72_2027_01') !== null) return;
+    $b = [];
+    try {
+        doc_termes_schema();
+        $pdo = db();
+        $lire = $pdo->prepare('SELECT valeur FROM crm_doc_termes WHERE portee = ? AND var_key = ?');
+        $ecr = $pdo->prepare("INSERT INTO crm_doc_termes (portee, var_key, valeur, par) VALUES (?, ?, ?, 'Mise à jour du DIP (v72)') ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), par = VALUES(par)");
+        $val = function (string $portee, string $k) use ($lire): ?string { $lire->execute([$portee, $k]); $v = $lire->fetchColumn(); return $v === false || trim((string) $v) === '' ? null : trim((string) $v); };
+        $avant = [];
+        foreach (DIP_V72 as $k => [$de]) $avant[$k] = $val('reseau', $k) ?? $de;
+        $b['avant'] = $avant;
+        foreach (array_keys(crm_dip_lieux_remis($b)) as $id) {
+            $portee = 'opp:' . $id;
+            foreach ($avant as $k => $a) {
+                if ($val($portee, $k) === null) { $ecr->execute([$portee, $k, $a]); $b['lieux'][$portee][$k] = $a; }
+                else $b['lieux'][$portee][$k] = 'gardé';
+            }
+        }
+        foreach (DIP_V72 as $k => [$de, $a]) {
+            $ecr->execute(['reseau', $k, $a]);
+            [$var, $col] = str_ends_with($k, '.nl') ? [substr($k, 0, -3), 'default_value_nl'] : [$k, 'default_value'];
+            if ($de === $a || ($col === 'default_value_nl' && !doc_var_nl_col())) continue;
+            $pdo->prepare("UPDATE crm_doc_variables SET $col = ? WHERE var_key = ? AND $col = ?")->execute([$a, $var, $de]);
+        }
+        setting_put('dip_v72_2027_01', date('c'));
+        setting_put('dip_v72_2027_01_bilan', json_encode($b, JSON_UNESCAPED_UNICODE));
+        audit_log('dip_v72', 'legal', 'DIP v72', $b);
+    } catch (Throwable $e) { error_log('dip_v72_2027_01 : ' . $e->getMessage()); }
 }
 
 /**
