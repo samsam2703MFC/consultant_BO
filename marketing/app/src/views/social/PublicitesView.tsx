@@ -294,6 +294,7 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
   const [npub, setNpub] = useState<{ initial: Assistant; reprendre: boolean; etape?: number; replace: string | null; cle: number } | null>(null)
   /** Le community manager qui monte la campagne (01/01/2027) : 0 = fermé, sinon la clé d'ouverture. */
   const [cmPub, setCmPub] = useState(0)
+  const [cmPour, setCmPour] = useState<'magasin' | 'magasins' | 'marque' | undefined>(undefined)
   const [toast, setToast] = useState('')
   const toastT = useRef<number | undefined>(undefined)
   const boostT = useRef<number | undefined>(undefined)
@@ -786,7 +787,10 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
             type="button"
             className="btn"
             title="Le community manager pose une question à la fois, puis crée la campagne en pause chez Meta"
-            onClick={() => setCmPub(Date.now())}
+            onClick={() => {
+              setCmPour(undefined)
+              setCmPub(Date.now())
+            }}
           >
             Avec le community manager
           </button>
@@ -1248,12 +1252,23 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
           }}
           onAutre={() => ouvrirNouvelle(assistantNeuf(''))}
           onDupliquer={(x) => setNpub({ initial: x, reprendre: false, etape: 6, replace: null, cle: Date.now() })}
+          onAgent={(p) => {
+            setNpub(null)
+            setCmPour(p)
+            setCmPub(Date.now())
+          }}
+          onCopiee={(m) => {
+            setNpub(null)
+            dire(m)
+            void charger()
+          }}
         />
       ) : null}
 
       {cmPub ? (
         <PanneauCmPub
           ouverture={cmPub}
+          pour={cmPour}
           onFerme={() => setCmPub(0)}
           onEtape4={(spec) => {
             setCmPub(0)

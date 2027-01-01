@@ -1806,8 +1806,16 @@ une publication qui manque à l'une ferait échouer la création), **le nom**, *
 le minimum que Meta impose au compte, dit en clair avec le plancher).
 
 Table : `mar_sa_pub_conversation` (`src/schema.php`). Écran : `PanneauCmPub.tsx`, qui reprend le CSS et le portrait
-du panneau de la publication (`panneau-cm.css`, `PORTRAIT_CM`) ; entrée « Avec le community manager » dans
-`PublicitesView.tsx`. Client : `lib/social/api-pub-agent.ts`.
+du panneau de la publication (`panneau-cm.css`, `PORTRAIT_CM`). Client : `lib/social/api-pub-agent.ts`.
+
+**Par où l'on entre** : l'étape 1 de « Nouvelle publicité » s'ouvre sur « Par quoi commencez-vous ? »
+(`ParOuCommencer`, `NouvellePub.tsx`) — d'abord **pour qui** (un magasin, plusieurs, la marque sur le compte
+réseau ; le choix remplit `account` et l'agent ne le redemande pas), puis les trois chemins : **reprendre** (amène
+au bloc déjà là), **copier telle quelle** (`POST /pub/copier`, un choix et un bouton) et **le community manager**
+(ouvre le panneau). Les nombres affichés sont comptés sur la liste réelle, et l'avertissement du bas n'apparaît que
+si Meta a signalé quelque chose sur le compte — c'est la note que la récupération a posée (`metacampagnes.php`),
+pas une phrase écrite d'avance. Le raccourci « Avec le community manager » reste dans la barre de l'écran
+`PublicitesView.tsx`.
 
 Écarts au standard : ceux du module (préfixe sans segment `{app}`, pas d'enveloppe `{success, data, meta}`).
 

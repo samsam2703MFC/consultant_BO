@@ -1,6 +1,11 @@
 # Maquette — Créer et copier une campagne publicitaire, avec le Community manager (01/01/2027)
 
-**Statut : maquette validée le 01/01/2027, pas encore codée.** Sam a tranché : « Met 26 / créer en pause / siège ».
+**Statut : maquette validée et codée le 01/01/2027.** Sam a tranché : « Met 26 / créer en pause / siège ».
+
+Les six écrans existent dans l'application : `NouvellePub.tsx` (l'entrée « Par quoi commencez-vous ? » et le bloc de
+reprise), `PublicitesView.tsx` (le bouton de copie), `PanneauCmPub.tsx` (le community manager), et côté serveur
+`api/social/src/pubreprise.php` et `api/social/src/pubagent.php`. Ce qui s'écarte de la maquette, et pourquoi, est
+dit plus bas (« Corrigé le 01/01/2027, en codant »).
 
 Demande de Sam, le 01/01/2027 : « Donne-moi les options possibles dans le module marketing. Dans le module
 marketing, recrée-moi ou adapte-moi les 3 options possibles avec un assistant, si possible un assistant AI qui

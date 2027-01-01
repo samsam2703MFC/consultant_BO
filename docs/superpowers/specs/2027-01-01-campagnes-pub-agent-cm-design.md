@@ -74,6 +74,10 @@ création en pause. Trois choses que le code a apprises en chemin, et qui n'éta
 - **Pour la marque**, c'est le compte réseau qui paie : les magasins n'ont pas besoin du leur, et les écarter aurait
   vidé la liste.
 
+Lot 3 — `ParOuCommencer` dans `src/views/social/NouvellePub.tsx` : l'entrée aux trois chemins, avec le « pour qui »
+qui les précède et se transmet à l'agent. Les trois chemins ne sont pas trois écrans : le premier amène au bloc de
+reprise du lot 1, le deuxième appelle la copie du lot 1, le troisième ouvre l'agent du lot 2.
+
 ## Ce qu'on ne fait pas dans ce lot
 
 - Pas de création depuis l'espace boutique, pas de plafond par magasin.
