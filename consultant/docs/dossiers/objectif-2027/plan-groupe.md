@@ -325,6 +325,7 @@ Mise en demeure, puis, sans amélioration, redevance majorée jusqu'à ce que le
 ### Webshop, entreprises et fidélité
 
 - Le même catalogue et les mêmes prix en ligne.
+- Le webshop est un magasin : trop bloquer les accès le rend inutile. Il faut être réactif.
 - Les entreprises commandent en ligne.
 - Tournées fixes pour les bureaux, 3 entreprises par magasin.
 - Un client devient fidèle après quatre bonnes visites.

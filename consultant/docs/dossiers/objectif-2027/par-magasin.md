@@ -13,6 +13,8 @@
 
 >> [Le client vient pour lui] Ce n'est pas un investisseur. Personne n'achète son pain chaque jour pour que le boulanger reste ouvert. La question à se poser : qu'est-ce que le client gagne à venir chez vous ? La carte de fidélité, les promotions.
 
+>> [Le webshop est un magasin] Si on bloque trop les accès (jours fermés, créneaux ou produits coupés, commandes trop tôt la veille), le client ne l'utilise pas comme un magasin, et il ne sert à rien. Il faut être réactif : tenir le stock du jour, les jours et les créneaux ouverts à jour, et préparer chaque commande à l'heure.
+
 {{sommaire}}
 
 ## 1. Corbais {Corbais | le plus grand magasin du réseau}
