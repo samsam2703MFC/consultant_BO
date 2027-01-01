@@ -1,0 +1,52 @@
+name: Sonde — les ventes du dimanche par heure (lecture seule)
+
+# Réunion Objectif 2027, page de Gosselies (01/01/2027, accord de Sam) : les ventes par heure des 365 derniers jours de
+# chaque magasin, pour chiffrer l'ouverture du dimanche après-midi. Des GET au panel, rien d'écrit.
+# Déclenchement : pousser un changement sur le script ou ce fichier dans la branche ci-dessous.
+
+on:
+  push:
+    branches: [claude/project-thread-m1l2yq]
+    paths: ['consultant/tools/sonde_dimanche.php', '.github/workflows/sonde-dimanche.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: sonde-dimanche
+  cancel-in-progress: true
+
+env:
+  SSH_HOST: "185.180.206.46"
+  SSH_PORT: "22"
+  SSH_USER: "root"
+  SSH_OPTS: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15"
+  TARGET_DIR: "/var/www/consulant_bo"
+
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Contrôler la syntaxe du script
+        run: php -l consultant/tools/sonde_dimanche.php
+
+      - name: Installer sshpass
+        timeout-minutes: 4
+        run: |
+          sudo timeout 90 apt-get update -qq || true
+          sudo timeout 90 apt-get install -y -qq sshpass || {
+            deb="$(mktemp -d)/sshpass.deb"
+            curl -fsSL --retry 3 --max-time 60 \
+              "http://archive.ubuntu.com/ubuntu/pool/universe/s/sshpass/sshpass_1.09-1_amd64.deb" -o "$deb"
+            sudo dpkg -i "$deb"
+          }
+          sshpass -V | head -1
+
+      - name: Lire les ventes depuis le serveur du cockpit
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
+            "php -- '${TARGET_DIR}'" < consultant/tools/sonde_dimanche.php
