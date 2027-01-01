@@ -6,7 +6,8 @@ import { useAsync } from '../../lib/useAsync'
 import { SourceBrowser, addToLibrary } from './SourceBrowser'
 import { SOURCE_LABEL, imageSize, tfbuddyLine } from './sources'
 import type { ImageSource, SourceImage } from './sources'
-import { ProposalsPanel, TagEditor, TileTags } from './MediaTags'
+import { dureeCourte, ProposalsPanel, TagEditor, TileTags } from './MediaTags'
+import EnFaire from './EnFaire'
 import { ImportAssistant } from './ImportAssistant'
 import { proposeForAssets } from './tagRules'
 import './media.css'
@@ -23,6 +24,9 @@ import Erreur from '../../components/Erreur'
  */
 
 const PER_PAGE = 60
+
+/** Ce qui bouge : les trois mouvements qu'un film de la médiathèque peut être (hors image d'instant). */
+const MOUVEMENTS_QUI_BOUGENT: api.MediaMovement[] = ['mini-film', 'illustration-animee', 'morceau']
 
 const SORTS: Array<{ value: string; label: string }> = [
   { value: '-createdAt', label: 'Plus récentes' },
@@ -395,6 +399,26 @@ function FilesLibrary() {
               </option>
             ))}
           </select>
+          {/* Ce qui bouge (01/01/2027) : les mini-films, les illustrations animées et les morceaux —
+              les décors de la marque. « Tout ce qui bouge » les demande d'un coup. */}
+          <select
+            value={Array.isArray(query.movement) ? 'tout' : (query.movement ?? '')}
+            onChange={(e) =>
+              setQuery((q) => ({
+                ...q,
+                movement: e.target.value === 'tout' ? MOUVEMENTS_QUI_BOUGENT : ((e.target.value || undefined) as MediaQuery['movement']),
+              }))
+            }
+            aria-label="Mouvement"
+          >
+            <option value="">Tous mouvements</option>
+            <option value="tout">Tout ce qui bouge</option>
+            {api.MEDIA_MOVEMENTS.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </select>
           <select value={query.usage ?? ''} onChange={(e) => setQuery((q) => ({ ...q, usage: (e.target.value || undefined) as MediaQuery['usage'] }))} aria-label="Usage">
             <option value="">Tous usages</option>
             {api.MEDIA_USAGES.map((u) => (
@@ -481,7 +505,7 @@ function FilesLibrary() {
             <button key={item.id} type="button" className={`media__tile${item.id === selectedId ? ' is-on' : ''}${item.cutout ? ' is-cutout' : ''}`} onClick={() => setSelectedId(item.id)}>
               <span className="media__thumb">
                 {item.thumbnailUrl || item.kind === 'image' ? <img src={item.thumbnailUrl ?? item.url} alt="" loading="lazy" /> : <span className="media__nothumb">Vidéo</span>}
-                {item.kind === 'video' ? <span className="media__badge">▶ Vidéo</span> : null}
+                {item.kind === 'video' ? <span className="media__badge">▶ {dureeCourte(item.durationMs) || 'Vidéo'}</span> : null}
                 {item.kind === 'image' && printClass(item) ? <span className={`media__badge media__badge--${printClass(item)}`}>{PRINT_LABEL[printClass(item)!]}</span> : null}
               </span>
               <span className="media__name">{item.name}</span>
@@ -619,6 +643,9 @@ function MediaSheet({ asset, library, shops, items, onSaved, onRemoved, onDecide
       <div className={`media__preview${asset.cutout ? ' is-cutout' : ''}`}>
         {asset.kind === 'video' ? <video src={asset.url} poster={asset.thumbnailUrl ?? undefined} controls preload="metadata" /> : <img src={asset.webUrl ?? asset.thumbnailUrl ?? asset.url} alt="" />}
       </div>
+
+      {/* Ce qu'on tire d'un film (01/01/2027) : une image, un morceau, un mini-film. */}
+      {asset.kind === 'video' && !asset.archived ? <EnFaire asset={asset} onFait={(m) => onSaved(m, true)} /> : null}
 
       <label className="media__field">
         Nom
