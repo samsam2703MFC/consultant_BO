@@ -1805,7 +1805,7 @@ check('reprise : publicité inconnue → 404', $refus === 404, (string) $refus);
 unset($GLOBALS['SOC_BODY']);
 $GLOBALS['META_EXISTANT'] = $sauveE;
 
-echo "Le community manager monte une campagne publicitaire (src/pubagent.php, 01/01/2027)\n";
+echo "Le spécialiste marketing monte une campagne publicitaire (src/pubagent.php, 01/01/2027)\n";
 // Une question à la fois, dans l'ordre, et rien d'accepté hors des choix.
 [$code, $cv] = socRoute('POST', '/pub/agent/conversations');
 $cid = (string) ($cv['id'] ?? '');
@@ -1837,7 +1837,7 @@ if (count($magasins) > 1) {
 check('agent : puis ce que la pub doit faire', ($v['question']['cle'] ?? '') === 'but'
     && count((array) ($v['question']['choix'] ?? [])) === 5, json_encode($v['question']['cle'] ?? null));
 [, $v] = $rep('but', 'site');
-check('agent : puis le visuel, et « je choisis à l’étape 4 » est toujours offert', ($v['question']['cle'] ?? '') === 'visuel'
+check('agent : puis le visuel, et « le community manager le fait à l’étape 4 » est toujours offert', ($v['question']['cle'] ?? '') === 'visuel'
     && in_array('etape4', array_column((array) ($v['question']['choix'] ?? []), 'valeur'), true), json_encode($v['question'] ?? null, JSON_UNESCAPED_UNICODE));
 $visuels = array_column((array) ($v['question']['choix'] ?? []), 'valeur');
 
@@ -1914,7 +1914,7 @@ if ($vrai) {
         && ($fait['adId'] ?? '') !== '' && count($camp) === 1 && ($camp[0][2]['status'] ?? '') === 'PAUSED', json_encode([$fait['aSuivre'] ?? null, $fait['message'] ?? null, $camp[0][2] ?? null], JSON_UNESCAPED_UNICODE));
     $pub = socItem('ads', (string) ($fait['adId'] ?? ''));
     check('agent : la pub est posée ici comme celles de l’assistant', $pub !== null && ($pub['status'] ?? '') === 'En pause'
-        && ($pub['spec']['parAgent'] ?? '') === 'MET-26' && ($pub['origin'] ?? '') === 'agent', json_encode([$pub['status'] ?? null, $pub['origin'] ?? null]));
+        && ($pub['spec']['parAgent'] ?? '') === 'MET-22' && ($pub['origin'] ?? '') === 'agent', json_encode([$pub['status'] ?? null, $pub['origin'] ?? null]));
     [, $apres] = socRoute('GET', '/pub/agent/conversations/' . $cid2);
     check('agent : la conversation est close une fois créée', ($apres['statut'] ?? '') === 'creee' && ($apres['adId'] ?? '') !== '', json_encode($apres['statut'] ?? null));
     // Meta fait la pub Page par Page : une publication qui manque à l'une des Pages visées n'est pas proposée.
