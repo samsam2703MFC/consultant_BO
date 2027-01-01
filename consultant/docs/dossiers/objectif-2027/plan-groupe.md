@@ -44,7 +44,7 @@
 - Des commandes fournisseurs en retard ou sans réponse.
 - Environ 20 000 € dépensés en marketing et réseaux sociaux, mais des posts publiés hors charte, écrits avec ChatGPT.
 
-~ Chiffres magasin par magasin : annexes A1 à A4.
+~ Chiffres magasin par magasin : annexes A1 à A4 (PDF des annexes).
 
 ## 2. Le plan à 1, 3 et 5 ans {Plan | production, process, marque et visualisation, technologie}
 
@@ -128,7 +128,7 @@ Gâteau à la part, 3,90 € · Quiches et tartes entières à 24,90 € · Déb
 - [ ] Quiches et tartes entières à 24,90 €
 - [ ] Voir sa banque pour un crédit de caisse ou d'exploitation
 
-~ Calculs et chiffres : annexes B1 à B9 du rapport de réunion.
+~ Calculs et chiffres : annexes B1 à B9 (PDF des annexes).
 
 ## 4. Plus de magasins {Magasins | ouvertures, Masters}
 
@@ -140,6 +140,7 @@ Gâteau à la part, 3,90 € · Quiches et tartes entières à 24,90 € · Déb
 - Zones à l'étude : Wemmel, Grimbergen, Sambreville, Malines.
 - Avant chaque ouverture : une étude de marché valide l'emplacement, le franchisé se forme dans un de nos magasins, la tablette, la caisse et le planogramme sont en place.
 - Franchise ou location-gérance : 15 000 € d'apport dans les deux cas.
+- Droit d'entrée de la franchise : 30 000 €. Il couvre la formation, les marchandises de départ, le recrutement, le marketing, l'étude de marché et l'architecte (détail dans le DIP).
 
 ### Le système des Masters
 
@@ -177,9 +178,7 @@ Gâteau à la part, 3,90 € · Quiches et tartes entières à 24,90 € · Déb
 | Rémunération | la part assistance des royalties (1,5 % du CA des magasins de sa zone, bonus compris si le scoring et le CA sont tenus), une prime par franchisé formé |
 | Magasin en difficulté | sous 70 / 100 de scoring trois mois de suite, il revient à la marque jusqu'à ce qu'il remonte à 80 |
 
->! [Ce que le Master ne fait pas (proposition)] Il ne remplace pas le franchisé dans son magasin : le quotidien reste au franchisé. Il ne fixe ni les produits ni les prix : c'est la marque.
-
-~ Seuils repris du cockpit (Franchisés Master › Le rôle du Master), réglables. La ligne « proposition » n'est pas encore décidée.
+~ Ce que le Master ne fait pas (proposition, pas encore décidée) : il ne remplace pas le franchisé dans son magasin, et ne fixe ni les produits ni les prix. Seuils repris du cockpit, réglables.
 
 ## 5. Rénover les magasins {Rénovation | la participation de la marque, tenir la ligne}
 
@@ -192,7 +191,7 @@ Gâteau à la part, 3,90 € · Quiches et tartes entières à 24,90 € · Déb
 La marque n'est pas obligée d'investir dans les magasins. Tous les 5 ans, elle peut participer au rafraîchissement d'un magasin : 1 pour 1000 du chiffre d'affaires annuel de l'année précédente. Seulement si tous ces points sont respectés, sinon c'est non :
 
 1. payer au moins 5 % de royalties ;
-2. utiliser tous les outils de l'application, et correctement, sur le terrain : webshop, planning, frais, module Social media (aucun post Facebook publié en dehors) ;
+2. utiliser tous les outils de l'application, et correctement, sur le terrain : webshop, planning, frais, réseaux sociaux (aucun post Facebook publié en dehors des outils de la marque) ;
 3. respecter les procédures et les produits du réseau ;
 4. un scoring positif ;
 5. une évaluation trimestrielle positive.
@@ -205,7 +204,7 @@ La marque n'est pas obligée d'investir dans les magasins. Tous les 5 ans, elle 
 | 1,5 % | l'assistance : les Masters, bonus compris |
 | 2 % | la marque |
 
-- Les dates de rénovation se décident magasin par magasin (document 2).
+- Les dates de rénovation se décident magasin par magasin.
 
 
 > [Tenir notre ligne] Par rapport au business d'il y a 20 ans, c'est la dynamique qui change. Elle est extrêmement rapide en ce moment, et les tendances changent très vite. Nous devons tenir notre ligne, toujours.
@@ -334,14 +333,14 @@ Mise en demeure, puis, sans amélioration, redevance majorée jusqu'à ce que le
 
 - La marque reprend la gestion des réseaux sociaux de tous les magasins, avec ses propres outils. C'est obligatoire pour tous.
 - Le travail reste en interne. Seules des vidéos sont confiées à des prestataires spécialisés, chaque mois ou chaque trimestre.
-- Un post Facebook publié en dehors du module est supprimé automatiquement.
-- Respecter le module est une condition de la participation de la marque au rafraîchissement (partie 5).
+- Un post Facebook publié en dehors des outils de la marque est supprimé automatiquement.
+- Respecter cette règle est une condition de la participation de la marque au rafraîchissement (partie 5).
 
 ### Les campagnes 2027
 
 Galette · Chandeleur · Saint-Valentin · Pâques · Fête des mères · Été · Rentrée · Saint-Nicolas · Noël
 
-~ Dates de préparation : annexe D1.
+~ Dates de préparation : annexe D1 (PDF des annexes).
 
 ### La charte graphique
 
@@ -375,7 +374,7 @@ Galette · Chandeleur · Saint-Valentin · Pâques · Fête des mères · Été 
 | SLFood | suivre les délais |
 | Packaging | un fournisseur, un prix |
 
-~ Détail de l'audit : annexe E1.
+~ Détail de l'audit : annexe E1 (PDF des annexes).
 
 ## 10. Le calendrier 2027 {Calendrier | feuille de route et check-list}
 
