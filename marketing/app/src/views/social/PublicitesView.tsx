@@ -21,6 +21,7 @@ import {
   cents,
 } from '../../lib/social/meta-refs'
 import {
+  copierCampagne,
   enregistrerRegles,
   importerCampagnesMeta,
   lireCommentaires,
@@ -1315,6 +1316,38 @@ interface SuiviProps {
   hideComment: (c: CommentaireDark) => void
 }
 
+/**
+ * « Copier telle quelle chez Meta » (01/01/2027, choix de Sam) : la duplication native de Meta sur une campagne
+ * faite hors du module. Copie profonde et EN PAUSE. Elle revient par la récupération, donc hors des contrôles du
+ * module et du Retour sur campagne — c'est dit sous le bouton, pas caché. La reprise contrôlée est dans
+ * l'assistant, à l'étape 1 (« Repartir d'une pub existante »).
+ */
+function CopierCampagne({ a, dire }: { a: Pub; dire: (m: string) => void }) {
+  const [occupe, setOccupe] = useState(false)
+  const copier = () => {
+    setOccupe(true)
+    copierCampagne(a.id)
+      .then((r) =>
+        dire(
+          `« ${a.name} » copiée chez Meta, en pause (campagne ${r.metaId}). Elle apparaîtra à la prochaine récupération ; rien ne diffuse tant que vous ne la réveillez pas.`,
+        ),
+      )
+      .catch((e: unknown) => dire(`Copie impossible : ${message(e)}`))
+      .finally(() => setOccupe(false))
+  }
+  return (
+    <div className="pub__copier">
+      <button type="button" className="btn btn--sm" disabled={occupe} onClick={copier}>
+        {occupe ? 'Copie chez Meta…' : 'Copier telle quelle chez Meta'}
+      </button>
+      <span className="muted pub__petit">
+        Copie fidèle, en pause. Elle revient comme une campagne récupérée : hors des contrôles du module. Pour la
+        repasser par les contrôles, reprenez-la dans l’assistant, à l’étape 1.
+      </span>
+    </div>
+  )
+}
+
 function Suivi(P: SuiviProps) {
   const { a, etat, TODAY, money, devOf } = P
   const camps = etat.campaigns
@@ -1465,6 +1498,8 @@ function Suivi(P: SuiviProps) {
         </div>
       ) : null}
       {/^Meta : /.test(a.reason || '') && a.status !== 'Refusée' ? <span className="pub__alerte">{a.reason}</span> : null}
+
+      {isMeta && !a.gone ? <CopierCampagne a={a} dire={P.dire} /> : null}
 
       <div className="pub__chiffres">
         <div className="suivi__fait">

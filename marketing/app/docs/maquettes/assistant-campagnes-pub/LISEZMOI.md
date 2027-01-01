@@ -31,8 +31,11 @@ des publicités, qui appelle la duplication native de Meta et rend une campagne 
   pub chez Meta (`socAdCreate`, `ads.php:195`).
 - **Exemple** (posé pour la maquette) : les objectifs, les dates et les statuts attribués à chaque campagne de
   l'agence — la sonde n'a relevé que leur nom et leur dépense ; les montants proposés par l'agent (300 PLN) ; le
-  sujet « galette des rois » ; les lignes « ce qui se reprend » — il faudra une sonde de plus pour savoir, campagne
-  par campagne, ce que Meta rend vraiment de son ciblage.
+  sujet « galette des rois » ; le détail du public de PROMO_WEBSHOP.
+- **Corrigé le 01/01/2027, en codant** : la maquette disait d'abord « public détaillé : non lisible ». C'était faux.
+  L'import ne demande à Meta que `targeting{geo_locations}` — la zone lui suffit — mais la reprise demande le
+  ciblage entier, et l'âge, le genre, les centres d'intérêt, les langues et les plateformes se reprennent vraiment.
+  Ce qui reste à refaire est plus étroit : les publics enregistrés du compte de l'agence, et un dark post.
 - Rien n'a été envoyé à Meta : le jeton est vide dans la configuration locale, et l'« avant » n'a fait aucun appel.
 
 ## Bon à savoir avant de choisir

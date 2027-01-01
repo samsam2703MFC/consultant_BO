@@ -56,6 +56,7 @@ require_once __DIR__ . '/plan.php';
 require_once __DIR__ . '/repost.php';
 require_once __DIR__ . '/mediatheque.php';
 require_once __DIR__ . '/pubassistant.php';
+require_once __DIR__ . '/pubreprise.php';
 require_once __DIR__ . '/trooper.php';
 require_once __DIR__ . '/pubposts.php';
 require_once __DIR__ . '/verifcm.php';
@@ -250,6 +251,9 @@ function socRoute(string $method, string $path): array
     if ($method === 'POST' && $path === '/messages/attribuer') { $b = body(); return [200, socMsgAttribuer((string) ($b['id'] ?? ''), (string) ($b['shop'] ?? ''), (string) ($b['note'] ?? ''))]; }
     // L'assistant « Nouvelle publicité » : brouillon, liens et UTM, répartition, contrôles, estimation, traduction (src/pubassistant.php).
     if (str_starts_with($path, '/pub/') && ($r = socPubRoute($method, $path)) !== null) { return $r; }
+    // Reprendre ou copier une campagne faite hors du module (src/pubreprise.php, 01/01/2027).
+    if ($method === 'GET' && str_starts_with($path, '/pub/reprise/')) { return [200, socCampagneReprise(rawurldecode(substr($path, 13)))]; }
+    if ($method === 'POST' && $path === '/pub/copier') { $b = body(); return [200, socCampagneCopier((string) ($b['id'] ?? ''), (string) ($b['nom'] ?? ''))]; }
     if ($method === 'GET' && $path === '/pub/regles') { return [200, socPubRegles()]; }
     if ($method === 'POST' && $path === '/pub/regles') { return [200, socPubReglesPut((array) (body()['regles'] ?? []))]; }
     if ($method === 'GET' && $path === '/pub/meilleurs') { return [200, socBoostMeilleurs(!empty($_GET['forcer']))]; }

@@ -16,6 +16,7 @@ import {
   lireLiensPub,
   lirePublicsPub,
   repartirBudgetPub,
+  reprendreCampagne,
   traduirePubNl,
 } from '../../lib/social/api-publicites'
 import type { ComptesPub, ControlePub, EstimationPub, LienPub, PublicPub, RepartitionPub } from '../../lib/social/api-publicites'
@@ -1072,33 +1073,101 @@ function raccourcis(debut: string): [string, string][] {
 // « Repartir d'une pub existante »
 // -------------------------------------------------------------------------------------------------
 function RepartirDe({ ads, TODAY, w, setW }: { ads: Pub[]; TODAY: string; w: Assistant; setW: (w: Assistant) => void }) {
-  const liste = ads.filter((a) => a.origin !== 'meta' && a.spec && Array.isArray(a.spec.shops)).sort((a, b) => b.start.localeCompare(a.start))
+  // Les pubs du module : leur `spec` est là, la reprise est immédiate.
+  const miennes = ads.filter((a) => a.origin !== 'meta' && a.spec && Array.isArray(a.spec.shops)).sort((a, b) => b.start.localeCompare(a.start))
+  // Celles faites hors du module (agence, Gestionnaire de publicités) : pas de `spec`, le serveur le fabrique en
+  // relisant la campagne chez Meta (01/01/2027, demande de Sam — avant, elles étaient simplement exclues d'ici).
+  const dehors = ads.filter((a) => a.origin === 'meta' && !a.gone).sort((a, b) => b.start.localeCompare(a.start))
+  const [occupe, setOccupe] = useState('')
+  const [erreur, setErreur] = useState('')
+  const [bilan, setBilan] = useState<{ lu: string[]; manque: string[] } | null>(null)
+
+  const prendreMienne = (a: Pub) => {
+    const s = a.spec
+    if (!s) return
+    const duree = Math.max(0, daysBetween(s.start, s.end))
+    const start = addDays(TODAY, 1)
+    setBilan(null)
+    setW({ ...w, ...s, boost: null, start, end: addDays(start, duree), adName: `${s.adName || a.name} · reprise`, name: `${s.adName || a.name} · reprise`, repartiDe: a.name })
+  }
+
+  const prendreDeMeta = async (a: Pub) => {
+    setOccupe(a.id)
+    setErreur('')
+    setBilan(null)
+    try {
+      const r = await reprendreCampagne<Assistant>(a.id)
+      setW({ ...w, ...r.spec, boost: null, repartiDe: a.name })
+      setBilan({ lu: r.lu ?? [], manque: r.manque ?? [] })
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'Meta n’a pas répondu.')
+    } finally {
+      setOccupe('')
+    }
+  }
+
   return (
-    <section className="npub__carte npub__ligne">
-      <div>
-        <div>Repartir d’une pub existante</div>
-        <div className="npub__petit">Reprend boutiques, public, créa et budget ; tout reste modifiable.</div>
-      </div>
-      <span className="npub__sp" />
-      <select
-        value=""
-        disabled={!liste.length}
-        onChange={(e) => {
-          const a = liste.find((x) => x.id === e.target.value)
-          if (!a?.spec) return
-          const s = a.spec
-          const duree = Math.max(0, daysBetween(s.start, s.end))
-          const start = addDays(TODAY, 1)
-          setW({ ...w, ...s, boost: null, start, end: addDays(start, duree), adName: `${s.adName || a.name} · reprise`, name: `${s.adName || a.name} · reprise`, repartiDe: a.name })
-        }}
-      >
-        <option value="">{liste.length ? (w.repartiDe ? `Repris de « ${w.repartiDe} »` : 'Choisir une pub…') : 'Aucune pub créée ici'}</option>
-        {liste.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.name} · {dShort(a.start)}
+    <section className="npub__carte">
+      <div className="npub__ligne">
+        <div>
+          <div>Repartir d’une pub existante</div>
+          <div className="npub__petit">
+            Reprend boutiques, public, créa et budget ; tout reste modifiable. Les campagnes faites hors du module sont
+            relues chez Meta.
+          </div>
+        </div>
+        <span className="npub__sp" />
+        <select
+          value=""
+          disabled={!!occupe || (!miennes.length && !dehors.length)}
+          onChange={(e) => {
+            const id = e.target.value
+            const a = miennes.find((x) => x.id === id)
+            if (a) return prendreMienne(a)
+            const m = dehors.find((x) => x.id === id)
+            if (m) void prendreDeMeta(m)
+          }}
+        >
+          <option value="">
+            {occupe
+              ? 'Lecture chez Meta…'
+              : miennes.length || dehors.length
+                ? w.repartiDe
+                  ? `Repris de « ${w.repartiDe} »`
+                  : 'Choisir une pub…'
+                : 'Aucune pub'}
           </option>
-        ))}
-      </select>
+          {miennes.length > 0 && (
+            <optgroup label="Créées ici">
+              {miennes.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} · {dShort(a.start)}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {dehors.length > 0 && (
+            <optgroup label="Faites hors du module (récupérées de Meta)">
+              {dehors.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} · {dShort(a.start)}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+      </div>
+      {erreur !== '' && <p className="npub__petit npub__rouge">{erreur}</p>}
+      {bilan && (
+        <>
+          {bilan.lu.length > 0 && <p className="npub__petit">Repris de Meta : {bilan.lu.join(', ')}.</p>}
+          {bilan.manque.length > 0 && (
+            <p className="npub__petit npub__rouge">
+              À refaire, parce que Meta ne le rend pas : {bilan.manque.join(' · ')}.
+            </p>
+          )}
+        </>
+      )}
     </section>
   )
 }

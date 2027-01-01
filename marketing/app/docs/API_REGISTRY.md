@@ -1736,3 +1736,36 @@ Cron `bin/cron.php cm` : `animations: {touches, pretes}`. Publication : `/{page}
 médiathèque de TF Buddy ; sans vidéo, la photo. Écarts au standard : ceux des routes qu'elles complètent.
 Recette : « La carte du post » et « Posts animés » dans `api/social/bin/tests.php` ; « Post animé » dans le
 `npm test` de la régie.
+
+## Reprendre ou copier une campagne faite hors du module (01/01/2027)
+
+Demande de Sam : monter soi-même les campagnes publicitaires, pour les magasins et pour la marque, par trois
+chemins — reprendre, copier, ou partir d'une idée avec le Community manager. Maquette validée
+(`docs/maquettes/assistant-campagnes-pub/`, choix du 01/01/2027 : agent **MET‑26**, il **crée en pause** chez Meta,
+**siège seul**) ; spec `docs/superpowers/specs/2027-01-01-campagnes-pub-agent-cm-design.md` de la racine. Ce lot
+couvre les deux premiers chemins ; l'agent vient ensuite.
+
+Jusqu'ici, « Repartir d'une pub existante » écartait d'un trait les campagnes récupérées de Meta
+(`a.origin !== 'meta' && a.spec`) : elles n'ont pas de `spec` d'assistant, donc rien à reprendre. Le serveur le
+fabrique désormais en relisant la campagne chez Meta. Point important : l'import
+(`src/metacampagnes.php`) ne demande que `targeting{geo_locations}` — il ne lui faut que la zone. La reprise demande
+le **ciblage entier**, donc l'âge, le genre, les centres d'intérêt, les langues et les plateformes se reprennent
+vraiment ; ce qui ne se transpose pas est **nommé** et redemandé, jamais deviné.
+
+Sous `{social}/api/v1/social`, session du siège (`src/pubreprise.php`) :
+
+| Route | Rôle |
+|---|---|
+| `GET /pub/reprise/{id}` | relit la campagne `meta-{campaign_id}` chez Meta (campagne, ensembles avec leur `targeting` entier, publicités avec leur `object_story_spec`) et rend `{spec, lu, manque, campagne}` : `spec` est une description d'assistant prête pour l'étape 1, toujours en `PAUSED` ; `lu` dit ce qui a été repris (« objectif », « budget », « âge », « centres d’intérêt », « textes »…) ; `manque` dit ce qui est à refaire, en clair — publics enregistrés du compte de l'agence, dark post à choisir, réglages de ciblage que le module ne gère pas. 404 si la pub est inconnue, 422 si elle a été créée ici ou si le token Meta manque |
+| `POST /pub/copier` `{id, nom?}` | duplication native de Meta (`POST /{campaign_id}/copies`, `deep_copy`, `status_option=PAUSED`) : copie fidèle et **en pause**. Rend `{metaId, de, statut, lien}`. La copie revient par la récupération comme une campagne importée, donc **hors des contrôles du module et du Retour sur campagne** — c'est écrit sous le bouton, pas caché. 422 sur une pub créée ici (elle se reprend dans l'assistant), 502 si Meta ne rend pas l'identifiant |
+
+Écrans : `NouvellePub.tsx` (`RepartirDe` — deux groupes, « Créées ici » et « Faites hors du module », puis ce qui a
+été repris et ce qui est à refaire, ce dernier en rouge) et `PublicitesView.tsx` (`CopierCampagne`, sur la fiche
+d'une campagne récupérée). Client : `lib/social/api-publicites.ts` (`reprendreCampagne`, `copierCampagne`).
+
+Écarts au standard : ceux du module (préfixe sans segment `{app}`, pas d'enveloppe `{success, data, meta}`,
+`camelCase` déjà tenu ici). Collections non concernées (une campagne à la fois).
+
+Recette : « Reprendre ou copier une campagne faite hors du module » dans `api/social/bin/tests.php` — ciblage entier
+relu, langue/plateformes/rayon, textes et bouton, objectif et budget, création en pause, ce qui manque nommé, dark
+post signalé, duplication profonde en pause, 404 sur une pub inconnue.

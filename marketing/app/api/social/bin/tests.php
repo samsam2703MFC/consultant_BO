@@ -226,6 +226,10 @@ Meta::$transport = static function (string $m, string $url, array $p) use (&$app
     if ($m === 'GET' && preg_match('#^(7\d{3})/adsets$#', $path, $mm)) {
         return [200, ['data' => array_values(array_filter($GLOBALS['META_EXISTANT']['adsets'] ?? [], static fn ($x) => $x['campaign_id'] === $mm[1]))]];
     }
+    if ($m === 'GET' && preg_match('#^(7\d{3})/ads$#', $path, $mm)) {
+        return [200, ['data' => array_values(array_filter($GLOBALS['META_EXISTANT']['ads'] ?? [], static fn ($x) => $x['campaign_id'] === $mm[1]))]];
+    }
+    if ($m === 'POST' && preg_match('#^7\d{3}/copies$#', $path)) { return [200, ['copied_campaign_id' => '9' . $id()]]; }
     if ($m === 'GET' && $path === 'search') { return [200, ['data' => ($p['type'] ?? '') === 'adlocale' ? [['key' => 9, 'name' => 'French (All)'], ['key' => 14, 'name' => 'Dutch']] : [['id' => '6003107902', 'name' => $p['q']]]]]; }
     // Assistant « Nouvelle publicité » : estimation de Meta et publics enregistrés.
     if ($m === 'GET' && preg_match('#^act_\d+/delivery_estimate$#', $path)) {
@@ -1746,6 +1750,60 @@ $r = socCampagnesMetaImporter(false);
 $m1 = socItem('ads', 'meta-7001'); $m2 = socItem('ads', 'meta-7002');
 check('rafraîchissement : mise à jour sans doublon, rattachement conservé', $r['majs'] === 1 && $r['importees'] === 0 && $m1['campaign'] === 'bo-1' && $m1['status'] === 'Active');
 check('campagnes supprimées chez Meta : marquées arrêtées', $r['disparues'] === 2 && $m2['status'] === 'Arrêtée' && $m2['gone'] === true);
+
+echo "Reprendre ou copier une campagne faite hors du module (src/pubreprise.php, 01/01/2027)\n";
+$sauveE = $GLOBALS['META_EXISTANT'];
+$GLOBALS['META_EXISTANT']['adsets'][0]['targeting'] = [
+    'geo_locations' => ['custom_locations' => [['latitude' => 50.7, 'longitude' => 4.2, 'radius' => 8, 'distance_unit' => 'kilometer']]],
+    'age_min' => 25, 'age_max' => 54, 'genders' => [2],
+    'interests' => [['id' => '6003107902', 'name' => 'Boulangerie']],
+    'flexible_spec' => [['interests' => [['id' => '6003', 'name' => 'Pâtisserie']]]],
+    'locales' => [9], 'publisher_platforms' => ['facebook', 'instagram'],
+    'custom_audiences' => [['id' => 'CA999', 'name' => 'Clients de l’agence']],
+    'targeting_automation' => ['advantage_audience' => 1],
+    'brand_safety_content_filter_levels' => ['FACEBOOK_STANDARD'],
+];
+$GLOBALS['META_EXISTANT']['ads'][0]['creative'] = ['id' => '7301', 'actor_id' => '111', 'thumbnail_url' => 'https://cdn.fb/t7201.jpg',
+    'object_story_spec' => ['link_data' => ['message' => 'Nos tartes sont de retour', 'name' => 'Tarte du jour', 'description' => 'À emporter',
+        'link' => 'https://webshop.atelierby.be/halle', 'call_to_action' => ['type' => 'SHOP_NOW']]]];
+[$code, $rep] = socRoute('GET', '/pub/reprise/meta-7001');
+$sp = (array) ($rep['spec'] ?? []);
+check('reprise : le ciblage ENTIER est relu (l’import ne lit que la zone)', $code === 200 && ($sp['ageMin'] ?? 0) === 25 && ($sp['ageMax'] ?? 0) === 54
+    && ($sp['gender'] ?? '') === 'women' && in_array('Boulangerie', (array) ($sp['interests'] ?? []), true)
+    && in_array('Pâtisserie', (array) ($sp['interests'] ?? []), true), json_encode([$sp['ageMin'] ?? null, $sp['gender'] ?? null, $sp['interests'] ?? null], JSON_UNESCAPED_UNICODE));
+check('reprise : langue, plateformes et rayon repris', ($sp['lang'] ?? '') === 'fr' && ($sp['platforms'] ?? []) === ['facebook', 'instagram']
+    && $sp['radius'] && (float) reset($sp['radius']) === 8.0, json_encode([$sp['lang'] ?? null, $sp['platforms'] ?? null, $sp['radius'] ?? null]));
+check('reprise : textes, lien et bouton de la créa repris', ($sp['message'] ?? '') === 'Nos tartes sont de retour' && ($sp['headline'] ?? '') === 'Tarte du jour'
+    && ($sp['cta'] ?? '') === 'SHOP_NOW' && str_contains((string) ($sp['link'] ?? ''), 'webshop'), json_encode([$sp['message'] ?? null, $sp['cta'] ?? null], JSON_UNESCAPED_UNICODE));
+check('reprise : objectif et budget de la campagne', ($sp['objective'] ?? '') === 'OUTCOME_TRAFFIC' && (float) ($sp['amount'] ?? 0) === 15.0
+    && ($sp['budgetType'] ?? '') === 'daily', json_encode([$sp['objective'] ?? null, $sp['amount'] ?? null, $sp['budgetType'] ?? null]));
+check('reprise : en pause (choix de Sam, 01/01/2027)', ($sp['status'] ?? '') === 'PAUSED' && ($sp['adStatus'] ?? '') === 'PAUSED');
+$manque = implode(' | ', (array) ($rep['manque'] ?? []));
+check('reprise : ce qui ne se transpose pas est nommé, jamais deviné', str_contains($manque, 'publics enregistrés')
+    && str_contains($manque, 'brand_safety_content_filter_levels'), $manque);
+check('reprise : ce qui est repris est listé', in_array('âge', (array) ($rep['lu'] ?? []), true)
+    && in_array('textes', (array) ($rep['lu'] ?? []), true) && in_array('centres d’intérêt', (array) ($rep['lu'] ?? []), true), json_encode($rep['lu'] ?? null, JSON_UNESCAPED_UNICODE));
+
+// Le dark post : pas de publication d'origine, donc le visuel est à refaire — et on le dit.
+$GLOBALS['META_EXISTANT']['ads'][0]['creative'] = ['id' => '7301', 'actor_id' => '111',
+    'object_story_spec' => ['link_data' => ['message' => 'Sans publication', 'link' => 'https://atelierby.be']]];
+[, $rep2] = socRoute('GET', '/pub/reprise/meta-7001');
+check('reprise : un dark post de l’agence est signalé, pas recopié', ($rep2['spec']['crea'] ?? '') === 'new'
+    && str_contains(implode(' | ', (array) ($rep2['manque'] ?? [])), 'dark post'), json_encode($rep2['manque'] ?? null, JSON_UNESCAPED_UNICODE));
+
+$appels = [];
+$GLOBALS['SOC_BODY'] = ['id' => 'meta-7001', 'nom' => 'janvier'];
+[$code, $cp] = socRoute('POST', '/pub/copier');
+$copie = array_values(array_filter($appels, static fn ($a) => $a[1] === '7001/copies'));
+check('copie fidèle : duplication native de Meta, profonde et en pause', $code === 200 && ($cp['statut'] ?? '') === 'PAUSED'
+    && ($cp['metaId'] ?? '') !== '' && count($copie) === 1 && ($copie[0][2]['deep_copy'] ?? '') === 'true'
+    && ($copie[0][2]['status_option'] ?? '') === 'PAUSED' && str_contains((string) ($copie[0][2]['rename_options'] ?? ''), 'janvier'), json_encode($copie));
+
+$GLOBALS['SOC_BODY'] = ['id' => 'meta-7001'];
+try { socRoute('GET', '/pub/reprise/pas-la'); $refus = 0; } catch (HttpError $e) { $refus = $e->status; }
+check('reprise : publicité inconnue → 404', $refus === 404, (string) $refus);
+unset($GLOBALS['SOC_BODY']);
+$GLOBALS['META_EXISTANT'] = $sauveE;
 
 echo "Calendriers Meta : lecture en direct (rien en base)\n";
 $duMod = (string) (Db::row("SELECT meta_id FROM mar_sa_publication WHERE canal = 'fb' AND meta_id LIKE '111\_%' ORDER BY id LIMIT 1")['meta_id'] ?? '111_0');

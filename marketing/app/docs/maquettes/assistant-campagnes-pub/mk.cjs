@@ -100,7 +100,7 @@ const ECRANS = {
         <tbody>
           <tr class="is-on"><td style="padding-left:12px"><span class="nom">PROMO_WEBSHOP</span><br><span class="gris">de l’agence · compte réseau</span></td>
             <td>Ventes</td><td class="num">451,14 PLN</td>
-            <td><span class="ok">objectif, budget, dates, zone, visuel</span><br><span class="no">public détaillé : non lisible</span></td></tr>
+            <td><span class="ok">objectif, budget, dates, zone, âge, genre, centres d’intérêt, langues, textes</span><br><span class="no">publics enregistrés de l’agence : à refaire</span></td></tr>
           <tr><td style="padding-left:12px"><span class="nom">PROMO_TARTES</span><br><span class="gris">de l’agence · compte réseau</span></td>
             <td>Trafic</td><td class="num">815,10 PLN</td><td><span class="ok">objectif, budget, dates, zone, visuel</span></td></tr>
           <tr><td style="padding-left:12px"><span class="nom">PROMO_COUGNOUS</span><br><span class="gris">de l’agence · compte réseau</span></td>
@@ -119,7 +119,8 @@ const ECRANS = {
       <div class="mq__l"><span>Destination</span><b>Webshop de chaque magasin, avec ses UTM</b></div>
       <div class="mq__l"><span>Budget</span><b>451,14 PLN sur 4 mois → proposé 4 PLN / jour / magasin</b></div>
       <div class="mq__l"><span>Zone</span><b>8 km autour de chaque magasin</b></div>
-      <div class="mq__l"><span>Public détaillé</span><b class="no">non lisible chez Meta — à refaire à l’étape 3</b></div>
+      <div class="mq__l"><span>Public détaillé</span><b>25–54 ans, femmes, boulangerie et pâtisserie</b></div>
+      <div class="mq__l"><span>Publics enregistrés</span><b class="no">ceux du compte de l’agence — à refaire à l’étape 3</b></div>
       <p class="mq__note">Rien n’est deviné : ce que Meta ne rend pas est écrit en rouge et vous est redemandé, jamais rempli au hasard.</p>
     </div>
   </div>`,
