@@ -1920,6 +1920,28 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
 - Thème 32 toujours « à rédiger » : l'action « Promotions — créer une promotion dans TF Buddy » n'a toujours jamais
   tourné au 31/12.
 
+### Passe du 01/01/2027 (publication automatique refusée : 401, le serveur répond de nouveau)
+
+- **Le serveur répond de nouveau en HTTP**, après onze passes de 503 : `GET /formation/sop/liste` rend 200 (156 682
+  octets, 88 documents). La cause d'échec change donc de nature.
+- Thèmes 28 (`art-dash-cartes`), 29 (`art-dash-mails`), 30 (`art-connexion-magasin`) et 31 (`art-visio-reunion`)
+  toujours « rédigés », non encodés : `POST /formation/sop/fiche` est refusé pour les quatre, 401
+  « Connectez-vous avec votre téléphone. » — le refus signalé depuis le 17/12. La garde : `shared/src/acces.php`,
+  `accesRefus()` › branche `connexionFermeture()` du 12/12/2026, qui exige une session de rôle « siege » sur toute route
+  du siège. Les seules dérogations du code (jeton de service d'une route d'intégration, route `…/cron` avec `?jeton=`,
+  en-tête `X-Recette` de la livraison) ne couvrent pas l'écriture d'une fiche, et la routine n'utilise jamais
+  d'identifiants. La simulation, elle, passe sans erreur pour les quatre (classements acceptés par le référentiel v25).
+- La **livraison reste en échec** : le run 52907413382 du 31/12 s'arrête sur « ssh: connect to host 185.180.206.46
+  port 22: Connection timed out ». Le port 80 répond, le port 22 non : ce qui tourne au serveur est donc toujours le
+  code du **19/12 04:03 UTC**, dernière livraison réussie, et non ce que porte la branche de déploiement.
+- Une seule mise en ligne depuis `42a20d90` : `db8bd576` du 31/12, « plan de stock sur une période » — atelier de
+  production (`pilotage-reseau/apps/production`, écrans en polonais) et garde de livraison de l'ERP : écartée.
+  Aucun nouveau thème.
+- Mise à jour toujours signalée : 0.0.46 « Le dashboard : l'onglet Concurrence » (page resserrée le 29/12, code sur la
+  branche de déploiement mais jamais reçu par le serveur).
+- Thème 32 toujours « à rédiger » : l'action « Promotions — créer une promotion dans TF Buddy » compte toujours
+  0 exécution au 01/01 ; la promotion n'existe pas en magasin et l'arrondi reste non vérifié.
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,

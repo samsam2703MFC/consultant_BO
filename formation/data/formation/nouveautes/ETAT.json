@@ -1,8 +1,8 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "42a20d907f4dc94805be30c9817369b059928afb",
-  "dernierCommitLuLe": "2026-12-31T04:20:49+00:00",
-  "passeLe": "2026-12-31",
+  "dernierCommitLu": "db8bd5763737f755b75367135036698fc02d1294",
+  "dernierCommitLuLe": "2026-12-31T05:17:18+00:00",
+  "passeLe": "2027-01-01",
   "prochainNumero": 33,
   "themes": [
     {
@@ -667,6 +667,11 @@
           "le": "2026-12-31",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 31/12 vers 04:28 UTC ; le port 80 accepte la connexion TCP mais la réponse reste le 503 du relais) ; la livraison du 31/12 (run 52900646610) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2027-01-01",
+          "resultat": "refusé",
+          "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'} — le serveur répond de nouveau (HTTP 200 sur GET /formation/sop/liste, après onze jours de 503) ; l'écriture reste refusée par la garde du 12/12/2026 (shared/src/acces.php, accesRefus › connexionFermeture : session de rôle « siege » exigée sur toute route du siège)"
         }
       ]
     },
@@ -759,6 +764,11 @@
           "le": "2026-12-31",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 31/12 vers 04:28 UTC ; le port 80 accepte la connexion TCP mais la réponse reste le 503 du relais) ; la livraison du 31/12 (run 52900646610) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2027-01-01",
+          "resultat": "refusé",
+          "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'} — le serveur répond de nouveau (HTTP 200 sur GET /formation/sop/liste, après onze jours de 503) ; l'écriture reste refusée par la garde du 12/12/2026 (shared/src/acces.php, accesRefus › connexionFermeture : session de rôle « siege » exigée sur toute route du siège)"
         }
       ]
     },
@@ -836,6 +846,11 @@
           "le": "2026-12-31",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 31/12 vers 04:28 UTC ; le port 80 accepte la connexion TCP mais la réponse reste le 503 du relais) ; la livraison du 31/12 (run 52900646610) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2027-01-01",
+          "resultat": "refusé",
+          "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'} — le serveur répond de nouveau (HTTP 200 sur GET /formation/sop/liste, après onze jours de 503) ; l'écriture reste refusée par la garde du 12/12/2026 (shared/src/acces.php, accesRefus › connexionFermeture : session de rôle « siege » exigée sur toute route du siège)"
         }
       ]
     },
@@ -921,6 +936,11 @@
           "le": "2026-12-31",
           "resultat": "non tenté",
           "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: connection timeout » au module, à l'API et au dashboard, le 31/12 vers 04:28 UTC ; le port 80 accepte la connexion TCP mais la réponse reste le 503 du relais) ; la livraison du 31/12 (run 52900646610) échoue aussi : « ssh: connect to host 185.180.206.46 port 22: Connection timed out »"
+        },
+        {
+          "le": "2027-01-01",
+          "resultat": "refusé",
+          "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'} — le serveur répond de nouveau (HTTP 200 sur GET /formation/sop/liste, après onze jours de 503) ; l'écriture reste refusée par la garde du 12/12/2026 (shared/src/acces.php, accesRefus › connexionFermeture : session de rôle « siege » exigée sur toute route du siège)"
         }
       ]
     },
@@ -934,7 +954,7 @@
       ],
       "etat": "a_rediger",
       "proposeLe": "2026-12-23",
-      "note": "À rédiger quand les promotions existent dans TF Buddy : l'action « Promotions — créer une promotion dans TF Buddy » (creer-promotion.yml) n'a encore jamais tourné au 31/12, et l'arrondi reste à vérifier sur des paniers d'essai à Corbais (consultant/docs/promotions/LISEZMOI.md). Vérifier d'abord au module qu'aucun document ne couvre déjà le sujet — impossible depuis le 20/12, le module et son API sont injoignables."
+      "note": "À rédiger quand les promotions existent dans TF Buddy : l'action « Promotions — créer une promotion dans TF Buddy » (creer-promotion.yml, workflow 463580778) compte toujours 0 exécution au 01/01/2027, et l'arrondi reste à vérifier sur des paniers d'essai à Corbais (consultant/docs/promotions/LISEZMOI.md, § « À vérifier au premier essai » : si le compte est faux, la promotion B repasse INACTIVE). Au module, aucun document ne couvre le sujet (GET /formation/sop/liste relu le 01/01/2027 : 0.0.44 « Le dashboard : l'onglet Promotions » porte l'écran, pas la règle du pain offert)."
     }
   ],
   "ecartes": [
@@ -2260,6 +2280,15 @@
       ],
       "raison": "mise en ligne de documentation d'une routine (Routine SOP du dashboard magasin) : hors Manuel opératoire",
       "le": "2026-12-31"
+    },
+    {
+      "sujet": "ERP production : plan de stock sur une période (« Plan zapasu na okres »), et une modification faite sur le serveur arrête désormais la livraison de l'ERP au lieu d'être écrasée",
+      "sources": [
+        "db8bd576",
+        "2026-12-31T05:17:18Z"
+      ],
+      "raison": "atelier de production (pilotage-reseau/apps/production, écrans en polonais) : hors périmètre du Manuel opératoire ; la garde de livraison est un changement interne",
+      "le": "2027-01-01"
     }
   ],
   "misesAJourSignalees": [
