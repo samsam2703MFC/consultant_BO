@@ -59,6 +59,8 @@ final class PageTabs
             ['/workshop/team-sheet', 'Plan zespołów i listy dnia (PDF)', 'bi-printer'],
             // Prognoza 13 tygodni [220] : kroczące tygodnie, gamy sezonowe panelu TF Buddy, zakupy, zatwierdzenie w poniedziałek.
             ['/production/forecast', 'Prognoza 13 tygodni', 'bi-graph-up'],
+            // Plan zapasu na okres : ile musi być w zamrażarce w każdy poniedziałek przed szczytem (grudzień, Wielkanoc…).
+            ['/production/stock-plan', 'Plan zapasu na okres', 'bi-snow'],
             // Moce produkcyjne [234] : wykorzystanie maszyn wobec planu, co jeszcze zmieszczę, ilość na zmianę, ustawienia maszyn.
             ['/production/capacity', 'Moce produkcyjne', 'bi-speedometer2'],
             ['/workshop/deliveries', 'Dostawy surowców', 'bi-truck'],
