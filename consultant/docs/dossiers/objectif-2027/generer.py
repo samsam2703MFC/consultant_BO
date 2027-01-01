@@ -508,6 +508,7 @@ DOCS = [('rapport.md', 'Objectif-2027-rapport-reunion.pdf', 'Rapport de réunion
         ('master.md', 'Objectif-2027-systeme-des-masters.pdf', 'Note de la marque', True),
         ('plan-groupe.md', 'Objectif-2027-document-1-plan-du-groupe.pdf', 'Document 1', 'dossier'),
         ('par-magasin.md', 'Objectif-2027-document-2-par-magasin.pdf', 'Document 2', 'dossier'),
+        ('principe.md', 'Objectif-2027-principe-du-reseau.pdf', 'Note de la marque', True),
         ('engagement-gosselies.md', 'Objectif-2027-engagement-gosselies.pdf', 'Lettre d’engagement', True),
         ('engagement-corbais.md', 'Objectif-2027-engagement-corbais.pdf', 'Lettre d’engagement', True),
         ('engagement-halle.md', 'Objectif-2027-engagement-halle.pdf', 'Lettre d’engagement', True),
@@ -533,7 +534,7 @@ def composer(titre, corps):
     refs = [('Réunion', META['reunion']), ('Chiffres lus le', META['chiffres']), ('Version', version), ('Magasins', META['magasins'])]
     entete = (f'<div class="head"><img src="{LOGO}" alt="L’Atelier By"><div class="type"><b>{TYPE}</b>'
               f'Objectif 2027 · {H(version)}</div></div><h1>{inline(titre)}</h1>'
-              + ('' if os.path.basename(SOURCE) in ('synthese.md', 'mission.md', 'master.md') or os.path.basename(SOURCE).startswith('engagement-') else   # la page A4 : pas de bloc de références, la place manque
+              + ('' if os.path.basename(SOURCE) in ('synthese.md', 'mission.md', 'master.md', 'principe.md') or os.path.basename(SOURCE).startswith('engagement-') else   # la page A4 : pas de bloc de références, la place manque
               '<div class="refs">' + ''.join(f'<div><div class="label">{H(k)}</div><div class="v">{H(v)}</div></div>' for k, v in refs) + '</div>'))
     doc = f'<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>{H(titre)}</title><style>{CSS}</style></head><body>{entete}{corps}</body></html>'
     open(HTML_OUT, 'w', encoding='utf-8').write(doc)

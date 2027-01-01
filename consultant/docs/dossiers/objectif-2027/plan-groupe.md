@@ -12,7 +12,7 @@
 | Objectif | 2027 (1 an) | 2029 (3 ans) | 2031 (5 ans) |
 | --- | --- | --- | --- |
 | Food cost et marge | quiches et tartes à 24,90 € : 51,4 % de marge | prix d'achat en baisse à chaque ouverture | 60 % de marge atteints (depuis 2030) |
-| Magasins | 5 : Anderlues en mars, sous réserve | 9 : Dour et Thuin en 2028, deux ouvertures par an | 13 : deux ouvertures par an |
+| Magasins | 5 : Anderlues en mars, sous réserve | objectif 10 (9 au calendrier actuel) | objectif 15 (13 au calendrier actuel) |
 | Rénovation | participation de la marque, sous conditions | rythme fixé magasin par magasin | participation tous les 5 ans |
 
 ~ Document 2 : ce qu'on fait dans chaque magasin. Document 3 : la mise au point avec les consultants et l'équipe dirigeante.
@@ -54,7 +54,7 @@
 
 | | 2027 (1 an) | 2029 (3 ans) | 2031 (5 ans) |
 | --- | --- | --- | --- |
-| Magasins en fin d'année | 5 | 9 | 13 |
+| Magasins en fin d'année | 5 | objectif 10 (9 prévus) | objectif 15 (13 prévus) |
 | Ventes du réseau | 4,4 M€ | 7,3 M€ | 10,2 M€ |
 | Production et produits | arrêt des produits qui ne se vendent pas, gâteau à la part, un produit par saison, début des glaces, tubes de biscuits en juin | pain cuit en magasin, boissons du réseau | la même gamme partout, cuite par les robots (depuis 2030) |
 | Process | le même standard partout, invendus chaque jour, contrôles, helpdesk, paiement intégré Stripe, tournées fixes pour les bureaux | tous les process automatisés, prix d'achat en baisse à chaque ouverture | 40 % de coûts au plus (depuis 2030), 3e camion, 5 Masters au plus |
@@ -134,7 +134,8 @@ Gâteau à la part, 3,90 € · Quiches et tartes entières à 24,90 € · Déb
 
 >! [En bref]
 - Anderlues ouvre en mars 2027, sous réserve : 5 magasins fin 2027.
-- Dour et Thuin (disponible) en 2028, puis deux ouvertures par an : 9 magasins en 2029, 13 en 2031.
+- Objectif : 10 magasins en 3 ans (2029) et 15 en 5 ans (2031).
+- Calendrier actuel : Dour et Thuin (disponible) en 2028, puis deux ouvertures par an, soit 9 magasins en 2029 et 13 en 2031. Il manque 1 ouverture d'ici 2029 et 2 d'ici 2031.
 - Chaque nouveau magasin ouvre avec le standard complet.
 
 - Zones à l'étude : Wemmel, Grimbergen, Sambreville, Malines.
