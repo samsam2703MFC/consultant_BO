@@ -11,6 +11,8 @@
 - Quiches et tartes entières à 24,90 €, gâteau à la part au 2e trimestre.
 - Réseaux sociaux gérés par la marque, aucun post publié en dehors ; demandes par le helpdesk.
 
+>> [Le client vient pour lui] Ce n'est pas un investisseur. Personne n'achète son pain chaque jour pour que le boulanger reste ouvert. La question à se poser : qu'est-ce que le client gagne à venir chez vous ? La carte de fidélité, les promotions.
+
 {{sommaire}}
 
 ## 1. Corbais {Corbais | le plus grand magasin du réseau}
@@ -19,6 +21,8 @@
 - Le plus grand magasin du réseau, en légère hausse.
 - Le personnel pèse trop lourd : 30 % du CA.
 - Presque rien n'est rendu sur la tablette, et les invendus ne sont pas déclarés.
+
+>> [Le client vient pour lui] Ce n'est pas un investisseur. Personne n'achète son pain chaque jour pour que le boulanger reste ouvert. La question à se poser : qu'est-ce que le client gagne à venir chez vous ? La carte de fidélité, les promotions.
 
 | Indicateur | Aujourd'hui | Objectif |
 | --- | --- | --- |
@@ -52,6 +56,8 @@
 - Le personnel est sous le seuil de 17 %.
 - Trop d'entremets individuels partent à la poubelle.
 
+>> [Le client vient pour lui] Ce n'est pas un investisseur. Personne n'achète son pain chaque jour pour que le boulanger reste ouvert. La question à se poser : qu'est-ce que le client gagne à venir chez vous ? La carte de fidélité, les promotions.
+
 | Indicateur | Aujourd'hui | Objectif |
 | --- | --- | --- |
 | Food cost (HTVA) | 42,9 % | 42 % fin 2027 |
@@ -82,6 +88,8 @@
 - Le magasin où il manque le plus de recettes chiffrées.
 - Les invendus sont peu déclarés.
 
+>> [Le client vient pour lui] Ce n'est pas un investisseur. Personne n'achète son pain chaque jour pour que le boulanger reste ouvert. La question à se poser : qu'est-ce que le client gagne à venir chez vous ? La carte de fidélité, les promotions.
+
 | Indicateur | Aujourd'hui | Objectif |
 | --- | --- | --- |
 | Food cost (HTVA) | 44,9 % | 42 % fin 2027 |
@@ -110,6 +118,8 @@
 - Le budget du 3e trimestre est tenu à 92 %.
 - Le food cost et le personnel sont les plus hauts du réseau.
 - Aucune tâche n'est rendue sur la tablette.
+
+>> [Le client vient pour lui] Ce n'est pas un investisseur. Personne n'achète son pain chaque jour pour que le boulanger reste ouvert. La question à se poser : qu'est-ce que le client gagne à venir chez vous ? La carte de fidélité, les promotions.
 
 | Indicateur | Aujourd'hui | Objectif |
 | --- | --- | --- |
@@ -140,6 +150,8 @@
 - Ouverture prévue en mars 2027, sous réserve.
 - Le magasin ouvre avec le standard complet du réseau.
 
+>> [Le client vient pour lui] Ce n'est pas un investisseur. Personne n'achète son pain chaque jour pour que le boulanger reste ouvert. La question à se poser : qu'est-ce que le client gagne à venir chez vous ? La carte de fidélité, les promotions.
+
 ### Avant l'ouverture
 
 - Une étude de marché valide l'emplacement.
@@ -158,6 +170,8 @@
 >! [En bref]
 - Dour et Thuin ouvrent en 2028. Thuin est disponible.
 - Ils ouvrent avec le standard complet du réseau.
+
+>> [Le client vient pour lui] Ce n'est pas un investisseur. Personne n'achète son pain chaque jour pour que le boulanger reste ouvert. La question à se poser : qu'est-ce que le client gagne à venir chez vous ? La carte de fidélité, les promotions.
 
 ### Dour
 
