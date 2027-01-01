@@ -77,13 +77,15 @@ Ce qui est décidé :
 
 ### La participation de la marque au rafraîchissement
 
-La marque n'est pas obligée d'investir dans les magasins. Tous les 3 à 5 ans, elle peut participer au rafraîchissement d'un magasin : 1 pour 1000 du chiffre d'affaires annuel de l'année précédente. Seulement si tous ces points sont respectés, sinon c'est non :
+La marque n'est pas obligée d'investir dans les magasins. Tous les 5 ans, elle peut participer au rafraîchissement d'un magasin : 1 pour 1000 du chiffre d'affaires annuel de l'année précédente. Seulement si tous ces points sont respectés, sinon c'est non :
 
 1. payer au moins 5 % de royalties ;
 2. utiliser tous les outils de l'application, et correctement, sur le terrain : webshop, planning, frais, module Social media (aucun post Facebook publié en dehors) ;
 3. respecter les procédures et les produits du réseau ;
 4. un scoring positif ;
 5. une évaluation trimestrielle positive.
+
+~ Chaque franchisé choisit : il paie 5 % de royalties et peut profiter de la participation, ou il ne le fait pas et n'y a pas droit. Chaque nouveau contrat signé prévoit 5 % minimum.
 
 >> [Rester dans la franchise, c'est un choix] Chaque franchisé décide lui-même s'il veut continuer dans la franchise. S'il reste, il suit la structure et les contrôles de la marque. La marque ne met pas en place de structure chez ceux qui vont à contre-courant.
 

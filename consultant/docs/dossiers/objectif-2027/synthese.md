@@ -45,7 +45,7 @@
 
 [[3col]]
 
-> [La participation au rafraîchissement] Pas obligatoire. Tous les 3 à 5 ans : 1 pour 1000 du CA annuel de l'année précédente, seulement si : au moins 5 % de royalties, tous les outils de l'application bien utilisés (webshop, planning, frais, module Social media), procédures et produits respectés, scoring et évaluation trimestrielle positifs.
+> [La participation au rafraîchissement] Pas obligatoire. Tous les 5 ans : 1 pour 1000 du CA annuel de l'année précédente, seulement si : au moins 5 % de royalties, tous les outils de l'application bien utilisés (webshop, planning, frais, module Social media), procédures et produits respectés, scoring et évaluation trimestrielle positifs. Nouveau contrat : 5 % minimum.
 
 [[col]]
 
