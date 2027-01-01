@@ -8,7 +8,7 @@
 - Invendus déclarés chaque jour, moins de 5 % jetés.
 - Comptoir selon le planogramme, prix conseillés en caisse.
 - Quiches et tartes entières à 24,90 €, gâteau à la part au 2e trimestre.
-- Posts uniquement par le module Social media, demandes par le helpdesk.
+- Réseaux sociaux gérés par la marque, aucun post publié en dehors ; demandes par le helpdesk.
 
 {{sommaire}}
 
@@ -144,7 +144,7 @@
 ### Après l'ouverture
 
 - Une visio chaque semaine pendant les 3 premiers mois.
-- Le gâteau à la part, les prix conseillés et le module Social media dès le premier jour.
+- Le gâteau à la part, les prix conseillés et les réseaux sociaux gérés par la marque dès le premier jour.
 
 ~ Emplacement, franchisé et date exacte : à compléter.
 

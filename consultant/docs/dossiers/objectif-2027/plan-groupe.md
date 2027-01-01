@@ -54,7 +54,7 @@
 | Produits | arrêt des produits qui ne se vendent pas, gâteau à la part, un produit par saison, début des glaces, tubes de biscuits en juin | pain cuit en magasin, boissons du réseau | la même gamme partout, cuite par les robots (depuis 2030) |
 | Technologie | tablette pour toute l'équipe, webshop et fidélité, début du RFID, premier robot de cuisson | RFID en place, factures et paiements automatiques, abonnement pour les bureaux | robots de cuisson dans les magasins, livraison robotisée |
 | Process | le même standard partout, invendus chaque jour, contrôles, helpdesk, paiement intégré Stripe, tournées fixes pour les bureaux | tous les process automatisés, prix d'achat en baisse à chaque ouverture | 40 % de coûts au plus (depuis 2030), 2e Master et 3e camion |
-| Marque et visualisation | une seule charte graphique, écrans dans chaque magasin, posts par le module Social media, 3 entreprises par magasin | rafraîchissement des magasins, sous conditions | à définir |
+| Marque et visualisation | une seule charte graphique, écrans dans chaque magasin, la marque gère les réseaux sociaux de tous les magasins, 3 entreprises par magasin | rafraîchissement des magasins, sous conditions | à définir |
 
 ### Les objectifs 2027
 
@@ -264,7 +264,7 @@ La marque n'est pas obligée d'investir dans les magasins. Tous les 5 ans, elle 
 ### La marque
 
 - Une seule charte graphique, et les supports fournis.
-- Les réseaux sociaux par le module Social media.
+- Les réseaux sociaux de tous les magasins, avec ses propres outils.
 - Les écrans dans chaque magasin.
 - Les ouvertures : Anderlues en 2027, sous réserve ; Dour et Thuin en 2028.
 
@@ -314,7 +314,7 @@ La marque n'est pas obligée d'investir dans les magasins. Tous les 5 ans, elle 
 - Webshop et fidélité dans tous les magasins en 2027.
 - Chaque campagne se prépare deux mois avant.
 - Une seule charte graphique, et des écrans dans chaque magasin en juin.
-- Les réseaux sociaux passent uniquement par le module Social media de l'application.
+- La marque reprend la gestion des réseaux sociaux de tous les magasins, en interne.
 
 ### Webshop, entreprises et fidélité
 
@@ -325,7 +325,8 @@ La marque n'est pas obligée d'investir dans les magasins. Tous les 5 ans, elle 
 
 ### Les réseaux sociaux
 
-- On publie uniquement par le module Social media de l'application, avec le design system en place.
+- La marque reprend la gestion des réseaux sociaux de tous les magasins, avec ses propres outils. C'est obligatoire pour tous.
+- Le travail reste en interne. Seules des vidéos sont confiées à des prestataires spécialisés, chaque mois ou chaque trimestre.
 - Un post Facebook publié en dehors du module est supprimé automatiquement.
 - Respecter le module est une condition de la participation de la marque au rafraîchissement (partie 5).
 
@@ -350,7 +351,7 @@ Galette · Chandeleur · Saint-Valentin · Pâques · Fête des mères · Été 
 - [ ] Prévoir une prise réseau et une prise électrique par écran
 - [ ] Lancer les campagnes aux dates prévues
 - [ ] N'utiliser que les supports à la charte
-- [ ] Publier uniquement par le module Social media
+- [ ] Aucun post publié en dehors des outils de la marque
 
 ## 9. Les fournisseurs {Fournisseurs | résultats de l'audit}
 
@@ -362,7 +363,7 @@ Galette · Chandeleur · Saint-Valentin · Pâques · Fête des mères · Été 
 | --- | --- |
 | Glace by Rawette | renégocier ou sortir de la gamme |
 | CDT, chocolat | un prix commun, des délais tenus |
-| Collectif marketing | un compte rendu chaque mois |
+| Marketing externe | la marque reprend les réseaux sociaux en interne |
 | Boissons | garder, compléter les coûts |
 | SLFood | suivre les délais |
 | Packaging | un fournisseur, un prix |
