@@ -1,0 +1,81 @@
+name: Sonde — Budgets et dépenses publicitaires (lecture seule)
+
+# « Récupère aussi les budgets des pubs » (Sam, 01/01/2027), en complément de sonde-posts-periode.yml. Même
+# mécanique : le script marketing/app/api/social/bin/sonde_budgets_pub.php part par stdin et tourne sur la copie
+# déployée de l'API Social (/var/www/social), la seule qui ait les accès Meta et Google. Rien n'est écrit.
+
+on:
+  push:
+    branches: [claude/keen-turing-es1eds]
+    paths:
+      - 'marketing/app/api/social/bin/sonde_budgets_pub.php'
+      - '.github/workflows/sonde-budgets-pub.yml'
+  workflow_dispatch:
+    inputs:
+      depuis:
+        description: 'Depuis (AAAA-MM-JJ)'
+        required: false
+        default: '2026-09-01'
+      jusque:
+        description: 'Jusque, inclus (AAAA-MM-JJ)'
+        required: false
+        default: '2026-12-31'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonde-budgets-pub
+  cancel-in-progress: true
+
+env:
+  SSH_HOST: "185.180.206.46"
+  SSH_PORT: "22"
+  SSH_USER: "root"
+
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier le secret SSH
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          if [ -z "${SSHPASS}" ]; then
+            echo "::error title=Secret manquant::Ajoutez le secret DEPLOY_SSH_PASSWORD (Settings → Secrets and variables → Actions), puis relancez ce workflow."
+            exit 1
+          fi
+
+      - name: Lire les budgets et les dépenses
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+          DEPUIS: ${{ inputs.depuis || '2026-09-01' }}
+          JUSQUE: ${{ inputs.jusque || '2026-12-31' }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+          d=$(printf '%s' "$DEPUIS" | tr -cd '0-9-')
+          j=$(printf '%s' "$JUSQUE" | tr -cd '0-9-')
+          mkdir -p sortie
+          set +e
+          sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -p "$SSH_PORT" \
+            "$SSH_USER@$SSH_HOST" "timeout 600 php -- /var/www/social '$d' '$j'" \
+            < marketing/app/api/social/bin/sonde_budgets_pub.php > sortie/budgets.txt 2>&1
+          rc=$?
+          set -e
+          cat sortie/budgets.txt
+          # Une annotation est plafonnee : on decoupe, sinon la fin est perdue.
+          split -C 2400 -d -a 2 sortie/budgets.txt sortie/bloc-
+          for f in sortie/bloc-*; do
+            r=$(sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g' "$f")
+            echo "::notice title=Budgets ${f##*/}::$r"
+          done
+          exit $rc
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: budgets-pub
+          path: sortie/
+          retention-days: 14

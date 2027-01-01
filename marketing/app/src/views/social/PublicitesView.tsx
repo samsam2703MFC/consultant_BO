@@ -21,6 +21,7 @@ import {
   cents,
 } from '../../lib/social/meta-refs'
 import {
+  copierCampagne,
   enregistrerRegles,
   importerCampagnesMeta,
   lireCommentaires,
@@ -34,6 +35,7 @@ import {
 import type { CommentaireDark, ComptesPub, DarkPost, Demandes, ImportMeta, Meilleurs, PostBoost, ReglesPause } from '../../lib/social/api-publicites'
 import Erreur, { TexteAvecRemedes } from '../../components/Erreur'
 import NouvellePub from './NouvellePub'
+import PanneauCmPub from './PanneauCmPub'
 
 export interface PublicitesViewProps {
   /** « Gérer les formulaires de leads → » : l'écran Leads du module. */
@@ -290,6 +292,9 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
   const [replaceId, setReplaceId] = useState<string | null>(null)
   /** Le nouvel assistant (« Nouvelle publicité ») ; l'ancien reste derrière « Mode avancé » (wizOpen). */
   const [npub, setNpub] = useState<{ initial: Assistant; reprendre: boolean; etape?: number; replace: string | null; cle: number } | null>(null)
+  /** Le community manager qui monte la campagne (01/01/2027) : 0 = fermé, sinon la clé d'ouverture. */
+  const [cmPub, setCmPub] = useState(0)
+  const [cmPour, setCmPour] = useState<'magasin' | 'magasins' | 'marque' | undefined>(undefined)
   const [toast, setToast] = useState('')
   const toastT = useRef<number | undefined>(undefined)
   const boostT = useRef<number | undefined>(undefined)
@@ -778,6 +783,17 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
           >
             {imp ? 'Récupération…' : 'Récupérer les campagnes Meta'}
           </button>
+          <button
+            type="button"
+            className="btn"
+            title="Le community manager pose une question à la fois, puis crée la campagne en pause chez Meta"
+            onClick={() => {
+              setCmPour(undefined)
+              setCmPub(Date.now())
+            }}
+          >
+            Avec le community manager
+          </button>
           <button type="button" className="btn btn--primary" onClick={() => openWiz('')}>
             Nouvelle publicité
           </button>
@@ -1236,6 +1252,34 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
           }}
           onAutre={() => ouvrirNouvelle(assistantNeuf(''))}
           onDupliquer={(x) => setNpub({ initial: x, reprendre: false, etape: 6, replace: null, cle: Date.now() })}
+          onAgent={(p) => {
+            setNpub(null)
+            setCmPour(p)
+            setCmPub(Date.now())
+          }}
+          onCopiee={(m) => {
+            setNpub(null)
+            dire(m)
+            void charger()
+          }}
+        />
+      ) : null}
+
+      {cmPub ? (
+        <PanneauCmPub
+          ouverture={cmPub}
+          pour={cmPour}
+          onFerme={() => setCmPub(0)}
+          onEtape4={(spec) => {
+            setCmPub(0)
+            ouvrirNouvelle(spec, { etape: 4, nouvelle: false })
+          }}
+          onCreee={(fin) => {
+            setCmPub(0)
+            dire(fin.message)
+            void charger()
+            if (fin.adId) setSelId(fin.adId)
+          }}
         />
       ) : null}
 
@@ -1313,6 +1357,38 @@ interface SuiviProps {
   comments: (sync: boolean) => void
   fermerCommentaires: () => void
   hideComment: (c: CommentaireDark) => void
+}
+
+/**
+ * « Copier telle quelle chez Meta » (01/01/2027, choix de Sam) : la duplication native de Meta sur une campagne
+ * faite hors du module. Copie profonde et EN PAUSE. Elle revient par la récupération, donc hors des contrôles du
+ * module et du Retour sur campagne — c'est dit sous le bouton, pas caché. La reprise contrôlée est dans
+ * l'assistant, à l'étape 1 (« Repartir d'une pub existante »).
+ */
+function CopierCampagne({ a, dire }: { a: Pub; dire: (m: string) => void }) {
+  const [occupe, setOccupe] = useState(false)
+  const copier = () => {
+    setOccupe(true)
+    copierCampagne(a.id)
+      .then((r) =>
+        dire(
+          `« ${a.name} » copiée chez Meta, en pause (campagne ${r.metaId}). Elle apparaîtra à la prochaine récupération ; rien ne diffuse tant que vous ne la réveillez pas.`,
+        ),
+      )
+      .catch((e: unknown) => dire(`Copie impossible : ${message(e)}`))
+      .finally(() => setOccupe(false))
+  }
+  return (
+    <div className="pub__copier">
+      <button type="button" className="btn btn--sm" disabled={occupe} onClick={copier}>
+        {occupe ? 'Copie chez Meta…' : 'Copier telle quelle chez Meta'}
+      </button>
+      <span className="muted pub__petit">
+        Copie fidèle, en pause. Elle revient comme une campagne récupérée : hors des contrôles du module. Pour la
+        repasser par les contrôles, reprenez-la dans l’assistant, à l’étape 1.
+      </span>
+    </div>
+  )
 }
 
 function Suivi(P: SuiviProps) {
@@ -1465,6 +1541,8 @@ function Suivi(P: SuiviProps) {
         </div>
       ) : null}
       {/^Meta : /.test(a.reason || '') && a.status !== 'Refusée' ? <span className="pub__alerte">{a.reason}</span> : null}
+
+      {isMeta && !a.gone ? <CopierCampagne a={a} dire={P.dire} /> : null}
 
       <div className="pub__chiffres">
         <div className="suivi__fait">
