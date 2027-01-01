@@ -144,6 +144,27 @@ petits et ciblés :
 3. **Playwrite NZ** à la place de Playwrite DE VA pour la police `hand` (nouveauté 5) — en gardant le « 1 » de DE VA,
    dont celui de NZ ressemble à une barre oblique. Deux `@font-face` suffisent : Playwrite NZ pour tout, puis
    Playwrite DE VA limitée à `unicode-range: U+0031`. Pas de retouche de fichier de police.
+   **L'ordre des deux règles décide du résultat** : à famille égale, la dernière déclarée l'emporte sur les points
+   de code communs. La règle étroite (DE VA, `U+0031`) doit donc venir **après** celle de NZ ; déclarée avant, NZ
+   la recouvre et le « 1 » reste celui de NZ, sans que rien ne signale l'erreur. Vérifié au rendu le 01/01/2027
+   (`signage/docs/maquettes/films-au-trait/4-manuscrite-avant-apres.png`) : première tentative dans le mauvais
+   ordre, les deux spécimens sortaient identiques.
+
+## Les maquettes (01/01/2027)
+
+Avant/après de chaque surface, faites sur l'écran réel servi en local puis figé en HTML statique ; **rien n'est
+codé**, aucun fichier de `signage/`, `trooper/`, `panel/` ni `marketing/app/` n'a été modifié. Chaque dossier a son
+`LISEZMOI.md`, qui dit comment la capture est faite et ce qui est dessiné plutôt que généré.
+
+| Surface | Dossier |
+|---|---|
+| La régie : éditeur de film, médiathèque, créer un mini-film, décor IA | `signage/docs/maquettes/films-au-trait/` |
+| Trooper : accès, budget, la conversation `/trooper` | `trooper/docs/maquettes/films-au-trait/` |
+| Le dashboard du franchisé : Assistant IA › Community manager | `panel/docs/maquettes/films-au-trait/` |
+| Le Marketing du siège : la carte du post | `marketing/app/docs/maquettes/films-au-trait/` |
+
+Le film de démonstration, lui, est **réellement rendu**, sans aucun appel à Higgsfield :
+`docs/maquettes/cm-films/galette_trait.mp4` (1080 × 1920, 8 s) et sa version légère pour Facebook.
 
 L'éditeur de film (`film-editor.js`) gagne donc « + Trait » et « + Décor IA », et les films ainsi composés passent sur
 les écrans des magasins comme n'importe quel film de la régie — c'est la demande.
