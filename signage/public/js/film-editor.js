@@ -549,7 +549,7 @@ async function cutout(app, M, setCw, l, media) {
 class MediaDrawer extends Component {
   constructor(props) {
     super(props);
-    this.state = { q: '', chip: '', kind: '', campaign: true, sel: null, busy: '', error: '', mk: null, ws: null, upPct: 0 };
+    this.state = { q: '', chip: '', kind: '', campaign: true, sel: null, busy: '', error: '', mk: null, ws: null, mv: null, upPct: 0 };
   }
   componentDidMount() { this.load(); this.esc = (e) => { if (e.key === 'Escape') this.close(); }; window.addEventListener('keydown', this.esc); }
   componentWillUnmount() { window.removeEventListener('keydown', this.esc); }
@@ -561,6 +561,13 @@ class MediaDrawer extends Component {
       this.setState({ busy: 'load' });
       try { const r = await api('GET', '/film-media/marketing'); this.setState({ mk: r, busy: '' }); }
       catch (e) { this.setState({ mk: { ok: false, error: e.message, items: [] }, busy: '' }); }
+    }
+    // La cinquième source (01/01/2027) : les mouvements de la médiathèque — mini-films,
+    // illustrations animées, morceaux. Ce sont des DÉCORS : ils se posent sous le trait.
+    if (tab === 'minifilms' && !this.state.mv) {
+      this.setState({ busy: 'load' });
+      try { const r = await api('GET', '/film-media/marketing?mouvement=mini-film,illustration-animee,morceau'); this.setState({ mv: r, busy: '' }); }
+      catch (e) { this.setState({ mv: { ok: false, error: e.message, items: [] }, busy: '' }); }
     }
     if (tab === 'webshop' && !this.state.ws) {
       this.setState({ busy: 'load' });
@@ -583,6 +590,19 @@ class MediaDrawer extends Component {
         name: a.name, sub: [a.category && a.category.label, a.season && a.season.label, a.width && a.height ? `${a.width} × ${a.height}` : ''].filter(Boolean).join(' · '),
         thumb: a.thumb, chips: [a.category && a.category.label, a.season && a.season.label].filter(Boolean),
         campaign: (a.offerItem && campOffer.has(String(a.offerItem.id))) || nameHit(a.name) || (a.offerItem && nameHit(a.offerItem.name)),
+      }));
+    }
+    if (tab === 'minifilms') {
+      // Chaque vignette dit ce qu'elle est, combien elle dure, et porte ses étiquettes
+      // (saison, moment, geste, orientation) : c'est ce qui sert à filtrer.
+      const duree = (ms) => (ms ? `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0).replace('.', ',')} s` : '');
+      return ((this.state.mv && this.state.mv.items) || []).map((a) => ({
+        key: 'mv:' + a.id, src: 'marketing', id: a.id, kind: 'video', name: a.name,
+        sub: [T('fe.mvt.' + (a.mouvement || 'mini-film')), duree(a.durationMs), a.width && a.height ? `${a.width} × ${a.height}` : ''].filter(Boolean).join(' · '),
+        thumb: a.thumb, video: a.video || '',
+        chips: [a.season && a.season.label, ...(a.moments || []).map((m) => T('moment.' + m)), ...(a.etiquettes || []),
+          a.width && a.height ? T(a.width > a.height ? 'fe.mvt.paysage' : a.width === a.height ? 'fe.mvt.carre' : 'fe.mvt.portrait') : ''].filter(Boolean),
+        campaign: nameHit(a.name),
       }));
     }
     if (tab === 'webshop') {
@@ -658,7 +678,7 @@ class MediaDrawer extends Component {
     return html`<div class="fe-drawer" onClick=${(e) => { if (e.target === e.currentTarget) this.close(); }}>
       <div class="fe-dr" role="dialog" aria-label=${T('fe.drawer.title')}>
         <div class="fe-dr__h"><h2>${T('fe.drawer.title')}</h2><button type="button" class="btn btn--sm" aria-label=${T('fe.close')} onClick=${() => this.close()}>✕</button></div>
-        <span class="cw-seg">${['marketing', 'regie', 'webshop', 'import'].map((t) => html`<button type="button" key=${t} class=${tab === t ? 'is-on' : ''} onClick=${() => this.setTab(t)}>${T('fe.drawer.' + t)}</button>`)}</span>
+        <span class="cw-seg">${['marketing', 'minifilms', 'regie', 'webshop', 'import'].map((t) => html`<button type="button" key=${t} class=${tab === t ? 'is-on' : ''} onClick=${() => this.setTab(t)}>${T('fe.drawer.' + t)}</button>`)}</span>
         ${tab === 'import' ? html`<div class="fe-dr__imp">
           <label class="btn btn--primary fe-file" title=${T('fe.drawer.importNote')}>${st.busy === 'up' ? T('fe.drawer.uploading') : T('fe.drawer.chooseFile')}
             <input type="file" accept="image/*,video/*" disabled=${!!st.busy} onChange=${(e) => this.upload(e.target.files && e.target.files[0])} /></label>
@@ -667,8 +687,9 @@ class MediaDrawer extends Component {
           <div class="cw-chips fe-dr__chips">
             ${chip(st.campaign, T('fe.drawer.campaign'), () => this.setState({ campaign: !st.campaign }))}
             ${chipsAll.map((c) => chip(st.chip === c, c, () => this.setState({ chip: st.chip === c ? '' : c })))}
-            ${['photo', 'video', 'illustration'].map((k) => chip(st.kind === k, kindLabel(k + 's'), () => this.setState({ kind: st.kind === k ? '' : k })))}
+            ${tab === 'minifilms' ? '' : ['photo', 'video', 'illustration'].map((k) => chip(st.kind === k, kindLabel(k + 's'), () => this.setState({ kind: st.kind === k ? '' : k })))}
           </div>
+          ${tab === 'minifilms' ? html`<div class="cw-note">${T('fe.drawer.minifilmsNote')}</div>` : ''}
           ${src && src.ok === false ? html`<div class="cw-note cw-note--warn">${src.error}</div>` : ''}
           ${st.busy === 'load' ? html`<div class="cw-note">${T('fe.drawer.loading')}</div>` : ''}
           <div class="fe-grid">

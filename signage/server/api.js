@@ -1225,7 +1225,7 @@ export async function handleApi(req, res, url, readBody, ctx, pathname) {
       if (req.method === 'POST' && path === '/rendus-svg') {
         const body = await readBody();
         try {
-          const out = startSvgRender({ svg: body.svg, duree: body.duree, largeur: body.largeur, hauteur: body.hauteur });
+          const out = startSvgRender({ svg: body.svg, duree: body.duree, largeur: body.largeur, hauteur: body.hauteur, fond: body.fond });
           return send(202, { ...storyRender(out.id), statusUrl: `api/v1/rendus-svg/${out.id}` });
         } catch (e) {
           if (e instanceof StoryError) return send(e.status, { error: e.message });

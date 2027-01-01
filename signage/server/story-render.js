@@ -161,7 +161,7 @@ export function startStoryRender({ filmId, store }) {
 // par CSS (polices et images incluses), rejoué image par image et rendu en MP4
 // comme une story. Même file, même table (film_id « svg »), mêmes fichiers.
 export const SVG_MAX = 20 * 1024 * 1024;
-export function startSvgRender({ svg, duree, largeur, hauteur }) {
+export function startSvgRender({ svg, duree, largeur, hauteur, fond }) {
   const src = String(svg || '').replace(/^\uFEFF/, '').replace(/^\s*<\?xml[^>]*\?>\s*/, '');
   if (!/^<svg[\s>]/.test(src)) throw new StoryError(422, 'svg attendu : un dessin qui commence par <svg');
   if (Buffer.byteLength(src) > SVG_MAX) throw new StoryError(413, 'dessin trop lourd (20 Mo au plus)');
@@ -170,11 +170,15 @@ export function startSvgRender({ svg, duree, largeur, hauteur }) {
   const w = Math.round(Number(largeur) || 1080);
   const h = Math.round(Number(hauteur) || 1350);
   if (w < 200 || w > 1920 || h < 200 || h > 1920 || w % 2 || h % 2) throw new StoryError(422, 'largeur et hauteur attendues : paires, de 200 à 1920');
+  // Le film qui passe dessous (01/01/2027) : une source déposée, pas une adresse.
+  const f = fond == null || fond === '' ? null : String(fond);
+  if (f !== null && !/^[a-f0-9]{24}$/.test(f)) throw new StoryError(422, 'fond attendu : l’identifiant d’une source déposée');
+  if (f !== null && !sourceFile(f)) throw new StoryError(404, 'fond inconnu : la source a expiré ou n’a jamais été déposée');
   const id = randomBytes(12).toString('hex');
   const at = nowIso();
   getDb().prepare('INSERT INTO mar_sig_story_render(id, film_id, store_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
     .run(id, 'svg', '', 'attente', at, at);
-  queue.push({ id, job: { kind: 'svg', svg: src, duration: d, w, h, posterAt: d * 0.6 } });
+  queue.push({ id, job: { kind: 'svg', svg: src, duration: d, w, h, posterAt: d * 0.6, fond: f } });
   pump();
   return { id };
 }
@@ -564,10 +568,23 @@ async function encodeFrames(id, job, state, frame, closePage) {
   const tmp = join(STORIES_DIR, `${id}.part.mp4`);
   state.files.push(tmp, mp4, jpg);
   const frames = Math.round(job.duration * STORY_FPS);
+  // Le FOND DE FILM (01/01/2027, §9.2 : « le film glisse SOUS le SVG animé ») : un
+  // film déposé en source passe dessous, les images de Chromium par-dessus avec leur
+  // transparence. Le film est bouclé et recadré au format du post — jamais déformé —
+  // et c'est la fin des images qui arrête le rendu, pas la fin du film.
+  const fond = job.fond ? sourceFile(job.fond) : null;
+  // Le film COUVRE le cadre (agrandi puis rogné), il n'est jamais bordé : un fond de
+  // post n'a pas de bandes. C'est l'inverse d'un mini-film, où rien n'est perdu.
+  const couvre = `scale=${job.w}:${job.h}:force_original_aspect_ratio=increase,crop=${job.w}:${job.h}`;
+  const entrees = fond
+    ? ['-stream_loop', '-1', '-i', fond, '-f', 'image2pipe', '-framerate', String(STORY_FPS), '-i', '-',
+       '-filter_complex', `[0:v]${couvre},fps=${STORY_FPS},setsar=1[bg];[bg][1:v]overlay=shortest=1,format=yuv420p[v]`,
+       '-map', '[v]', '-an']
+    : ['-f', 'image2pipe', '-framerate', String(STORY_FPS), '-i', '-', '-pix_fmt', 'yuv420p'];
   // Débit plafonné à 4 Mbit/s : 60 s (le maximum d'une story) font 30 Mo au plus, sous les 40 Mo qu'accepte la
   // médiathèque de TF Buddy, où le Social verse la story (18/12/2026).
-  const enc = runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(STORY_FPS), '-i', '-',
-    '-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-maxrate', '4M', '-bufsize', '8M', '-pix_fmt', 'yuv420p', '-r', String(STORY_FPS), '-movflags', '+faststart', '-f', 'mp4', tmp], state, true);
+  const enc = runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', ...entrees,
+    '-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-maxrate', '4M', '-bufsize', '8M', '-r', String(STORY_FPS), '-movflags', '+faststart', '-f', 'mp4', tmp], state, true);
   for (let i = 0; i < frames; i++) {
     if (state.aborted) throw new StoryError(500, 'rendu interrompu');
     await writeFrame(enc.p, await frame(i / STORY_FPS));
@@ -628,7 +645,9 @@ async function renderSvg(id, job, state) {
   await checkFfmpeg();
   state.browser = await launchChromium();
   const page = await state.browser.newPage({ viewport: { width: job.w, height: job.h }, deviceScaleFactor: 1 });
-  const css = `html,body{margin:0;padding:0;background:#fff;overflow:hidden}body>svg{display:block;width:${job.w}px;height:${job.h}px}`;
+  // Sans film dessous, le blanc sert de fond ; avec, la page est transparente et
+  // c'est ffmpeg qui pose les images sur le film.
+  const css = `html,body{margin:0;padding:0;background:${job.fond ? 'transparent' : '#fff'};overflow:hidden}body>svg{display:block;width:${job.w}px;height:${job.h}px}`;
   await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${job.svg}</body></html>`, { waitUntil: 'load', timeout: 30000 })
     .catch((e) => { throw new StoryError(422, `dessin illisible : ${String(e.message || e).split('\n')[0].slice(0, 200)}`); });
   const ok = await page.evaluate(async () => {
@@ -642,7 +661,7 @@ async function renderSvg(id, job, state) {
       for (const a of document.getAnimations()) a.currentTime = ms;
       requestAnimationFrame(() => requestAnimationFrame(resolve));
     }), t * 1000);
-    return page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: job.w, height: job.h } });
+    return page.screenshot({ type: 'png', omitBackground: !!job.fond, clip: { x: 0, y: 0, width: job.w, height: job.h } });
   }, () => page.close().catch(() => {}));
 }
 

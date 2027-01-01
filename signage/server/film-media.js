@@ -109,6 +109,13 @@ function assetRow(a) {
     season: a.season ? { code: a.season.code, label: a.season.label } : null,
     offerItem: a.offerItem ? { id: String(a.offerItem.id), name: String(a.offerItem.name || '') } : null,
     cutout: !!a.cutout, mime: String(a.mimeType || ''),
+    // Ce qu'une vidéo est et combien elle dure (01/01/2027) : le tiroir s'en sert pour
+    // sa source « Mini-films », et pour dire la durée sur la vignette.
+    mouvement: (a.tags && Array.isArray(a.tags.movements) && a.tags.movements[0]) || '',
+    durationMs: a.durationMs ?? null,
+    moments: (a.tags && Array.isArray(a.tags.moments) ? a.tags.moments : []).map(String),
+    etiquettes: (a.tags && Array.isArray(a.tags.freeTags) ? a.tags.freeTags : []).map(String),
+    video: a.kind === 'video' ? proxied(a.webUrl || a.url) : '',
   };
 }
 export async function marketingLibrary(req, q) {
@@ -118,6 +125,10 @@ export async function marketingLibrary(req, q) {
   if (['image', 'video'].includes(q.get('kind'))) params.set('filter[kind][eq]', q.get('kind'));
   if (/^[a-z0-9-]{1,40}$/.test(q.get('category') || '')) params.set('filter[category][eq]', q.get('category'));
   if (/^[a-z0-9-]{1,40}$/.test(q.get('season') || '')) params.set('filter[season][eq]', q.get('season'));
+  // La cinquième source du tiroir (01/01/2027) : les MOUVEMENTS de la médiathèque —
+  // mini-films, illustrations animées, morceaux. Un décor qui bouge, jamais un produit.
+  const mvt = String(q.get('mouvement') || '').trim();
+  if (/^[a-z-]{1,24}(,[a-z-]{1,24}){0,3}$/.test(mvt)) params.set('filter[movement][in]', mvt);
   const [lib, list] = await Promise.all([mk(req, 'GET', '/media-library'), mk(req, 'GET', `/media-assets?${params}`)]);
   if (!list.ok) return { ok: false, error: list.error, items: [] };
   const pg = (list.meta && list.meta.pagination) || {};
@@ -127,6 +138,7 @@ export async function marketingLibrary(req, q) {
     total: Number(pg.total) || 0, page: Number(pg.page) || 1,
     categories: lib.ok && Array.isArray(lib.data && lib.data.categories) ? lib.data.categories.map((c) => ({ code: c.code, label: c.label })) : [],
     seasons: lib.ok && Array.isArray(lib.data && lib.data.seasons) ? lib.data.seasons : [],
+    mouvements: lib.ok && Array.isArray(lib.data && lib.data.movements) ? lib.data.movements : [],
   };
 }
 

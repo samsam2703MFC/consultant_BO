@@ -323,7 +323,10 @@ function sfCmVersTroop(array $p): array
         // magasin, la place du texte, le modèle d'animation ; relus par sfCmNormaliser.
         'textes' => is_array($p['textes'] ?? null) ? $p['textes'] : null,
         'position' => is_string($p['position'] ?? null) ? $p['position'] : null,
-        'anime' => is_string($p['anime'] ?? null) ? $p['anime'] : null],
+        'anime' => is_string($p['anime'] ?? null) ? $p['anime'] : null,
+        // Le fond de film (01/01/2027, §9.2) : le média de la médiathèque — l'instant choisi —
+        // qui sert de fond au visuel. Un identifiant, jamais une image : l'image est versée une fois.
+        'fond_film' => (int) ($p['fondFilm'] ?? $p['fond_film'] ?? 0) > 0 ? (int) ($p['fondFilm'] ?? $p['fond_film']) : null],
         static fn ($v) => $v !== null && $v !== '');
 }
 
@@ -602,6 +605,7 @@ function sfCmNormaliser(string $shop, array $props, array $jours, ?array $brief 
         $n['position'] = in_array($p['position'] ?? null, SOC_VA_POSITIONS, true) ? (string) $p['position'] : 'haut';
         $n['textes'] = socVaTextesNets(is_array($p['textes'] ?? null) ? ($p['textes'][$shop] ?? null) : null);
         $n['anime'] = $anime;
+        $n['fondFilm'] = (int) ($p['fondFilm'] ?? $p['fond_film'] ?? 0) ?: null;
         if ($anime === 'defile' && $n['mise'] !== 'selection') { $err[] = 'Le défilement montre plusieurs produits : choisis « Plusieurs d’une catégorie ».'; }
         $n['erreurs'] = $err;
         $out[$jour] = $n;

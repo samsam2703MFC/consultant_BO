@@ -343,6 +343,51 @@ function socFilmMontage(array $b): array
     return socFilmVerser($mp4, 'video/mp4', $titre, 'mini-film', [], $jpg);
 }
 
+/* --- le fond d'un visuel ---------------------------------------------------------------------------- */
+
+/**
+ * Le média qui sert de FOND à un post (§9.2), lu une fois par requête :
+ *
+ *   ['kind' => 'image'|'video', 'media' => …, 'image' => …|null]
+ *
+ * Une IMAGE (d'ordinaire une `image-de-film` déjà versée — l'instant choisi, gardé une fois) devient
+ * le fond du visuel lui-même. Une VIDÉO ne peut pas entrer dans un SVG : elle passe SOUS le dessin,
+ * à la régie, et seule l'animation la montre — « le post garde sa photo pour Instagram, sa vidéo
+ * pour Facebook, exactement comme aujourd'hui ».
+ *
+ * `null` si le média n'existe pas ou ne se lit pas : le visuel garde alors son aplat de charte, sans
+ * rien dire de faux.
+ */
+function socFilmFond(mixed $mediaId): ?array
+{
+    static $vus = [];
+    $id = (int) (is_numeric($mediaId) ? $mediaId : 0);
+    if ($id < 1) { return null; }
+    if (array_key_exists($id, $vus)) { return $vus[$id]; }
+    $vus[$id] = null;
+    try {
+        $m = (array) (MarketingMedia::call('GET', 'media-assets/' . $id)['data'] ?? []);
+        $kind = (string) ($m['kind'] ?? '');
+        if ($kind !== 'image' && $kind !== 'video') { return null; }
+        $fond = ['kind' => $kind, 'media' => $m, 'image' => null];
+        if ($kind === 'image') {
+            [$code, $octets] = SocFilmFichier::lire((string) ($m['stableUrls']['original'] ?? $m['url'] ?? ''));
+            if ($code !== 200 || $octets === '' || strlen($octets) > SOC_VIS_IMAGE_MAX) { return null; }
+            $fond['image'] = socVisImagePrete($octets);
+        }
+        return $vus[$id] = $fond;
+    } catch (Throwable $e) {
+        error_log('films : fond ' . $id . ' — ' . $e->getMessage());
+        return null;
+    }
+}
+
+/** L'image d'un média de la médiathèque, prête à servir de fond à un visuel, ou null. */
+function socFilmFondImage(mixed $mediaId): ?array
+{
+    return socFilmFond($mediaId)['image'] ?? null;
+}
+
 /* --- petites aides -------------------------------------------------------------------------------- */
 
 /** Le format de sortie : celui du film d'origine, ramené à une taille paire que la régie accepte. */

@@ -113,12 +113,16 @@ function socAnimeCssDefile(int $n, float $D, callable $pc, callable $anim): stri
 }
 
 /** Le SVG du dessin avec son animation : le CSS posé dans le SVG, juste après sa balise. */
-function socAnimeSvg(string $svg, string $modele, int $n = 1): string
+function socAnimeSvg(string $svg, string $modele, int $n = 1, bool $fondFilm = false): string
 {
     $i = strpos($svg, '<svg');
     $j = $i === false ? false : strpos($svg, '>', $i);
     if ($j === false) { throw new RuntimeException('dessin sans balise svg'); }
-    return substr($svg, 0, $j + 1) . '<style><![CDATA[' . socAnimeCss($modele, $n) . ']]></style>' . substr($svg, $j + 1);
+    // Un film passe sous le dessin (01/01/2027, §9.2) : l'aplat de charte s'efface pour le laisser
+    // voir, et le voile prend sa place pour que les textes restent lisibles dessus. L'image fixe du
+    // post ne change pas : elle garde l'aplat, parce qu'elle n'a pas le film.
+    $css = socAnimeCss($modele, $n) . ($fondFilm ? '.va-fond{display:none}.va-voile{display:block}' : '');
+    return substr($svg, 0, $j + 1) . '<style><![CDATA[' . $css . ']]></style>' . substr($svg, $j + 1);
 }
 
 /** Le nombre de produits qui défilent dans un dessin (ses groupes `va-produit-N`). */
@@ -130,12 +134,12 @@ function socAnimeProduits(string $svg): int
 /**
  * L'animation du dernier dessin (SocVaTrace) pour `$modele` : [le SVG animé, sa durée] ; null sans dessin.
  */
-function socAnimeDuDessin(?string $modele): ?array
+function socAnimeDuDessin(?string $modele, mixed $fondFilm = null): ?array
 {
     $svg = SocVaTrace::$svg;
     if ($modele === null || $svg === null) { return null; }
     $n = socAnimeProduits($svg);
-    return [socAnimeSvg($svg, $modele, $n), socAnimeDuree($modele, $n)];
+    return [socAnimeSvg($svg, $modele, $n, (int) $fondFilm > 0), socAnimeDuree($modele, $n)];
 }
 
 /** Le SVG animé rangé avec les envois du Social (`uploads/anime/<sha>.svg`) : ce que le post garde. */
@@ -148,6 +152,12 @@ function socAnimeRanger(string $svgAnime, string $modele, float $duree): array
     return ['modele' => $modele, 'fichier' => 'uploads/anime/' . $nom, 'duree' => $duree, 'essais' => 0];
 }
 
+/** Le film qui passe sous l'animation d'un post, s'il y en a un : son numéro dans la médiathèque, ou 0. */
+function socAnimeFondFilm(array $a): int
+{
+    return (int) ($a['fondFilm'] ?? 0);
+}
+
 /** L'animation d'un post telle que sfPostCreer la garde (seulement celle que le Social a rangée lui-même), sinon null. */
 function socAnimeDuPost(mixed $a): ?array
 {
@@ -155,7 +165,9 @@ function socAnimeDuPost(mixed $a): ?array
     $f = (string) ($a['fichier'] ?? '');
     if (!preg_match('#^uploads/anime/[a-f0-9]{32}\.svg$#', $f) || !is_file(socUploadsDir() . '/' . substr($f, strlen('uploads/')))) { return null; }
     $d = (float) ($a['duree'] ?? 0);
-    return ['modele' => (string) $a['modele'], 'fichier' => $f, 'duree' => $d > 0 && $d <= 20 ? $d : socAnimeDuree((string) $a['modele']), 'essais' => 0];
+    $out = ['modele' => (string) $a['modele'], 'fichier' => $f, 'duree' => $d > 0 && $d <= 20 ? $d : socAnimeDuree((string) $a['modele']), 'essais' => 0];
+    if (socAnimeFondFilm($a) > 0) { $out['fondFilm'] = socAnimeFondFilm($a); }
+    return $out;
 }
 
 /**
@@ -187,7 +199,21 @@ function socAnimePas(array $post, array $a): array
         if ($rendu === '') {
             $svg = @file_get_contents(socUploadsDir() . '/' . substr((string) $a['fichier'], strlen('uploads/')));
             if ($svg === false || $svg === '') { return ['erreur' => 'Le dessin animé du post est introuvable.', 'essais' => SOC_ANIME_ESSAIS] + $a; }
-            [$code, $j] = SocRegie::envoyer('/api/v1/rendus-svg', ['svg' => $svg, 'duree' => (float) $a['duree'], 'largeur' => 1080, 'hauteur' => 1350]);
+            // Le film de décor (01/01/2027, §9.2) : déposé à la régie, qui le glisse SOUS le dessin.
+            // S'il ne se lit pas, le post garde son aplat et part quand même : on ne perd pas un post
+            // pour un décor. La raison est gardée, comme toute autre.
+            $fond = null;
+            if (socAnimeFondFilm($a) > 0) {
+                require_once __DIR__ . '/films.php';
+                $f = socFilmFond(socAnimeFondFilm($a));
+                if (($f['kind'] ?? '') === 'video') {
+                    try { $fond = socFilmSource($f['media']); }
+                    catch (Throwable $e) { error_log('anime : fond de film — ' . $e->getMessage()); }
+                }
+            }
+            $corps = ['svg' => $svg, 'duree' => (float) $a['duree'], 'largeur' => 1080, 'hauteur' => 1350];
+            if ($fond !== null) { $corps['fond'] = $fond; }
+            [$code, $j] = SocRegie::envoyer('/api/v1/rendus-svg', $corps);
             if ($code !== 202 || !preg_match('/^[a-f0-9]{24}$/', (string) ($j['id'] ?? ''))) {
                 $raison = (string) ($j['error'] ?? '');
                 return ['erreur' => 'La régie refuse le rendu (HTTP ' . $code . ($raison !== '' ? ' : ' . $raison : '') . ').', 'essais' => (int) ($a['essais'] ?? 0) + 1] + $a;

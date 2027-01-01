@@ -45,7 +45,7 @@ final class MediaController
         'moment'      => ['eq'],
         'usage'       => ['eq'],
         // Ce qu'une vidéo est (01/01/2027) : mini-film, illustration animée, morceau.
-        'movement'    => ['eq'],
+        'movement'    => ['eq', 'in'],
         'product'     => ['eq'],
         'tag'         => ['eq'],
         'format'      => ['eq'],
@@ -560,6 +560,14 @@ final class MediaController
                     case 'movement:eq':
                         $ok = isset(MediaService::MOVEMENTS[$value]);
                         $filters['movement'] = $value;
+                        break;
+                    // Plusieurs mouvements d'un coup : « mini-film,illustration-animee,morceau »,
+                    // ce que le tiroir de la régie demande pour sa source « Mini-films ».
+                    case 'movement:in':
+                        $liste = array_values(array_unique(array_filter(array_map('trim', explode(',', $value)), static fn ($x) => $x !== '')));
+                        $ok = $liste !== [] && count($liste) <= count(MediaService::MOVEMENTS)
+                            && array_filter($liste, static fn ($x) => !isset(MediaService::MOVEMENTS[$x])) === [];
+                        $filters['movement'] = $liste;
                         break;
                     case 'product:eq':
                         $ok = preg_match('/^[1-9][0-9]{0,18}$/', $value) === 1;

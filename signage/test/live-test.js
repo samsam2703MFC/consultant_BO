@@ -2375,6 +2375,49 @@ async function main() {
           return `Apache → 403 · 422 × 4 · inconnu 404 · ${((Date.now() - t0) / 1000).toFixed(1)} s · 1080×1350 h264 · 30 images · le carré monte`;
         } finally { authToken = save; }
       });
+      // Le fond de film (01/01/2027, §9.2) : le film passe SOUS le dessin animé.
+      await step('Post animé — un film de la médiathèque passe SOUS le dessin (fond), l’aplat s’efface', async () => {
+        const save = authToken;
+        authToken = null;
+        try {
+          // Le dessin : l'aplat de charte caché (c'est le film qui le remplace), un carré bordeaux
+          // qui monte par-dessus. Exactement ce que socAnimeSvg produit quand un film passe dessous.
+          const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="800" viewBox="0 0 640 800">'
+            + '<style><![CDATA[.va-fond{display:none}#c{animation:monte 1s linear infinite both}@keyframes monte{0%{transform:translateY(500px)}100%{transform:translateY(0)}}]]></style>'
+            + '<rect class="va-fond" width="640" height="800" fill="#F5EFE4"/><rect id="c" x="220" y="60" width="200" height="160" fill="#8E1B2E"/></svg>';
+          const mauvais = await raw('POST', '/api/v1/rendus-svg', { svg, duree: 1, fond: 'pas-un-identifiant' });
+          if (mauvais.status !== 422) throw new Error(`fond mal formé : HTTP ${mauvais.status}`);
+          const absent = await raw('POST', '/api/v1/rendus-svg', { svg, duree: 1, fond: '0'.repeat(24) });
+          if (absent.status !== 404) throw new Error(`fond inconnu : HTTP ${absent.status}`);
+          if (!hasFfmpeg) return '422 · 404 · ffmpeg absent de ce poste : rendu non essayé';
+          // Un film VERT uni de 2 s : s'il passe dessous, le haut du cadre est vert là où le dessin
+          // ne couvre pas ; si l'aplat crème restait, il serait crème.
+          const src = join(tmp, 'fond-vert.mp4');
+          execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x1E7A3C:s=640x800:r=30', '-t', '2', '-pix_fmt', 'yuv420p', src]);
+          const dep = await fetch(`${BASE}/api/v1/films-trait/sources?nom=fond`, { method: 'POST', headers: { 'content-type': 'video/mp4' }, body: rf(src) })
+            .then(async (x) => ({ status: x.status, json: await x.json() }));
+          if (dep.status !== 201 || !/^[a-f0-9]{24}$/.test(dep.json.id || '')) throw new Error(`dépôt : HTTP ${dep.status} ${JSON.stringify(dep.json)}`);
+          const go = await raw('POST', '/api/v1/rendus-svg', { svg, duree: 1, largeur: 640, hauteur: 800, fond: dep.json.id });
+          if (go.status !== 202) throw new Error(`lancement : HTTP ${go.status} ${JSON.stringify(go.json)}`);
+          const t0 = Date.now();
+          let r;
+          do { await new Promise((ok) => setTimeout(ok, 400)); r = (await raw('GET', `/api/v1/rendus-svg/${go.json.id}`)).json; } while (Date.now() - t0 < 120000 && ['attente', 'rendu'].includes(r.status));
+          if (r.status !== 'pret') throw new Error(`rendu : ${JSON.stringify(r)}`);
+          const v = await fetch(`${BASE}/stories/${go.json.id}.mp4`);
+          const f = join(tmp, 'anime-fond.mp4');
+          wf(f, Buffer.from(await v.arrayBuffer()));
+          const st = probe(f).streams[0];
+          if (st.width !== 640 || st.height !== 800 || Number(st.nb_frames) !== 30) throw new Error(`format : ${JSON.stringify(st)}`);
+          const px = (t, y) => execFileSync('ffmpeg', ['-v', 'error', '-ss', String(t), '-i', f, '-frames:v', '1', '-vf', `crop=2:2:320:${y}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']).subarray(0, 3);
+          const vert = (b) => b[1] > 90 && b[0] < 80 && b[2] < 90;
+          const creme = (b) => b[0] > 225 && b[1] > 215 && b[2] > 200;
+          const haut = px(0, 20);
+          if (!vert(haut)) throw new Error(`le film ne passe pas dessous : haut ${[...haut]}${creme(haut) ? ' (l’aplat crème est resté)' : ''}`);
+          const carre = px(0.94, 140);
+          if (!(carre[0] > 110 && carre[1] < 70)) throw new Error(`le dessin ne passe pas dessus : ${[...carre]}`);
+          return `fond mal formé 422 · inconnu 404 · ${((Date.now() - t0) / 1000).toFixed(1)} s · 640×800, 30 images · film vert dessous, carré bordeaux dessus`;
+        } finally { authToken = save; }
+      });
       await step('Couper, monter, extraire — dépôt, morceau, mini-film et instant (interne ; Apache 403)', async () => {
         const save = authToken;
         authToken = null;

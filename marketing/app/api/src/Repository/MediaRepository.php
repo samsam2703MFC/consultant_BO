@@ -436,8 +436,17 @@ final class MediaRepository
         // Les étiquettes : l'image porte cette valeur dans la famille.
         foreach (['moment' => 'moment', 'usage' => 'usage', 'movement' => 'mouvement', 'product' => 'produit', 'tag' => 'libre'] as $key => $family) {
             if (array_key_exists($key, $filters)) {
+                // Une valeur, ou plusieurs (01/01/2027 : le tiroir de la régie demande les trois
+                // mouvements d'un coup). La liste est déjà validée par le contrôleur.
+                $v = $filters[$key];
+                if (is_array($v)) {
+                    $noms = [];
+                    foreach (array_values($v) as $i => $x) { $noms[] = ':f_' . $key . '_' . $i; $params['f_' . $key . '_' . $i] = $x; }
+                    $where[] = sprintf('EXISTS (SELECT 1 FROM mar_media_tag ft WHERE ft.media_id = m.id AND ft.family = \'%s\' AND ft.value IN (%s))', $family, implode(', ', $noms));
+                    continue;
+                }
                 $where[] = sprintf('EXISTS (SELECT 1 FROM mar_media_tag ft WHERE ft.media_id = m.id AND ft.family = \'%s\' AND ft.value = :f_%s)', $family, $key);
-                $params['f_' . $key] = $filters[$key];
+                $params['f_' . $key] = $v;
             }
         }
         // Le format se lit dans la taille : carré à 5 % près.
