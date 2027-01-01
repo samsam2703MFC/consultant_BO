@@ -1,9 +1,14 @@
 # -*- coding: utf-8 -*-
 """Audit A4 des réseaux sociaux et des budgets — 1er septembre → 31 décembre 2026.
 
-Toutes les valeurs viennent de sources nommées dans le document : le bilan de Collectif
-Marketing (1er août → 14 décembre, données au 21/12 ; sources Meta Ads, Google Ads, Metricool,
-factures) et le fil de courriels Atelier by / Collectif Marketing. Rien n'est estimé ni inventé.
+Deux sources, nommées à chaque tableau, et rien d'estimé ni d'inventé :
+
+  1. LECTURE DIRECTE DES PAGES FACEBOOK chez Meta (champ published_posts, auteur par admin_creator),
+     du 1er septembre au 31 décembre 2026, faite le 1er janvier 2027 par la sonde
+     marketing/app/api/social/bin/sonde_posts_periode.php ;
+  2. LE BILAN DE COLLECTIF MARKETING (1er août → 14 décembre, données au 21/12 ; sources Meta Ads,
+     Google Ads, Metricool, factures) et le fil de courriels Atelier by / Collectif Marketing,
+     pour Instagram, les abonnés, la portée et les budgets.
 """
 import io
 
@@ -19,7 +24,40 @@ def eur(v, dec=2):
     return n(v, dec) + NB + "€"
 
 
-# ───────────────────────────────────────────────────────────────────── données
+# ──────────────────────────────────────── 1. mesuré chez Meta, 1er sept. → 31 déc. 2026
+
+MOIS = ["Septembre", "Octobre", "Novembre", "Décembre"]
+MAIN, AGENCE, APP = "À la main", "Metricool (l’agence)", "Application du réseau"
+ORDRE = [MAIN, AGENCE, APP]
+
+# magasin, page, posts par mois, {auteur: posts par mois}
+MESURE = [
+    ("Gosselies", "Atelier by Max &amp; Sandra", [9, 16, 11, 41],
+     {MAIN: [8, 14, 10, 35], APP: [0, 1, 1, 4], AGENCE: [1, 1, 0, 2]}),
+    ("Halle", "Atelier by - Halle", [2, 14, 10, 23],
+     {AGENCE: [2, 11, 9, 1], MAIN: [0, 2, 0, 18], APP: [0, 1, 1, 4]}),
+    ("Sombreffe", "Atelier by Harmonie", [2, 9, 5, 31],
+     {MAIN: [1, 7, 5, 27], APP: [0, 1, 0, 4], AGENCE: [1, 1, 0, 0]}),
+    ("Réseau / marque", "Atelier by", [10, 13, 11, 4],
+     {AGENCE: [7, 12, 10, 3], MAIN: [3, 1, 1, 0], APP: [0, 0, 0, 1]}),
+    ("Berlo", "Atelier By Berlo", [0, 4, 2, 18],
+     {MAIN: [0, 2, 1, 13], APP: [0, 2, 1, 5]}),
+    ("Gembloux", "Atelier by - Gembloux", [0, 5, 0, 0],
+     {APP: [0, 5, 0, 0]}),
+]
+
+
+def par_mois_total():
+    return [sum(p[2][i] for p in MESURE) for i in range(4)]
+
+
+def auteur_mois():
+    return {a: [sum(p[3].get(a, [0, 0, 0, 0])[i] for p in MESURE) for i in range(4)] for a in ORDRE}
+
+
+TOTAL_POSTS = sum(sum(p[2]) for p in MESURE)
+
+# ──────────────────────────────────────── 2. bilan de l'agence (1er août → 14 déc.)
 
 PAGES = [
     dict(magasin="Réseau / marque", page="Atelier by", reseau="Facebook", par="Collectif Marketing",
@@ -33,12 +71,6 @@ PAGES = [
     dict(magasin="Gosselies", page="Max &amp; Sandra", reseau="Facebook", par="Le magasin",
          contenus=None, posts=None, reels=None, stories=None, deb=4240, fin=4622, portee=2428, reac=16.3),
 ]
-
-MOIS = ["Septembre", "Octobre", "Novembre", "Déc. (1–14)"]
-PAR_MOIS = {
-    "Réseau / marque — Atelier by (FB + IG)": [33, 40, 27, 3],
-    "Halle — Atelier by Halle (FB, NL)": [2, 16, 19, 5],
-}
 
 PUB = [("Octobre", 945.43, 316.48), ("Novembre", 648.91, 1055.62), ("Déc. (1–14)", 391.69, 540.69)]
 
@@ -71,13 +103,7 @@ SERVICES = [
     ("Community management", None, 6080.0),
 ]
 
-AUTEURS = [
-    ("Collectif Marketing", 145, "Les 145 contenus mesurés : la page et le compte de la marque, et la page néerlandophone de Halle."),
-    ("Les magasins eux-mêmes", None, "Sombreffe (Harmonie) et Gosselies (Max &amp; Sandra) publient leurs propres contenus — horaires, recrutement, événements. Le bilan de l’agence ne les compte pas."),
-    ("Atelier by en direct", None, "Campagnes Meta lancées en direct par Atelier by : explicitement exclues du bilan de l’agence."),
-]
-
-# ───────────────────────────────────────────────────────────────────── fragments
+# ──────────────────────────────────────── fragments
 
 def bar(valeur, maxi, libelle, suffixe=""):
     pct = 0 if not maxi else round(100.0 * valeur / maxi, 2)
@@ -87,27 +113,49 @@ def bar(valeur, maxi, libelle, suffixe=""):
 
 
 def barres_mois():
-    tot = [sum(PAR_MOIS[k][i] for k in PAR_MOIS) for i in range(4)]
+    tot = par_mois_total()
     m = max(tot)
     return "".join(bar(tot[i], m, MOIS[i]) for i in range(4))
 
 
-def barres_pub():
-    tot = [round(fb + gg) for _, fb, gg in PUB]
-    m = max(tot)
-    return "".join(bar(tot[i], m, PUB[i][0], NB + "€") for i in range(len(PUB)))
-
-
 def tableau_par_mois():
     out = []
-    for k, v in PAR_MOIS.items():
-        out.append(f"<tr><th scope=row>{k}</th>" + "".join(f"<td class=num>{n(x)}</td>" for x in v)
-                   + f"<td class='num fort'>{n(sum(v))}</td></tr>")
-    for nom in ("Sombreffe — Harmonie (FB)", "Gosselies — Max &amp; Sandra (FB)"):
-        out.append(f"<tr class=absent><th scope=row>{nom}</th>" + "<td class='num nd'>n.d.</td>" * 4
-                   + "<td class='num nd'>non compté</td></tr>")
-    tot = [sum(PAR_MOIS[k][i] for k in PAR_MOIS) for i in range(4)]
-    out.append("<tr class=total><th scope=row>Total mesuré</th>"
+    for magasin, page, mois, _ in MESURE:
+        out.append(f"<tr><th scope=row>{magasin}</th><td>{page}</td>"
+                   + "".join(f"<td class=num>{n(x)}</td>" for x in mois)
+                   + f"<td class='num fort'>{n(sum(mois))}</td></tr>")
+    tot = par_mois_total()
+    out.append("<tr class=total><th scope=row colspan=2>Les six Pages ensemble</th>"
+               + "".join(f"<td class=num>{n(x)}</td>" for x in tot)
+               + f"<td class='num fort'>{n(sum(tot))}</td></tr>")
+    return "".join(out)
+
+
+def tableau_auteur_mois():
+    am, out = auteur_mois(), []
+    for a in ORDRE:
+        v = am[a]
+        out.append(f"<tr><th scope=row>{a}</th>" + "".join(f"<td class=num>{n(x)}</td>" for x in v)
+                   + f"<td class='num fort'>{n(sum(v))}</td>"
+                   + f"<td class=num>{n(100.0*sum(v)/TOTAL_POSTS,0)}{NB}%</td></tr>")
+    tot = par_mois_total()
+    out.append("<tr class=total><th scope=row>Tous</th>"
+               + "".join(f"<td class=num>{n(x)}</td>" for x in tot)
+               + f"<td class='num fort'>{n(sum(tot))}</td><td class=num>100{NB}%</td></tr>")
+    return "".join(out)
+
+
+def tableau_auteur_page():
+    out = []
+    for magasin, page, mois, par in MESURE:
+        cells = ""
+        for a in ORDRE:
+            v = sum(par.get(a, [0, 0, 0, 0]))
+            cells += f"<td class=num>{n(v)}</td>" if v else "<td class='num nd'>—</td>"
+        out.append(f"<tr><th scope=row>{magasin}</th><td>{page}</td>{cells}"
+                   f"<td class='num fort'>{n(sum(mois))}</td></tr>")
+    tot = [sum(sum(p[3].get(a, [0, 0, 0, 0])) for p in MESURE) for a in ORDRE]
+    out.append("<tr class=total><th scope=row colspan=2>Les six Pages ensemble</th>"
                + "".join(f"<td class=num>{n(x)}</td>" for x in tot)
                + f"<td class='num fort'>{n(sum(tot))}</td></tr>")
     return "".join(out)
@@ -135,7 +183,7 @@ def tableau_abonnes():
                    f"<td class=num>{n(p['deb'])}</td><td class=num>{n(p['fin'])}</td>"
                    f"<td class='num fort'>+{n(g)}</td><td class=num>+{n(100.0*g/p['deb'],0)}{NB}%</td></tr>")
     g = tf - td
-    out.append(f"<tr class=total><th scope=row colspan=2>Les 4 pages Facebook ensemble</th>"
+    out.append(f"<tr class=total><th scope=row colspan=2>Les 4 pages Facebook suivies par l’agence</th>"
                f"<td class=num>{n(td)}</td><td class=num>{n(tf)}</td>"
                f"<td class='num fort'>+{n(g)}</td><td class=num>+{n(100.0*g/td,0)}{NB}%</td></tr>")
     return "".join(out)
@@ -175,15 +223,6 @@ def tableau_services():
     return "".join(out)
 
 
-def tableau_auteurs():
-    out = []
-    for qui, nb, quoi in AUTEURS:
-        v = f"{n(nb)}" if nb else "non mesuré"
-        cls = "num fort" if nb else "num nd"
-        out.append(f"<tr><th scope=row>{qui}</th><td class='{cls}'>{v}</td><td class=fine>{quoi}</td></tr>")
-    return "".join(out)
-
-
 def chrono():
     return "".join(f"<li><span class=date>{d}</span><span class=txt>{t}</span></li>" for d, t in CHRONO)
 
@@ -194,7 +233,7 @@ def prelev():
     return r + f"<tr class=total><td>Total</td><td class='num fort'>{n(t)}{NB}€</td></tr>"
 
 
-# ───────────────────────────────────────────────────────────────────── document
+# ──────────────────────────────────────── document
 
 CSS = """
 @font-face{font-family:'Gotham';src:url('../../app/public/fonts/Gotham_Medium.otf') format('opentype');font-weight:400;}
@@ -231,10 +270,10 @@ p{margin:0 0 2.5mm}
 em{font-style:normal;font-weight:700}
 
 /* couverture */
-.cover-top{flex:0 0 auto;margin-bottom:5mm}
+.cover-top{flex:0 0 auto;margin-bottom:4mm}
 .kicker{font-size:8pt;text-transform:uppercase;letter-spacing:.16em;color:var(--accent);font-weight:700;margin-bottom:5mm}
 .sub{font-size:9pt;color:var(--muted);margin-top:3mm}
-.rule{height:2px;background:var(--accent);width:26mm;margin:6mm 0}
+.rule{height:2px;background:var(--accent);width:26mm;margin:5mm 0}
 
 /* chiffres clés */
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);
@@ -314,6 +353,7 @@ def foot(num):
 def document():
     o = io.StringIO()
     w = o.write
+    am = auteur_mois()
     w(f"<!DOCTYPE html><html lang=fr><head><meta charset=utf-8>"
       f"<title>Audit réseaux sociaux et budgets — septembre à décembre 2026</title>"
       f"<style>{CSS}</style></head><body>")
@@ -324,135 +364,123 @@ def document():
     w('<div class="kicker">Conclusion du travail avec Collectif Marketing</div>')
     w("<h1>Audit des réseaux<br>sociaux et des budgets</h1>")
     w('<div class="rule"></div>')
-    w('<p class="lede">Ce que le réseau a publié sur Facebook et Instagram du 1<sup>er</sup> septembre au '
-      '31 décembre 2026, qui l’a publié, ce que les pages ont gagné en abonnés, et ce que la publicité '
-      'et l’agence ont coûté sur les trois derniers mois.</p>')
-    w('<p class="sub">Établi le 1<sup>er</sup> janvier 2027 · montants HTVA</p>')
+    w('<p class="lede">Ce que le réseau a publié sur Facebook du 1<sup>er</sup> septembre au 31 décembre 2026, '
+      'qui l’a publié, ce que les pages ont gagné en abonnés, et ce qu’ont coûté la publicité et l’agence.</p>')
+    w('<p class="sub">Établi le 1<sup>er</sup> janvier 2027 · montants HTVA · publications lues chez Meta</p>')
     w("</div>")
 
     w('<div class="sec"><h3>Les chiffres de la période</h3><div class="kpis">')
     for v, l in [
-        ("145", "contenus publiés par l’agence sur les comptes qu’elle gère — 38 Facebook marque, 65 Instagram, 42 Halle"),
-        ("+776", f"abonnés gagnés sur les 4 pages Facebook du réseau, de 7{E}071 à 7{E}847 (+11{NB}%)"),
-        (f"3{E}899{NB}<small>€</small>", "de publicité sur octobre, novembre et décembre (1–14) : Meta et Google"),
-        (f"3{E}150{NB}<small>€</small>", "de forfait agence par mois, ramené à 1 110 € à partir de janvier 2027"),
-        ("24,1 j", "de campagnes Meta à l’arrêt sur octobre → 14 décembre, faute de paiement"),
-        ("23 j", "de campagnes Google à l’arrêt sur la même période, dont 19 en octobre"),
+        (n(TOTAL_POSTS), "posts publiés sur les 6 pages Facebook du réseau, du 1<sup>er</sup> sept. au 31 déc."),
+        (f"62{NB}%", f"publiés à la main par les magasins ({n(sum(am[MAIN]))} posts) ; 25{NB}% par l’outil de l’agence"),
+        ("6", "posts de l’agence sur les 4 pages de magasins qu’elle ne gère pas"),
+        ("+776", f"abonnés gagnés sur les 4 pages Facebook suivies, de 7{E}071 à 7{E}847 (+11{NB}%)"),
+        (f"3{E}899{NB}<small>€</small>", "de publicité sur octobre, novembre et décembre (1–14)"),
+        (f"3{E}150{NB}<small>€</small>", f"de forfait agence par mois, ramené à 1{E}110{NB}€ en janvier 2027"),
     ]:
         w(f'<div class="kpi"><div class="v">{v}</div><div class="l">{l}</div></div>')
     w("</div></div>")
 
     w('<div class="sec two-a">')
-    w('<div class="box"><h3>Ce que couvre cet audit</h3>'
-      '<p>Cinq pages : la page Facebook et le compte Instagram de la marque, la page néerlandophone '
-      'de Halle, la page d’Harmonie à Sombreffe et celle de Max &amp; Sandra à Gosselies.</p>'
-      '<p>Les sources sont nommées à chaque tableau : le bilan remis par Collectif Marketing '
-      '(données Metricool, Meta Ads, Google Ads et factures, arrêtées au 14 décembre) et le fil '
-      'de courriels entre Atelier by et l’agence.</p></div>')
+    w('<div class="box"><h3>Deux sources, et ce que chacune couvre</h3>'
+      '<p><em>Les publications Facebook</em> sont lues chez Meta, post par post, du 1<sup>er</sup> septembre '
+      'au 31 décembre : six pages, 240 posts. Relevé du 1<sup>er</sup> janvier 2027.</p>'
+      '<p><em>Instagram, les abonnés, la portée et les budgets</em> viennent du bilan de Collectif Marketing '
+      '(Metricool, Meta Ads, Google Ads, factures) et du fil de courriels. Il s’arrête au 14 décembre.</p></div>')
     w('<div class="box warn"><h3>Trois réserves à lire d’abord</h3>'
-      '<p><em>Le 15 au 31 décembre manque.</em> Le bilan de l’agence s’arrête au 14 décembre.</p>'
-      '<p><em>Deux magasins ne sont pas comptés.</em> Sombreffe et Gosselies publient eux-mêmes ; '
-      'l’agence ne mesure pas leurs contenus.</p>'
+      '<p><em>« Qui » est une application, pas une personne.</em> Meta nomme l’outil qui a publié, jamais '
+      'l’individu. « À la main » veut dire qu’aucune application n’est en cause.</p>'
+      '<p><em>Seul Facebook va jusqu’au 31 décembre.</em> Instagram, les abonnés et les budgets s’arrêtent '
+      'au 14.</p>'
       '<p><em>Les abonnés ne sont pas connus mois par mois</em>, seulement sur toute la période.</p></div>')
     w("</div>")
 
     w('<div class="sec"><h3>Ce qu’il faut retenir</h3><ul class="puces">'
-      '<li>Le rythme de publication tient jusqu’en novembre, puis s’effondre en décembre : '
-      '3 contenus sur la marque du 1<sup>er</sup> au 14, contre 40 en octobre.</li>'
-      '<li>La page Facebook de la marque est celle qui progresse le plus vite (+54 %), mais elle part '
-      'de loin : 612 abonnés, contre 4 622 à Gosselies.</li>'
-      '<li>Le budget Google a dérapé : 1 680 € prélevés entre le 2 novembre et le 14 décembre pour '
-      '350 € mensuels prévus. Il est depuis plafonné à 300 €.</li>'
-      '<li>Un quart de la période, les campagnes ne tournaient pas : défauts de paiement, dont 11 jours '
-      'd’affilée en plein novembre.</li>'
+      '<li>Le réseau a publié <em>240 posts sur six pages</em> Facebook. L’agence en annonçait 145, sur quatre '
+      'comptes seulement : Gembloux et Berlo n’y figuraient pas.</li>'
+      '<li>L’agence tient deux pages : la marque (32 posts sur 38) et Halle (23 sur 49). Sur les quatre '
+      'autres, elle a publié <em>6 posts en quatre mois</em>.</li>'
+      '<li>Décembre est le mois du réseau : 117 posts sur 240, dont 93 faits à la main, quand l’agence tombe '
+      'à 6.</li>'
+      '<li>Gembloux n’a plus rien publié depuis le 16 octobre.</li>'
+      '<li>Le budget Google a dérapé : 1 680 € prélevés du 2 novembre au 14 décembre pour 350 € mensuels '
+      'prévus ; il est depuis plafonné à 300 €.</li>'
       '</ul></div>')
     w(foot("1 / 6") + "</section>")
 
-    # ───────────────────────────── page 2 — publications
+    # ───────────────────────────── page 2 — combien
     w('<section class="page">' + head("Les publications · 1 / 2"))
     w('<div class="sec"><h2>Combien de posts, par magasin et par mois</h2>'
-      '<p class="lede" style="font-size:9pt">Contenus publiés : posts du fil, reels et stories confondus.</p></div>')
+      '<p class="lede" style="font-size:9pt">Posts publiés et visibles sur chaque page, lus chez Meta. '
+      'Brouillons, posts programmés et posts masqués exclus.</p></div>')
 
-    w('<div class="sec"><table><caption>Contenus publiés par mois</caption><thead><tr>'
-      "<th>Magasin et page</th>" + "".join(f"<th class=num>{m}</th>" for m in MOIS)
+    w('<div class="sec"><table><caption>Posts Facebook publiés, 1<sup>er</sup> septembre → 31 décembre 2026</caption><thead><tr>'
+      "<th>Magasin</th><th>Page Facebook</th>" + "".join(f"<th class=num>{m}</th>" for m in MOIS)
       + "<th class=num>Total</th></tr></thead><tbody>" + tableau_par_mois() + "</tbody></table>"
-      '<p class="note">Le bilan de l’agence ne sépare pas Facebook et Instagram mois par mois pour les '
-      'comptes de la marque : les 33, 40, 27 et 3 contenus additionnent les deux. Décembre s’arrête '
-      'au 14. Les pages de Sombreffe et de Gosselies publient leurs propres contenus — horaires, '
-      'recrutement, événements — que l’agence ne compte pas.</p></div>')
+      '<p class="note">Facebook seulement. L’agence comptait de son côté 65 contenus Instagram sur le compte '
+      'de la marque (1<sup>er</sup> août → 14 décembre).</p></div>')
 
-    w('<div class="sec"><h3>Le rythme, mois par mois (total mesuré)</h3><div class="bars">'
+    w('<div class="sec"><h3>Le rythme, mois par mois</h3><div class="bars">'
       + barres_mois() + "</div>"
-      '<p class="note">Octobre est le mois le plus actif. Décembre n’est compté que sur 14 jours, '
-      'mais même ramené au mois entier il reste loin derrière : les contenus prévus attendaient une '
-      'validation d’Atelier by.</p></div>')
+      '<p class="note">Décembre pèse près de la moitié de la période — et c’est le mois où l’outil de '
+      'l’agence ne signe plus que 6 posts.</p></div>')
 
-    w('<div class="sec"><table><caption>Le détail, page par page (1<sup>er</sup> août → 14 décembre)</caption><thead><tr>'
+    w('<div class="sec"><table><caption>Ce que l’agence mesurait de son côté (1<sup>er</sup> août → 14 décembre)</caption><thead><tr>'
       "<th>Magasin</th><th>Page ou compte</th><th>Publié par</th><th class=num>Contenus</th>"
       "<th>Dont</th><th class=num>Portée moy.</th><th class=num>Réactions moy.</th>"
       "</tr></thead><tbody>" + tableau_pages() + "</tbody></table>"
-      '<p class="note">Portée et réactions : posts du fil uniquement, chiffres organiques — les vues '
-      'venues de la publicité sont retirées. Réactions = réactions, commentaires et partages.</p></div>')
+      '<p class="note">Portée et réactions : posts du fil, chiffres organiques. Ce tableau compte aussi les '
+      'stories, que le relevé Meta n’inclut pas.</p></div>')
     w(foot("2 / 6") + "</section>")
 
     # ───────────────────────────── page 3 — qui a posté
     w('<section class="page">' + head("Les publications · 2 / 2"))
     w('<div class="sec"><h2>Qui a posté quoi</h2>'
-      '<p class="lede" style="font-size:9pt">Depuis le 1<sup>er</sup> septembre 2026, la règle du réseau est '
-      'la même pour tous : une demande de post d’un franchisé passe par l’application, puis Collectif '
-      'Marketing publie. Un post publié en direct, hors application, est un « post sauvage ».</p></div>')
+      '<p class="lede" style="font-size:9pt">Pour chaque post, Meta dit quelle application l’a créé. Trois '
+      'auteurs se partagent les 240 posts de la période.</p></div>')
 
-    w('<div class="sec"><table><caption>Le nombre de contenus porté par chacun</caption><thead><tr>'
-      "<th>Qui publie</th><th class=num>Contenus</th><th>Ce que cela recouvre</th>"
-      "</tr></thead><tbody>" + tableau_auteurs() + "</tbody></table></div>")
+    w('<div class="sec"><table><caption>Qui a posté, mois par mois, sur tout le réseau</caption><thead><tr>'
+      "<th>Qui publie</th>" + "".join(f"<th class=num>{m}</th>" for m in MOIS)
+      + "<th class=num>Total</th><th class=num>Part</th></tr></thead><tbody>"
+      + tableau_auteur_mois() + "</tbody></table>"
+      '<p class="note">De septembre à novembre, l’agence et les magasins font jeu égal. En décembre, l’agence '
+      'tombe à 6 posts quand les magasins en publient 93.</p></div>')
 
-    w('<div class="sec"><table><caption>Magasin par magasin</caption><thead><tr>'
-      "<th>Magasin</th><th>Page</th><th>Qui tient la page</th><th class=num>Contenus mesurés</th>"
-      "</tr></thead><tbody>"
-      "<tr><th scope=row>Réseau / marque</th><td>Atelier by · Facebook</td>"
-      "<td>Collectif Marketing</td><td class='num fort'>38</td></tr>"
-      "<tr><th scope=row>Réseau / marque</th><td>atelierby_be · Instagram</td>"
-      "<td>Collectif Marketing</td><td class='num fort'>65</td></tr>"
-      "<tr><th scope=row>Halle</th><td>Atelier by Halle · Facebook</td>"
-      "<td>Collectif Marketing, en néerlandais</td><td class='num fort'>42</td></tr>"
-      "<tr class=absent><th scope=row>Sombreffe</th><td>Harmonie · Facebook</td>"
-      "<td>Le magasin</td><td class='num nd'>non compté</td></tr>"
-      "<tr class=absent><th scope=row>Gosselies</th><td>Max &amp; Sandra · Facebook</td>"
-      "<td>Le magasin, et l’agence pour les horaires de fêtes, à la demande de Max</td>"
-      "<td class='num nd'>non compté</td></tr>"
-      "<tr class=total><th scope=row colspan=3>Total mesuré, tous portés par l’agence</th>"
-      "<td class='num fort'>145</td></tr>"
-      "</tbody></table></div>")
+    w('<div class="sec"><table><caption>Qui tient chaque page</caption><thead><tr>'
+      "<th>Magasin</th><th>Page Facebook</th>"
+      + "".join(f"<th class=num>{a}</th>" for a in ORDRE)
+      + "<th class=num>Total</th></tr></thead><tbody>" + tableau_auteur_page() + "</tbody></table>"
+      '<p class="note">L’agence est chez elle sur deux pages : la marque et Halle. Ailleurs, les magasins '
+      'publient eux-mêmes.</p></div>')
 
     w('<div class="sec two">')
+    w('<div class="box creme"><h3>Comment lire « qui »</h3>'
+      '<p><em>Metricool</em> est l’outil de programmation de Collectif Marketing : ces posts sont les siens.</p>'
+      '<p><em>L’application du réseau</em> est l’application Meta d’Atelier by, celle du module Social.</p>'
+      '<p><em>À la main</em> signifie qu’aucune application n’a publié : quelqu’un ayant les droits sur la page '
+      'a posté depuis Facebook. Meta ne dit jamais qui. Si l’agence a posté une fois sans passer par son outil, '
+      'ce post compte ici.</p></div>')
     w('<div class="box"><h3>Deux faits d’attribution, sur décembre</h3>'
-      '<p>Les <em>horaires de fin d’année</em> n’ont été publiés que sur la page de Gosselies, à la '
-      'demande de Max. L’agence écrit n’avoir reçu ni les horaires des autres points de vente, ni de '
-      'demande à ce sujet : Corbais, Sombreffe et Halle n’ont pas eu de publication d’horaires par '
-      'l’agence.</p>'
-      '<p>Le <em>contenu galette</em> publié par l’agence le 23 décembre, tourné chez Harmonie, a été '
-      'supprimé par Atelier by le lendemain. Un second format, centré sur le produit, était prévu '
-      'après le 26 décembre.</p></div>')
-    w('<div class="box creme"><h3>Ce qui manque pour compléter ce tableau</h3>'
-      '<p>Le nombre de posts publiés par Sombreffe et Gosselies sur leurs propres pages, et l’auteur '
-      'de chaque post, se lisent chez Meta : le champ <em>admin_creator</em> de chaque publication dit '
-      'quelle personne ou quelle application l’a créée.</p>'
-      '<p>Le cockpit sait déjà le faire — c’est le rôle de Brand Guard, qui relit les pages Facebook '
-      'et marque « sauvage » tout post qu’aucune demande ne porte. Il lui faut l’accès à Meta.</p></div>')
+      '<p>Les <em>horaires de fin d’année</em> n’ont été publiés que sur la page de Gosselies, à la demande de '
+      'Max. L’agence écrit n’avoir reçu ni les horaires des autres points de vente, ni de demande à ce sujet.</p>'
+      '<p>Le <em>contenu galette</em> publié par l’agence le 23 décembre, tourné chez Harmonie, a été supprimé '
+      'par Atelier by le lendemain.</p></div>')
     w("</div>")
     w(foot("3 / 6") + "</section>")
 
     # ───────────────────────────── page 4 — abonnés
     w('<section class="page">' + head("Les abonnés"))
     w('<div class="sec"><h2>Les abonnés gagnés</h2>'
-      '<p class="lede" style="font-size:9pt">Du 1<sup>er</sup> août au 14 décembre 2026, page par page.</p></div>')
+      '<p class="lede" style="font-size:9pt">Du 1<sup>er</sup> août au 14 décembre 2026, page par page, '
+      'd’après le bilan de l’agence.</p></div>')
 
     w('<div class="sec"><table><caption>Abonnés au début et à la fin de la période</caption><thead><tr>'
       "<th>Magasin</th><th>Page ou compte</th><th class=num>Au 1<sup>er</sup> août</th>"
       "<th class=num>Au 14 déc.</th><th class=num>Gagnés</th><th class=num>Progression</th>"
       "</tr></thead><tbody>" + tableau_abonnes() + "</tbody></table>"
-      '<p class="note">Instagram : le suivi des abonnés commence le 30 août. Le total ne retient que '
-      'les quatre pages Facebook, pour ne pas additionner deux réseaux différents.</p></div>')
+      '<p class="note">Instagram : le suivi des abonnés commence le 30 août. Le total ne retient que les quatre '
+      'pages Facebook, pour ne pas additionner deux réseaux. Les pages de Berlo et de Gembloux ne sont pas '
+      'suivies par l’agence : leurs abonnés ne sont pas connus.</p></div>')
 
     w('<div class="sec"><h3>Abonnés gagnés sur la période</h3><div class="bars">')
     gains = [(p["magasin"] + " · " + ("IG" if p["reseau"] == "Instagram" else "FB"), p["fin"] - p["deb"]) for p in PAGES]
@@ -463,17 +491,17 @@ def document():
 
     w('<div class="sec two">')
     w('<div class="box"><h3>Ce que cela dit</h3>'
-      '<p>La page de la marque progresse le plus vite en pourcentage (+54 %) parce qu’elle part de '
-      '398 abonnés. En volume, c’est Gosselies qui en gagne le plus : +382, soit la moitié des 776 '
-      'abonnés Facebook gagnés par le réseau.</p>'
-      '<p>Sombreffe est la page la plus à l’arrêt : +53 abonnés en quatre mois et demi, pour une '
-      'communauté de 1 276 personnes au départ.</p></div>')
+      '<p>La page de la marque progresse le plus vite en pourcentage (+54 %) parce qu’elle part de 398 abonnés. '
+      'En volume, c’est Gosselies qui en gagne le plus : +382, soit la moitié des 776 abonnés Facebook gagnés '
+      'par le réseau — et c’est aussi la page qui publie le plus, 77 posts.</p>'
+      '<p>Sombreffe est la plus à l’arrêt : +53 abonnés en quatre mois et demi, pour 1 276 personnes au départ, '
+      'malgré 47 posts.</p></div>')
     w('<div class="box warn"><h3>Le mois par mois n’est pas disponible</h3>'
-      '<p>Vous demandez les abonnés gagnés <em>par mois</em>. Le bilan de l’agence ne donne que le '
-      'début et la fin de la période.</p>'
-      '<p>Le détail jour par jour existe chez Meta — les mesures '
-      '<em>page_daily_follows_unique</em> et <em>page_daily_unfollows_unique</em> de chaque page — et '
-      'le module Social du cockpit sait déjà les lire. Il lui faut l’accès à Meta.</p></div>')
+      '<p>Vous demandez les abonnés gagnés <em>par mois</em>. Le bilan de l’agence ne donne que le début et la '
+      'fin de la période.</p>'
+      '<p>Le détail jour par jour existe chez Meta — les mesures <em>page_daily_follows_unique</em> et '
+      '<em>page_daily_unfollows_unique</em> de chaque page — et le module Social du cockpit sait déjà les lire. '
+      'La même sonde qui a compté les 240 posts peut les relever.</p></div>')
     w("</div>")
     w(foot("4 / 6") + "</section>")
 
@@ -486,30 +514,30 @@ def document():
     w('<div><table><caption>Publicité dépensée</caption><thead><tr>'
       "<th>Mois</th><th class=num>Facebook &amp; Instagram</th><th class=num>Google Ads</th>"
       "<th class=num>Total</th></tr></thead><tbody>" + tableau_pub() + "</tbody></table>"
-      '<p class="note">Décembre s’arrête au 14. Le compte Meta est facturé en zlotys : chaque mois est '
-      'converti en euros. Les campagnes lancées par Atelier by en direct ne sont pas comptées.</p></div>')
+      '<p class="note">Décembre s’arrête au 14. Le compte Meta est facturé en zlotys : chaque mois est converti '
+      'en euros par l’agence. Les campagnes lancées par Atelier by en direct ne sont pas comptées.</p></div>')
     w('<div><table><caption>Prélèvements Google constatés</caption><thead><tr>'
       "<th>Date</th><th class=num>Montant</th></tr></thead><tbody>" + prelev() + "</tbody></table>"
-      '<p class="note">Relevés par Atelier by le 14 décembre. Google prélève au seuil atteint, pas en '
-      'fin de mois : ces dates décalent la dépense, elles ne la contredisent pas. Novembre et décembre '
-      'réunis : 1 596 € dépensés, 1 680 € prélevés, reliquat d’octobre compris.</p></div>')
+      '<p class="note">Relevés par Atelier by le 14 décembre. Google prélève au seuil atteint, pas en fin de '
+      'mois : ces dates décalent la dépense, elles ne la contredisent pas. Novembre et décembre réunis : '
+      '1 596 € dépensés, 1 680 € prélevés, reliquat d’octobre compris.</p></div>')
     w("</div>")
 
     w('<div class="sec"><table><caption>Ce que chaque service a coûté, sur tout le contrat</caption><thead><tr>'
       "<th>Service</th><th class=num>Publicité</th><th class=num>Agence</th><th class=num>Total</th>"
       "</tr></thead><tbody>" + tableau_services() + "</tbody></table>"
-      '<p class="note">Les honoraires sont les 10 factures de juin à novembre 2026, setup et tournages '
-      'de juin et juillet compris. Forfait mensuel : 3 150 € HTVA. Décembre n’y est pas encore.</p></div>')
+      '<p class="note">Les honoraires sont les 10 factures de juin à novembre 2026, setup et tournages de juin '
+      'et juillet compris. Forfait mensuel : 3 150 € HTVA. Décembre n’y est pas encore.</p></div>')
 
     w('<div class="sec"><table><caption>Jours de campagne à l’arrêt</caption><thead><tr>'
       "<th>Plateforme</th><th>Mois</th><th>Détail</th><th class=num>Jours</th><th class=num>Du mois</th>"
       "</tr></thead><tbody>" + tableau_coupures() + "</tbody></table>"
-      '<p class="note">Paiement refusé : les deux plateformes suspendent tout jusqu’au règlement, et la '
-      'reprise coûte encore quelques jours d’apprentissage.</p></div>')
+      '<p class="note">Paiement refusé : les deux plateformes suspendent tout jusqu’au règlement, et la reprise '
+      'coûte encore quelques jours d’apprentissage.</p></div>')
 
     w(foot("5 / 6") + "</section>")
 
-    # ───────────────────────────── page 6 — décisions, coupures, suite
+    # ───────────────────────────── page 6 — décisions et suite
     w('<section class="page">' + head("Les budgets · 2 / 2"))
     w('<div class="sec"><h2>Les décisions de budget</h2></div>')
 
@@ -517,18 +545,18 @@ def document():
       '<ul class="chrono">' + chrono() + "</ul></div>")
 
     w('<div class="sec two">')
-    w('<div class="box creme"><h3>Pour clore l’audit : ce qui reste à lire chez Meta</h3>'
-      '<p>Trois chiffres manquent, et tous les trois sont chez Meta :</p>'
-      '<p>① les publications du 15 au 31 décembre, sur les cinq pages ; ② les posts de Sombreffe et '
-      'de Gosselies, avec l’auteur de chacun ; ③ les abonnés gagnés mois par mois.</p>'
-      '<p>Le module Social du cockpit lit déjà tout cela en direct chez Meta. Son jeton vit dans la '
-      'table <em>erp_cles</em> de la base de production, sur un serveur qui ne répond plus depuis le '
-      '19 décembre.</p></div>')
+    w('<div class="box creme"><h3>Ce qui reste à relever</h3>'
+      '<p>Les publications Facebook et leurs auteurs sont désormais mesurés jusqu’au 31 décembre. Trois choses '
+      'manquent encore, et toutes les trois se lisent chez Meta :</p>'
+      '<p>① les contenus Instagram du 15 au 31 décembre ; ② les abonnés gagnés mois par mois ; ③ la dépense '
+      'publicitaire du 15 au 31 décembre, que le bilan de l’agence ne couvre pas.</p>'
+      '<p>Le serveur du réseau, injoignable du 19 au 31 décembre, répond de nouveau depuis le 1<sup>er</sup> '
+      'janvier : c’est par lui que le relevé des 240 posts a pu être fait.</p></div>')
     w('<div class="box"><h3>Ce que devient le contrat en 2027</h3>'
-      '<p>Le forfait mensuel passe de 3 150 € à 1 110 € HTVA : 520 € pour la gestion des campagnes '
-      'Meta Ads et le suivi des prospects, 590 € pour le forfait de tournage trimestriel.</p>'
-      '<p>Le community management et la gestion Google Ads sortent du forfait — le réseau les reprend '
-      'en interne. Un forfait de post-production vidéo sera ajouté après concertation en janvier.</p>'
+      '<p>Le forfait mensuel passe de 3 150 € à 1 110 € HTVA : 520 € pour la gestion des campagnes Meta Ads et '
+      'le suivi des prospects, 590 € pour le forfait de tournage trimestriel.</p>'
+      '<p>Le community management et la gestion Google Ads sortent du forfait — le réseau les reprend en '
+      'interne. Un forfait de post-production vidéo sera ajouté après concertation en janvier.</p>'
       '<p>Économie : 2 040 € par mois, soit 24 480 € sur l’année.</p></div>')
     w("</div>")
     w(foot("6 / 6") + "</section>")
@@ -540,5 +568,6 @@ def document():
 if __name__ == "__main__":
     import pathlib
     p = pathlib.Path(__file__).parent / "audit.html"
-    p.write_text(document(), encoding="utf-8")
-    print("écrit :", p, len(document()), "octets")
+    html = document()
+    p.write_text(html, encoding="utf-8")
+    print("écrit :", p, len(html), "octets")
