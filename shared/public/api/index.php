@@ -107,6 +107,7 @@ require __DIR__ . '/../../../panel/src/planning_sync.php';
 require __DIR__ . '/../../../shared/src/panel_ventes.php';
 require __DIR__ . '/../../../consultant/src/analyse_produits.php';
 require __DIR__ . '/../../../consultant/src/ventes_groupes.php';   // Résultat › Mois : le CA par catégorie principale, mois par mois (27/11/2026)
+require __DIR__ . '/../../../consultant/src/coef_producteur.php';  // Résultat › Mois : le CA net de la boulangerie-pâtisserie face aux achats au producteur (01/01/2027)
 require __DIR__ . '/../../../panel/src/recette_produit.php';
 require __DIR__ . '/../../../panel/src/matiere_fiche.php';
 require __DIR__ . '/../../../consultant/src/pnl_mois.php';
@@ -953,6 +954,7 @@ function route(string $method, string $path): mixed
             $path === '/ventes/stats'                 => ep_stats_ventes(),
             $path === '/ventes/stats/reseau'          => ep_stats_ventes_reseau(),
             $path === '/ventes/groupes-mois'          => ep_ventes_groupes_mois(),
+            $path === '/coef-producteur'              => ep_coef_producteur(),
             $path === '/historique/ventes'            => ep_historique_etat(),
             $path === '/ventes/periodes'              => ep_ventes_periodes(),
             $path === '/ventes/semaines'              => ep_ventes_semaines(),

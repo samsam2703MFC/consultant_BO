@@ -27,6 +27,7 @@ import { tplPromoTableau, tplPromoEdition } from './promotions-tpl.js';
 import { tplVisibilite } from './visibilite-tpl.js';
 import { tplStructure } from './structure-gamme-tpl.js';
 import { tplCaGlissant } from './ca-glissant-tpl.js';
+import { tplCoefProducteur } from './coef-producteur-tpl.js';
 
 /* Entrée du rail → son icône (rail commun des portails, 17/12/2026) : les tracés sont ceux de Rail.ICO (rail.js),
    l'attribution celle de la maquette (docs/maquettes/rail-unifie/apres.html). Une notion = un tracé ; une entrée sans
@@ -3778,6 +3779,7 @@ function tplResultatPeriode(c, x){
         </div>
       </div>
       ${c.rpGlissant ? tplCaGlissant(c.rpGlissant, x) : ''}
+      ${c.rpCoef ? tplCoefProducteur(c.rpCoef, x) : ''}
 
       <div style="overflow-x:auto">
       <table style="width:100%;border-collapse:collapse;font-size:12px;min-width:1120px">

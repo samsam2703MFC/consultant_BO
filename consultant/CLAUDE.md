@@ -319,6 +319,19 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   /helpdesk/demandes/{id}/origine`, `HDK_ORIGINES`, colonnes `origine`, `origine_par`, `origine_le`) : le choix l'emporte.
   Une ligne que le cockpit crée pour autre chose que le formulaire a toujours `photos` NULL. Tests :
   `php consultant/bin/tests_helpdesk.php`, `node consultant/docs/maquettes/origine-demandes/verifier.cjs`.
+- **Coefficient producteur** (01/01/2027, Sam : « son chiffre d'affaires net de la boulangerie-pâtisserie, donc tarte,
+  quiche, viennoiserie, pain, boulangerie. On ne prend pas le traiteur sauf les quiches, et tu le divises par sa moyenne
+  achetée à l'année » ; la pâtisserie dedans, réponse du même jour) : `src/coef_producteur.php` (préfixe `cfp`), carte
+  sous la courbe des douze mois de Résultat › Mois (`public/assets/js/coef-producteur-vals.js` et `-tpl.js`), une ligne
+  par magasin puis le réseau. `GET /coef-producteur[?shop=][&mois=12]`. Le CA est hors TVA **ligne par ligne**
+  (`tvaCaHtLigne`, TTC ÷ 1 + taux du produit), jamais `sales_net` (décision 15 de l'audit complet) ; les groupes retenus
+  sont Boulangerie, Viennoiserie, Pâtisserie, Tartes, Quiches, un libellé composé (« Traiteur · Quiches ») tranché sur la
+  catégorie de la ligne, l'indécis compté à part. Les achats au producteur (`cfpFournisseurs` : SLFood, Atelier Vro,
+  réglage `cfpFournisseurs`) n'ont **aucune route d'API** (`/material-orders` : 404) : ils sont lus en base, dans la copie
+  du panel (`material_order_item_delivery_log` × `material_order`, `delivered_pack_qty × pack_price`), table et colonnes
+  cherchées avant d'être lues. Le coefficient ne porte que sur les mois couverts par les deux sources, la carte dit ce
+  qui manque (mois courts, dernière livraison en base, autres fournisseurs). Un mois clos est gravé (`cfpM{sid}:{mois}`).
+  Tests : `php consultant/bin/tests_coef_producteur.php`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une
