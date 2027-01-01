@@ -2,7 +2,10 @@
 // validée : « editeur.html », captures editeur-1 / editeur-2).
 //
 // Un film est fait de scènes ; chaque scène a une durée et des calques (photo
-// de la médiathèque, texte, prix / promo), affichés sur une frise de calques.
+// de la médiathèque, trait, texte, prix / promo), affichés sur une frise de
+// calques. Le calque « trait » (01/01/2027) est une illustration de la marque
+// dont le dessin sert de masque : la couleur vient de la charte, et deux gestes
+// l'animent — le tracé, comme sous un crayon, et le bouillon, la main qui tremble.
 // L'aperçu, les écrans des magasins (renderer.js → paintScenes) et la vidéo
 // exportée passent par la MÊME fonction de dessin : drawScene (scenes.js).
 //
@@ -12,7 +15,7 @@
 import { html, h, Component } from './vendor/preact-htm.js';
 import {
   drawScene, normScenes, normScene, scenesDuration, layerBox, portraitBox, photoRect, preloadScenes, ensureSceneFonts,
-  mediaEl, sceneAt, SCENE_FONTS, FITS, ANIMS_IN, OUT_DUR, REF,
+  mediaEl, sceneAt, SCENE_FONTS, FITS, ANIMS_IN, OUT_DUR, REF, TRAIT_GESTES, TRACE_DUR,
 } from './scenes.js';
 import { BRAND_COLORS, RUBY, INK } from './palette.js';
 
@@ -156,11 +159,11 @@ class Stage extends Component {
     const s = this.props.scene;
     if (!s) return null;
     for (const l of [...s.layers].reverse()) {
-      if (l.kind === 'photo') continue;
+      if (l.kind === 'photo' || l.kind === 'trait') continue;
       const b = layerBox(l, this.props.portrait);
       if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) return l;
     }
-    return [...s.layers].reverse().find((l) => l.kind === 'photo') || null;
+    return [...s.layers].reverse().find((l) => l.kind === 'photo' || l.kind === 'trait') || null;
   }
   down(ev, mode) {
     ev.preventDefault();
@@ -182,7 +185,7 @@ class Stage extends Component {
     const dy = ((ev.clientY - d.y0) / d.r.height) * 100;
     const P = this.props.portrait;
     const l = d.l;
-    if (l.kind === 'photo') {
+    if (l.kind === 'photo' || l.kind === 'trait') {
       const F = this.frame();
       const rect = F && photoRect(l, this.t, F, this.props.scene);
       if (!rect) return;
@@ -261,7 +264,7 @@ export function filmEditorCard(app, M, setCw, nav) {
     edit(app, setCw, (sc, c) => {
       const s = sc[clamp(c.sceneIdx || 0, 0, sc.length - 1)];
       if (!s) return sc;
-      if (l.kind === 'photo') s.layers.unshift(l); else s.layers.push(l);
+      if (l.kind === 'photo' || l.kind === 'trait') s.layers.unshift(l); else s.layers.push(l);
       return sc;
     });
     setCw(app, { layerId: l.id });
@@ -296,6 +299,7 @@ export function filmEditorCard(app, M, setCw, nav) {
   </div>`;
   const tools = html`<div class="fe-tools">
     <button type="button" class="btn" disabled=${!scene} onClick=${() => setCw(app, { drawer: { open: true, tab: 'marketing', campaign: true } })}>＋ ${T('fe.addPhoto')}</button>
+    <button type="button" class="btn" disabled=${!scene} title=${T('fe.addTraitTip')} onClick=${() => setCw(app, { drawer: { open: true, tab: 'marketing', campaign: true, trait: true } })}>＋ ${T('fe.addTrait')}</button>
     <button type="button" class="btn" disabled=${!scene} onClick=${addText}>＋ ${T('fe.addText')}</button>
     <button type="button" class="btn" disabled=${!scene} onClick=${addPrice}>＋ ${T('fe.addPrice')}</button>
     <span class="fe-flex"></span>
@@ -364,8 +368,8 @@ function timeline(app, M, setCw, scene, sel, playT) {
     window.addEventListener('pointerup', up);
   };
   const rows = [...scene.layers].reverse();
-  const ico = (l) => (l.kind === 'photo' ? '▣' : l.kind === 'price' ? '€' : 'Aa');
-  const name = (l) => (l.kind === 'photo' ? (l.name || l.src.split('/').pop()) : l.kind === 'price' ? T('fe.layer.priceName') : (l.text || '').split('\n')[0]);
+  const ico = (l) => (l.kind === 'photo' ? '▣' : l.kind === 'trait' ? '✎' : l.kind === 'price' ? '€' : 'Aa');
+  const name = (l) => ((l.kind === 'photo' || l.kind === 'trait') ? (l.name || l.src.split('/').pop()) : l.kind === 'price' ? T('fe.layer.priceName') : (l.text || '').split('\n')[0]);
   return html`<div class="fe-tl">
     <div class="fe-tl__h"><span>${T('fe.layers')}</span>
       <div class="fe-tl__scale" onPointerDown=${(e) => seek(e, e.currentTarget)}>${ticks.map((v) => html`<span key=${v} style=${`left:${(v / dur) * 100}%`}>${v === 0 ? '0 s' : v}</span>`)}</div></div>
@@ -376,11 +380,13 @@ function timeline(app, M, setCw, scene, sel, playT) {
       const inW = l.anim.in === 'none' ? 0 : Math.min(100, (l.anim.inDur / Math.max(0.1, end - l.anim.start)) * 100);
       const label = l.kind === 'photo'
         ? `${T(FIT_LABEL[l.fit])} · ${Math.round(l.scale)} %${l.motion === 'kenburns' ? ` · ${T('fe.motion.kenburns')}` : ''}`
-        : `${T(ANIM_LABEL[l.anim.in])}${l.anim.in !== 'none' ? ` · ${fmtS(l.anim.inDur)}` : ''}`;
+        : l.kind === 'trait'
+          ? `${T('fe.traitGeste.' + l.geste)}${l.geste === 'trace' ? ` · ${fmtS(l.gesteDur)}` : ''} · ${Math.round(l.scale)} %`
+          : `${T(ANIM_LABEL[l.anim.in])}${l.anim.in !== 'none' ? ` · ${fmtS(l.anim.inDur)}` : ''}`;
       return html`<div key=${l.id} class=${'fe-row' + (sel && sel.id === l.id ? ' is-on' : '')} onClick=${() => setCw(app, { layerId: l.id })}>
         <div class="fe-row__n"><em>${ico(l)}</em><span>${name(l)}</span></div>
         <div class="fe-track" onPointerDown=${(e) => { if (e.target === e.currentTarget) seek(e, e.currentTarget); }}>
-          <div class=${'fe-blk' + (l.kind === 'photo' ? ' fe-blk--img' : '')} style=${`left:${left}%;width:${width}%`} onPointerDown=${(e) => dragBlock(e, l)} title=${T('fe.blockTip')}>
+          <div class=${'fe-blk' + (l.kind === 'photo' || l.kind === 'trait' ? ' fe-blk--img' : '')} style=${`left:${left}%;width:${width}%`} onPointerDown=${(e) => dragBlock(e, l)} title=${T('fe.blockTip')}>
             ${inW ? html`<span class="fe-blk__an" style=${`width:${inW}%`}></span>` : ''}<span class="fe-blk__t">${label}</span>
           </div>
           ${''}
@@ -418,7 +424,25 @@ export function filmEditorPanel(app, M, setCw, nlState) {
     <button type="button" class="btn btn--sm btn--ghost" onClick=${() => { edit(app, setCw, (sc, c) => { const s = sc[clamp(c.sceneIdx || 0, 0, sc.length - 1)]; s.layers = s.layers.filter((x) => x.id !== l.id); return sc; }); setCw(app, { layerId: '' }); }}>${T('fe.delLayer')}</button>
   </span>`;
   let body;
-  if (l.kind === 'photo') {
+  if (l.kind === 'trait') {
+    const pos = portrait ? (l.p || { x: 50, y: 45, scale: l.scale }) : { x: l.x, y: l.y, scale: l.scale };
+    const setPos = (patch) => setL(portrait ? { p: { ...pos, ...patch } } : patch);
+    body = html`<div class="fe-sec">
+      <div class="cw-card__head"><span class="cw-card__title">${T('fe.layer.trait')}</span><span class="cw-card__aside">${l.name || l.src.split('/').pop()}</span></div>
+      <div class="fe-lab">${T('fe.traitGeste')}</div>
+      <div class="fe-anims">${TRAIT_GESTES.map((g) => html`<button type="button" key=${g} class=${'fe-anim' + (l.geste === g ? ' is-on' : '')} title=${T('fe.traitGeste.' + g + 'Tip')} onClick=${() => setL({ geste: g })}>${T('fe.traitGeste.' + g)}</button>`)}</div>
+      ${l.geste === 'trace' ? html`<div class="fe-lab">${T('fe.traceDur')} <span>${fmtS(l.gesteDur)}</span></div>
+        <input class="fe-range" type="range" min="0.3" max="6" step="0.1" value=${l.gesteDur} onInput=${(e) => setL({ gesteDur: Number(e.target.value) })} />` : ''}
+      <div class="fe-field"><span>${T('fe.traitColor')}</span>${swatches(BRAND_COLORS.map((c) => c.hex), l.color, (hx) => setL({ color: hx }), T)}</div>
+      <div class="fe-lab">${T('fe.scale')} <span>${Math.round(pos.scale)} %</span></div>
+      <input class="fe-range" type="range" min="10" max="300" step="1" value=${pos.scale} onInput=${(e) => setPos({ scale: Number(e.target.value) })} />
+      <div class="fe-two">
+        ${numIn(T('fe.posX'), Math.round(pos.x), (v) => setPos({ x: v }), { step: 1, min: 0, max: 100, unit: ' %' })}
+        ${numIn(T('fe.posY'), Math.round(pos.y), (v) => setPos({ y: v }), { step: 1, min: 0, max: 100, unit: ' %' })}
+      </div>
+      <div class="cw-note">${T('fe.traitNote')}</div>
+    </div>`;
+  } else if (l.kind === 'photo') {
     const pos = portrait ? (l.p || { x: 50, y: 45, scale: l.scale }) : { x: l.x, y: l.y, scale: l.scale };
     const setPos = (patch) => setL(portrait ? { p: { ...pos, ...patch } } : patch);
     const media = (M.st.mediaLib || []).find((m) => m.id === l.mediaId || ('media/' + encodeURIComponent(m.filename)) === l.src);
@@ -580,6 +604,9 @@ class MediaDrawer extends Component {
     }
     return [];
   }
+  // Le tiroir a-t-il été ouvert par « ＋ Trait » ? Alors il ne montre que des
+  // images (un film ne peut pas servir de masque) et rend un calque trait.
+  pourTrait() { return !!(this.props.M.cw.drawer && this.props.M.cw.drawer.trait); }
   async add() {
     const it = this.state.sel;
     if (!it) return;
@@ -593,7 +620,7 @@ class MediaDrawer extends Component {
         if (r.mediaLib) app.setState({ mediaLib: r.mediaLib });
         media = r.media;
       }
-      onPick(photoLayer(media));
+      onPick(this.pourTrait() ? traitLayer(media) : photoLayer(media));
       this.setState({ busy: '' });
       this.close();
     } catch (e) { this.setState({ busy: '', error: `${M.T('fe.drawer.addKo')} : ${e.message}` }); }
@@ -611,7 +638,7 @@ class MediaDrawer extends Component {
       app.setState({ mediaLib: j.media || [] });
       const media = (j.media || []).find((m) => m.filename === j.filename);
       if (!media) throw new Error('média introuvable après l’envoi');
-      onPick(photoLayer(media));
+      onPick(this.pourTrait() ? traitLayer(media) : photoLayer(media));
       this.setState({ busy: '' });
       this.close();
     } catch (e) { this.setState({ busy: '', error: `${M.T('fe.drawer.upKo')} : ${e.message}` }); }
@@ -622,7 +649,8 @@ class MediaDrawer extends Component {
     const all = this.items();
     const q = norm(st.q);
     const chipsAll = [...new Set(all.flatMap((x) => x.chips))].slice(0, 8);
-    const list = all.filter((x) => (!st.campaign || x.campaign) && (!st.chip || x.chips.includes(st.chip)) && (!st.kind || x.kind === st.kind)
+    const list = all.filter((x) => (!this.pourTrait() || x.kind !== 'film')
+      && (!st.campaign || x.campaign) && (!st.chip || x.chips.includes(st.chip)) && (!st.kind || x.kind === st.kind)
       && (!q || norm(`${x.name} ${x.sub}`).includes(q)));
     const src = tab === 'marketing' ? st.mk : tab === 'webshop' ? st.ws : null;
     const chip = (on, label, onClick) => html`<button type="button" class=${'cw-pick' + (on ? ' is-on' : '')} onClick=${onClick}>${label}</button>`;
@@ -661,6 +689,13 @@ class MediaDrawer extends Component {
 const photoLayer = (m) => ({
   id: uid('p'), kind: 'photo', src: 'media/' + encodeURIComponent(m.filename), mediaId: m.id, name: m.filename,
   mediaKind: m.kind === 'film' ? 'video' : 'photo', fit: 'cover', motion: 'none', x: 50, y: 50, scale: 100, anim: { in: 'none', start: 0 },
+});
+// Le même média, pris comme TRAIT : le dessin sert de masque, la couleur vient
+// de la charte (Ruby par défaut) et le tracé est le geste par défaut.
+const traitLayer = (m) => ({
+  id: uid('d'), kind: 'trait', src: 'media/' + encodeURIComponent(m.filename), mediaId: m.id, name: m.filename,
+  mediaKind: 'photo', fit: 'contain', motion: 'none', x: 50, y: 40, scale: 100,
+  color: RUBY, geste: 'trace', gesteDur: TRACE_DUR, anim: { in: 'none', start: 0 },
 });
 
 // ---------------------------------------------------------------------------

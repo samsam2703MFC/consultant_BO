@@ -32,5 +32,23 @@ Lire aussi le `CLAUDE.md` de la racine. Le détail du fonctionnement est dans `R
   `GET /api/v1/rendus-svg/<id>` : un SVG animé par CSS rejoué image par image (`currentTime`) et rendu en MP4 par la même
   file et les mêmes fichiers que les stories (`film_id` « svg »). Route **interne** : seulement depuis ce serveur, sans
   Apache (`X-Forwarded-For`, `X-Forwarded-Host`, `Forwarded` : 403). Détail : `README.md`.
-- **Tests** : `npm ci && npm test` (109 contrôles, sur une base locale jetable) ; `npm run test:live` contre le
+- **Les films au trait** (01/01/2027, Sam : « les illustrations animées comme dans Red Bull » ; spec
+  `docs/superpowers/specs/2027-01-01-films-au-trait-community-manager-design.md`, lot 1) : un quatrième genre de calque,
+  `trait` (`public/js/scenes.js`, `drawTrait`) — un dessin au trait de la marque dont le PNG ne sert que de MASQUE
+  (son alpha porte la ligne) : `color` le recolore, le geste `trace` le fait apparaître comme sous un crayon
+  (`TRACE_DUR`, un biseau qui descend), `bouillon` le fait trembler comme un dessin animé à la main (`BOUILLON`).
+  Dans l'éditeur : bouton « ＋ Trait », ses réglages (geste, durée, couleur, taille, place) ; dans la timeline, `✎`.
+  La manuscrite est **Playwrite NZ** (`public/fonts/PlaywriteNZ-400.woff2`, SIL OFL), avec le « 1 » de Playwrite DE VA
+  greffé par un `unicode-range: U+0031` qui SUIT la règle NZ dans `public/css/base.css` (l'ordre décide) ; la famille
+  `'Playwrite DEVA'` reste en repli pour les films d'avant.
+  **Routes internes** (comme `rendus-svg` : seulement depuis ce serveur, 403 derrière Apache) : `GET
+  /api/v1/films-trait/traits` (les dessins que la régie sert), `POST /api/v1/films-trait/apercus {scenes, instants?,
+  largeur?}` (des JPEG en base64, un par scène à 75 % d'elle : l'agent REGARDE son film avant de le faire rendre),
+  `POST /api/v1/films-trait {scenes, nom}` → 202 et `GET /api/v1/films-trait/<id>` (la file et les fichiers des
+  stories, `film_id` « trait »). Le client : `trooper/src/film.php`.
+  **La version légère pour Facebook** (règle de Sam) : tout rendu marqué `leger` sort aussi en
+  `<id>-leger.mp4` — 720 × 1280, H.264 Main 3.1, CRF 24, son muet AAC 44,1 kHz, `+faststart` —, gardée dans la colonne
+  `url_leger` de `mar_sig_story_render` (jamais déduite du nom : si ffmpeg échoue, le rendu principal reste bon et
+  l'adresse n'est pas annoncée).
+- **Tests** : `npm ci && npm test` (111 contrôles, sur une base locale jetable) ; `npm run test:live` contre le
   serveur après livraison.

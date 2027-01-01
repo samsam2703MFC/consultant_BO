@@ -39,7 +39,7 @@ import { importCatalog, catalogImportStatus, startCatalogSync } from './tfbcatal
 import { s3Configured, S3Error } from './s3.js';
 import { storeMediaFile, freeMediaName, removeMediaFile, mediaStorage, mediaMaxBytes, mediaStorageStatus, checkMediaStorage, startMediaMigration } from './media-store.js';
 import { runConnectionTest, runDeployTests, tcpPing } from './livetest.js';
-import { storyHooks, listStoryFilms, startStoryRender, startSvgRender, storyRender, resolveStore, StoryError } from './story-render.js';
+import { storyHooks, listStoryFilms, startStoryRender, startSvgRender, startScenesRender, renderScenesApercus, storyRender, resolveStore, StoryError } from './story-render.js';
 import { storeMatcher } from './campaign-video.js';
 
 function sessionToken(req) {
@@ -1235,6 +1235,45 @@ export async function handleApi(req, res, url, readBody, ctx, pathname) {
         const r = storyRender(mm[1]);
         if (!r || r.filmId !== 'svg') return send(404, { error: 'rendu inconnu' });
         return send(200, r);
+      }
+      return send(404, { error: `route inconnue : ${req.method} ${path}` });
+    }
+
+    // ---- films au trait du community manager (01/01/2027) -------------------
+    // Une scène composée hors de l'éditeur (Troop, trooper/src/film.php) : ses
+    // aperçus tout de suite, puis son rendu en MP4 par la même file que les
+    // stories. Route INTERNE, comme celle des posts animés : ouverte à ce
+    // serveur seulement, jamais par Apache.
+    if (path === '/films-trait' || path.startsWith('/films-trait/')) {
+      if (!isLocalRequest(req)) return send(403, { error: 'route interne de la régie : ouverte aux applications de ce serveur seulement' });
+      try {
+        // Les dessins au trait que la régie sert : ce avec quoi un calque « trait »
+        // se compose. Lus dans public/assets/, la source du design system de la
+        // régie ; aucun autre dossier n'est listé.
+        if (req.method === 'GET' && path === '/films-trait/traits') {
+          let noms = [];
+          try { noms = readdirSync(join(ctx.publicDir, 'assets')).filter((f) => /\.(png|webp)$/i.test(f) && !/^logo/i.test(f)).sort(); }
+          catch { noms = []; }
+          return send(200, { traits: noms.map((f) => ({ src: `assets/${f}`, nom: f.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ') })) });
+        }
+        if (req.method === 'POST' && path === '/films-trait/apercus') {
+          const body = await readBody();
+          return send(200, await renderScenesApercus({ scenes: body.scenes, instants: body.instants, largeur: body.largeur }));
+        }
+        if (req.method === 'POST' && path === '/films-trait') {
+          const body = await readBody();
+          const out = startScenesRender({ scenes: body.scenes, nom: body.nom });
+          return send(202, { ...storyRender(out.id), statusUrl: `api/v1/films-trait/${out.id}` });
+        }
+      } catch (e) {
+        if (e instanceof StoryError) return send(e.status, { error: e.message });
+        throw e;
+      }
+      if (req.method === 'GET' && (mm = m(/^\/films-trait\/([a-f0-9]{24})$/))) {
+        const r = storyRender(mm[1]);
+        if (!r || r.filmId !== 'trait') return send(404, { error: 'rendu inconnu' });
+        // La version légère : seulement si elle a vraiment été rendue (url_leger).
+        return send(200, { ...r, ...(r.url ? { url: absoluteUrl(req, r.url) } : {}), ...(r.urlLeger ? { urlLeger: absoluteUrl(req, r.urlLeger) } : {}), ...(r.apercu ? { apercu: absoluteUrl(req, r.apercu) } : {}) });
       }
       return send(404, { error: `route inconnue : ${req.method} ${path}` });
     }

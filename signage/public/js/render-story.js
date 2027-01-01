@@ -13,7 +13,8 @@ const ctx = cv.getContext('2d');
 let JOB = null;
 
 const ready = (el) => !!el && (el.tagName === 'VIDEO' ? el.readyState >= 2 && el.videoWidth > 0 : el.complete && el.naturalWidth > 0);
-const photos = (scenes) => scenes.flatMap((s) => s.layers.filter((l) => l.kind === 'photo' && l.src));
+// Les calques qui portent un fichier : la photo, et le trait (son dessin sert de masque).
+const photos = (scenes) => scenes.flatMap((s) => s.layers.filter((l) => (l.kind === 'photo' || l.kind === 'trait') && l.src));
 
 window.__ready = true;
 window.__setup = async (job) => {
@@ -51,6 +52,19 @@ const seek = (el, t) => new Promise((resolve) => {
   el.addEventListener('seeked', done, { once: true });
   el.currentTime = t;
 });
+
+// L'aperçu d'un instant : la même image, réduite, en JPEG — ce que Troop regarde
+// avant de faire rendre le film (trooper/src/film.php, outil « essayer_film »).
+// Sans ffmpeg : le navigateur encode lui-même.
+window.__apercu = async (t, large) => {
+  await window.__draw(t);
+  const w = Math.max(120, Math.min(cv.width, Math.round(large || 540)));
+  const h = Math.round((w * cv.height) / cv.width);
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(cv, 0, 0, w, h);
+  return c.toDataURL('image/jpeg', 0.72).slice('data:image/jpeg;base64,'.length);
+};
 
 window.__draw = async (t) => {
   const { scene, lt } = sceneAt(JOB.scenes, t);

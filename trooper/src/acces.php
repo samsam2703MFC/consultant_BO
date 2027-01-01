@@ -24,6 +24,7 @@ const TR_FONCTIONS = [
     'reseau_kpi'     => ['KPI de tout le réseau', "Toute l'API du cockpit en lecture : ventes, exploitation, production, réseau, visites, marketing, fidélité ; son reporting", ['cockpit_lire', 'rapport_cockpit', 'photos_taches'], true],
     'formation_ecrire' => ['Formation (écriture)', 'Créer et modifier le Manuel, les SOP, les formations', ['formation_ecrire'], true],
     'facebook'       => ['Posts Facebook et affiches', 'Préparer des posts (brouillons), les publier ou les programmer sur demande expresse ; composer des affiches A4 ; lire un lien Instagram ou Facebook partagé, pour s\'en inspirer', ['preparer_post_facebook', 'publier_post_facebook', 'preparer_affiche', 'mediatheque_erp', 'modele_visuel', 'essayer_visuel', 'modeles_post', 'lire_lien_social'], true],
+    'films'          => ['Films au trait', "Composer un film au trait du design system (les illustrations de la marque animées comme sous un crayon), le faire rendre en MP4 par la régie des écrans ; le produit n'est jamais redessiné, rien n'est publié", ['modele_film', 'essayer_film', 'preparer_film'], true],
     'sms'            => ['SMS', 'Préparer des SMS, envoyés après confirmation à l\'écran', ['envoyer_sms'], true],
     'memoire_lire'   => ['Mémoire du PDG (lecture)', 'Les idées, décisions, faits, procédures, personnes et risques du PDG', ['chercher_memoire'], true],
     'memoire_ecrire' => ['Mémoire du PDG (écriture)', 'Noter et corriger la mémoire', ['noter', 'modifier_memoire'], true],

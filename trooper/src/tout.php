@@ -23,6 +23,7 @@ require_once __DIR__ . '/voix.php';
 require_once __DIR__ . '/sms.php';
 require_once __DIR__ . '/facebook.php';
 require_once __DIR__ . '/visuel.php';
+require_once __DIR__ . '/film.php';
 require_once __DIR__ . '/mediatheque.php';
 require_once __DIR__ . '/recettes.php';
 require_once __DIR__ . '/credit.php';

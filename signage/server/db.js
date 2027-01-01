@@ -745,6 +745,12 @@ function migrate(db) {
   );
   `);
 
+  // Version légère d'un film au trait (01/01/2027, 720 × 1280 pour Facebook) :
+  // son adresse à elle, vide tant qu'elle n'est pas rendue — jamais déduite du
+  // MP4, pour ne pas annoncer un fichier qui n'existe pas.
+  const srCols = db.prepare('PRAGMA table_info(mar_sig_story_render)').all().map((c) => c.name);
+  if (!srCols.includes('url_leger')) db.exec(`ALTER TABLE mar_sig_story_render ADD COLUMN url_leger TEXT NOT NULL DEFAULT ''`);
+
   // Les périodes de vente taguent aussi les CATÉGORIES : même table, un champ
   // « kind » distingue produit et catégorie (les ids ne se recoupent pas).
   const pmCols = db.prepare('PRAGMA table_info(mar_sig_product_moments)').all().map((c) => c.name);

@@ -2031,6 +2031,52 @@ async function main() {
           return `v${out.version} · 2 scènes, 3 calques relus (photo hors régie écartée) · prix : Gare 1,50 / Centre-Ville retiré · NL validé sur l’écran flamand · média en cache · ${runs.length} fin(s) programmée(s) · liste sans scènes inchangée`;
         } finally { await call('POST', '/api/v1/stores/st2', { lang: lang0 }).catch(() => {}); }
       });
+      await step('Éditeur du film — calque « trait » : recoloré, ses gestes relus, son dessin en cache ; un trait hors régie écarté', async () => {
+        const st = await call('GET', '/api/v1/state');
+        const scenes = [{ id: 'st1', dur: 5, bg: '#F5EFE4', layers: [
+          // Le trait : le dessin sert de masque, la couleur vient de la charte.
+          { id: 'd1', kind: 'trait', src: 'assets/cake.png', color: '#8d1d2c', geste: 'trace', gesteDur: 2.4, scale: 130, x: 48, y: 36, anim: { in: 'none', start: 0 } },
+          // Le bouillon, sur un second dessin.
+          { id: 'd2', kind: 'trait', src: 'assets/cake.png', color: '#6E4A2B', geste: 'bouillon' },
+          // Un geste inconnu retombe sur le tracé ; une couleur qui n'est pas un
+          // hexadécimal retombe sur le Ruby ; un trait hors de la régie est écarté.
+          { id: 'd3', kind: 'trait', src: 'assets/cake.png', geste: 'valse', color: 'rouge' },
+          { id: 'd4', kind: 'trait', src: 'https://ailleurs.example/trait.png', geste: 'trace' },
+        ] }];
+        const mod = { id: 'lt_tr_main', type: 'scenes', name: 'Film au trait', layout: 'scenes', scenes, items: [], schedule: { days: [true, true, true, true, true, true, true], from: '00:00', to: '23:59' }, pos: {}, tag: { enabled: false } };
+        const film = { id: 'lt_tr_film', name: 'Film au trait', items: ['lt_tr_main'], mode: 'playlist', origin: 'assistant' };
+        await call('PUT', '/api/v1/draft', { modules: [...st.modules.filter((x) => x.id !== 'lt_tr_main'), mod], playlists: [...st.playlists.filter((x) => x.id !== 'lt_tr_film'), film], activePlaylistId: st.activePlaylistId, secPerLine: st.secPerLine, loop: st.loop });
+        const back = (await call('GET', '/api/v1/state')).modules.find((x) => x.id === 'lt_tr_main');
+        const L = (back && back.scenes[0] && back.scenes[0].layers) || [];
+        if (L.length !== 3 || L.some((l) => l.id === 'd4')) throw new Error(`un trait hors de la régie est passé : ${JSON.stringify(L.map((l) => l.id))}`);
+        if (L[0].kind !== 'trait' || L[0].color !== '#8D1D2C' || L[0].geste !== 'trace' || L[0].gesteDur !== 2.4 || L[0].scale !== 130 || L[0].x !== 48) throw new Error(`trait relu : ${JSON.stringify(L[0])}`);
+        if (L[0].fit !== 'contain' || L[0].mediaKind !== 'photo') throw new Error(`un trait n'est ni une vidéo ni un cadrage libre : ${JSON.stringify(L[0])}`);
+        if (L[1].geste !== 'bouillon' || L[1].color !== '#6E4A2B') throw new Error(`bouillon relu : ${JSON.stringify(L[1])}`);
+        if (L[2].geste !== 'trace' || L[2].color !== '#8D1D2C') throw new Error(`valeurs hors liste non rattrapées : ${JSON.stringify(L[2])}`);
+        // Le dessin part au cache hors ligne de l'écran, comme une photo.
+        const fleet = await call('GET', '/api/v1/fleet');
+        const p1 = fleet.stores.flatMap((x) => x.players)[0];
+        await call('POST', '/api/v1/campaign-video/diffuse', { filmId: 'lt_tr_film', players: [p1.id], endsOn: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10) });
+        const snap = (await call('GET', `/api/v1/players/${p1.id}/assignment?token=${p1.token}`)).snapshot;
+        if (!snap.media.includes('assets/cake.png')) throw new Error('le dessin du trait manque au cache hors ligne de l’écran');
+        await call('POST', '/api/v1/campaign-video/sweep', { now: new Date(Date.now() + 5 * 86400000).toISOString() });
+        return '3 traits relus (1 hors régie écarté) · Ruby et tracé par défaut · contain imposé · dessin en cache';
+      });
+      await step('Éditeur du film — la manuscrite est Playwrite NZ, et son « 1 » vient de Playwrite DE VA', async () => {
+        const css = await fetch(`${BASE}/css/base.css`).then((r) => r.text());
+        const nz = css.indexOf("url('../fonts/PlaywriteNZ-400.woff2')");
+        const un = css.indexOf('unicode-range: U+0031;');
+        if (nz < 0) throw new Error('Playwrite NZ n’est pas déclarée');
+        if (un < 0) throw new Error('le « 1 » de Playwrite DE VA n’est pas greffé');
+        // L'ORDRE COMPTE : à famille égale, la dernière règle l'emporte sur les
+        // points de code communs. La règle étroite doit venir APRÈS celle de NZ,
+        // sans quoi NZ la recouvre et le « 1 » reste celui de NZ, sans erreur.
+        if (un < nz) throw new Error('la règle @font-face du « 1 » passe AVANT celle de Playwrite NZ : elle sera recouverte');
+        const woff = await fetch(`${BASE}/fonts/PlaywriteNZ-400.woff2`);
+        const buf = Buffer.from(await woff.arrayBuffer());
+        if (woff.status !== 200 || buf.subarray(0, 4).toString() !== 'wOF2') throw new Error(`le fichier de la police : HTTP ${woff.status}, ${buf.length} o`);
+        return `NZ déclarée, « 1 » de DE VA greffé après elle · ${buf.length} octets servis`;
+      });
       await step('Éditeur du film — médiathèque du Marketing : liste, vignettes relayées, copie dans la régie (une seule fois)', async () => {
         const r = await mcall('GET', '/api/v1/film-media/marketing');
         if (r.status !== 200 || !r.json.ok || r.json.items.length !== 4) throw new Error(`liste : HTTP ${r.status} ${JSON.stringify(r.json).slice(0, 200)}`);

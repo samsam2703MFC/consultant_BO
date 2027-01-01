@@ -406,6 +406,34 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   « avant » n'est pas dans le texte est écartée (`tr_btqn_textes_valider`) ; trois essais (502 ensuite). Les mots du gérant
   (`nuances`) sont dans la consigne. Au budget du mois de la boutique (402 sans appel quand il est épuisé). Faux Claude : « le
   CORRECTEUR du texte du gérant ».
+- **Les films au trait** (01/01/2027, Sam : « les nouveautés … pour la génération de vidéos avec les illustrations
+  animées comme dans Red Bull … rajoute tout ça dans le Community Manager Trooper Agent » ; spec
+  `docs/superpowers/specs/2027-01-01-films-au-trait-community-manager-design.md`, **lot 1, le moteur**) :
+  `src/film.php`, trois outils de la fonction `films` — `modele_film` (les deux modèles livrés,
+  `films/modeles/*.json`, les dessins que la régie sert, les couleurs SANS LE NOIR, les polices, la forme d'une scène),
+  `essayer_film` (la régie rend un aperçu par scène, les IMAGES reviennent à Claude dans le résultat de l'outil : il
+  regarde et corrige, 3 essais au plus) et `preparer_film` (la régie rend le MP4 1080 × 1920 et sa version légère
+  720 × 1280 pour Facebook ; action `film`, faite). **Rien n'est publié** : le PDG regarde le film sous la réponse
+  (carte `films(q)` d'`app.js`) et le télécharge.
+  - **Par la régie des écrans** (dossier `signage/`), en HTTP, routes internes `/api/v1/films-trait/…`
+    (`tr_film_regie`, réglage `film.regie_url`, sinon `TROOPER_SIGNAGE_URL`, sinon `http://127.0.0.1:8080/signage`) :
+    c'est SON moteur de scènes qui dessine, jamais une seconde copie ici. Les adresses qu'elle rend sont remontées sur
+    le préfixe de cette URL (`tr_film_adresse`) : elle écrit le chemin de son service, Apache la sert sous `/signage`.
+  - **Les règles de la marque sont vérifiées ICI, avant tout appel** (`tr_film_verifier`) : 6 scènes au plus, 20 s au
+    plus, les couleurs du design system seulement et **jamais de noir**, les trois polices, les gestes et les
+    animations connus, les images de la régie (`assets/…`, `media/…`) seulement, au moins un calque `trait`, et
+    **aucun calque « prix »** (il vient d'un magasin, pas d'un film de la marque). Le produit n'est jamais redessiné.
+  - **Le portrait** (`tr_film_portrait`) : la régie lit `p` et `boxP` en 1080 × 1920 et, à défaut, recentre tout ; un
+    film au trait se compose toujours en portrait, donc la place demandée y est recopiée avant l'appel.
+  - **Fermée par défaut** : la fonction `films` est SENSIBLE (`TR_FONCTIONS`), absente de `TR_PROFILS_DEFAUT` — le PDG
+    l'a toujours, un consultant ou un franchisé seulement si le back office → Personnes la lui ouvre.
+  - Le community manager (MET-26) le sait : une ligne de `TR_FICHE_COMPETENCES`, une règle de sa fiche, ses sources,
+    et les mots du film dans `TR_ROLES_MOTS`. Sa fiche avec son rapport fait 6 500 caractères : `TR_FICHE_MAX` est
+    passé de 6 000 à 7 000 (sinon ses leçons, qui priment sur la fiche, étaient coupées).
+  - **Pas encore fait** (lots 2 à 4 de la spec) : les surfaces (magasins, siège), la bibliothèque de mini-films, et la
+    génération d'un décor IA par Higgsfield (`decor_ia`) — elle attend une clé et des crédits.
+  - Test : `php trooper/tests/film.php` (52 vérifications, fausse régie par `$GLOBALS['tr_film_transport']`) ; le rendu
+    pour de vrai est vérifié par la régie (`cd signage && npm test`).
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de

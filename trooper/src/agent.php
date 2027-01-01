@@ -548,6 +548,10 @@ function tr_question(int $id): ?array {
             'programme' => !empty($p['programme']) ? ['date' => $p['programme']['date'], 'heure' => $p['programme']['heure'], 'texte' => tr_fb_quand($p['programme'])] : null];
         if ($a['genre'] === 'affiche') $a['affiche'] = ['titre' => (string) ($p['titre'] ?? ''), 'ko' => (int) ($p['ko'] ?? 0)];
         if ($a['genre'] === 'graphique') $a['graphique'] = $p;
+        // Un film au trait (01/01/2027, src/film.php) : les adresses que la régie sert.
+        // La scène elle-même ne part pas à l'écran : elle ne lui sert à rien.
+        if ($a['genre'] === 'film') $a['film'] = ['url' => (string) ($p['url'] ?? ''), 'url_leger' => (string) ($p['url_leger'] ?? ''),
+            'apercu' => (string) ($p['apercu'] ?? ''), 'duree' => (float) ($p['duree'] ?? 0), 'phrase' => (string) ($p['phrase'] ?? '')];
         unset($a['params']);
     }
     return $q;

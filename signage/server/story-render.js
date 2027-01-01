@@ -177,12 +177,88 @@ export function startSvgRender({ svg, duree, largeur, hauteur }) {
   return { id };
 }
 
+// Un film composé HORS de l'éditeur (01/01/2027, les films au trait du community
+// manager : trooper/src/film.php) : ses scènes arrivent telles quelles, dans la
+// forme de l'éditeur, et passent par normScenes comme celles d'un film enregistré
+// — un média qui n'est pas de la régie en est écarté là, pas ici. Même file, même
+// table (film_id « trait »), mêmes fichiers que les stories.
+export const TRAIT_DUREE_MAX = 40;
+function traitScenes(scenes) {
+  if (!Array.isArray(scenes) || !scenes.length) throw new StoryError(422, 'scenes attendues : la liste des scènes du film');
+  if (scenes.length > 20) throw new StoryError(422, 'scènes : 20 au plus');
+  const out = normScenes(scenes);
+  const d = scenesDuration(out);
+  if (!(d > 0)) throw new StoryError(422, 'ce film ne dure rien : chaque scène a besoin de sa durée');
+  if (d > TRAIT_DUREE_MAX) throw new StoryError(422, `film trop long : ${TRAIT_DUREE_MAX} secondes au plus`);
+  return { scenes: out, duration: d };
+}
+
+export function startScenesRender({ scenes, nom }) {
+  const { scenes: sc, duration } = traitScenes(scenes);
+  const id = randomBytes(12).toString('hex');
+  const at = nowIso();
+  getDb().prepare('INSERT INTO mar_sig_story_render(id, film_id, store_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, 'trait', '', 'attente', at, at);
+  queue.push({ id, job: { filmId: 'trait', storeId: '', name: String(nom || ''), scenes: sc, items: [], duration, leger: true } });
+  pump();
+  return { id };
+}
+
+// Les aperçus : quelques instants du film, en JPEG réduit, rendus tout de suite
+// (ni ffmpeg, ni file d'attente, ni fichier gardé). C'est ce que Troop regarde
+// avant de faire rendre le film. Un seul à la fois, pour n'ouvrir au plus qu'un
+// Chromium de plus que celui de la file.
+let apercusEnCours = Promise.resolve();
+export function renderScenesApercus({ scenes, instants, largeur }) {
+  const suite = apercusEnCours.then(() => apercusUn({ scenes, instants, largeur }), () => apercusUn({ scenes, instants, largeur }));
+  apercusEnCours = suite.then(() => {}, () => {});
+  return suite;
+}
+
+async function apercusUn({ scenes, instants, largeur }) {
+  const { scenes: sc, duration } = traitScenes(scenes);
+  // Par défaut, UN INSTANT PAR SCÈNE, aux trois quarts de chacune (tout est entré
+  // en scène, rien n'est encore sorti) : sur un film à plusieurs scènes, trois
+  // instants pris sur la durée totale en sautaient. Une scène seule : début,
+  // milieu, fin, pour voir le trait se dessiner.
+  let defaut;
+  if (sc.length > 1) {
+    let t0 = 0;
+    defaut = sc.slice(0, 5).map((x) => { const t = t0 + x.dur * 0.75; t0 += x.dur; return t; });
+  } else {
+    defaut = [0.35, duration / 2, Math.max(0, duration - 0.2)];
+  }
+  const ts = (Array.isArray(instants) && instants.length ? instants : defaut)
+    .slice(0, 5).map((t) => Math.min(duration, Math.max(0, Number(t) || 0)));
+  const large = Math.min(1080, Math.max(120, Math.round(Number(largeur) || 540)));
+  let browser = null;
+  try {
+    browser = await launchChromium();
+    const page = await browser.newPage({ viewport: { width: STORY_W, height: STORY_H }, deviceScaleFactor: 1 });
+    const base = hooks.selfBase ? hooks.selfBase() : 'http://127.0.0.1:8080';
+    const res = await page.goto(`${base}/render-story.html?apercus=1`, { waitUntil: 'load', timeout: 30000 })
+      .catch((e) => { throw new StoryError(500, `page de rendu injoignable : ${String(e.message || e).split('\n')[0]}`); });
+    if (!res || !res.ok()) throw new StoryError(500, `page de rendu injoignable (HTTP ${res ? res.status() : '?'})`);
+    const setup = await page.evaluate((j) => window.__setup(j), { scenes: sc, items: [], w: STORY_W, h: STORY_H });
+    if (setup.missing && setup.missing.length) throw new StoryError(422, `média absent : ${setup.missing.join(', ')}`);
+    const apercus = [];
+    for (const t of ts) {
+      const image = await page.evaluate((a) => window.__apercu(a[0], a[1]), [t, large]);
+      apercus.push({ t: Math.round(t * 100) / 100, image });
+    }
+    await page.close().catch(() => {});
+    return { duree: Math.round(duration * 100) / 100, largeur: large, apercus };
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+  }
+}
+
 export function storyRender(id) {
   const r = getDb().prepare('SELECT * FROM mar_sig_story_render WHERE id = ?').get(String(id));
   if (!r) return null;
   return {
     id: r.id, filmId: r.film_id, storeId: r.store_id, status: r.status,
-    ...(r.url ? { url: r.url } : {}), ...(r.apercu ? { apercu: r.apercu } : {}), ...(r.error ? { error: r.error } : {}),
+    ...(r.url ? { url: r.url } : {}), ...(r.url_leger ? { urlLeger: r.url_leger } : {}), ...(r.apercu ? { apercu: r.apercu } : {}), ...(r.error ? { error: r.error } : {}),
     createdAt: r.created_at, updatedAt: r.updated_at,
   };
 }
@@ -206,7 +282,7 @@ async function renderOne({ id, job }) {
       job.kind === 'svg' ? renderSvg(id, job, state) : renderFilm(id, job, state),
       new Promise((_, reject) => { timer = setTimeout(() => reject(new StoryError(500, `le rendu a dépassé ${limit} s : rien n’est rangé`)), limit * 1000); }),
     ]);
-    setRow(id, { status: 'pret', url: out.url, apercu: out.apercu, error: '' });
+    setRow(id, { status: 'pret', url: out.url, apercu: out.apercu, url_leger: out.urlLeger || '', error: '' });
   } catch (e) {
     state.aborted = true;
     setRow(id, { status: 'erreur', error: String((e && e.message) || e).slice(0, 500) });
@@ -297,6 +373,23 @@ async function encodeFrames(id, job, state, frame, closePage) {
   await closePage();
   if (!existsSync(tmp) || statSync(tmp).size === 0) throw new StoryError(500, 'ffmpeg n’a rien écrit');
   renameSync(tmp, mp4);
+  // La VERSION LÉGÈRE (01/01/2027, règle de Sam pour Facebook : un fichier par film,
+  // 720 × 1280 H.264 Main 3.1, piste AAC 44,1 kHz — une vidéo muette sans piste son
+  // passe mal sur la Page). Rendue pour les films au trait seulement ; son absence
+  // n'empêche jamais le rendu principal, déjà écrit.
+  let leger = '';
+  if (job.leger) {
+    const lg = join(STORIES_DIR, `${id}-leger.mp4`);
+    const tl = join(STORIES_DIR, `${id}.part-leger.mp4`);
+    state.files.push(tl, lg);
+    try {
+      await runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-i', mp4, '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo',
+        '-vf', 'scale=720:1280', '-c:v', 'libx264', '-profile:v', 'main', '-level', '3.1', '-preset', 'fast', '-crf', '24',
+        '-maxrate', '1500k', '-bufsize', '3M', '-pix_fmt', 'yuv420p', '-r', String(STORY_FPS),
+        '-c:a', 'aac', '-b:a', '96k', '-ar', '44100', '-shortest', '-movflags', '+faststart', tl], state).done;
+      if (existsSync(tl) && statSync(tl).size > 0) { renameSync(tl, lg); leger = lg; }
+    } catch (e) { leger = ''; console.error('version légère non rendue :', String((e && e.message) || e)); }
+  }
   // L'image de la story : celle de la 2e seconde (le milieu pour un film plus court).
   const at = job.posterAt ?? Math.min(2, job.duration / 2);
   await runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-ss', at.toFixed(3), '-i', mp4, '-frames:v', '1', '-q:v', '3', jpg], state).done;
@@ -310,11 +403,13 @@ async function encodeFrames(id, job, state, frame, closePage) {
     };
     const url = await put(mp4, `stories/${id}.mp4`, 'video/mp4');
     const apercu = await put(jpg, `stories/${id}.jpg`, 'image/jpeg');
-    for (const f of [mp4, jpg]) { try { unlinkSync(f); } catch { /* rien */ } }
-    return { url, apercu };
+    let urlLeger = '';
+    if (leger) { try { urlLeger = await put(leger, `stories/${id}-leger.mp4`, 'video/mp4'); } catch { urlLeger = ''; } }
+    for (const f of [mp4, jpg, ...(leger ? [leger] : [])]) { try { unlinkSync(f); } catch { /* rien */ } }
+    return { url, apercu, urlLeger };
   }
   const bp = hooks.basePath ? hooks.basePath() : '';
-  return { url: `${bp}/stories/${id}.mp4`, apercu: `${bp}/stories/${id}.jpg` };
+  return { url: `${bp}/stories/${id}.mp4`, apercu: `${bp}/stories/${id}.jpg`, urlLeger: leger ? `${bp}/stories/${id}-leger.mp4` : '' };
 }
 
 // Le SVG animé : posé tel quel dans une page vierge, ses animations arrêtées puis
@@ -344,8 +439,10 @@ async function renderSvg(id, job, state) {
 // /stories/<id>.mp4 ou .jpg servis par la régie (sans stockage S3) : chemin du
 // fichier, ou null.
 export function storyFile(pathname) {
-  const m = /^\/stories\/([a-f0-9]{24})\.(mp4|jpg)$/.exec(pathname);
+  // « -leger » : la version 720 × 1280 d'un film au trait, rangée à côté du MP4.
+  const m = /^\/stories\/([a-f0-9]{24})(-leger)?\.(mp4|jpg)$/.exec(pathname);
   if (!m) return null;
-  const f = join(STORIES_DIR, `${m[1]}.${m[2]}`);
+  if (m[2] && m[3] !== 'mp4') return null;
+  const f = join(STORIES_DIR, `${m[1]}${m[2] || ''}.${m[3]}`);
   return existsSync(f) ? f : null;
 }
