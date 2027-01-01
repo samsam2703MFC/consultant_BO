@@ -228,3 +228,5 @@
 
 - Étude de marché, formation dans nos magasins, tablette, caisse et planogramme avant l'ouverture.
 - Avec le 7e magasin, en 2028, les prix d'achat baissent de 5 % pour tout le réseau.
+
+>! [En fin de réunion] Chaque franchisé signe sa lettre d'engagement : les points de cette réunion qu'il s'engage à suivre dans son magasin.
