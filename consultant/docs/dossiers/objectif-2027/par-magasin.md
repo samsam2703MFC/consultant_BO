@@ -1,0 +1,169 @@
+# Document 2 · Chaque magasin : ce qu'on fait et comment
+
+>! [Comment lire ce document] Une page par magasin : où il en est, ce qu'on y fait en 2027, et comment. Chaque franchisé reçoit sa page. Le plan du groupe est dans le document 1.
+
+>! [Pour tous les magasins]
+- Toute l'équipe sur tablette au 1er mars.
+- Toutes les recettes chiffrées fin janvier.
+- Invendus déclarés chaque jour, moins de 5 % jetés.
+- Comptoir selon le planogramme, prix conseillés en caisse.
+- Quiches et tartes entières à 24,90 €, gâteau à la part au 2e trimestre.
+- Posts uniquement par le module Social media, demandes par le helpdesk.
+
+{{sommaire}}
+
+## 1. Corbais {Corbais | le plus grand magasin du réseau}
+
+>! [En bref]
+- Le plus grand magasin du réseau, en légère hausse.
+- Le personnel pèse trop lourd : 30 % du CA.
+- Presque rien n'est rendu sur la tablette, et les invendus ne sont pas déclarés.
+
+| Indicateur | Aujourd'hui | Objectif |
+| --- | --- | --- |
+| Frais de personnel | 30 % du CA | 22 % (date à fixer) |
+| Food cost (HTVA) | 43,3 % | 42 % fin 2027 |
+| Tâches rendues sur la tablette | presque aucune | 100 % au 1er mars |
+| Recettes chiffrées | 68 % (170 à chiffrer) | 100 % fin janvier |
+| Invendus déclarés | presque rien | chaque jour |
+
+### Ce qu'on fait en 2027
+
+- Ramener les frais de personnel à 22 % du CA.
+- Mettre toute l'équipe sur la tablette : tâches, invendus, clôtures.
+- Encoder le budget et les frais généraux, aujourd'hui absents du panel.
+- Chiffrer les 170 recettes qui manquent.
+- Aligner les prix sur la grille conseillée du réseau.
+
+### Comment
+
+- Le planning du personnel se fait dans l'application, semaine par semaine, face aux ventes par heure.
+- Une visio chaque semaine avec le consultant tant que la tablette n'est pas utilisée.
+- Une visite de constatation pour vérifier les procédures.
+
+~ Frais de personnel : comptabilité du magasin, janvier à octobre 2026, hors rémunération de gestion. Food cost : panel, août à octobre 2026.
+
+## 2. Gosselies {Gosselies | le meilleur food cost, trop de jetés}
+
+>! [En bref]
+- Le magasin qui progresse le plus, avec le meilleur food cost du réseau.
+- Le personnel est sous le seuil de 17 %.
+- Trop d'entremets individuels partent à la poubelle.
+
+| Indicateur | Aujourd'hui | Objectif |
+| --- | --- | --- |
+| Food cost (HTVA) | 42,9 % | 42 % fin 2027 |
+| Frais de personnel | 11,6 % du CA | sous 17 % |
+| Tâches rendues sur la tablette | 42 % | 100 % au 1er mars |
+| Recettes chiffrées | 71 % (153 à chiffrer) | 100 % fin janvier |
+| Pièces jetées (entremets, pâtisserie) | 11 % | moins de 5 % |
+
+### Ce qu'on fait en 2027
+
+- Réduire les jetés : moins d'entremets individuels, le gâteau à la part à la place.
+- Passer de 42 % à 100 % des tâches rendues.
+- Chiffrer les 153 recettes qui manquent.
+
+### Comment
+
+- Les quantités produites suivent les invendus déclarés sur la tablette.
+- Le gâteau à la part : on ne découpe que ce qui se vend.
+- Une visio tous les 15 jours avec le consultant.
+
+~ Panel : food cost août à octobre 2026, personnel mai à octobre 2026, jetés du 3 août au 7 novembre 2026.
+
+## 3. Halle {Halle | ouvert en 2026, beaucoup à chiffrer}
+
+>! [En bref]
+- Ouvert le 20 février 2026, un bon démarrage.
+- Le magasin où il manque le plus de recettes chiffrées.
+- Les invendus sont peu déclarés.
+
+| Indicateur | Aujourd'hui | Objectif |
+| --- | --- | --- |
+| Food cost (HTVA) | 44,9 % | 42 % fin 2027 |
+| Frais de personnel | 18,0 % du CA | sous 17 % |
+| Tâches rendues sur la tablette | 34 % | 100 % au 1er mars |
+| Recettes chiffrées | 53 % (233 à chiffrer) | 100 % fin janvier |
+| Invendus déclarés | peu | chaque jour |
+
+### Ce qu'on fait en 2027
+
+- Chiffrer les 233 recettes qui manquent, et le coût des boissons.
+- Revoir les produits trop chers en matière, comme la mousse au chocolat et le tiramisu.
+- Déclarer les invendus chaque jour.
+
+### Comment
+
+- Les recettes se chiffrent au panel avec le consultant, famille par famille.
+- Une visio chaque semaine : le magasin a moins de 3 ans.
+
+~ Panel : food cost août à octobre 2026, personnel mai à octobre 2026.
+
+## 4. Sombreffe {Sombreffe | le budget tenu, les coûts trop hauts}
+
+>! [En bref]
+- Le budget du 3e trimestre est tenu à 92 %.
+- Le food cost et le personnel sont les plus hauts du réseau.
+- Aucune tâche n'est rendue sur la tablette.
+
+| Indicateur | Aujourd'hui | Objectif |
+| --- | --- | --- |
+| Food cost (HTVA) | 45,0 % | 42 % fin 2027 |
+| Frais de personnel | 22,5 % du CA | sous 17 % |
+| Tâches rendues sur la tablette | aucune | 100 % au 1er mars |
+| Recettes chiffrées | 70 % (152 à chiffrer) | 100 % fin janvier |
+| Pièces jetées (entremets, pâtisserie) | 5,5 % | moins de 5 % |
+
+### Ce qu'on fait en 2027
+
+- Baisser le food cost et les frais de personnel.
+- Mettre toute l'équipe sur la tablette.
+- Aligner les prix sur la grille conseillée du réseau.
+
+### Comment
+
+- Le planning du personnel dans l'application, face aux ventes par heure.
+- Une visio chaque semaine avec le consultant tant que la tablette n'est pas utilisée.
+- Une visite de constatation pour vérifier les procédures.
+
+~ Panel : food cost août à octobre 2026, personnel mai à octobre 2026.
+
+## 5. Anderlues {Anderlues | ouverture en mars 2027, sous réserve}
+
+>! [En bref]
+- Ouverture prévue en mars 2027, sous réserve.
+- Le magasin ouvre avec le standard complet du réseau.
+
+### Avant l'ouverture
+
+- Une étude de marché valide l'emplacement.
+- Le franchisé se forme quatre semaines dans nos magasins.
+- La tablette, la caisse, le planogramme, le webshop et les écrans sont en place.
+
+### Après l'ouverture
+
+- Une visio chaque semaine pendant les 3 premiers mois.
+- Le gâteau à la part, les prix conseillés et le module Social media dès le premier jour.
+
+~ Emplacement, franchisé et date exacte : à compléter.
+
+## 6. Dour et Thuin {Dour et Thuin | ouvertures en 2028}
+
+>! [En bref]
+- Dour et Thuin ouvrent en 2028. Thuin est disponible.
+- Ils ouvrent avec le standard complet du réseau.
+
+### Dour
+
+- Une place réservée au retrait en voiture, pour charger vite les commandes du webshop.
+- Franchisé et date exacte : à compléter.
+
+### Thuin
+
+- Emplacement disponible ; franchisé et date : à compléter.
+
+### Pour les deux
+
+- Étude de marché, formation dans nos magasins, tablette, caisse et planogramme avant l'ouverture.
+- Avec le 7e magasin, en 2028, les prix d'achat baissent de 5 % pour tout le réseau.

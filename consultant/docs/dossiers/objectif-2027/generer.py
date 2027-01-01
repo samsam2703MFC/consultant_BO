@@ -486,7 +486,7 @@ def sommaire_html(pages):
            '<tr><td>Franchisé et son équipe</td><td>page 1, parties 3, 4 et 8</td></tr><tr><td>Consultant, siège</td><td>tout, annexes comprises</td></tr>'
            '<tr><td>Fournisseur</td><td>page 1, parties 3 (prix d’achat) et 7</td></tr></tbody></table>')
     if COMPACT == 'dossier':
-        return '<h3>Le déroulé de la réunion</h3><table class="som compact">' + ''.join(rows) + '</table>'
+        return '<h3>' + ('Sommaire' if TYPE.startswith('Document') else 'Le déroulé de la réunion') + '</h3><table class="som compact">' + ''.join(rows) + '</table>'
     return '<h2>Sommaire</h2><table class="som">' + ''.join(rows) + '</table>'
 
 def pages_des_titres(pdf):
@@ -505,7 +505,9 @@ DOCS = [('rapport.md', 'Objectif-2027-rapport-reunion.pdf', 'Rapport de réunion
         ('synthese.md', 'Objectif-2027-une-page.pdf', 'Rapport de réunion', True),
         ('rapport.md', 'Objectif-2027-dossier-reunion.pdf', 'Dossier de réunion', 'dossier'),
         ('mission.md', 'Objectif-2027-mission-du-franchiseur.pdf', 'Note de la marque', True),
-        ('master.md', 'Objectif-2027-systeme-des-masters.pdf', 'Note de la marque', True)]
+        ('master.md', 'Objectif-2027-systeme-des-masters.pdf', 'Note de la marque', True),
+        ('plan-groupe.md', 'Objectif-2027-document-1-plan-du-groupe.pdf', 'Document 1', 'dossier'),
+        ('par-magasin.md', 'Objectif-2027-document-2-par-magasin.pdf', 'Document 2', 'dossier')]
 
 def main():
     global SOURCE, PDF_OUT, TYPE, COMPACT
