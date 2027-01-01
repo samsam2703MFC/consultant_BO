@@ -77,10 +77,9 @@ const PLANS = [
   // La revue du soir (08/11/2026) : le bouton de l'en-tête ouvre l'assistant, son premier écran (rien n'est écrit avant « Commencer »).
   { nom: 'dash-revue', vue: 'ops', cibles: ['#rv .rv-tel'], defile: true, avant: async p => { await p.locator('button:has-text("Revue du soir")').first().click(); await p.waitForTimeout(5000); } },
   // Concurrence (07/11/2026) : le Top 10 réseau face aux concurrents du magasin ; la lecture prend du temps.
-  // La page resserrée (29/12/2026, commit 3450f80d) vise `.bmc` : elle N'EST PAS en ligne (le déploiement ne passe plus
-  // depuis le 19/12/2026, ssh port 22 injoignable). Le plan reste sur la page servie — `.ac` et la carte du tableau ;
-  // le jour où le déploiement repasse : cibles ['.bmc'], et l'attente sur '.bmc .bm-tab'.
-  { nom: 'dash-concurrence', vue: 'concurrence', cibles: ['.ac', '.db-card:has(.bm-tab)'], top: true, avant: async p => { await p.locator('.bm-tab').first().waitFor({ timeout: 90000 }).catch(() => {}); await p.waitForTimeout(1500); } },
+  // La page Concurrence resserrée (29/12/2026, commit 3450f80d, en ligne le 01/01/2027) : la liste à gauche, le produit
+  // ouvert à droite, dans `.bmc`. Le résumé « À corriger » (`.ac`) et la carte `.db-card` du tableau sont partis de cette page.
+  { nom: 'dash-concurrence', vue: 'concurrence', cibles: ['.bmc'], top: true, avant: async p => { await p.locator('.bmc .bm-tab').first().waitFor({ timeout: 90000 }).catch(() => {}); await p.waitForTimeout(1500); } },
   // Temps morts (07/11/2026) : la journée minute par minute.
   { nom: 'dash-temps-morts', vue: 'morts', cibles: ['.tm-res', '.db-card:has(.tm-frise)'], top: true },
 ];
