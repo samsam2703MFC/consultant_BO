@@ -1081,8 +1081,11 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   sur http://185.180.206.46/consulant_bo/ » à 04:51. Les 13 jours de cockpit en attente sont donc en ligne. Le job a
   ensuite été **coupé à 04:56 par son plafond de 20 minutes** (`timeout-minutes: 20`, `.github/workflows/deploy.yml:61`)
   pendant la livraison de l'ERP (`/production`) : le cockpit est passé, la partie ERP non (run « cancelled », le job
-  `routes-api` vert). Vérifié après coup : `dashboard.js` et `concurrents.css` servis sont identiques à la branche de
-  déploiement, `.bmc` est là, `.ac` n'y est plus.
+  `routes-api` vert). La deuxième mise en ligne de la passe (run
+  [#53091874031](https://github.com/samsam2703MFC/consultant_BO/actions/runs/53091874031), commit `50d58566`) est, elle,
+  **verte de bout en bout, ERP compris**, en 13 minutes : le plafond n'avait mordu que sur le rattrapage des 13 jours en
+  attente. **La livraison est pleinement rétablie.** Vérifié : `dashboard.js` et `concurrents.css` servis sont
+  identiques à la branche de déploiement, `.bmc` est là, `.ac` n'y est plus.
   **Donc** les parties **36** et **40** sont remises dans leur version resserrée (la page est bien en ligne), et la
   capture **`dash-concurrence`** est refaite sur la page resserrée — la première capture refaite depuis le 28/11, la
   garde d'accès ayant enfin laissé passer. Réserve : au cadre 4:3 de la tablette (1200 px), la page est dense — les noms
@@ -1097,8 +1100,8 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   d'action, vignette de la visite active, coût matière incomplet retiré du résumé du jour de TF Buddy, et la page
   Concurrence resserrée (parties 36 et 40). Aucune étape de la SOP n'a changé. NL à relire.
   À décider (pour Sam) : **donner à la routine de quoi écrire** (session du siège ou jeton de service — le jeton de
-  Trooper ouvre déjà les écritures `/formation/…`, `shared/CLAUDE.md`) ; **le plafond de 20 minutes de la livraison**,
-  qui coupe l'ERP à chaque fois que le cockpit prend son temps.
+  Trooper ouvre déjà les écritures `/formation/…`, `shared/CLAUDE.md`). Le plafond de 20 minutes de la livraison n'a
+  mordu que sur le run de rattrapage ; à garder en tête si le cockpit reprend du retard.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)
