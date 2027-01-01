@@ -165,8 +165,48 @@ const ECRANS = {
       <div class="mq__l"><span>Budget</span><b>300 PLN · 27 PLN / jour</b></div>
       <div class="mq__l"><span>Textes</span><b class="gris">FR et NL — il les écrit ensuite</b></div>
       <div class="mq__l"><span>Visuel</span><b class="gris">proposé à l’étape suivante</b></div>
-      <p class="mq__note">Ce tableau est l’assistant d’aujourd’hui, rempli par l’agent. Vous atterrissez à l’étape 6 « Vérifier et publier », avec tous les contrôles habituels.</p>
+      <p class="mq__note">Quand tout est répondu, il passe les contrôles de l’étape 6 puis <b>crée la campagne en pause</b> chez Meta. Elle existe, elle ne diffuse pas : c’est vous qui la réveillez.</p>
     </div>
+  </div>`,
+
+  // ── 6 · ce que l'agent a créé : une campagne en pause, à réveiller
+  creee: `
+  <div class="mq">
+    <h2>C’est créé, en pause</h2>
+    <p class="mq__sous">La campagne existe chez Meta. Rien ne diffuse tant que vous ne la réveillez pas.</p>
+
+    <div class="mq__carte">
+      <div class="mq__agent">
+        <span class="mq__port"><img src="__PORTRAIT__" alt=""></span>
+        <div style="flex:1">
+          <p class="mq__qui">Community manager · MET‑26</p>
+          <p class="mq__q" style="font-size:15.5px">J’ai créé « Galette des rois · janv. 2027 » sur le compte réseau : 1 campagne, 4 ensembles — un par magasin — et 4 publicités. Tout est en pause.</p>
+          <div class="mq__rep">
+            <button class="is-on">Réveiller maintenant</button>
+            <button>Réveiller le 2 janvier</button>
+            <button>Voir chez Meta</button>
+            <button>Modifier avant</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mq__carte" style="padding:18px 8px 8px">
+      <table>
+        <thead><tr><th style="padding-left:12px">Ce qui a été créé</th><th>Magasin</th><th class="num">Budget / jour</th><th>État</th></tr></thead>
+        <tbody>
+          <tr><td style="padding-left:12px"><span class="nom">Galette des rois · janv. 2027</span><br><span class="gris">campagne · objectif Ventes</span></td>
+            <td class="gris">les 4</td><td class="num">27 PLN</td><td><span class="mq__point no"></span>En pause</td></tr>
+          <tr><td style="padding-left:12px">Ensemble · Halle</td><td>Halle</td><td class="num">9 PLN</td><td><span class="mq__point no"></span>En pause</td></tr>
+          <tr><td style="padding-left:12px">Ensemble · Corbais</td><td>Corbais</td><td class="num">7 PLN</td><td><span class="mq__point no"></span>En pause</td></tr>
+          <tr><td style="padding-left:12px">Ensemble · Sombreffe</td><td>Sombreffe</td><td class="num">6 PLN</td><td><span class="mq__point no"></span>En pause</td></tr>
+          <tr><td style="padding-left:12px">Ensemble · Gosselies</td><td>Gosselies</td><td class="num">5 PLN</td><td><span class="mq__point no"></span>En pause</td></tr>
+        </tbody>
+      </table>
+      <p class="mq__note">Budgets répartis au prorata des ventes de chaque caisse sur 28 jours, comme le fait déjà l’assistant.</p>
+    </div>
+
+    <p class="mq__note"><span class="mq__point no"></span>Compte publicitaire impayé chez Meta : même réveillée, elle ne diffusera pas tant que ce n’est pas réglé.</p>
   </div>`,
 }
 

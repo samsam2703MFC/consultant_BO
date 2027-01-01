@@ -53,7 +53,8 @@ async function poser(p, cle, etape) {
 async function apres(b) {
   const ecrans = [['options', '3-apres-trois-options.png', 1, 1180],
                   ['reprendre', '4-apres-reprendre.png', 1, 1240],
-                  ['agent', '5-apres-community-manager.png', 1, 1100]]
+                  ['agent', '5-apres-community-manager.png', 1, 1100],
+                  ['creee', '6-apres-creee-en-pause.png', 1, 1140]]
   for (const [cle, fichier, etape, h] of ecrans) {
     const p = await page(b, h)
     await p.goto(MKT + '?ecran=social-ads&new=1', { waitUntil: 'networkidle' })
@@ -94,6 +95,11 @@ async function planche(b) {
     ${vue('3-apres-trois-options.png', '1 · Par quoi commencez-vous ?', 'Pour un magasin, plusieurs, ou la marque ; puis trois chemins.')}
     ${vue('4-apres-reprendre.png', '2 · Reprendre une campagne', 'Celles de l’agence deviennent reprenables. Ce que Meta ne rend pas est écrit en rouge.')}
     ${vue('5-apres-community-manager.png', '3 · Avec le Community manager', 'MET-26 pose une question à la fois et remplit l’assistant.')}
+  </div>
+  <h2>Après — ce que l’agent rend</h2>
+  <div class="r">
+    ${vue('6-apres-creee-en-pause.png', '4 · C’est créé, en pause', 'Choix de Sam : l’agent crée chez Meta, en pause. C’est le siège qui réveille.')}
+    <div></div>
   </div>`
   const p = await b.newPage({ viewport: { width: 1700, height: 1200 }, deviceScaleFactor: 1.5 })
   await p.setContent(html, { waitUntil: 'networkidle' })

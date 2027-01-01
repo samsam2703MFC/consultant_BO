@@ -1,6 +1,6 @@
 # Maquette — Créer et copier une campagne publicitaire, avec le Community manager (01/01/2027)
 
-**Statut : rien n'est codé.** Maquette à valider avant d'écrire une ligne.
+**Statut : maquette validée le 01/01/2027, pas encore codée.** Sam a tranché : « Met 26 / créer en pause / siège ».
 
 Demande de Sam, le 01/01/2027 : « Donne-moi les options possibles dans le module marketing. Dans le module
 marketing, recrée-moi ou adapte-moi les 3 options possibles avec un assistant, si possible un assistant AI qui
@@ -14,6 +14,7 @@ et pour la marque les campagnes publicitaires. »
 | `3-apres-trois-options.png` | **Maquette** : l'entrée de l'assistant. D'abord **pour qui** — un magasin, plusieurs, ou la marque sur le compte réseau. Puis **trois chemins** : reprendre, copier telle quelle, ou partir d'une idée avec le Community manager. |
 | `4-apres-reprendre.png` | **Maquette** : « Reprendre une campagne ». Celles de l'agence y entrent. Chaque ligne dit **ce qui se reprend** et, en rouge, ce que Meta ne rend pas. Dessous, le détail de ce que l'assistant récupère de PROMO_WEBSHOP. |
 | `5-apres-community-manager.png` | **Maquette** : le Community manager (MET-26) pose **une question à la fois**, comme il le fait déjà pour la publication FB/IG. À droite, la campagne qui se dessine. Il atterrit à l'étape 6 « Vérifier et publier ». |
+| `6-apres-creee-en-pause.png` | **Maquette** : ce que l'agent rend. Il a créé chez Meta 1 campagne, 4 ensembles — un par magasin — et 4 publicités, **toutes en pause**. C'est le siège qui réveille. |
 | `planche.png` | Avant et après, côte à côte. |
 
 La deuxième option, « copier telle quelle », n'a pas d'écran à elle : c'est un bouton sur une ligne de la liste
@@ -50,26 +51,19 @@ des publicités, qui appelle la duplication native de Meta et rend une campagne 
 - **Le patron de l'agent existe** : `cmpublication.php` et `PanneauCm.tsx` font déjà « une question à la fois,
   déterministe, reprenable ». L'agent pour la pub s'y branche plutôt que d'inventer un mécanisme.
 
-## Les choix à faire
+## Les choix, tranchés le 01/01/2027
 
-1. **Quel agent parle.**
-   - A. *(maquette)* **Community manager (MET-26)** — c'est lui qui tient déjà Facebook dans ce module.
-   - B. **Spécialiste marketing (MET-22)** — promotions, bundles, fidélité ; plus proche du sujet « promo produit ».
-2. **Ce que devient « copier telle quelle ».**
-   - A. *(maquette)* Un bouton **Dupliquer** sur une campagne récupérée de Meta : copie fidèle, en pause, mais elle
-     revient comme une campagne importée — hors des contrôles du module et du Retour sur campagne.
-   - B. Pas de copie native : tout passe par « Reprendre », donc par les contrôles.
-   - C. Les deux, la copie fidèle servant de secours quand la structure de l'agence ne se transpose pas.
-3. **Jusqu'où va l'agent.**
-   - A. *(maquette)* Il **remplit l'assistant** et s'arrête à l'étape 6 : rien ne part sans vous.
-   - B. Il peut aussi **créer la campagne en pause** chez Meta, à vous de la réveiller.
-4. **Les montants.**
-   - A. *(maquette)* Tout en **złotys**, la devise du compte, sans conversion.
-   - B. Afficher aussi un équivalent en euros, avec un taux que vous fixez dans Paramètres.
-5. **Qui a le droit de lancer une campagne.**
-   - A. *(maquette)* Le **siège seul**.
-   - B. Le siège, et le **magasin dans un plafond mensuel** — c'est la question déjà posée par la maquette
-     `trooper-budget-pub` du 04/12/2026, restée ouverte.
+| | Décision | Ce que ça veut dire |
+| --- | --- | --- |
+| **Quel agent parle** | **Community manager, MET-26** | Celui qui tient déjà Facebook et la publication FB/IG dans ce module ; mêmes portraits, même façon d'écrire, même mécanique de questions. |
+| **Jusqu'où il va** | **Il crée la campagne en pause chez Meta** | Il ne s'arrête pas à l'étape 6 : il passe les contrôles, puis crée campagne, ensembles et publicités avec `status: PAUSED`. Le siège réveille. |
+| **Qui a le droit** | **Le siège seul** | Pas de création depuis l'espace boutique ; la question du budget par magasin (`trooper-budget-pub`, 04/12/2026) reste fermée pour ce lot. |
+| **La copie fidèle** | **Gardée** (non tranché, défaut) | Sam a demandé « les 3 options » : la duplication native Meta reste la deuxième. À dire s'il préfère s'en passer. |
+| **Les montants** | **Złotys seuls** (non tranché, défaut) | La devise du compte, sans conversion — un taux inventé fausserait le total. À dire s'il veut un équivalent en euros avec son taux. |
+
+Ce que « créer en pause » implique, et qui est déjà vrai dans le code : `socAdCreate` prend déjà
+`'status' => $w['status'] ?? 'PAUSED'` — créer en pause est le défaut, pas une exception. L'agent n'ajoute donc
+pas un pouvoir nouveau : il remplit le même `spec` et appelle le même chemin.
 
 ## Refaire les images
 
