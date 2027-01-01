@@ -81,6 +81,13 @@
 - Le gâteau à la part : on ne découpe que ce qui se vend.
 - Une visio tous les 15 jours avec le consultant.
 
+### Le dimanche après-midi
+
+- Gosselies ferme le dimanche vers 16 h. Les autres magasins restent ouverts jusqu'à 18 h.
+- Chez eux, ces deux dernières heures font 4 à 6 % des ventes du dimanche.
+- À Gosselies, cela ferait environ 3 000 à 7 000 € de plus par an : à peine de quoi payer le personnel de ces deux heures.
+- Pour dépasser 800 000 € par an, il faut d'autres leviers : les entreprises, le webshop, la vente au comptoir.
+
 ~ Panel : food cost août à octobre 2026, personnel mai à octobre 2026, jetés du 3 août au 7 novembre 2026.
 
 ## 3. Halle {Halle | ouvert en 2026, beaucoup à chiffrer}
