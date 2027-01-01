@@ -290,9 +290,91 @@ Gardes serveur, pas consignes de prompt (un prompt se contourne) :
    - **lot 1 — le moteur** : calque `trait` (`trace`, `bouillon`) et Playwrite NZ dans la régie, + l'agent dans
      `/trooper` (fonction `films`, fermée par défaut, ouverte au back office). Ne dépend pas de Higgsfield.
    - **lot 2 — les surfaces** : les magasins (Assistant IA) et le siège (Marketing).
-   - **lot 3 — la bibliothèque de mini-films** : l'écran de la régie, le versement et le taguage dans la médiathèque de
-     TF Buddy, la cinquième source du tiroir.
+   - **lot 3 — la bibliothèque et sa reprise** : l'écran de la régie, le versement et le taguage dans la médiathèque de
+     TF Buddy, la cinquième source du tiroir — et, depuis les demandes du 01/01/2027 (§9), la reprise dans le Social :
+     un film de la médiathèque fait un post, une animation ou un mini-film.
    - **lot 4 — la génération** : le décor IA et la reprise vidéo → vidéo, le jour où la clé et les crédits existent.
 3. **Higgsfield** : prend-il un abonnement ? Sans lui, les lots 1 à 3 tiennent (la bibliothèque se remplit à la main,
    ou depuis une session), mais le lot 4 reste une option morte.
 4. **Les maquettes avant / après** de chaque écran touché, avant tout code — sa règle.
+
+## 9. Le film de la médiathèque, repris dans le Social (demandes du 01/01/2027)
+
+Deux messages de Sam, après le lot 2 :
+
+> « en sorte de récupérer des morceaux de film dans la médiathèque et des illustrations dynamiques dans la
+> médiathèque, pouvoir générer via la médiathèque des posts. »
+
+> « que je puis générer dans le social des posts et des animations et des mini-films en fonction des films de la
+> médiathèque. »
+
+Le §6 posait la bibliothèque **du côté de la régie** : fabriquer un mini-film, le taguer, le verser, le reprendre en
+calque de décor sur les écrans. Ces deux messages ferment la boucle **du côté du Social** : ce qui dort dans la
+médiathèque doit ressortir en posts. C'est le lot 3 qui s'élargit, pas un lot de plus.
+
+### 9.1 Trois sortes de mouvement dans la médiathèque
+
+Un seul genre de média pour TF Buddy (une vidéo), trois étiquettes qui disent ce que c'est — et ce qu'on a le droit
+d'en faire :
+
+| Étiquette | Ce que c'est | Qui le fabrique | Ce que ça coûte |
+|---|---|---|---|
+| `mini-film` | un décor et un mouvement, 5 s au plus : ambiance, lumière, matière, texture. Jamais de produit, de texte, de logo ni de personne (§6) | la régie (décor IA, lot 4) ou un dépôt à la main | un crédit Higgsfield, ou rien |
+| `illustration-animee` | **les « illustrations dynamiques »** : un dessin au trait de la marque animé — `trace` (il s'écrit sous le crayon) ou `bouillon` (il tremble comme un dessin animé) —, sur une couleur de la charte | la régie, avec le moteur du lot 1 | **rien** : ni modèle, ni crédit, ni clé |
+| `morceau` | **les « morceaux de film »** : un extrait d'un film déjà versé (film de campagne, story, film au trait), coupé à l'entrée et à la sortie | la régie, qui recoupe le MP4 de la médiathèque | rien |
+
+Les trois partent avec `screens` **et** `social` en usages (§6) : un mouvement sert à l'écran du magasin comme au post.
+Un `morceau` garde dans sa description le média dont il sort (`morceauDe: <hash>`) et ses bornes : on sait toujours
+d'où vient une image, et on ne recoupe jamais deux fois la même seconde.
+
+**L'illustration animée est la vraie réponse au problème des crédits.** Le moteur du lot 1 dessine déjà le trait au
+crayon et le fait trembler, sans rien demander à personne. Une bibliothèque de vingt illustrations animées de la
+marque se fabrique aujourd'hui, à coût nul, et couvre la plupart des posts ; le décor IA du lot 4 reste pour ce qu'un
+trait ne sait pas faire (la vapeur, la neige, la farine en suspension).
+
+### 9.2 Ce qu'on en fait, dans le Social
+
+D'un film de la médiathèque, trois sorties — et pas une de plus :
+
+1. **Un post.** On choisit un instant du film ; l'image de cet instant devient le FOND du visuel. Par-dessus : la
+   vraie photo du produit (jamais redessinée, règle du 27/12/2026), le trait, le logo, les textes de la marque aux
+   polices de la charte. C'est le moteur de visuel d'aujourd'hui (`visuel_affiche.php`), avec une image de fond de
+   plus. L'image extraite est versée dans la médiathèque comme une photo, étiquetée `image-de-film`, avec son
+   instant : on ne la refabrique pas à chaque aperçu.
+2. **Une animation.** Le post animé d'aujourd'hui (`anime.php` : entrée, zoom, prix, défilé) est un SVG animé par CSS
+   que la régie rend en MP4. Le film de la médiathèque se glisse **sous** ce SVG, en calque de décor : la régie sait
+   déjà poser une vidéo sous un dessin (`photo` + `mediaKind: video`, §6). Le post garde sa photo pour Instagram, sa
+   vidéo pour Facebook, exactement comme aujourd'hui.
+3. **Un mini-film.** Deux à quatre morceaux de la médiathèque bout à bout, rendus par la régie en un film neuf, versé
+   dans la médiathèque avec ses étiquettes. C'est la boucle du §6 fermée : ce qui sort de la médiathèque y rentre.
+
+### 9.3 Où ça se passe à l'écran
+
+- **La médiathèque du Marketing** (`src/views/media/`, déjà capable de porter des vidéos : `kind`, `thumbnailUrl`, le
+  filtre Vidéos) : sur la fiche d'une vidéo, une rangée **« En faire… »** — Un post · Une animation · Un morceau. Plus
+  le filtre des trois étiquettes à côté de Photos / Vidéos / Tout.
+- **La carte du post du siège** (`CarteSiege.tsx`, Photo | Animation | Film depuis le lot 2) : la source « Film » gagne
+  **« Un film de la médiathèque »**, à côté de « Film au trait », « Vidéo écran magasin » et « Mon animation ». Avec
+  elle, le choix de l'instant (une frise de vignettes) et « Sous l'animation » (le film en décor).
+- **« Monter un mini-film »**, depuis la médiathèque : deux à quatre morceaux, leur ordre, la durée de chacun, le
+  versement et ses étiquettes.
+
+### 9.4 Ce que le Social n'a pas le droit de faire
+
+Les règles du §7 valent ici sans retouche, et deux de plus :
+
+- **Le produit n'est jamais dans le film.** Un film de la médiathèque est un décor : si une image de film montre un
+  produit, elle ne sert pas de fond. C'est la règle qui protège l'apparence des produits — on ne la contourne pas en
+  passant par la vidéo.
+- **Rien ne part sans le clic.** Un post fait depuis la médiathèque suit le chemin d'aujourd'hui : il se programme, il
+  passe « À valider » quand la règle le veut, et Sam valide un par un. La médiathèque ne publie pas.
+
+### 9.5 Ce qui est déjà là, et ce qui manque
+
+| Déjà là | Ce qu'il faut |
+|---|---|
+| La médiathèque porte les vidéos (`kind: video`, poster, filtre) | les trois étiquettes, leur filtre, la durée |
+| La régie rend un MP4 d'un SVG animé (`/api/v1/rendus-svg`) et sait poser une vidéo sous un dessin | couper un morceau, monter deux à quatre morceaux, extraire l'image d'un instant |
+| Le Social verse dans la médiathèque de TF Buddy (`socCmPubVerserTfb`, stories et films) | verser une image extraite, un morceau, un mini-film monté |
+| Le moteur de visuel pose un fond, un trait, une photo, des textes | accepter une image de film comme fond |
+| Le post animé part en MP4 sur Facebook et en photo sur Instagram | glisser le film sous le SVG |
