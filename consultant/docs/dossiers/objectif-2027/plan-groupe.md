@@ -55,7 +55,7 @@
 | Magasins en fin d'année | 5 | 9 | 13 |
 | Ventes du réseau | 4,4 M€ | 7,3 M€ | 10,2 M€ |
 | Production et produits | arrêt des produits qui ne se vendent pas, gâteau à la part, un produit par saison, début des glaces, tubes de biscuits en juin | pain cuit en magasin, boissons du réseau | la même gamme partout, cuite par les robots (depuis 2030) |
-| Process | le même standard partout, invendus chaque jour, contrôles, helpdesk, paiement intégré Stripe, tournées fixes pour les bureaux | tous les process automatisés, prix d'achat en baisse à chaque ouverture | 40 % de coûts au plus (depuis 2030), 2e Master et 3e camion |
+| Process | le même standard partout, invendus chaque jour, contrôles, helpdesk, paiement intégré Stripe, tournées fixes pour les bureaux | tous les process automatisés, prix d'achat en baisse à chaque ouverture | 40 % de coûts au plus (depuis 2030), 3e camion, 5 Masters au plus |
 | Marque et visualisation | une seule charte graphique, écrans dans chaque magasin, la marque gère les réseaux sociaux de tous les magasins, 3 entreprises par magasin | rafraîchissement des magasins, sous conditions | à définir |
 | Technologie | tablette pour toute l'équipe, webshop et fidélité, début du RFID, premier robot de cuisson | RFID en place, factures et paiements automatiques, abonnement pour les bureaux | robots de cuisson dans les magasins, livraison robotisée |
 
@@ -172,7 +172,8 @@ Gâteau à la part, 3,90 € · Quiches et tartes entières à 24,90 € · Déb
 
 | Règle | Ce qui est prévu |
 | --- | --- |
-| Taille de la zone | 10 magasins au plus par Master ; un 2e Master à partir du 11e magasin |
+| Nombre de Masters | 2 en 2027, dont un pour les magasins néerlandophones ; 5 au maximum |
+| Taille de la zone | 10 magasins au plus par Master |
 | Zone | des codes postaux ; un code postal n'a qu'un seul Master |
 | Rémunération | une part du CA des magasins de sa zone, un bonus si le scoring et le CA sont tenus, une prime par franchisé formé |
 | Magasin en difficulté | sous 70 / 100 de scoring trois mois de suite, il revient à la marque jusqu'à ce qu'il remonte à 80 |
