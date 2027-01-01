@@ -2506,6 +2506,39 @@ async function main() {
           return `Apache 403 · 422 × 4 · 404 · instant ${img.length} o · coupe 1,5 s en 640×800 (légère 720×900) · mini-film 3 s en 1080×1080, bandes crème`;
         } finally { authToken = save; }
       });
+
+      // « Créer un mini-film » (maquette 8) : la régie écrit la consigne, dit ce
+      // que ça coûterait, et garde la génération FERMÉE (lot 4 : ni clé, ni crédits).
+      await step('Créer un mini-film — la consigne écrite par la régie, la génération fermée', async () => {
+        const e = await call('GET', '/api/v1/minifilms/reglages');
+        if (e.ouvert !== false) throw new Error('la génération ne doit pas être ouverte');
+        if (!(e.cout > 0) || !e.modele) throw new Error(`réglages : ${JSON.stringify(e)}`);
+        if (!['sans_releve', 'pas_assez', 'bientot'].includes(e.raison)) throw new Error(`raison : ${e.raison}`);
+
+        const c = await call('POST', '/api/v1/minifilms/consigne', { motif: 'neige', fond: 'creme', duree: 4 });
+        // La clause de fin est TOUJOURS celle de la régie : c'est la garantie.
+        if (!/Aucun objet, aucune personne, aucun texte, aucun logo\.$/.test(c.consigne)) throw new Error(`consigne : ${c.consigne}`);
+        if (!c.consigne.includes('#F5EFE4') || !c.consigne.includes('Neige fine')) throw new Error(`consigne : ${c.consigne}`);
+        if (!(c.etiquettes || []).includes('boucle')) throw new Error(`étiquettes : ${JSON.stringify(c.etiquettes)}`);
+
+        // « Autre… » : le texte est repris, coupé, et la clause reste.
+        const a = await call('POST', '/api/v1/minifilms/consigne', {
+          motif: 'autre', autre: '  Des feuilles "d\'automne"\nqui tournent.  ', fond: 'transparent', duree: 3,
+        });
+        if (/["\n]/.test(a.consigne)) throw new Error(`le texte libre n'est pas nettoyé : ${a.consigne}`);
+        if (!a.consigne.startsWith('Fond transparent') || !a.consigne.endsWith('aucun logo.')) throw new Error(`consigne libre : ${a.consigne}`);
+
+        for (const [corps, quoi] of [
+          [{ motif: 'produit', fond: 'creme', duree: 4 }, 'motif inconnu'],
+          [{ motif: 'neige', fond: 'rose', duree: 4 }, 'fond inconnu'],
+          [{ motif: 'neige', fond: 'creme', duree: 9 }, 'durée hors barème'],
+          [{ motif: 'autre', autre: '   ', fond: 'creme', duree: 4 }, 'motif vide'],
+        ]) {
+          const r = await raw('POST', '/api/v1/minifilms/consigne', corps);
+          if (r.status !== 422) throw new Error(`${quoi} : HTTP ${r.status} au lieu de 422`);
+        }
+        return `fermée (${e.raison}) · ${e.cout} crédit · consigne signée de sa clause · 422 × 4`;
+      });
     } finally {
       await call('PUT', '/api/v1/draft', { modules: st0.modules, playlists: st0.playlists, activePlaylistId: st0.activePlaylistId, secPerLine: st0.secPerLine, loop: st0.loop }).catch(() => {});
       await call('POST', '/api/v1/campaign-video/sweep', { now: new Date(Date.now() + 5 * 86400000).toISOString() }).catch(() => {});

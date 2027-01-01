@@ -2699,6 +2699,14 @@ export function getIntSetting(key, fallback = 0) {
 // ---------------------------------------------------------------------------
 // Réglages par défaut d'une base neuve (toujours posés, même sans démo).
 function ensureDefaults() {
+  // Le solde Higgsfield, tel qu'il a été RELEVÉ (01/01/2027 : 0,08 crédit), avec
+  // sa date — comme le solde Anthropic que le PDG relève à la Console. Jamais lu
+  // en direct, jamais deviné : l'écran montre le chiffre ET le jour du relevé, et
+  // « Créer un mini-film » reste fermé tant qu'il ne couvre pas un crédit.
+  if (!getSetting('mig_minifilm_solde')) {
+    if (getSetting('minifilm_solde') == null) { setSetting('minifilm_solde', '0.08'); setSetting('minifilm_solde_le', '2027-01-01'); }
+    setSetting('mig_minifilm_solde', '1');
+  }
   if (getSetting('version') != null) return;
   const defaults = {
     version: '1', data_ver: '1', sec_per_line: '4', loop: '1', override: '0',

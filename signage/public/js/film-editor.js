@@ -544,12 +544,20 @@ async function cutout(app, M, setCw, l, media) {
   }
 }
 
+// Un jour ISO (2027-01-01) écrit comme on le lit (1 janv. 2027), dans la langue
+// de l'écran. Sert au relevé du solde : une date nue se lit mal.
+const jourCourt = (iso, lang) => {
+  const d = new Date(String(iso) + 'T00:00:00');
+  return Number.isNaN(d.getTime()) ? String(iso)
+    : d.toLocaleDateString(lang || 'fr', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
 // ---------------------------------------------------------------------------
 // Tiroir « Médiathèque » : Marketing · régie · webshop · import.
 class MediaDrawer extends Component {
   constructor(props) {
     super(props);
-    this.state = { q: '', chip: '', kind: '', campaign: true, sel: null, busy: '', error: '', mk: null, ws: null, mv: null, upPct: 0 };
+    this.state = { q: '', chip: '', kind: '', campaign: true, sel: null, busy: '', error: '', mk: null, ws: null, mv: null, mf: null, upPct: 0 };
   }
   componentDidMount() { this.load(); this.esc = (e) => { if (e.key === 'Escape') this.close(); }; window.addEventListener('keydown', this.esc); }
   componentWillUnmount() { window.removeEventListener('keydown', this.esc); }
@@ -576,6 +584,70 @@ class MediaDrawer extends Component {
     }
     if (tab === 'regie' && !(this.props.app.state.mediaLib || []).length) this.props.app.loadMediaLib();
   }
+  // --- Créer un mini-film (maquette 8) -------------------------------------
+
+  // On choisit un motif, un fond, une durée ; la RÉGIE écrit la consigne. La
+  // génération est le lot 4 : le bouton est fermé, et l'écran dit pourquoi.
+  async mfOuvrir() {
+    this.setState({ mf: { motif: 'neige', autre: '', fond: 'creme', duree: 4, tags: [], etat: null, consigne: '' }, error: '' });
+    try {
+      const etat = await api('GET', '/minifilms/reglages');
+      this.setState((st) => ({ mf: st.mf && { ...st.mf, etat } }), () => this.mfConsigne());
+    } catch (e) { this.setState({ error: e.message }); }
+  }
+  mfSet(patch) { this.setState((st) => ({ mf: st.mf && { ...st.mf, ...patch } }), () => this.mfConsigne()); }
+  async mfConsigne() {
+    const mf = this.state.mf;
+    if (!mf) return;
+    if (mf.motif === 'autre' && !String(mf.autre || '').trim()) return this.setState((st) => ({ mf: st.mf && { ...st.mf, consigne: '' } }));
+    try {
+      const r = await api('POST', '/minifilms/consigne', { motif: mf.motif, autre: mf.autre, fond: mf.fond, duree: mf.duree });
+      // Les étiquettes proposées suivent le motif, tant qu'on n'y a pas touché.
+      this.setState((st) => ({ mf: st.mf && { ...st.mf, consigne: r.consigne, tags: st.mf.tagsTouche ? st.mf.tags : (r.etiquettes || []) } }));
+    } catch (e) { this.setState((st) => ({ mf: st.mf && { ...st.mf, consigne: '' } }), () => this.setState({ error: e.message })); }
+  }
+  mfPanneau() {
+    const T = this.props.M.T;
+    const mf = this.state.mf; const e = mf.etat;
+    const n = (v) => String(v).replace('.', ',');
+    const pick = (on, label, onClick, key) => html`<button type="button" key=${key} class=${'cw-pick' + (on ? ' is-on' : '')} onClick=${onClick}>${label}</button>`;
+    const motifs = (e && e.motifs) || ['neige', 'vapeur', 'farine', 'four', 'fondu', 'autre'];
+    const fonds = (e && e.fonds) || [{ id: 'creme' }, { id: 'abricot' }, { id: 'noir' }, { id: 'transparent' }];
+    const durees = (e && e.durees) || [2, 3, 4, 5];
+    const cout = (e && e.cout) || 1;
+    const raison = e ? T('fe.mf.' + (e.raison === 'pas_assez' ? 'pasAssez' : e.raison === 'sans_releve' ? 'sansReleve' : 'bientot')) : '';
+    return html`<div class="fe-mf">
+      <h3>${T('fe.mf.motif')}</h3>
+      <div class="cw-chips">${motifs.map((m) => pick(mf.motif === m, T('fe.mf.m.' + m), () => this.mfSet({ motif: m }), m))}</div>
+      ${mf.motif === 'autre' ? html`<input class="cw-input" maxlength=${(e && e.autreMax) || 160} placeholder=${T('fe.mf.autrePh')}
+        value=${mf.autre} onInput=${(ev) => this.mfSet({ autre: ev.target.value })} />` : ''}
+      <div class="cw-note">${T('fe.mf.motifNote')}</div>
+
+      <h3>${T('fe.mf.fond')}</h3>
+      <div class="cw-chips">${fonds.map((f) => pick(mf.fond === f.id, T('fe.mf.f.' + f.id), () => this.mfSet({ fond: f.id }), f.id))}</div>
+
+      <h3>${T('fe.mf.duree')}</h3>
+      <div class="cw-chips">${durees.map((d) => pick(mf.duree === d, d + ' s', () => this.mfSet({ duree: d }), d))}</div>
+      <div class="cw-note">${T('fe.mf.dureeNote')}</div>
+
+      <h3>${T('fe.mf.consigne')}</h3>
+      <div class="fe-mf__co"><p>${mf.consigne}</p><div class="cw-note">${T('fe.mf.consigneNote')}</div></div>
+
+      <h3>${T('fe.mf.modele')}</h3>
+      <div class="fe-mf__mo">
+        <div><b>${(e && e.modele) || ''}</b><div class="cw-note">${T('fe.mf.modeleNote')}</div></div>
+        <div class="fe-mf__pr"><b>${T('fe.mf.credits', { n: n(cout) })}</b>
+          ${e && e.solde != null ? html`<span class="cw-muted">${T('fe.mf.reste', { n: n(e.solde) })}${e.solde_le ? ' · ' + T('fe.mf.releveLe', { d: jourCourt(e.solde_le, this.props.M.lang) }) : ''}</span>` : ''}
+          <span class="fe-mf__no">${raison}</span></div>
+      </div>
+
+      <h3>${T('fe.mf.etiquettes')}</h3>
+      <div class="cw-chips">${mf.tags.map((t) => pick(true, t, () => this.mfSet({ tags: mf.tags.filter((x) => x !== t), tagsTouche: true }), t))}
+        <button type="button" class="cw-pick" onClick=${() => { const t = (window.prompt(T('fe.mf.etiquettePlus')) || '').trim().slice(0, 24); if (t && !mf.tags.includes(t)) this.mfSet({ tags: [...mf.tags, t], tagsTouche: true }); }}>${T('fe.mf.etiquettePlus')}</button></div>
+      <div class="cw-note">${T('fe.mf.etiquettesNote')}</div>
+    </div>`;
+  }
+
   // Toutes les sources sous une forme commune : { key, kind, name, sub, thumb, cats, season, moment, products, raw }.
   items() {
     const { M } = this.props;
@@ -677,9 +749,9 @@ class MediaDrawer extends Component {
     const kindLabel = (k) => T('fe.kind.' + k);
     return html`<div class="fe-drawer" onClick=${(e) => { if (e.target === e.currentTarget) this.close(); }}>
       <div class="fe-dr" role="dialog" aria-label=${T('fe.drawer.title')}>
-        <div class="fe-dr__h"><h2>${T('fe.drawer.title')}</h2><button type="button" class="btn btn--sm" aria-label=${T('fe.close')} onClick=${() => this.close()}>✕</button></div>
-        <span class="cw-seg">${['marketing', 'minifilms', 'regie', 'webshop', 'import'].map((t) => html`<button type="button" key=${t} class=${tab === t ? 'is-on' : ''} onClick=${() => this.setTab(t)}>${T('fe.drawer.' + t)}</button>`)}</span>
-        ${tab === 'import' ? html`<div class="fe-dr__imp">
+        <div class="fe-dr__h"><h2>${st.mf ? T('fe.mf.title') : T('fe.drawer.title')}</h2><button type="button" class="btn btn--sm" aria-label=${T('fe.close')} onClick=${() => (st.mf ? this.setState({ mf: null, error: '' }) : this.close())}>✕</button></div>
+        ${st.mf ? '' : html`<span class="cw-seg">${['marketing', 'minifilms', 'regie', 'webshop', 'import'].map((t) => html`<button type="button" key=${t} class=${tab === t ? 'is-on' : ''} onClick=${() => this.setTab(t)}>${T('fe.drawer.' + t)}</button>`)}</span>`}
+        ${st.mf ? this.mfPanneau() : tab === 'import' ? html`<div class="fe-dr__imp">
           <label class="btn btn--primary fe-file" title=${T('fe.drawer.importNote')}>${st.busy === 'up' ? T('fe.drawer.uploading') : T('fe.drawer.chooseFile')}
             <input type="file" accept="image/*,video/*" disabled=${!!st.busy} onChange=${(e) => this.upload(e.target.files && e.target.files[0])} /></label>
 </div>` : html`
@@ -689,7 +761,8 @@ class MediaDrawer extends Component {
             ${chipsAll.map((c) => chip(st.chip === c, c, () => this.setState({ chip: st.chip === c ? '' : c })))}
             ${tab === 'minifilms' ? '' : ['photo', 'video', 'illustration'].map((k) => chip(st.kind === k, kindLabel(k + 's'), () => this.setState({ kind: st.kind === k ? '' : k })))}
           </div>
-          ${tab === 'minifilms' ? html`<div class="cw-note">${T('fe.drawer.minifilmsNote')}</div>` : ''}
+          ${tab === 'minifilms' ? html`<div class="fe-dr__mv"><span class="cw-note">${T('fe.drawer.minifilmsNote')}</span>
+            <button type="button" class="btn btn--sm" onClick=${() => this.mfOuvrir()}>${T('fe.mf.open')}</button></div>` : ''}
           ${src && src.ok === false ? html`<div class="cw-note cw-note--warn">${src.error}</div>` : ''}
           ${st.busy === 'load' ? html`<div class="cw-note">${T('fe.drawer.loading')}</div>` : ''}
           <div class="fe-grid">
@@ -700,9 +773,12 @@ class MediaDrawer extends Component {
           </div>
           ${!list.length && st.busy !== 'load' ? html`<div class="cw-note">${all.length ? T('fe.drawer.noneFiltered') : T('fe.drawer.none')}</div>` : ''}`}
         ${st.error ? html`<div class="cw-note cw-note--err">${st.error}</div>` : ''}
-        <div class="fe-dr__f"><span class="cw-muted">${st.sel ? T('fe.drawer.chosen', { k: kindLabel(st.sel.kind) }) : ''}</span>
+        ${st.mf ? html`<div class="fe-dr__f fe-dr__f--mf"><span class="cw-muted">${T('fe.mf.foot')}</span>
+          <span class="cw-foot__group"><button type="button" class="btn" onClick=${() => this.setState({ mf: null, error: '' })}>${T('fe.cancel')}</button>
+          <button type="button" class="btn btn--primary" disabled=${true} title=${st.mf.etat ? T('fe.mf.' + (st.mf.etat.raison === 'pas_assez' ? 'pasAssez' : st.mf.etat.raison === 'sans_releve' ? 'sansReleve' : 'bientot')) : ''}>${T('fe.mf.go', { n: String((st.mf.etat && st.mf.etat.cout) || 1).replace('.', ',') })}</button></span></div>`
+        : html`<div class="fe-dr__f"><span class="cw-muted">${st.sel ? T('fe.drawer.chosen', { k: kindLabel(st.sel.kind) }) : ''}</span>
           <span class="cw-foot__group"><button type="button" class="btn" onClick=${() => this.close()}>${T('fe.cancel')}</button>
-          <button type="button" class="btn btn--primary" disabled=${!st.sel || !!st.busy || tab === 'import'} onClick=${() => this.add()}>${st.busy === 'add' ? T('fe.drawer.copying') : T('fe.drawer.add')}</button></span></div>
+          <button type="button" class="btn btn--primary" disabled=${!st.sel || !!st.busy || tab === 'import'} onClick=${() => this.add()}>${st.busy === 'add' ? T('fe.drawer.copying') : T('fe.drawer.add')}</button></span></div>`}
       </div>
     </div>`;
   }

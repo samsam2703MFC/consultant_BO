@@ -27,6 +27,7 @@ import { tfbConfigured, tfbPublicConfig, fetchBundles, fetchPromotions, fetchSho
 import { TRANSLATE_MODEL, translateConfigured, translationJob, startTranslationJob } from './translate.js';
 import { marketingSession, marketingSsoUrl, forwardedCookies } from './marketing-sso.js';
 import { marketingLibrary, webshopPhotos, relayFile, importFilmMedia, cutoutMedia } from './film-media.js';
+import { minifilmEtat, minifilmConsigne } from './minifilm.js';
 import { marketingCampaigns, marketingCampaign, markScreensReady, diffuseFilm, sweepCampaignRuns, campaignRunsOf, ensureCampaignRuns } from './campaign-video.js';
 import { randomBytes } from 'node:crypto';
 import { httpsStatus } from './https-status.js';
@@ -1950,6 +1951,14 @@ export async function handleApi(req, res, url, readBody, ctx, pathname) {
         if (out.status === 200) scheduleMirror();
         return send(out.status, { ...out.json, ...(out.status === 200 ? { mediaLib: mediaList() } : {}) });
       } catch (e) { return send(e.status || 502, { error: String(e.message || e) }); }
+    }
+
+    // « Créer un mini-film » : ce que ça coûterait, et la consigne que la régie
+    // écrit à partir des choix. La génération est le lot 4 — rien ne part d'ici.
+    if (req.method === 'GET' && path === '/minifilms/reglages') return send(200, minifilmEtat());
+    if (req.method === 'POST' && path === '/minifilms/consigne') {
+      try { return send(200, minifilmConsigne(await readBody())); }
+      catch (e) { return send(e.status || 422, { error: String(e.message || e) }); }
     }
 
     if (req.method === 'POST' && path === '/push-prices') {
