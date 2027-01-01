@@ -48,7 +48,7 @@ moment**, et les canaux deviennent des *surfaces* d'une opération.
 | Écran | Ce qu'il montre |
 | --- | --- |
 | `1-avant-calendrier-marketing.png` | **Écran réel.** Le calendrier marketing d'aujourd'hui : une frise de **deux mois**, une ligne par canal, qui montre ce qui est **déjà prévu**. On ne pose pas une année dedans, et rien ne s'y crée. |
-| `2-avant-calendrier-editorial.png` | **Écran réel.** Le calendrier éditorial des posts — le deuxième endroit où l'on pose des dates. La régie des écrans et les imprimés en ont chacun un troisième et un quatrième. |
+| `2-avant-calendrier-editorial.png` | **Écran réel.** Le calendrier éditorial des posts — le deuxième endroit où l'on pose des dates. La régie des écrans et les imprimés en ont chacun un troisième et un quatrième. **Sam l'a tranché : celui-ci disparaît.** |
 | `3-apres-annee.png` | **Maquette.** L'année entière sur une frise de 12 mois : temps forts, promos, ce qui tourne toujours. MET-26 l'a posée sur les ventes produit par produit, la progression de chaque magasin et le trafic ; il signale les creux. Le rail est réorganisé : L'année · Les opérations · Les surfaces · Mesure · Administration. |
 | `4-apres-agent-pose-l-annee.png` | **Maquette.** MET-26 pose l'année **une question à la fois**, comme il le fait déjà pour publier. À droite : **ce qu'il regarde** (produits vendus, progression des magasins, trafic, avis Google) et son KPI principal, puis l'année qui se dessine. |
 | `5-apres-une-operation.png` | **Maquette.** Une opération (la galette). Le brief en haut, **les surfaces dessous** : neuf lignes, chacune avec son format, qui la fait et où elle en est. **C'est la même fiche pour les 21 opérations de l'année.** |
@@ -74,24 +74,30 @@ moment**, et les canaux deviennent des *surfaces* d'une opération.
 - **Données vides** : le module n'a pas de base ici ; ses routes répondent vide par interception. C'est pour cela que
   l'« avant » ne montre aucune campagne. Ce qui est comparé, c'est la **structure**, pas le contenu.
 
+## Tranché par Sam le 01/01/2027, devant la maquette
+
+- **« Les batchs » = les bâches.** Réponse de Sam : « les bâches, oui ». La bâche de vitrine (100 × 150 cm, une par
+  magasin) est donc une **surface de l'opération**, au même titre que Facebook ou les écrans. Elle passe par
+  l'imprimeur : elle se valide avant les autres. Le même visuel sert au post (1080 × 1350), à la story et à l'écran
+  (1080 × 1920) et à la bâche.
+- **Le calendrier éditorial disparaît.** Réponse de Sam : « le calendrier éditorial disparaît ». Il devient
+  « Réseaux sociaux », une surface parmi d'autres. **Un seul endroit où l'on pose une date : l'année.** Les posts du
+  quotidien (pain, viennoiserie, traiteur), qui ne dépendent d'aucun temps fort, vivent sur la ligne
+  « Toujours là » du calendrier, avec **un lot par mois**.
+
 ## Ce qu'il reste à trancher (questions pour Sam)
 
-1. **« Les batchs »** — deux lectures possibles, la maquette couvre les deux : les **bâches** (vitrine, 100 × 150 cm)
-   figurent comme une surface de l'opération, et la **production en lot** est l'écran 6. Laquelle était la bonne ?
-2. **Le calendrier éditorial disparaît-il ?** La maquette le fait devenir « Réseaux sociaux », une surface parmi
-   d'autres. Les posts du quotidien (pain, viennoiserie, traiteur), qui ne dépendent d'aucun temps fort, restent
-   sur la ligne « Toujours là ».
-3. **Qui pose l'année ?** Ici : MET-26 propose, Sam valide. Variante possible : Sam pose, MET-26 ne fait que signaler
+1. **Qui pose l'année ?** Ici : MET-26 propose, Sam valide. Variante possible : Sam pose, MET-26 ne fait que signaler
    les creux de trafic.
 3 bis. **MET-22 garde-t-il l'offre ?** La maquette lui laisse promotions, bundles, bons et fidélité, et fait de MET-26
    l'agent du marketing. Si tout doit passer à MET-26, c'est une ligne à changer.
-4. **Le franchisé** voit l'année en lecture et reçoit les pièces de ses magasins. Peut-il demander une opération
+3. **Le franchisé** voit l'année en lecture et reçoit les pièces de ses magasins. Peut-il demander une opération
    locale (une fête de quartier, une ouverture) ?
-5. **Jusqu'où va l'agent sans demander ?** La maquette s'arrête à « il produit, vous validez ». Faut-il qu'il
+4. **Jusqu'où va l'agent sans demander ?** La maquette s'arrête à « il produit, vous validez ». Faut-il qu'il
    programme tout seul les surfaces sans risque (écrans magasin, bandeau webshop) ?
-6. **Reprise de l'existant.** Les 21 opérations de 2027 doivent-elles être remontées des campagnes déjà saisies, ou
+5. **Reprise de l'existant.** Les 21 opérations de 2027 doivent-elles être remontées des campagnes déjà saisies, ou
    l'année se pose-t-elle à blanc ?
-7. **Le trafic, d'où le lit-on ?** La maquette compte les **tickets de caisse** (API TF Buddy) comme mesure du trafic,
+6. **Le trafic, d'où le lit-on ?** La maquette compte les **tickets de caisse** (API TF Buddy) comme mesure du trafic,
    faute de compteur d'entrées. « Visiteurs nouveaux » suppose de reconnaître un client d'un ticket à l'autre : c'est
    possible par la carte de fidélité, pas pour un client de passage. À confirmer avant de promettre ce chiffre.
 

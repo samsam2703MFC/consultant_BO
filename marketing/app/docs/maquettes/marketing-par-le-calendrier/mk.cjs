@@ -90,6 +90,8 @@ const CSS = `
 /* ── les surfaces : une vignette par surface, filet tout autour ──────── */
 .mq__surf{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .mq__trois{display:grid;grid-template-columns:repeat(3,1fr);gap:0 18px}
+.mq__colonnes{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}
+.mq__colonnes>*{min-width:0;margin-bottom:0}
 .mq__trois .mq__fait{display:block}
 .mq__trois .mq__fait span:first-child{display:block;min-width:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin-bottom:2px}
 .mq__s{border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px 13px}
@@ -123,7 +125,7 @@ const AN = [
     [1, 1, 'Janvier calme', 'trou'], [2, 1, '', 'trou'], [3, 2, 'Menu de midi'], [5, 2, 'Bundle goûter'],
     [7, 2, 'Glaces & boissons'], [9, 2, 'Carte de fidélité'], [11, 2, 'Bons de commande'],
   ]],
-  ['Toujours là', [[1, 12, 'Pain, viennoiserie, traiteur · posts du quotidien, écrans, webshop', 'fil']]],
+  ['Toujours là', [[1, 12, 'Pain, viennoiserie, traiteur · les posts du quotidien, les écrans, le webshop — un lot par mois', 'fil']]],
 ]
 
 function frise() {
@@ -308,6 +310,7 @@ const ECRANS = {
             </tbody>
             <tfoot><tr><td colspan="4">Une photo détourée, un décor : tout le reste est un recadrage</td><td class="nom">27 pièces</td></tr></tfoot>
           </table>
+          <p class="mq__note" style="padding:0 10px 4px">La <b>bâche</b> passe par l’imprimeur : elle se valide avant les autres surfaces. Le même visuel sert au post (1080 × 1350), à la story et à l’écran (1080 × 1920) et à la bâche (100 × 150 cm).</p>
         </div>
       </div>
     </div>
@@ -394,7 +397,7 @@ const ECRANS = {
       <p class="mq__note" style="padding:0 10px 4px"><b>Le franchisé</b> voit l’année et reçoit les pièces de ses magasins ; il ne change ni le calendrier ni un réglage du réseau. Ce qui est ouvert à qui se règle poste par poste dans <b>/trooper/admin/ → Accès</b>.</p>
     </div>
 
-    <div class="mq__deux">
+    <div class="mq__colonnes">
       <div class="mq__carte">
         <p class="mq__lab">Sur quoi MET‑26 est jugé</p>
         <div class="mq__fait"><span>KPI principal</span><span>Le trafic et l’expérience client</span></div>
@@ -412,12 +415,13 @@ const ECRANS = {
         <div class="mq__fait"><span>Prix et magasin</span><span>Hors du visuel et du texte</span></div>
       </div>
       <div class="mq__fiche">
-        <h3>Ce que le calendrier remplace</h3>
-        <div class="mq__l"><span>Calendrier marketing</span><b class="gris">2 mois, ce qui est déjà prévu</b></div>
-        <div class="mq__l"><span>Calendrier éditorial</span><b class="gris">les posts, à part</b></div>
-        <div class="mq__l"><span>Régie des écrans</span><b class="gris">sa propre programmation</b></div>
-        <div class="mq__l"><span>Imprimés</span><b class="gris">son propre cycle</b></div>
-        <p class="mq__note">Quatre endroits où l’on pose des dates aujourd’hui. Après : un seul, l’année — les quatre deviennent des surfaces d’une opération.</p>
+        <h3>Ce qui disparaît</h3>
+        <div class="mq__l"><span>Calendrier éditorial</span><b>supprimé — devient « Réseaux sociaux »</b></div>
+        <div class="mq__l"><span>Calendrier marketing</span><b>2 mois, devient l’année</b></div>
+        <div class="mq__l"><span>Régie des écrans</span><b class="gris">reçoit de l’opération</b></div>
+        <div class="mq__l"><span>Imprimés et bâches</span><b class="gris">reçoivent de l’opération</b></div>
+        <div class="mq__l"><span>Posts du quotidien</span><b class="gris">ligne « Toujours là », un lot par mois</b></div>
+        <p class="mq__note">Quatre endroits où l’on pose une date aujourd’hui. Après : <b>un seul, l’année</b> — les autres deviennent des surfaces d’une opération.</p>
       </div>
     </div>
   </div>`,
