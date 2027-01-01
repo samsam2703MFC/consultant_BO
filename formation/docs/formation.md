@@ -1065,6 +1065,33 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   Plan de capture `dash-concurrence` refait (cible `.bmc`). Captures non refaites et **encodage impossible** : le serveur
   n'est pas joignable depuis la session (503 « upstream connect error… connection timeout » sur le dashboard, `/formation/`
   et l'API) ; la fiche reste en v1.18 au serveur. NL à relire. À décider : l'accès au cockpit depuis la routine.
+- **01/01/2027 — rien de neuf du dashboard ; deux blocages de production trouvés** (aucun commit de
+  `panel/public/dashboard/` depuis `3450f80d` du 29/12 : les 15 commits de la branche de déploiement sont l'ERP
+  production, les manuels et la mise en ligne). Le serveur répond de nouveau (il était en 503 le 31/12), ce qui a permis
+  de vérifier en ligne pour la première fois depuis le 28/11.
+  **1. La livraison du cockpit ne passe plus depuis le 19/12/2026** : les 30 runs « Deploy — Cockpit CEO » depuis
+  `81cbc09e` (19/12 04:03, le dernier vert) échouent tous sur `ssh: connect to host 185.180.206.46 port 22: Connection
+  timed out` — le port 80 répond, le 22 non. Le serveur sert donc le dashboard du **18/12** (`54611267`) : `concurrents.css`
+  servi fait 4 603 o contre 9 143 o dans la branche, `dashboard.js` servi correspond à `54611267`. **La page Concurrence
+  resserrée du 29/12 n'est PAS en ligne** : la page servie garde son résumé « À corriger », ses textes d'explication, la
+  colonne des supermarchés et le bouton « Prix comparés ».
+  **2. L'encodage reste refusé** : `PUT /formation/sop/fiche/art-pil-01` rend 401 `{"error":"auth","connexion":"acces",
+  "message":"Connectez-vous avec votre téléphone."}`. `GET /acces/moi` dit `mode: ouvert`, `fermeture: true`, `siege:
+  false` : depuis la fermeture de la connexion commune, une route du siège exige une session de consultant
+  (`accesRefus`, `shared/src/acces.php:568`), que la routine n'a pas. Les lectures restent ouvertes.
+  **Ce qui a été corrigé ici** : les parties **36** et **40**, écrites le 31/12 pour la page resserrée, décrivaient un
+  écran absent de la production — elles reviennent au texte de la page servie (règle « ce qui n'est pas visible en ligne
+  n'est pas en production »). Le texte resserré est gardé tel quel dans
+  `data/formation/dashboard/archives/art-pil-01-concurrence-resserree.json`, à remettre quand la livraison repassera ;
+  le plan de capture `dash-concurrence` revient lui aussi sur la page servie (`.ac`, la carte du tableau).
+  La source porte donc, à encoder dès que l'accès sera réglé, le retard du **16 au 18/12** seul, tout vérifié en ligne
+  aujourd'hui : le **briefing du lundi** (Les chiffres, « Présenter » / « Imprimer A4 »), la carte **« 2027 face à 2026 ·
+  au rapport de caisse »** de l'Année, le **Plan d'action** dans La journée, la **vignette de la visite active** (son code
+  est en ligne ; pas d'affichage pour le magasin 4, aucune visite active) et le **coût matière incomplet** retiré du
+  résumé du jour de TF Buddy. **ART-PIL-01 reste en v1.18 au serveur, SOP-PIL-01 en v1.12.** Captures non refaites :
+  rien n'a changé à l'écran servi depuis le 28/11 dans le champ des deux documents. NL à relire.
+  À décider (pour Sam) : **rouvrir la livraison (port 22)** et **donner à la routine de quoi écrire** (session du siège ou
+  jeton de service — le jeton de Trooper ouvre déjà les écritures `/formation/…`, `shared/CLAUDE.md`).
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)
