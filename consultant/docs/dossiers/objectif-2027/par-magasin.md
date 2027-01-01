@@ -85,8 +85,9 @@
 
 - Gosselies ferme le dimanche vers 16 h. Les autres magasins restent ouverts jusqu'à 18 h.
 - Chez eux, ces deux dernières heures font 4 à 6 % des ventes du dimanche.
-- À Gosselies, cela ferait environ 3 000 à 7 000 € de plus par an : à peine de quoi payer le personnel de ces deux heures.
-- Pour dépasser 800 000 € par an, il faut d'autres leviers : les entreprises, le webshop, la vente au comptoir.
+- Ventes des 12 derniers mois : environ 698 000 € TTC. Pour atteindre 800 000 € TTC, il manque environ 102 000 €.
+- Ouvrir jusqu'à 18 h ferait environ 3 500 à 7 000 € TTC de plus par an : à peine de quoi payer le personnel de ces deux heures.
+- Pour dépasser 800 000 € TTC, il faut d'autres leviers : les entreprises, le webshop, la vente au comptoir.
 
 ~ Panel : food cost août à octobre 2026, personnel mai à octobre 2026, jetés du 3 août au 7 novembre 2026.
 
