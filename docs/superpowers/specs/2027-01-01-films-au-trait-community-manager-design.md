@@ -378,3 +378,72 @@ Les règles du §7 valent ici sans retouche, et deux de plus :
 | Le Social verse dans la médiathèque de TF Buddy (`socCmPubVerserTfb`, stories et films) | verser une image extraite, un morceau, un mini-film monté |
 | Le moteur de visuel pose un fond, un trait, une photo, des textes | accepter une image de film comme fond |
 | Le post animé part en MP4 sur Facebook et en photo sur Instagram | glisser le film sous le SVG |
+
+---
+
+## 10. Déposer un film, le morceler, le taguer, l'envoyer (01/01/2027)
+
+> Sam : « Rajoute la possibilité de uploader une vidéo, de la morceler, la taguer et l'envoyer vers la médiathèque. »
+
+Le §9 part d'un film **déjà dans la médiathèque**. Cette demande part d'un film **sur l'ordinateur de Sam** : une
+vidéo d'agence, un rush de tournage, un film de téléphone. Quatre verbes, et ils forment une seule traversée.
+
+Maquette (en attente de validation) : `marketing/app/docs/maquettes/deposer-un-film/` (avant / après, 8 images).
+
+### 10.1 Ce qui existe déjà, et ce qui manque
+
+| Le verbe | Aujourd'hui | Ce qui manque |
+|---|---|---|
+| **Uploader** | la médiathèque prend une vidéo par glisser-déposer (MP4, MOV, WebM, 45 Mo) ; sa durée et ses dimensions sont lues au dépôt (§9, lot 3) | le bouton dit « Importer des photos » ; l'assistant d'import refuse les vidéos (`IMAGE_TYPES`) ; une vidéo déposée arrive seule, sans suite |
+| **Morceler** | « En faire… › Un morceau » coupe UN morceau (`POST /siege/films/morceaux`, la régie coupe) | les faire en lot, et voir où l'on coupe |
+| **Taguer** | la fiche d'un média porte toutes ses familles d'étiquettes, dont `mouvement` | les poser sur plusieurs morceaux à la fois, et hériter de ce qui vaut pour le lot |
+| **Envoyer** | `MediaTfbService::send()` verse dans la médiathèque de TF Buddy, par la forme acceptée le 12/12/2026 ; `marketing/bin/verser_medias.php` le fait pour des vidéos étiquetées | **aucun bouton** : un workflow GitHub ou un plan JSON écrit à la main. Sam ne peut pas le faire lui-même |
+
+Rien n'est à réinventer : la coupe est à la régie, le versement est éprouvé. Ce qui manque est le **chemin** qui les
+enfile.
+
+### 10.2 L'écran : « Déposer un film », quatre étapes
+
+La coquille est celle de l'assistant d'import des photos (`ImportAssistant.tsx`, classes `.imp__*`), que Sam connaît.
+Quatre étapes au lieu de trois.
+
+1. **Le film.** Un fichier, un seul. L'écran dit sa durée, ses dimensions, son poids, et la règle : *le film entier
+   reste dans la médiathèque du Marketing ; ce sont ses morceaux qui partent chez TF Buddy.*
+2. **Les morceaux.** Le film seconde par seconde (une image par seconde, faite par la régie), les morceaux marqués
+   dessus, et sous la frise un tableau : ce qu'on voit, ici ça commence, ici ça finit, la durée. « + Un morceau de
+   plus ». Un morceau dure 20 s au plus, comme aujourd'hui.
+3. **Les étiquettes.** En haut ce qui vaut pour tout le lot (usage, mouvement, moment, saison, catégorie, boutique,
+   étiquettes libres) ; en bas chaque morceau, son nom et son produit s'il en montre un. Sous chaque carte, la
+   conséquence, en clair : *un morceau qui montre un produit sert à un post, pas de décor à un mini-film* (§9.4).
+4. **L'envoi.** La régie coupe, les morceaux sont rangés ici, puis envoyés chez TF Buddy, chacun avec son résultat et
+   son numéro. **Rien n'est publié.**
+
+### 10.3 Les routes
+
+Côté Social (`api/social/src/films.php`, à côté des routes du lot 3) :
+
+| Route | Rôle |
+|---|---|
+| `POST /siege/films/depots` | le film déposé : il est rangé dans la médiathèque du Marketing (`mar_media`, sans mouvement : ce n'est pas un décor), et remis à la régie comme source à couper |
+| `GET /siege/films/{media}/frise?pas=1` | une image par seconde, en JPEG base64, pour la frise de l'étape 2 ; prise à la demande, jamais gardée |
+| `POST /siege/films/lots` | `{media, morceaux: [{de, a, nom, produits?}], commun: {usages, moment, saison, categorie, boutique, libres}, envoyer: true}` → les morceaux coupés par la régie, versés ici, puis envoyés chez TF Buddy ; rend ligne par ligne ce qui s'est passé |
+
+Côté régie, rien de neuf : `POST /api/v1/films-trait/sources`, `…/morceaux` et `…/instants` font déjà le travail.
+`…/instants` rend la frise si on lui demande plusieurs instants.
+
+### 10.4 Ce que ça n'a pas le droit de faire
+
+- **Le produit n'est jamais dans le film** (§9.4) : un morceau étiqueté produit est accepté et rangé, mais refusé comme
+  morceau d'un mini-film, et l'écran le dit au moment où l'on pose l'étiquette, pas après.
+- **Rien ne part sans le clic** : cet écran range et verse dans une médiathèque. Il ne publie pas, il ne programme
+  pas, il ne touche à aucun réseau.
+- **Jamais le champ `cutout`** dans l'envoi à TF Buddy : seule cause du `MEDIA_INVALID` de décembre 2026.
+- **Jamais un lien signé gardé** : un lien de TF Buddy vaut 15 minutes ; ce qui est gardé est le lien stable.
+
+### 10.5 Ce qui reste à trancher avec Sam
+
+- **La taille.** 45 Mo par vidéo ici aujourd'hui ; un rush d'agence dépasse souvent. Monter la limite du dépôt (le
+  fichier reste sur notre serveur) ? Chez TF Buddy la borne reste 40 Mo pour ce qui part.
+- **L'envoi immédiat ou différé.** Le bouton envoie chez TF Buddy dans la foulée (ce que montre la maquette), ou il
+  range ici et l'envoi suit la file habituelle.
+- **Le son.** Les morceaux gardent le son du film, ou partent muets comme les films des écrans.
