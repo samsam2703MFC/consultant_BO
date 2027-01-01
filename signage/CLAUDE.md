@@ -70,8 +70,28 @@ Lire aussi le `CLAUDE.md` de la racine. Le détail du fonctionnement est dans `R
   `server/minifilm.js`) : un motif, un fond, une durée, et **la consigne est écrite par la régie**, jamais tapée —
   quoi qu'on choisisse, elle se termine par « Aucun objet, aucune personne, aucun texte, aucun logo. » C'est là qu'est
   la garantie. Routes de la session : `GET /api/v1/minifilms/reglages`, `POST /api/v1/minifilms/consigne`.
-  **La génération reste FERMÉE** : c'est le lot 4 de la spec, il n'y a ni clé Higgsfield ni crédits. Le solde est
-  celui qu'on a RELEVÉ, avec son jour (réglages `minifilm_solde`, `minifilm_solde_le` ; 0,08 crédit le 01/01/2027),
-  jamais lu en direct. Aucun appel à Higgsfield n'existe dans ce code.
-- **Tests** : `npm ci && npm test` (114 contrôles, sur une base locale jetable) ; `npm run test:live` contre le
+- **La génération du décor** (01/01/2027, lot 4 de la même spec ; Sam : « Code le je mettrai la clé ») :
+  `server/higgsfield.js` appelle Higgsfield, et lui seul. **Le contrat HTTP est celui du SDK officiel**
+  `@higgsfield/client` (npm), pas une supposition : base `https://api.higgsfield.ai`, deux en-têtes `hf-api-key` et
+  `hf-secret`, dépôt d'une image par `POST /files/generate-upload-url` puis `PUT`, génération par
+  `POST <point d'entrée> {params}` → `{id, jobs}`, suivi par `GET /v1/job-sets/<id>`, résultat dans
+  `job.results.raw.url` ; 401 = clé, 403 = crédits, 422/400 = demande.
+  **LA CLÉ EST DANS L'ENVIRONNEMENT DU SERVICE**, `/etc/signage/signage.env` : `SIG_HIGGSFIELD_KEY`, au format
+  `<api_key_id>:<secret>` (celui de la CLI officielle). Pas dans `erp_cles` comme le dit la spec : la régie est du
+  Node, et une requête Node sur `erp_cles` casserait `php shared/bin/tests_cles_acces.php`. Sans la clé, `hfPret()`
+  est faux, `minifilmEtat().ouvert` aussi, et la route répond 503 en disant ce qui manque — elle n'essaie pas.
+  **Le décor seulement** : la première image est un APLAT de la charte fait par la régie (ffmpeg, `color=`), jamais
+  le noir ; la consigne est RÉÉCRITE côté serveur à partir des choix (`minifilmDemande`), avec sa clause, parce
+  qu'une consigne venue du navigateur peut l'avoir perdue ; `enhance_prompt: false`, pour que le modèle ne la
+  réécrive pas. Le MP4 rejoint la file et les fichiers des stories (`film_id` « decor »), **et il doit se LIRE** :
+  un fichier tronqué garde sa boîte `ftyp`, donc ffmpeg le décode une fois avant qu'on l'appelle un décor.
+  Routes de la session (admin : un compte magasin ou agence est refusé avant) : `POST /api/v1/minifilms` → 202,
+  `GET /api/v1/minifilms/<id>`. Le décor posé entre dans la médiathèque de la régie
+  (`POST /film-media/import {source:'decor'}`) : il doit SERVIR PLUSIEURS FOIS.
+  Le solde reste celui qu'on a RELEVÉ, avec son jour (réglages `minifilm_solde`, `minifilm_solde_le` ; 0,08 crédit
+  le 01/01/2027) : il PRÉVIENT, il n'interdit pas — c'est Higgsfield qui tranche, par un 403 que l'écran répète.
+  **Ce qui n'est pas fait** : la reprise vidéo → vidéo (`video_extend`, Genjutsu) ; le SDK public n'en publie pas le
+  point d'entrée, et on n'en invente pas. Le point d'entrée du décor est un réglage (`minifilm_endpoint`, défaut
+  `/v1/image2video/dop`), changeable sans livraison le jour où Higgsfield en ajoute.
+- **Tests** : `npm ci && npm test` (115 contrôles, sur une base locale jetable) ; `npm run test:live` contre le
   serveur après livraison.

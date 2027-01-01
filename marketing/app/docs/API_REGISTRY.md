@@ -1778,10 +1778,16 @@ Régie (`signage/`), routes **internes** (demande de ce serveur, sans en-tête d
 `POST …/instants`, `POST …/frises` (`{source, duree, pas?, largeur?}` → `{images, pas, duree}` ; une durée déclarée
 trop longue arrête la frise à la fin du film au lieu de tout refuser), `GET …/reglages` (qui rend aussi `friseMax`) ; `POST /api/v1/rendus-svg` accepte `fond` (la source d'une
 vidéo, glissée sous le dessin). Dans la session de la régie : `GET /api/v1/minifilms/reglages` (le modèle, le coût, le
-solde RELEVÉ et son jour, et pourquoi la génération est fermée) et `POST /api/v1/minifilms/consigne`
+solde RELEVÉ et son jour, `ouvert`, `cle` et ce qui manque) et `POST /api/v1/minifilms/consigne`
 (`{motif, autre?, fond, duree}` → la consigne que la RÉGIE écrit, toujours close par « Aucun objet, aucune personne,
-aucun texte, aucun logo. » ; 422 motif, fond ou durée). **La génération d'un décor IA n'existe pas encore** : c'est le
-lot 4, elle attend une clé Higgsfield et des crédits.
+aucun texte, aucun logo. » ; 422 motif, fond ou durée). **La génération du décor** (01/01/2027, lot 4) :
+`POST /api/v1/minifilms` (`{motif, autre?, fond, duree, largeur?, hauteur?}`) → 202 avec la consigne réellement
+envoyée, puis `GET /api/v1/minifilms/<id>` ; routes de la session, réservées à l'admin de la régie (un compte magasin
+ou agence est refusé avant). Sans clé sur le serveur : **503**, en disant ce qui manque. La clé vit dans
+l'environnement du service de la régie (`/etc/signage/signage.env`, `SIG_HIGGSFIELD_KEY`, format
+`<api_key_id>:<secret>`), **pas dans `erp_cles`** — la régie est du Node et n'a pas d'accesseur PHP. Le contrat
+Higgsfield suit son SDK officiel `@higgsfield/client`. La reprise vidéo → vidéo (`video_extend`, Genjutsu) n'est pas
+branchée : le SDK public n'en publie pas le point d'entrée.
 
 Écarts au standard : ceux du Social (chemin sans segment `{app}`, pas d'enveloppe `{success, data, meta}`, erreurs
 `{error}` sans code machine) ; la médiathèque garde les siens. Recette : « Le fond de film » et « Déposer un film, le morceler,

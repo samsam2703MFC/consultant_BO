@@ -6,13 +6,20 @@
 // Un mini-film est un DÉCOR : « Le produit n'est jamais dans le film » (§9.4).
 // Le produit se pose par-dessus, en vraie photo, par l'éditeur ou par le Social.
 //
-// LA GÉNÉRATION EST FERMÉE. Elle est le lot 4 : elle attend une clé Higgsfield
-// et des crédits (0,08 crédit relevé le 01/01/2027). Ce module ne connaît aucune
-// clé et n'appelle personne : il dit ce que ça coûterait, écrit la consigne, et
-// explique pourquoi le bouton ne part pas. Rien n'est inventé — quand on n'a pas
-// relevé le solde, l'écran dit qu'on ne l'a pas relevé.
+// LA GÉNÉRATION (01/01/2027, lot 4 ; Sam : « Code le je mettrai la clé »).
+// Elle s'ouvre toute seule le jour où `SIG_HIGGSFIELD_KEY` est posée sur le
+// serveur : ce module ne LIT jamais la clé, il demande seulement à
+// `higgsfield.js` s'il y en a une. Sans clé, le bouton reste fermé et l'écran
+// dit laquelle manque — au lieu d'essayer et d'échouer devant l'utilisateur.
+//
+// Le solde, lui, reste celui qu'on a RELEVÉ (réglages `minifilm_solde` /
+// `minifilm_solde_le`) : Higgsfield ne publie pas de route de solde dans son
+// SDK, et un chiffre inventé serait pire que pas de chiffre. Il sert à prévenir,
+// jamais à interdire : c'est Higgsfield qui tranche, en refusant avec un 403 que
+// l'écran répète tel quel.
 // ---------------------------------------------------------------------------
 import { getSetting } from './db.js';
+import { hfPret, HF_ENDPOINT_DEFAUT } from './higgsfield.js';
 
 // Les motifs sont ceux de la régie : un décor, jamais un produit, jamais une
 // personne, jamais du texte. Chacun porte sa phrase, que la régie recopie.
@@ -71,13 +78,42 @@ export function minifilmEtat() {
   const cout = Number(getSetting('minifilm_cout', '1')) || 1;
   const brut = getSetting('minifilm_solde', '');
   const solde = brut === '' || brut == null ? null : Number(brut);
-  const assez = solde != null && solde >= cout;
+  const cle = hfPret();
+  // Le solde relevé PRÉVIENT, il n'interdit pas : il date du jour où on l'a noté,
+  // et c'est Higgsfield qui sait. Sans clé, en revanche, rien ne peut partir.
+  const maigre = solde != null && solde < cout;
   return {
-    ouvert: false,                                   // lot 4 : la génération n'est pas branchée
+    ouvert: cle,
+    cle,
     modele: getSetting('minifilm_modele', 'Higgsfield · décor seul'),
     cout, solde, solde_le: getSetting('minifilm_solde_le', '') || null,
-    raison: assez ? 'bientot' : solde == null ? 'sans_releve' : 'pas_assez',
+    raison: !cle ? 'sans_cle' : maigre ? 'pas_assez' : solde == null ? 'sans_releve' : '',
     motifs: MINIFILM_MOTIFS.map((m) => m.id), fonds: MINIFILM_FONDS, durees: MINIFILM_DUREES,
     autreMax: MINIFILM_AUTRE_MAX,
+  };
+}
+
+/**
+ * Ce qu'il faut pour générer : la consigne écrite par la régie, la couleur du
+ * fond en hexadécimal (l'aplat de départ), la taille et le modèle.
+ *
+ * La consigne est TOUJOURS réécrite ici à partir des choix : une consigne venue
+ * du navigateur pourrait avoir perdu sa clause en chemin, et c'est la clause qui
+ * garantit qu'un mini-film est un décor.
+ */
+export function minifilmDemande({ motif, autre, fond, duree, largeur, hauteur }) {
+  const c = minifilmConsigne({ motif, autre, fond, duree });
+  const f = MINIFILM_FONDS.find((x) => x.id === c.fond);
+
+  return {
+    consigne: c.consigne,
+    duree: c.duree,
+    etiquettes: c.etiquettes,
+    // `transparent` n'est pas une toile : le modèle a besoin d'une image de
+    // départ, et le neutre de la charte est la crème — jamais le noir.
+    fond: f && f.hex ? f.hex : '#F5EFE4',
+    largeur, hauteur,
+    modele: getSetting('minifilm_modele_id', 'dop-lite'),
+    endpoint: getSetting('minifilm_endpoint', HF_ENDPOINT_DEFAUT),
   };
 }

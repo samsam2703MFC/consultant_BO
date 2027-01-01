@@ -606,6 +606,44 @@ class MediaDrawer extends Component {
       this.setState((st) => ({ mf: st.mf && { ...st.mf, consigne: r.consigne, tags: st.mf.tagsTouche ? st.mf.tags : (r.etiquettes || []) } }));
     } catch (e) { this.setState((st) => ({ mf: st.mf && { ...st.mf, consigne: '' } }), () => this.setState({ error: e.message })); }
   }
+  // Générer : la régie réécrit la consigne (la clause ne se négocie pas en
+  // chemin), Higgsfield fait le décor, et on attend comme pour une story.
+  async mfGenerer() {
+    const mf = this.state.mf;
+    if (!mf || !mf.etat || !mf.etat.ouvert) return;
+    this.setState((st) => ({ mf: st.mf && { ...st.mf, rendu: { status: 'attente' } }, error: '' }));
+    try {
+      const r = await api('POST', '/minifilms', { motif: mf.motif, autre: mf.autre, fond: mf.fond, duree: mf.duree });
+      for (;;) {
+        if (!this.state.mf) return;                       // le tiroir s'est fermé
+        const q = await api('GET', '/minifilms/' + r.id);
+        if (q.status === 'pret' || q.status === 'erreur') {
+          this.setState((st) => ({ mf: st.mf && { ...st.mf, rendu: q }, error: q.status === 'erreur' ? (q.error || '') : '' }));
+          return;
+        }
+        await new Promise((ok) => setTimeout(ok, 2000));
+      }
+    } catch (e) {
+      this.setState((st) => ({ mf: st.mf && { ...st.mf, rendu: null } }), () => this.setState({ error: e.message }));
+    }
+  }
+
+  // Poser le décor : il entre d'abord dans la médiathèque de la régie (il doit
+  // SERVIR PLUSIEURS FOIS), puis il se pose comme calque, sous le trait.
+  async mfPoser() {
+    const mf = this.state.mf;
+    if (!mf || !mf.rendu || mf.rendu.status !== 'pret') return;
+    const { app, onPick, M } = this.props;
+    this.setState({ busy: 'add', error: '' });
+    try {
+      const r = await api('POST', '/film-media/import', { source: 'decor', id: mf.rendu.id, nom: 'decor-' + mf.motif });
+      if (r.mediaLib) app.setState({ mediaLib: r.mediaLib });
+      onPick(photoLayer(r.media));
+      this.setState({ busy: '', mf: null });
+      this.close();
+    } catch (e) { this.setState({ busy: '', error: `${M.T('fe.drawer.addKo')} : ${e.message}` }); }
+  }
+
   mfPanneau() {
     const T = this.props.M.T;
     const mf = this.state.mf; const e = mf.etat;
@@ -615,7 +653,8 @@ class MediaDrawer extends Component {
     const fonds = (e && e.fonds) || [{ id: 'creme' }, { id: 'abricot' }, { id: 'noir' }, { id: 'transparent' }];
     const durees = (e && e.durees) || [2, 3, 4, 5];
     const cout = (e && e.cout) || 1;
-    const raison = e ? T('fe.mf.' + (e.raison === 'pas_assez' ? 'pasAssez' : e.raison === 'sans_releve' ? 'sansReleve' : 'bientot')) : '';
+    const raisons = { sans_cle: 'sansCle', pas_assez: 'pasAssez', sans_releve: 'sansReleve' };
+    const raison = e && raisons[e.raison] ? T('fe.mf.' + raisons[e.raison]) : '';
     return html`<div class="fe-mf">
       <h3>${T('fe.mf.motif')}</h3>
       <div class="cw-chips">${motifs.map((m) => pick(mf.motif === m, T('fe.mf.m.' + m), () => this.mfSet({ motif: m }), m))}</div>
@@ -640,6 +679,14 @@ class MediaDrawer extends Component {
           ${e && e.solde != null ? html`<span class="cw-muted">${T('fe.mf.reste', { n: n(e.solde) })}${e.solde_le ? ' · ' + T('fe.mf.releveLe', { d: jourCourt(e.solde_le, this.props.M.lang) }) : ''}</span>` : ''}
           <span class="fe-mf__no">${raison}</span></div>
       </div>
+      ${mf.rendu ? html`<h3>${T('fe.mf.decor')}</h3><div class="fe-mf__rd">
+        ${mf.rendu.status === 'pret'
+    ? html`<video src=${mf.rendu.url} poster=${mf.rendu.apercu || ''} muted autoplay loop playsinline></video>
+            <div class="cw-note">${T('fe.mf.pret')}</div>`
+    : mf.rendu.status === 'erreur'
+      ? html`<div class="cw-note cw-note--err">${mf.rendu.error || ''}</div>`
+      : html`<div class="cw-note">${T('fe.mf.encours')}</div>`}
+      </div>` : ''}
 
       <h3>${T('fe.mf.etiquettes')}</h3>
       <div class="cw-chips">${mf.tags.map((t) => pick(true, t, () => this.mfSet({ tags: mf.tags.filter((x) => x !== t), tagsTouche: true }), t))}
@@ -775,7 +822,12 @@ class MediaDrawer extends Component {
         ${st.error ? html`<div class="cw-note cw-note--err">${st.error}</div>` : ''}
         ${st.mf ? html`<div class="fe-dr__f fe-dr__f--mf"><span class="cw-muted">${T('fe.mf.foot')}</span>
           <span class="cw-foot__group"><button type="button" class="btn" onClick=${() => this.setState({ mf: null, error: '' })}>${T('fe.cancel')}</button>
-          <button type="button" class="btn btn--primary" disabled=${true} title=${st.mf.etat ? T('fe.mf.' + (st.mf.etat.raison === 'pas_assez' ? 'pasAssez' : st.mf.etat.raison === 'sans_releve' ? 'sansReleve' : 'bientot')) : ''}>${T('fe.mf.go', { n: String((st.mf.etat && st.mf.etat.cout) || 1).replace('.', ',') })}</button></span></div>`
+          ${st.mf.rendu && st.mf.rendu.status === 'pret'
+    ? html`<button type="button" class="btn btn--primary" onClick=${() => this.mfPoser()}>${T('fe.mf.poser')}</button>`
+    : html`<button type="button" class="btn btn--primary"
+        disabled=${!(st.mf.etat && st.mf.etat.ouvert) || !st.mf.consigne || (st.mf.rendu && st.mf.rendu.status === 'attente') || (st.mf.rendu && st.mf.rendu.status === 'rendu')}
+        title=${st.mf.etat && !st.mf.etat.ouvert ? T('fe.mf.' + (st.mf.etat.raison === 'sans_cle' ? 'sansCle' : st.mf.etat.raison === 'pas_assez' ? 'pasAssez' : 'sansReleve')) : ''}
+        onClick=${() => this.mfGenerer()}>${st.mf.rendu && st.mf.rendu.status !== 'erreur' ? T('fe.mf.encours') : T('fe.mf.go', { n: String((st.mf.etat && st.mf.etat.cout) || 1).replace('.', ',') })}</button>`}</span></div>`
         : html`<div class="fe-dr__f"><span class="cw-muted">${st.sel ? T('fe.drawer.chosen', { k: kindLabel(st.sel.kind) }) : ''}</span>
           <span class="cw-foot__group"><button type="button" class="btn" onClick=${() => this.close()}>${T('fe.cancel')}</button>
           <button type="button" class="btn btn--primary" disabled=${!st.sel || !!st.busy || tab === 'import'} onClick=${() => this.add()}>${st.busy === 'add' ? T('fe.drawer.copying') : T('fe.drawer.add')}</button></span></div>`}

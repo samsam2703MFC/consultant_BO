@@ -31,6 +31,7 @@ import { dirname, join } from 'node:path';
 import { getDb, DB_PATH, loadModules, loadPlaylists } from './db.js';
 import { normScenes, scenesDuration } from '../public/js/scenes.js';
 import { s3Config, s3Configured, s3Target, putObject } from './s3.js';
+import { hfPret, hfDeposer, hfGenerer, hfAttendre, hfTelecharger, HF_ENDPOINT_DEFAUT, HfError } from './higgsfield.js';
 
 export const STORY_W = 1080;
 export const STORY_H = 1920;
@@ -447,6 +448,92 @@ async function renderCut(id, job, state) {
   return finishVideo(id, { ...job, posterAt: job.duration ? Math.min(1, job.duration / 2) : 0.5 }, state, mp4, jpg);
 }
 
+// ---------------------------------------------------------------------------
+// Le décor IA (01/01/2027, lot 4 ; Sam : « Code le je mettrai la clé »).
+//
+// Higgsfield fait le DÉCOR, et lui seul. Le trait, la vraie photo du produit et
+// les textes se posent par-dessus, ici, comme avant — la règle du 27/12/2026 :
+// « un générateur redessine le produit s'il le crée lui-même ».
+//
+// La première image est faite PAR LA RÉGIE : un aplat de la charte, à la taille
+// demandée. C'est ce qui ancre le décor dans la palette au lieu d'espérer qu'un
+// modèle lise une couleur dans une phrase — et c'est la méthode que Sam a
+// trouvée à la main le 27/12 : partir d'une image, laisser l'IA porter le
+// mouvement.
+async function renderDecor(id, job, state) {
+  await checkFfmpeg();
+  if (!hfPret()) throw new StoryError(503, 'aucune clé Higgsfield sur ce serveur : la génération reste fermée');
+  mkdirSync(STORIES_DIR, { recursive: true });
+  const mp4 = join(STORIES_DIR, `${id}.mp4`);
+  const jpg = join(STORIES_DIR, `${id}.jpg`);
+  const png = join(STORIES_DIR, `${id}.depart.png`);
+  state.files.push(png, mp4, jpg);
+
+  // 1. L'aplat de départ, par ffmpeg : une image, la couleur du fond, la taille
+  //    du film. `transparent` n'existe pas pour une image de départ : le modèle
+  //    a besoin d'une toile, et c'est la crème qui sert de neutre (jamais le noir).
+  const fond = /^#[0-9a-fA-F]{6}$/.test(String(job.fond || '')) ? job.fond : '#F5EFE4';
+  await runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi',
+    '-i', `color=c=${fond}:s=${job.w}x${job.h}`, '-frames:v', '1', png], state).done;
+  if (!existsSync(png) || statSync(png).size === 0) throw new StoryError(500, 'l’image de départ n’a pas été faite');
+
+  // 2. Le dépôt, la demande, l'attente. L'état du lot remonte dans la ligne du
+  //    rendu : sans cela l'écran ne montrerait rien pendant une à deux minutes.
+  let url;
+  try {
+    const depart = await hfDeposer(readFileSync(png), 'image/png');
+    const jobSet = await hfGenerer(job.endpoint || HF_ENDPOINT_DEFAUT, {
+      model: job.modele || 'dop-lite',
+      prompt: job.consigne,
+      input_images: [{ type: 'image_url', image_url: depart }],
+      enhance_prompt: false,   // la consigne est écrite par la régie : on n'y touche pas
+    });
+    setRow(id, { error: '' });
+    const lien = await hfAttendre(jobSet, {
+      timeout: Math.max(120000, timeoutS() * 1000 - 60000),
+      onTick: (etats) => { if (!state.aborted) setRow(id, { status: 'rendu', error: '' }); void etats; },
+    });
+    writeFileSync(mp4, await hfTelecharger(lien));
+  } catch (e) {
+    // Une erreur de Higgsfield se dit telle quelle : c'est elle qui est utile
+    // (clé, crédits, motif écarté), et elle ne porte jamais la clé.
+    if (e instanceof HfError) throw new StoryError(e.status, e.message);
+    throw e;
+  }
+  try { unlinkSync(png); } catch { /* déjà parti */ }
+
+  // Le fichier est arrivé : reste à savoir s'il se LIT. Un MP4 tronqué garde sa
+  // boîte « ftyp » et passe le contrôle du téléchargement ; sans cette vérification
+  // l'erreur ne sortirait qu'à l'image de couverture, sous la forme d'une ligne de
+  // ffmpeg (« Nothing was written into output file ») que personne ne peut lire.
+  const lisible = await runFfmpeg(['-hide_banner', '-loglevel', 'error', '-i', mp4, '-frames:v', '1', '-f', 'null', '-'], state)
+    .done.then(() => true, () => false);
+  if (!lisible) throw new StoryError(502, 'le film rendu par Higgsfield ne se lit pas (fichier incomplet ou abîmé) : relancez la génération');
+
+  return finishVideo(id, { ...job, posterAt: Math.min(1, (job.duration || 4) / 2) }, state, mp4, jpg);
+}
+
+/**
+ * Un décor à générer. La consigne arrive écrite (`minifilm.js`), avec sa clause.
+ * Même table, mêmes fichiers, même suivi que les stories : « Verser dans la
+ * médiathèque » marche sans rien savoir d'où vient le film.
+ */
+export function startDecorRender({ consigne, duree, fond, largeur, hauteur, modele, endpoint }) {
+  const texte = String(consigne || '').trim();
+  if (texte.length < 20) throw new StoryError(422, 'consigne attendue (écrite par la régie)');
+  if (!hfPret()) throw new StoryError(503, 'aucune clé Higgsfield sur ce serveur : la génération reste fermée');
+  const { w, h } = taille(largeur, hauteur);
+  const d = Math.min(10, Math.max(2, Math.round(Number(duree) || 4)));
+  const id = randomBytes(12).toString('hex');
+  const at = nowIso();
+  getDb().prepare('INSERT INTO mar_sig_story_render(id, film_id, store_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, 'decor', '', 'attente', at, at);
+  queue.push({ id, job: { kind: 'decor', consigne: texte, duration: d, fond, w, h, modele, endpoint, leger: true } });
+  pump();
+
+  return { id };
+}
+
 // Les aperçus : quelques instants du film, en JPEG réduit, rendus tout de suite
 // (ni ffmpeg, ni file d'attente, ni fichier gardé). C'est ce que Troop regarde
 // avant de faire rendre le film. Un seul à la fois, pour n'ouvrir au plus qu'un
@@ -523,8 +610,9 @@ async function renderOne({ id, job }) {
     const limit = timeoutS();
     const out = await Promise.race([
       job.kind === 'svg' ? renderSvg(id, job, state)
-        : (job.kind === 'coupe' || job.kind === 'montage') ? renderCut(id, job, state)
-          : renderFilm(id, job, state),
+        : job.kind === 'decor' ? renderDecor(id, job, state)
+          : (job.kind === 'coupe' || job.kind === 'montage') ? renderCut(id, job, state)
+            : renderFilm(id, job, state),
       new Promise((_, reject) => { timer = setTimeout(() => reject(new StoryError(500, `le rendu a dépassé ${limit} s : rien n’est rangé`)), limit * 1000); }),
     ]);
     setRow(id, { status: 'pret', url: out.url, apercu: out.apercu, url_leger: out.urlLeger || '', error: '' });

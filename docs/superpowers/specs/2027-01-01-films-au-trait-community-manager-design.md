@@ -293,9 +293,17 @@ Gardes serveur, pas consignes de prompt (un prompt se contourne) :
    - **lot 3 — la bibliothèque et sa reprise** : l'écran de la régie, le versement et le taguage dans la médiathèque de
      TF Buddy, la cinquième source du tiroir — et, depuis les demandes du 01/01/2027 (§9), la reprise dans le Social :
      un film de la médiathèque fait un post, une animation ou un mini-film.
-   - **lot 4 — la génération** : le décor IA et la reprise vidéo → vidéo, le jour où la clé et les crédits existent.
-3. **Higgsfield** : prend-il un abonnement ? Sans lui, les lots 1 à 3 tiennent (la bibliothèque se remplit à la main,
-   ou depuis une session), mais le lot 4 reste une option morte.
+   - **lot 4 — la génération** (fait le 01/01/2027, Sam : « Code le je mettrai la clé ») : le décor IA, par
+     `signage/server/higgsfield.js`, sur le contrat du SDK officiel `@higgsfield/client` (base
+     `https://api.higgsfield.ai`, en-têtes `hf-api-key` / `hf-secret`, dépôt puis `POST <point d'entrée>`, suivi par
+     `GET /v1/job-sets/<id>`). **La clé est dans `/etc/signage/signage.env` (`SIG_HIGGSFIELD_KEY`,
+     `<api_key_id>:<secret>`), et non dans `erp_cles` comme le disait le §5** : la régie est du Node, et une requête
+     Node sur `erp_cles` casserait `php shared/bin/tests_cles_acces.php`. La reprise vidéo → vidéo
+     (`video_extend`, Genjutsu) n'est PAS branchée : le SDK public n'en publie pas le point d'entrée, et on ne
+     l'invente pas ; le point d'entrée du décor est un réglage, donc elle s'ajoutera sans livraison.
+3. **Higgsfield** : prend-il un abonnement ? Répondu le 01/01/2027 : « Code le je mettrai la clé. » Le code est là et
+   la clé viendra ; au dernier relevé le compte est au plan gratuit avec 0,08 crédit, donc rien ne se générera tant
+   que le plan ne change pas — et la régie le dit à l'écran au lieu de l'essayer.
 4. **Les maquettes avant / après** de chaque écran touché, avant tout code — sa règle.
 
 ## 9. Le film de la médiathèque, repris dans le Social (demandes du 01/01/2027)

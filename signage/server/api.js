@@ -27,7 +27,7 @@ import { tfbConfigured, tfbPublicConfig, fetchBundles, fetchPromotions, fetchSho
 import { TRANSLATE_MODEL, translateConfigured, translationJob, startTranslationJob } from './translate.js';
 import { marketingSession, marketingSsoUrl, forwardedCookies } from './marketing-sso.js';
 import { marketingLibrary, webshopPhotos, relayFile, importFilmMedia, cutoutMedia } from './film-media.js';
-import { minifilmEtat, minifilmConsigne } from './minifilm.js';
+import { minifilmEtat, minifilmConsigne, minifilmDemande } from './minifilm.js';
 import { marketingCampaigns, marketingCampaign, markScreensReady, diffuseFilm, sweepCampaignRuns, campaignRunsOf, ensureCampaignRuns } from './campaign-video.js';
 import { randomBytes } from 'node:crypto';
 import { httpsStatus } from './https-status.js';
@@ -41,7 +41,7 @@ import { s3Configured, S3Error } from './s3.js';
 import { storeMediaFile, freeMediaName, removeMediaFile, mediaStorage, mediaMaxBytes, mediaStorageStatus, checkMediaStorage, startMediaMigration } from './media-store.js';
 import { runConnectionTest, runDeployTests, tcpPing } from './livetest.js';
 import { storyHooks, listStoryFilms, startStoryRender, startSvgRender, startScenesRender, renderScenesApercus, storyRender, resolveStore, StoryError,
-  saveVideoSource, startClipRender, startMontageRender, videoInstant, videoFrise, SOURCE_MAX, MONTAGE_MIN, MONTAGE_MAX, FRISE_MAX } from './story-render.js';
+  saveVideoSource, startClipRender, startMontageRender, startDecorRender, videoInstant, videoFrise, SOURCE_MAX, MONTAGE_MIN, MONTAGE_MAX, FRISE_MAX } from './story-render.js';
 import { storeMatcher } from './campaign-video.js';
 
 function sessionToken(req) {
@@ -1958,12 +1958,28 @@ export async function handleApi(req, res, url, readBody, ctx, pathname) {
       } catch (e) { return send(e.status || 502, { error: String(e.message || e) }); }
     }
 
-    // « Créer un mini-film » : ce que ça coûterait, et la consigne que la régie
-    // écrit à partir des choix. La génération est le lot 4 — rien ne part d'ici.
+    // « Créer un mini-film » : ce que ça coûte, la consigne que la régie écrit à
+    // partir des choix, et la génération elle-même (01/01/2027, lot 4).
     if (req.method === 'GET' && path === '/minifilms/reglages') return send(200, minifilmEtat());
     if (req.method === 'POST' && path === '/minifilms/consigne') {
       try { return send(200, minifilmConsigne(await readBody())); }
       catch (e) { return send(e.status || 422, { error: String(e.message || e) }); }
+    }
+    // Le décor part chez Higgsfield. La consigne est RÉÉCRITE ici à partir des
+    // choix : celle du navigateur n'est qu'un aperçu, et la clause qui fait d'un
+    // mini-film un décor ne se négocie pas en chemin.
+    if (req.method === 'POST' && path === '/minifilms') {
+      try {
+        const b = await readBody();
+        const d = minifilmDemande(b);
+        const out = startDecorRender(d);
+        return send(202, { ...storyRender(out.id), consigne: d.consigne, etiquettes: d.etiquettes, duree: d.duree,
+          statusUrl: `api/v1/minifilms/${out.id}` });
+      } catch (e) { return send(e.status || 422, { error: String(e.message || e) }); }
+    }
+    if (req.method === 'GET' && /^\/minifilms\/[a-f0-9]{24}$/.test(path)) {
+      const r = storyRender(path.slice('/minifilms/'.length));
+      return r && r.filmId === 'decor' ? send(200, r) : send(404, { error: 'rendu inconnu' });
     }
 
     if (req.method === 'POST' && path === '/push-prices') {

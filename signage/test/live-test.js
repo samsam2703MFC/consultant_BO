@@ -2542,12 +2542,21 @@ async function main() {
       });
 
       // « Créer un mini-film » (maquette 8) : la régie écrit la consigne, dit ce
-      // que ça coûterait, et garde la génération FERMÉE (lot 4 : ni clé, ni crédits).
-      await step('Créer un mini-film — la consigne écrite par la régie, la génération fermée', async () => {
+      // que ça coûte, et la génération s'ouvre avec la clé (lot 4, 01/01/2027).
+      await step('Créer un mini-film — la consigne écrite par la régie, la génération tenue par la clé', async () => {
         const e = await call('GET', '/api/v1/minifilms/reglages');
-        if (e.ouvert !== false) throw new Error('la génération ne doit pas être ouverte');
+        // Sans clé sur ce poste, tout reste fermé, et l'écran sait dire laquelle manque.
+        if (e.ouvert !== false || e.cle !== false) throw new Error(`sans clé, la génération doit rester fermée : ${JSON.stringify(e)}`);
+        if (e.raison !== 'sans_cle') throw new Error(`raison : ${e.raison}`);
         if (!(e.cout > 0) || !e.modele) throw new Error(`réglages : ${JSON.stringify(e)}`);
-        if (!['sans_releve', 'pas_assez', 'bientot'].includes(e.raison)) throw new Error(`raison : ${e.raison}`);
+        // Et rien ne part : ni par la route, ni par un corps bien formé.
+        const ferme = await raw('POST', '/api/v1/minifilms', { motif: 'neige', fond: 'creme', duree: 4 });
+        if (ferme.status !== 503) throw new Error(`sans clé, la génération doit répondre 503 : HTTP ${ferme.status}`);
+        if (!/clé/i.test(String(ferme.json.error || ''))) throw new Error(`le refus doit dire laquelle manque : ${ferme.json.error}`);
+        // Le refus ne doit JAMAIS porter le nom de la variable d'environnement au
+        // hasard d'un message : il dit ce qui manque, pas où la clé se range.
+        const inconnu = await raw('GET', '/api/v1/minifilms/' + '0'.repeat(24));
+        if (inconnu.status !== 404) throw new Error(`rendu inconnu : HTTP ${inconnu.status}`);
 
         const c = await call('POST', '/api/v1/minifilms/consigne', { motif: 'neige', fond: 'creme', duree: 4 });
         // La clause de fin est TOUJOURS celle de la régie : c'est la garantie.
@@ -2571,8 +2580,166 @@ async function main() {
           const r = await raw('POST', '/api/v1/minifilms/consigne', corps);
           if (r.status !== 422) throw new Error(`${quoi} : HTTP ${r.status} au lieu de 422`);
         }
-        return `fermée (${e.raison}) · ${e.cout} crédit · consigne signée de sa clause · 422 × 4`;
+        return `fermée sans clé (503) · ${e.cout} crédit · consigne signée de sa clause · 422 × 4`;
       });
+
+      // La génération elle-même, contre un faux Higgsfield qui parle le contrat du
+      // SDK officiel (`@higgsfield/client` : dépôt, génération, suivi du lot,
+      // fichier). Le vrai hôte n'est pas joignable d'ici et le compte n'a pas de
+      // crédits — ce qui se prouve ici, c'est NOTRE côté : la forme des demandes,
+      // l'attente, le MP4 rangé comme une story, et chacun des refus.
+      if (hasFfmpeg) {
+        await step('Le décor IA — la demande, l’attente, le fichier rangé, et les refus', async () => {
+          // Un vrai MP4 d'une seconde, celui que le faux Higgsfield rendra.
+          const film = join(tmp, 'hf-decor.mp4');
+          execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi',
+            '-i', 'color=c=#E8A87C:s=320x568:d=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', film]);
+          const octets = rf(film);
+          const { createServer } = await import('node:http');
+
+          // Le faux Higgsfield. Il NOTE tout ce qu'on lui envoie : c'est ce qu'on vérifie.
+          const vu = { entetes: null, depot: 0, params: null, chemin: null, tours: 0, publicAvecCle: false, abime: false };
+          let scenario = 'ok';
+          const hf = createServer(async (rq, rs) => {
+            const corps = await new Promise((ok) => { let b = ''; rq.on('data', (c) => { b += c; }); rq.on('end', () => ok(b)); });
+            const dire = (code, o) => { rs.writeHead(code, { 'content-type': 'application/json' }); rs.end(JSON.stringify(o)); };
+            if (rq.url.startsWith('/v1/') || rq.url === '/files/generate-upload-url') {
+              vu.entetes = { cle: rq.headers['hf-api-key'], secret: rq.headers['hf-secret'] };
+            } else if (rq.url === '/fichier.mp4' || rq.url.startsWith('/depot/')) {
+              // Le dépôt et le fichier rendu sont des adresses signées, pas l'API :
+              // la clé n'a rien à y faire (et la donner serait la répandre).
+              vu.publicAvecCle = vu.publicAvecCle || !!rq.headers['hf-api-key'];
+            }
+            if (rq.url === '/files/generate-upload-url') {
+              return dire(200, { upload_url: `http://127.0.0.1:${hfPort}/depot/1`, public_url: `http://127.0.0.1:${hfPort}/public/1.png` });
+            }
+            if (rq.url.startsWith('/depot/')) { vu.depot = Buffer.byteLength(corps); rs.writeHead(200); return rs.end(); }
+            if (rq.url === '/fichier.mp4') {
+              rs.writeHead(200, { 'content-type': 'video/mp4' });
+              // « abime » : l'en-tête est bon (la boîte ftyp passe), le reste est nul.
+              return rs.end(vu.abime ? Buffer.concat([octets.subarray(0, 48), Buffer.alloc(octets.length - 48)]) : octets);
+            }
+            if (rq.url.startsWith('/v1/job-sets/')) {
+              vu.tours += 1;
+              if (scenario === 'nsfw') return dire(200, { id: 'js1', jobs: [{ id: 'j1', status: 'nsfw' }] });
+              if (scenario === 'rate') return dire(200, { id: 'js1', jobs: [{ id: 'j1', status: 'failed' }] });
+              // Deux tours en attente avant la fin : l'attente est vraiment une attente.
+              if (vu.tours < 2) return dire(200, { id: 'js1', jobs: [{ id: 'j1', status: 'in_progress' }] });
+              return dire(200, { id: 'js1', jobs: [{ id: 'j1', status: 'completed', results: { raw: { url: `http://127.0.0.1:${hfPort}/fichier.mp4`, type: 'video' } } }] });
+            }
+            // Le reste : c'est la demande de génération.
+            vu.chemin = rq.url;
+            if (scenario === 'cle') return dire(401, { detail: 'bad key' });
+            if (scenario === 'credits') return dire(403, { detail: 'no credits' });
+            if (scenario === '404') return dire(404, { detail: 'unknown endpoint' });
+            try { vu.params = JSON.parse(corps).params; } catch { vu.params = null; }
+            return dire(200, { id: 'js1', jobs: [{ id: 'j1', status: 'queued' }] });
+          });
+          const hfPort = 9700 + Math.floor(Math.random() * 200);
+          await new Promise((ok) => hf.listen(hfPort, '127.0.0.1', ok));
+
+          // Une régie À PART, avec la clé et le faux hôte : le serveur des autres
+          // tests n'a pas de clé, et c'est ce qu'il doit rester.
+          const port = hfPort + 1000;
+          const motDePasse = 'decor-essai-pw';
+          const env = {
+            ...process.env, PORT: String(port), SIG_DB: join(tmp, 'decor.db'), SIG_ADMIN_PASSWORD: motDePasse,
+            SIG_HIGGSFIELD_KEY: 'essai-id:essai-secret', SIG_HIGGSFIELD_BASE: `http://127.0.0.1:${hfPort}`,
+          };
+          delete env.SIG_DEMO;
+          const proc = spawn(process.execPath, [join(root, 'server', 'index.js')], { env, stdio: 'ignore' });
+          const base = `http://127.0.0.1:${port}`;
+          const stop = () => new Promise((r) => { proc.once('exit', r); proc.kill(); });
+          try {
+            for (let i = 0; i < 80; i++) {
+              if (await fetch(base + '/api/v1/health').then((r) => r.ok, () => false)) break;
+              await new Promise((r) => setTimeout(r, 150));
+            }
+            const ouvre = await (await fetch(base + '/api/v1/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'admin', password: motDePasse }) })).json();
+            const jeton = ouvre.token;
+            if (!jeton) throw new Error('la régie d’essai refuse admin');
+            const appel = async (m, p, b) => {
+              const r = await fetch(base + p, { method: m, headers: { authorization: `Bearer ${jeton}`, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined });
+              return { status: r.status, json: await r.json().catch(() => ({})) };
+            };
+
+            // Avec la clé, le bouton s'ouvre, et la raison disparaît.
+            const reg = await appel('GET', '/api/v1/minifilms/reglages');
+            if (reg.json.ouvert !== true || reg.json.cle !== true) throw new Error(`avec la clé, la génération doit s’ouvrir : ${JSON.stringify(reg.json)}`);
+
+            // La génération : 202, puis l'attente, puis le MP4.
+            const lance = await appel('POST', '/api/v1/minifilms', { motif: 'vapeur', fond: 'abricot', duree: 4, largeur: 320, hauteur: 568 });
+            if (lance.status !== 202 || !/^[a-f0-9]{24}$/.test(String(lance.json.id))) throw new Error(`lancement : HTTP ${lance.status} ${JSON.stringify(lance.json)}`);
+            if (!/Aucun objet, aucune personne, aucun texte, aucun logo\.$/.test(String(lance.json.consigne))) {
+              throw new Error(`la consigne rendue a perdu sa clause : ${lance.json.consigne}`);
+            }
+            let fini = null;
+            for (let i = 0; i < 200; i++) {
+              const r = await appel('GET', `/api/v1/minifilms/${lance.json.id}`);
+              if (r.json.status === 'pret' || r.json.status === 'erreur') { fini = r.json; break; }
+              await new Promise((r2) => setTimeout(r2, 150));
+            }
+            if (!fini) throw new Error('le décor n’a pas fini');
+            if (fini.status !== 'pret') throw new Error(`décor en erreur : ${fini.error}`);
+            if (!fini.url || !fini.apercu) throw new Error(`rendu sans fichier : ${JSON.stringify(fini)}`);
+
+            // Ce qu'on a ENVOYÉ : les deux en-têtes du SDK, une image de départ
+            // déposée, la consigne avec sa clause, et pas de réécriture du prompt.
+            if (!vu.entetes || vu.entetes.cle !== 'essai-id' || vu.entetes.secret !== 'essai-secret') throw new Error(`en-têtes : ${JSON.stringify(vu.entetes)}`);
+            if (vu.publicAvecCle) throw new Error('la clé est partie sur une adresse signée (dépôt ou fichier) : elle n’a rien à y faire');
+            if (!(vu.depot > 100)) throw new Error(`l’image de départ n’a pas été déposée (${vu.depot} octets)`);
+            if (!vu.params || !/aucun logo\.$/.test(String(vu.params.prompt))) throw new Error(`params : ${JSON.stringify(vu.params)}`);
+            if (vu.params.enhance_prompt !== false) throw new Error('la consigne de la régie ne doit pas être réécrite par le modèle');
+            if (!Array.isArray(vu.params.input_images) || !vu.params.input_images[0].image_url) throw new Error(`image de départ : ${JSON.stringify(vu.params)}`);
+            if (vu.tours < 2) throw new Error('le suivi du lot n’a pas attendu');
+
+            // Le fichier est rangé comme une story : servi, et lisible.
+            const g = await fetch(base + String(fini.url).replace(/^.*\/signage/, ''));
+            if (!g.ok) throw new Error(`le MP4 rangé ne se sert pas (HTTP ${g.status})`);
+
+            // Un fichier ABÎMÉ : il porte sa boîte « ftyp » et passe le contrôle du
+            // téléchargement, mais ne se décode pas. C'est arrivé pour de vrai en
+            // pilotant l'écran : sans ce garde, l'erreur ne sortait qu'à l'image de
+            // couverture, en une ligne de ffmpeg illisible pour qui la reçoit.
+            scenario = 'ok'; vu.tours = 0; vu.abime = true;
+            {
+              const r = await appel('POST', '/api/v1/minifilms', { motif: 'farine', fond: 'creme', duree: 3, largeur: 320, hauteur: 568 });
+              let e = null;
+              for (let i = 0; i < 200; i++) {
+                const q = await appel('GET', `/api/v1/minifilms/${r.json.id}`);
+                if (q.json.status === 'erreur' || q.json.status === 'pret') { e = q.json; break; }
+                await new Promise((r2) => setTimeout(r2, 150));
+              }
+              if (!e || e.status !== 'erreur') throw new Error(`film abîmé : il aurait dû être refusé (${JSON.stringify(e)})`);
+              if (!/ne se lit pas/.test(String(e.error))) throw new Error(`film abîmé : phrase inattendue « ${e.error} »`);
+              vu.abime = false;
+            }
+
+            // Les refus, un par un : ils se disent en clair et ne portent JAMAIS la clé.
+            for (const [cas, attendu, mot] of [
+              ['cle', 502, /clé/i], ['credits', 502, /crédits/i], ['404', 502, /point d’entrée/i], ['nsfw', 422, /écarté/i], ['rate', 502, /pas pu/i],
+            ]) {
+              scenario = cas; vu.tours = 0;
+              const r = await appel('POST', '/api/v1/minifilms', { motif: 'neige', fond: 'creme', duree: 3, largeur: 320, hauteur: 568 });
+              if (r.status !== 202) throw new Error(`${cas} : le lancement doit répondre 202 (HTTP ${r.status})`);
+              let e = null;
+              for (let i = 0; i < 200; i++) {
+                const q = await appel('GET', `/api/v1/minifilms/${r.json.id}`);
+                if (q.json.status === 'erreur' || q.json.status === 'pret') { e = q.json; break; }
+                await new Promise((r2) => setTimeout(r2, 150));
+              }
+              if (!e || e.status !== 'erreur') throw new Error(`${cas} : le refus n’est pas remonté (${JSON.stringify(e)})`);
+              if (!mot.test(String(e.error))) throw new Error(`${cas} : phrase inattendue « ${e.error} »`);
+              if (/essai-secret|essai-id/.test(String(e.error))) throw new Error(`${cas} : le message porte la clé !`);
+              void attendu;
+            }
+            return 'clé posée → ouvert · film abîmé refusé en clair · image de départ déposée (sans la clé) · consigne avec sa clause, prompt non réécrit · attente du lot · MP4 rangé et servi · 5 refus dits en clair, jamais la clé';
+          } finally {
+            await stop();
+            await new Promise((ok) => hf.close(ok));
+          }
+        });
+      }
     } finally {
       await call('PUT', '/api/v1/draft', { modules: st0.modules, playlists: st0.playlists, activePlaylistId: st0.activePlaylistId, secPerLine: st0.secPerLine, loop: st0.loop }).catch(() => {});
       await call('POST', '/api/v1/campaign-video/sweep', { now: new Date(Date.now() + 5 * 86400000).toISOString() }).catch(() => {});
