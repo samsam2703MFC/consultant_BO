@@ -55,6 +55,7 @@ require_once __DIR__ . '/messages.php';
 require_once __DIR__ . '/plan.php';
 require_once __DIR__ . '/repost.php';
 require_once __DIR__ . '/mediatheque.php';
+require_once __DIR__ . '/films.php';
 require_once __DIR__ . '/pubassistant.php';
 require_once __DIR__ . '/trooper.php';
 require_once __DIR__ . '/pubposts.php';
@@ -118,6 +119,8 @@ function socRoute(string $method, string $path): array
     if (($r = sfAdminRoute($method, $path)) !== null) { return $r; }
     // La publication FB et IG par le community manager : conversation, validation, suivi (18/12/2026, src/cmpublication.php).
     if (($r = socCmPubRoute($method, $path)) !== null) { return $r; }
+    // Les films de la médiathèque repris en post, en animation ou en mini-film (01/01/2027, src/films.php).
+    if (($r = socFilmsRoute($method, $path)) !== null) { return $r; }
     // Trooper dans « Créer un post » du siège, pour tous les magasins (17/12/2026, src/assistantsiege.php).
     if (($r = socCmSiegeRoute($method, $path)) !== null) { return $r; }
     // La vérification des posts par le community manager de la marque (10/12/2026, src/verifcm.php).

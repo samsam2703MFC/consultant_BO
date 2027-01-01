@@ -39,13 +39,32 @@ final class MediaService
     /** Où l'image sert. */
     public const USAGES = ['ecrans' => 'Écrans', 'reseaux' => 'Réseaux', 'catalogue' => 'Catalogue', 'webshop' => 'Webshop', 'affiche' => 'Affiche · bâche'];
 
+    /**
+     * Ce qu'une vidéo EST, et donc ce qu'on a le droit d'en faire (01/01/2027, §9.1 de la spec
+     * des films au trait). Trois mouvements, et une quatrième valeur pour la photo qu'on tire
+     * d'un instant de film : elle se range dans la même famille pour que la fiche le dise d'un mot.
+     *
+     * - `mini-film` : un décor et un mouvement, 5 s au plus. Jamais un produit, un texte, un logo
+     *   ni une personne — c'est la toile de fond, pas le sujet.
+     * - `illustration-animee` : un dessin au trait de la marque animé par la régie (`trace` ou
+     *   `bouillon`). Ni modèle, ni crédit, ni clé : il se fabrique à coût nul.
+     * - `morceau` : un extrait d'un film déjà versé, coupé à l'entrée et à la sortie.
+     * - `image-de-film` : la photo d'un instant, gardée pour ne pas la refabriquer à chaque aperçu.
+     */
+    public const MOVEMENTS = [
+        'mini-film'           => 'Mini-film',
+        'illustration-animee' => 'Illustration animée',
+        'morceau'             => 'Morceau',
+        'image-de-film'       => 'Image de film',
+    ];
+
     /** Ce qu'une proposition peut porter. */
     public const PROPOSAL_FAMILIES = ['produit', 'moment', 'saison', 'usage', 'detouree'];
 
     public const PROPOSAL_STATUSES = ['proposed', 'accepted', 'refused'];
 
     /** Les champs d'étiquettes d'une fiche (modification seulement). */
-    public const TAG_FIELDS = ['moments', 'usages', 'products', 'freeTags', 'validUntil'];
+    public const TAG_FIELDS = ['moments', 'usages', 'movements', 'products', 'freeTags', 'validUntil'];
 
     private const PRODUCTS_MAX = 8;
     private const FREE_MAX     = 12;
@@ -85,6 +104,7 @@ final class MediaService
             'bytes'            => $info['bytes'],
             'width'            => $info['width'],
             'height'           => $info['height'],
+            'duration_ms'      => $info['duration_ms'],
             'sha256'           => $info['sha256'],
             'name'             => $fields['name'] ?? ($info['kind'] === 'video' ? 'Vidéo' : 'Photo'),
             'category_code'    => $fields['category_code'] ?? null,
@@ -93,6 +113,10 @@ final class MediaService
             'offer_item_id'    => $fields['offer_item_id'] ?? null,
             'shop_id'          => $fields['shop_id'] ?? null,
             'cutout'           => (int) ($fields['cutout'] ?? 0),
+            // D'où sort un morceau, ou l'image d'un instant (01/01/2027).
+            'origin_media_id'  => $fields['origin_media_id'] ?? null,
+            'clip_from_ms'     => $fields['clip_from_ms'] ?? null,
+            'clip_to_ms'       => $fields['clip_to_ms'] ?? null,
             'source'           => $fields['source'] ?? 'marketing',
             'created_by'       => $userId > 0 ? $userId : null,
         ]);
@@ -181,6 +205,32 @@ final class MediaService
             }
         }
 
+        // D'où sort un morceau, ou l'image d'un instant (01/01/2027) : le média d'origine
+        // et ses bornes, en millisecondes. `clipToMs` reste nul pour une image.
+        if (array_key_exists('originMediaId', $input)) {
+            $value = $input['originMediaId'];
+            if ($value === null || $value === '') {
+                $fields['origin_media_id'] = null;
+            } elseif (filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false || $this->media->find((int) $value) === null) {
+                $fail('originMediaId', 'Média d\'origine inconnu.');
+            } else {
+                $fields['origin_media_id'] = (int) $value;
+            }
+        }
+        foreach (['clipFromMs' => 'clip_from_ms', 'clipToMs' => 'clip_to_ms'] as $key => $column) {
+            if (!array_key_exists($key, $input)) {
+                continue;
+            }
+            $value = $input[$key];
+            if ($value === null || $value === '') {
+                $fields[$column] = null;
+            } elseif (filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 24 * 3600 * 1000]]) === false) {
+                $fail($key, 'Millisecondes attendues (un entier positif).');
+            } else {
+                $fields[$column] = (int) $value;
+            }
+        }
+
         if (array_key_exists('cutout', $input)) {
             $cutout = filter_var($input['cutout'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
             if ($cutout === null) {
@@ -191,7 +241,12 @@ final class MediaService
         }
 
         // Les étiquettes : chaque famille reçue remplace la précédente ; une liste vide l'efface.
-        foreach (['moments' => ['moment', self::MOMENTS], 'usages' => ['usage', self::USAGES]] as $key => [$family, $allowed]) {
+        $familles = [
+            'moments'   => ['moment', self::MOMENTS],
+            'usages'    => ['usage', self::USAGES],
+            'movements' => ['mouvement', self::MOVEMENTS],
+        ];
+        foreach ($familles as $key => [$family, $allowed]) {
             if (!array_key_exists($key, $input)) {
                 continue;
             }
@@ -577,6 +632,8 @@ final class MediaService
             'categories' => array_values($heads),
             'seasons'    => array_map(static fn (array $row): array => ['code' => (string) $row['code'], 'label' => (string) $row['label']], $this->media->seasons()),
             'counts'     => $this->media->counts(),
+            // Ce qu'une vidéo peut être (01/01/2027) : l'écran lit la liste ici, il ne la recopie pas.
+            'movements'  => array_map(static fn (string $code, string $label): array => ['code' => $code, 'label' => $label], array_keys(self::MOVEMENTS), array_values(self::MOVEMENTS)),
             'limits'     => [
                 'imageMaxBytes' => MediaStore::IMAGE_MAX_BYTES,
                 'videoMaxBytes' => MediaStore::VIDEO_MAX_BYTES,
@@ -603,6 +660,7 @@ final class MediaService
         $of   = static fn (string $family): array => array_values(array_filter($tags, static fn (array $t): bool => $t['family'] === $family));
         $width  = $row['width'] !== null ? (int) $row['width'] : null;
         $height = $row['height'] !== null ? (int) $row['height'] : null;
+        $duree  = isset($row['duration_ms']) && $row['duration_ms'] !== null ? (int) $row['duration_ms'] : null;
 
         // Un média recopié de TF Buddy (11/12/2026) n'a pas de fichier ici : ses adresses sont ses liens stables.
         $copy = (string) $row['source'] === 'tfbuddy';
@@ -629,6 +687,9 @@ final class MediaService
             'bytes'        => (int) $row['bytes'],
             'width'        => $width,
             'height'       => $height,
+            // La durée d'une vidéo en millisecondes, lue dans le fichier ; nulle si le
+            // conteneur ne la donne pas (WebM) — la fiche le dit, elle ne devine pas.
+            'durationMs'   => $duree,
             // Lu dans la taille, jamais stocké : carré à 5 % près.
             'format'       => self::format($width, $height),
             'category'     => $pair($row['category_code'] ?? null, $row['category_label'] ?? null),
@@ -637,9 +698,17 @@ final class MediaService
             'offerItem'    => $row['offer_item_id'] !== null ? ['id' => (string) $row['offer_item_id'], 'name' => (string) ($row['offer_item_name'] ?? '')] : null,
             'shop'         => $row['shop_id'] !== null ? ['id' => (string) $row['shop_id'], 'name' => (string) ($row['shop_name'] ?? '')] : null,
             'cutout'       => (int) $row['cutout'] === 1,
+            // D'où sort ce morceau, ou l'image de cet instant : le média d'origine et ses
+            // bornes (§9.1 : « on sait toujours d'où vient une image »).
+            'clip'         => isset($row['origin_media_id']) && $row['origin_media_id'] !== null ? [
+                'of'   => ['id' => (string) $row['origin_media_id'], 'name' => (string) ($row['origin_name'] ?? '')],
+                'from' => isset($row['clip_from_ms']) && $row['clip_from_ms'] !== null ? (int) $row['clip_from_ms'] : null,
+                'to'   => isset($row['clip_to_ms']) && $row['clip_to_ms'] !== null ? (int) $row['clip_to_ms'] : null,
+            ] : null,
             'tags'         => [
-                'moments'  => array_column($of('moment'), 'value'),
-                'usages'   => array_column($of('usage'), 'value'),
+                'moments'   => array_column($of('moment'), 'value'),
+                'usages'    => array_column($of('usage'), 'value'),
+                'movements' => array_column($of('mouvement'), 'value'),
                 'products' => array_map(static fn (array $t): array => ['id' => $t['value'], 'name' => (string) $t['label']], $of('produit')),
                 'free'     => array_column($of('libre'), 'value'),
             ],

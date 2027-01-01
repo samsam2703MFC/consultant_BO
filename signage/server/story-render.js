@@ -26,7 +26,7 @@
 //   SIG_STORY_TIMEOUT_S     durée maximale d'un rendu (défaut 120 s)
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, statSync, unlinkSync, renameSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync, unlinkSync, renameSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { getDb, DB_PATH, loadModules, loadPlaylists } from './db.js';
 import { normScenes, scenesDuration } from '../public/js/scenes.js';
@@ -123,6 +123,8 @@ const setRow = (id, patch) => {
 
 // Au démarrage : un rendu en cours quand le service s'est arrêté ne reprendra pas.
 export function recoverStoryRenders() {
+  // Les dépôts de la veille s'en vont au démarrage : ils ne servent qu'au travail du moment.
+  try { purgeVideoSources(); } catch { /* la base dira mieux */ }
   try {
     getDb().prepare("UPDATE mar_sig_story_render SET status = 'erreur', error = ?, updated_at = ? WHERE status IN ('attente', 'rendu')")
       .run('rendu interrompu par un redémarrage de la régie : relancez-le', nowIso());
@@ -204,6 +206,206 @@ export function startScenesRender({ scenes, nom }) {
   return { id };
 }
 
+// ---------------------------------------------------------------------------
+// Couper, monter, extraire un instant (01/01/2027, lot 3 des films au trait).
+//
+// Sam : « récupérer des morceaux de film dans la médiathèque et des illustrations
+// dynamiques dans la médiathèque » et « générer dans le social des posts et des
+// animations et des mini-films en fonction des films de la médiathèque ».
+//
+// La régie est le seul endroit du dépôt qui tient ffmpeg : c'est donc elle qui
+// coupe un morceau, met deux à quatre morceaux bout à bout et tire l'image d'un
+// instant. Elle ne va JAMAIS chercher un fichier sur le réseau : le Social, qui a
+// déjà le fichier, le dépose ici (`/films-trait/sources`), et tout le reste se
+// fait par identifiant. Une porte pour les octets, aucune adresse à suivre.
+//
+// Un dépôt est une ligne de plus dans la même table (film_id « source »), rangée
+// avec les rendus, servie comme eux, et balayée au bout d'un jour.
+export const SOURCE_MAX = 50 * 1024 * 1024;
+const SOURCE_TTL_MS = 24 * 3600 * 1000;
+export const CLIP_MAX_S = 60;
+export const MONTAGE_MIN = 2;
+export const MONTAGE_MAX = 4;
+// Le fond des bandes quand un morceau n'a pas le format du montage. Jamais de
+// noir (règle de Sam du 27/12/2026) : le crème de la charte.
+const MONTAGE_FOND = '0xF5EFE4';
+
+// Les octets sont-ils une vidéo ? Lu dans l'en-tête, jamais dans un type annoncé.
+function sniffVideo(buf) {
+  if (!buf || buf.length < 16) return null;
+  if (buf.slice(4, 8).toString('latin1') === 'ftyp') return 'mp4';
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return 'webm';
+  return null;
+}
+
+/** Dépose un fichier vidéo ; rend son identifiant. Rien n'est rendu ni encodé. */
+export function saveVideoSource(buffer, nom) {
+  if (!Buffer.isBuffer(buffer) || !buffer.length) throw new StoryError(422, 'fichier vidéo attendu dans le corps de la requête');
+  if (buffer.length > SOURCE_MAX) throw new StoryError(413, `vidéo trop lourde (${Math.round(SOURCE_MAX / 1048576)} Mo au plus)`);
+  if (!sniffVideo(buffer)) throw new StoryError(422, 'ce fichier n’est pas une vidéo (MP4, MOV ou WebM attendus)');
+  purgeVideoSources();
+  mkdirSync(STORIES_DIR, { recursive: true });
+  const id = randomBytes(12).toString('hex');
+  const file = join(STORIES_DIR, `${id}.mp4`);
+  writeFileSync(file, buffer);
+  const at = nowIso();
+  const bp = hooks.basePath ? hooks.basePath() : '';
+  getDb().prepare('INSERT INTO mar_sig_story_render(id, film_id, store_id, status, url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(id, 'source', String(nom || '').slice(0, 120), 'pret', `${bp}/stories/${id}.mp4`, at, at);
+  return { id, bytes: buffer.length };
+}
+
+/** Les dépôts d'hier s'en vont : ils ne servent qu'au travail du moment. */
+export function purgeVideoSources() {
+  const limite = new Date(Date.now() - SOURCE_TTL_MS).toISOString();
+  const db = getDb();
+  const vieux = db.prepare('SELECT id FROM mar_sig_story_render WHERE film_id = ? AND created_at < ?').all('source', limite);
+  for (const { id } of vieux) {
+    try { unlinkSync(join(STORIES_DIR, `${id}.mp4`)); } catch { /* déjà parti */ }
+    db.prepare('DELETE FROM mar_sig_story_render WHERE id = ?').run(id);
+  }
+  return vieux.length;
+}
+
+/** Le fichier d'un dépôt ou d'un rendu déjà fait ; erreur claire s'il n'est plus là. */
+function sourceFile(id) {
+  if (!STORY_ID_RE.test(String(id || ''))) throw new StoryError(422, 'source attendue : l’identifiant d’un fichier déposé');
+  const r = getDb().prepare('SELECT id, status FROM mar_sig_story_render WHERE id = ?').get(String(id));
+  if (!r) throw new StoryError(404, `source inconnue : ${id}`);
+  if (r.status !== 'pret') throw new StoryError(409, 'cette source n’est pas prête : son rendu est en cours ou a échoué');
+  const file = join(STORIES_DIR, `${id}.mp4`);
+  if (!existsSync(file)) throw new StoryError(410, 'le fichier de cette source n’est plus sur ce serveur : redéposez-le');
+  return file;
+}
+
+/** Les bornes d'un morceau, en secondes. */
+function bornes(de, a, quoi = 'le morceau') {
+  const d = Math.max(0, Number(de) || 0);
+  const f = Number(a);
+  if (!(f > d)) throw new StoryError(422, `${quoi} : « a » doit venir après « de »`);
+  const duree = f - d;
+  if (duree > CLIP_MAX_S) throw new StoryError(422, `${quoi} : ${CLIP_MAX_S} secondes au plus`);
+  if (duree < 0.2) throw new StoryError(422, `${quoi} : au moins deux dixièmes de seconde`);
+  return { de: d, duree };
+}
+
+/** La taille de sortie, paire et raisonnable. */
+function taille(largeur, hauteur, parDefaut = [STORY_W, STORY_H]) {
+  const w = Math.round(Number(largeur) || parDefaut[0]);
+  const h = Math.round(Number(hauteur) || parDefaut[1]);
+  if (w < 200 || w > 1920 || h < 200 || h > 1920 || w % 2 || h % 2) throw new StoryError(422, 'largeur et hauteur attendues : paires, de 200 à 1920');
+  return { w, h };
+}
+
+// La version légère garde le format du film : 720 de large en portrait, 720 de
+// haut en paysage — jamais un 720 × 1280 plaqué sur une vidéo couchée.
+function legerTaille(job) {
+  const w = job.w || STORY_W;
+  const h = job.h || STORY_H;
+  return w <= h ? `720:${Math.round((720 * h) / w / 2) * 2}` : `${Math.round((720 * w) / h / 2) * 2}:720`;
+}
+
+/** Un morceau : l'extrait d'un film déjà déposé, coupé à l'entrée et à la sortie. */
+export function startClipRender({ source, de, a, nom, largeur, hauteur }) {
+  // La forme d'abord (422), l'existence ensuite (404) : on ne va pas chercher un
+  // fichier pour des bornes qui ne tiennent pas.
+  const { de: debut, duree } = bornes(de, a);
+  const { w, h } = taille(largeur, hauteur);
+  const file = { file: sourceFile(source) };
+  const id = randomBytes(12).toString('hex');
+  const at = nowIso();
+  getDb().prepare('INSERT INTO mar_sig_story_render(id, film_id, store_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, 'morceau', '', 'attente', at, at);
+  queue.push({ id, job: { kind: 'coupe', ...file, de: debut, duration: duree, w, h, name: String(nom || ''), leger: true } });
+  pump();
+  return { id };
+}
+
+/** Un mini-film monté : deux à quatre morceaux bout à bout, dans l'ordre donné. */
+export function startMontageRender({ morceaux, nom, largeur, hauteur }) {
+  if (!Array.isArray(morceaux) || morceaux.length < MONTAGE_MIN || morceaux.length > MONTAGE_MAX) {
+    throw new StoryError(422, `morceaux attendus : de ${MONTAGE_MIN} à ${MONTAGE_MAX}`);
+  }
+  const { w, h } = taille(largeur, hauteur);
+  let duree = 0;
+  const pieces = morceaux.map((p, i) => {
+    // Sans bornes, le morceau passe en entier : sa durée est lue au rendu.
+    const coupe = p && (p.de !== undefined || p.a !== undefined) ? bornes(p.de, p.a, `morceau ${i + 1}`) : null;
+    duree += coupe ? coupe.duree : 0;
+    return { file: sourceFile(p && p.source), ...(coupe || {}) };
+  });
+  if (duree > CLIP_MAX_S) throw new StoryError(422, `mini-film trop long : ${CLIP_MAX_S} secondes au plus`);
+  const id = randomBytes(12).toString('hex');
+  const at = nowIso();
+  getDb().prepare('INSERT INTO mar_sig_story_render(id, film_id, store_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, 'montage', '', 'attente', at, at);
+  queue.push({ id, job: { kind: 'montage', pieces, w, h, name: String(nom || ''), leger: true } });
+  pump();
+  return { id };
+}
+
+/**
+ * L'image d'un instant, tout de suite : ni file d'attente, ni fichier gardé.
+ * C'est elle qui devient le FOND d'un visuel (§9.2 de la spec) — le produit, lui,
+ * reste la vraie photo posée par-dessus.
+ */
+export async function videoInstant({ source, t, largeur }) {
+  const file = sourceFile(source);
+  const at = Math.max(0, Number(t) || 0);
+  const l = Math.min(2048, Math.max(200, Math.round(Number(largeur) || 1080)));
+  await checkFfmpeg();
+  mkdirSync(STORIES_DIR, { recursive: true });
+  const jpg = join(STORIES_DIR, `${randomBytes(12).toString('hex')}.instant.jpg`);
+  const state = { ffmpeg: null, files: [jpg] };
+  try {
+    await runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-ss', at.toFixed(3), '-i', file,
+      '-frames:v', '1', '-vf', `scale=${l}:-2`, '-q:v', '3', jpg], state).done;
+    if (!existsSync(jpg) || statSync(jpg).size === 0) throw new StoryError(422, `aucune image à ${at.toFixed(1)} s : cet instant est au-delà du film`);
+    return { image: `data:image/jpeg;base64,${readFileSync(jpg).toString('base64')}`, t: at, largeur: l };
+  } finally {
+    try { unlinkSync(jpg); } catch { /* déjà parti */ }
+  }
+}
+
+// Le rendu d'une coupe ou d'un montage : ffmpeg seul, sans Chromium.
+//
+// Une coupe est RÉENCODÉE, jamais copiée : une copie se recale sur l'image clé la
+// plus proche et rend un morceau qui ne commence pas où on l'a dit. Un montage
+// passe par le filtre `concat`, chaque morceau mis au format du mini-film — en
+// entier, jamais déformé : ce qui manque est comblé en crème.
+async function renderCut(id, job, state) {
+  await checkFfmpeg();
+  mkdirSync(STORIES_DIR, { recursive: true });
+  const mp4 = join(STORIES_DIR, `${id}.mp4`);
+  const jpg = join(STORIES_DIR, `${id}.jpg`);
+  const tmp = join(STORIES_DIR, `${id}.part.mp4`);
+  state.files.push(tmp, mp4, jpg);
+
+  const miseAuFormat = `scale=${job.w}:${job.h}:force_original_aspect_ratio=decrease,pad=${job.w}:${job.h}:(ow-iw)/2:(oh-ih)/2:color=${MONTAGE_FOND},setsar=1,fps=${STORY_FPS}`;
+  const args = ['-hide_banner', '-loglevel', 'error', '-y'];
+  let filtre;
+  if (job.kind === 'coupe') {
+    args.push('-ss', job.de.toFixed(3), '-t', job.duration.toFixed(3), '-i', job.file);
+    filtre = `[0:v]${miseAuFormat}[out]`;
+  } else {
+    job.pieces.forEach((p) => {
+      if (p.de !== undefined) args.push('-ss', p.de.toFixed(3), '-t', p.duree.toFixed(3));
+      args.push('-i', p.file);
+    });
+    const etapes = job.pieces.map((_, i) => `[${i}:v]${miseAuFormat}[v${i}]`).join(';');
+    const lien = job.pieces.map((_, i) => `[v${i}]`).join('');
+    filtre = `${etapes};${lien}concat=n=${job.pieces.length}:v=1:a=0[out]`;
+  }
+  args.push('-filter_complex', filtre, '-map', '[out]',
+    '-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-maxrate', '4M', '-bufsize', '8M',
+    '-pix_fmt', 'yuv420p', '-r', String(STORY_FPS), '-movflags', '+faststart', '-f', 'mp4', tmp);
+
+  await runFfmpeg(args, state).done;
+  if (!existsSync(tmp) || statSync(tmp).size === 0) throw new StoryError(500, 'ffmpeg n’a rien écrit');
+  renameSync(tmp, mp4);
+  return finishVideo(id, { ...job, posterAt: job.duration ? Math.min(1, job.duration / 2) : 0.5 }, state, mp4, jpg);
+}
+
 // Les aperçus : quelques instants du film, en JPEG réduit, rendus tout de suite
 // (ni ffmpeg, ni file d'attente, ni fichier gardé). C'est ce que Troop regarde
 // avant de faire rendre le film. Un seul à la fois, pour n'ouvrir au plus qu'un
@@ -279,7 +481,9 @@ async function renderOne({ id, job }) {
   try {
     const limit = timeoutS();
     const out = await Promise.race([
-      job.kind === 'svg' ? renderSvg(id, job, state) : renderFilm(id, job, state),
+      job.kind === 'svg' ? renderSvg(id, job, state)
+        : (job.kind === 'coupe' || job.kind === 'montage') ? renderCut(id, job, state)
+          : renderFilm(id, job, state),
       new Promise((_, reject) => { timer = setTimeout(() => reject(new StoryError(500, `le rendu a dépassé ${limit} s : rien n’est rangé`)), limit * 1000); }),
     ]);
     setRow(id, { status: 'pret', url: out.url, apercu: out.apercu, url_leger: out.urlLeger || '', error: '' });
@@ -370,9 +574,15 @@ async function encodeFrames(id, job, state, frame, closePage) {
   }
   enc.p.stdin.end();
   await enc.done;
-  await closePage();
   if (!existsSync(tmp) || statSync(tmp).size === 0) throw new StoryError(500, 'ffmpeg n’a rien écrit');
   renameSync(tmp, mp4);
+  await closePage();
+  return finishVideo(id, job, state, mp4, jpg);
+}
+
+// Ce qui suit un MP4 écrit, d'où qu'il vienne (images de Chromium, coupe ou
+// montage) : la version légère, l'image de couverture, et le rangement.
+async function finishVideo(id, job, state, mp4, jpg) {
   // La VERSION LÉGÈRE (01/01/2027, règle de Sam pour Facebook : un fichier par film,
   // 720 × 1280 H.264 Main 3.1, piste AAC 44,1 kHz — une vidéo muette sans piste son
   // passe mal sur la Page). Rendue pour les films au trait seulement ; son absence
@@ -384,7 +594,7 @@ async function encodeFrames(id, job, state, frame, closePage) {
     state.files.push(tl, lg);
     try {
       await runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-i', mp4, '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo',
-        '-vf', 'scale=720:1280', '-c:v', 'libx264', '-profile:v', 'main', '-level', '3.1', '-preset', 'fast', '-crf', '24',
+        '-vf', `scale=${legerTaille(job)}`, '-c:v', 'libx264', '-profile:v', 'main', '-level', '3.1', '-preset', 'fast', '-crf', '24',
         '-maxrate', '1500k', '-bufsize', '3M', '-pix_fmt', 'yuv420p', '-r', String(STORY_FPS),
         '-c:a', 'aac', '-b:a', '96k', '-ar', '44100', '-shortest', '-movflags', '+faststart', tl], state).done;
       if (existsSync(tl) && statSync(tl).size > 0) { renameSync(tl, lg); leger = lg; }

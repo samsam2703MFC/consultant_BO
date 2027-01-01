@@ -26,6 +26,7 @@ final class MediaRepository
 
     private const SELECT = <<<'SQL'
         SELECT m.id, m.kind, m.file_path, m.thumb_path, m.web_path, m.mime, m.bytes, m.width, m.height, m.sha256,
+               m.duration_ms, m.origin_media_id, m.clip_from_ms, m.clip_to_ms, og.name AS origin_name,
                m.name, m.cutout, m.source, m.created_at, m.updated_at, m.archived_at,
                m.category_code, c.label AS category_label,
                m.subcategory_code, sc.label AS subcategory_label,
@@ -39,6 +40,7 @@ final class MediaRepository
           LEFT JOIN mar_offer_item     oi ON oi.id   = m.offer_item_id
           LEFT JOIN mar_shop           sh ON sh.id   = m.shop_id
           LEFT JOIN mar_media_tfb      tf ON tf.media_id = m.id AND tf.status = 'sent'
+          LEFT JOIN mar_media          og ON og.id   = m.origin_media_id
         SQL;
 
     /**
@@ -432,7 +434,7 @@ final class MediaRepository
             $params['f_shopOrNetwork'] = $filters['shopOrNetwork'];
         }
         // Les étiquettes : l'image porte cette valeur dans la famille.
-        foreach (['moment' => 'moment', 'usage' => 'usage', 'product' => 'produit', 'tag' => 'libre'] as $key => $family) {
+        foreach (['moment' => 'moment', 'usage' => 'usage', 'movement' => 'mouvement', 'product' => 'produit', 'tag' => 'libre'] as $key => $family) {
             if (array_key_exists($key, $filters)) {
                 $where[] = sprintf('EXISTS (SELECT 1 FROM mar_media_tag ft WHERE ft.media_id = m.id AND ft.family = \'%s\' AND ft.value = :f_%s)', $family, $key);
                 $params['f_' . $key] = $filters[$key];

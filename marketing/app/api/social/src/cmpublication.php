@@ -520,6 +520,27 @@ final class SocRegie
         $j = $r === false ? null : json_decode((string) $r, true);
         return [$code, is_array($j) ? $j : []];
     }
+
+    /** @var null|callable(string $chemin, string $octets, string $type): array{0:int,1:array} */
+    public static $transportFichier = null;
+
+    /**
+     * Dépose un fichier chez la régie, en corps brut (01/01/2027 : la vidéo à couper ou à monter).
+     * Le fichier part tel quel : pas de base64, pas de multipart. [code HTTP, réponse].
+     */
+    public static function envoyerFichier(string $chemin, string $octets, string $type): array
+    {
+        if (self::$transportFichier) { return (self::$transportFichier)($chemin, $octets, $type); }
+        $ch = curl_init(self::base() . $chemin);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 120, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_POST => true, CURLOPT_POSTFIELDS => $octets,
+            CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: ' . $type, 'Content-Length: ' . strlen($octets)]]);
+        $r = curl_exec($ch);
+        $code = $r === false ? 0 : (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        $j = $r === false ? null : json_decode((string) $r, true);
+        return [$code, is_array($j) ? $j : []];
+    }
 }
 
 /**

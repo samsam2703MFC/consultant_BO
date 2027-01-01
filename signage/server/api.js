@@ -39,7 +39,8 @@ import { importCatalog, catalogImportStatus, startCatalogSync } from './tfbcatal
 import { s3Configured, S3Error } from './s3.js';
 import { storeMediaFile, freeMediaName, removeMediaFile, mediaStorage, mediaMaxBytes, mediaStorageStatus, checkMediaStorage, startMediaMigration } from './media-store.js';
 import { runConnectionTest, runDeployTests, tcpPing } from './livetest.js';
-import { storyHooks, listStoryFilms, startStoryRender, startSvgRender, startScenesRender, renderScenesApercus, storyRender, resolveStore, StoryError } from './story-render.js';
+import { storyHooks, listStoryFilms, startStoryRender, startSvgRender, startScenesRender, renderScenesApercus, storyRender, resolveStore, StoryError,
+  saveVideoSource, startClipRender, startMontageRender, videoInstant, SOURCE_MAX, MONTAGE_MIN, MONTAGE_MAX } from './story-render.js';
 import { storeMatcher } from './campaign-video.js';
 
 function sessionToken(req) {
@@ -1265,13 +1266,41 @@ export async function handleApi(req, res, url, readBody, ctx, pathname) {
           const out = startScenesRender({ scenes: body.scenes, nom: body.nom });
           return send(202, { ...storyRender(out.id), statusUrl: `api/v1/films-trait/${out.id}` });
         }
+        // --- couper, monter, extraire (01/01/2027, lot 3) --------------------
+        // Une porte pour les octets : le Social dépose le fichier ici, tout le
+        // reste se fait par identifiant. La régie ne va jamais chercher un
+        // fichier sur le réseau.
+        if (req.method === 'POST' && path === '/films-trait/sources') {
+          const buf = await readBody.raw(SOURCE_MAX + 1024);
+          const out = saveVideoSource(buf, url.searchParams.get('nom') || '');
+          return send(201, out);
+        }
+        if (req.method === 'POST' && path === '/films-trait/morceaux') {
+          const body = await readBody();
+          const out = startClipRender(body);
+          return send(202, { ...storyRender(out.id), statusUrl: `api/v1/films-trait/${out.id}` });
+        }
+        if (req.method === 'POST' && path === '/films-trait/montages') {
+          const body = await readBody();
+          const out = startMontageRender(body);
+          return send(202, { ...storyRender(out.id), statusUrl: `api/v1/films-trait/${out.id}` });
+        }
+        if (req.method === 'POST' && path === '/films-trait/instants') {
+          const body = await readBody();
+          return send(200, await videoInstant(body));
+        }
+        if (req.method === 'GET' && path === '/films-trait/reglages') {
+          return send(200, { sourceMax: SOURCE_MAX, montageMin: MONTAGE_MIN, montageMax: MONTAGE_MAX });
+        }
       } catch (e) {
         if (e instanceof StoryError) return send(e.status, { error: e.message });
         throw e;
       }
       if (req.method === 'GET' && (mm = m(/^\/films-trait\/([a-f0-9]{24})$/))) {
         const r = storyRender(mm[1]);
-        if (!r || r.filmId !== 'trait') return send(404, { error: 'rendu inconnu' });
+        // Les genres que ces routes rendent : un film au trait, une coupe, un
+        // montage, ou un fichier déposé (qui est « prêt » dès son dépôt).
+        if (!r || !['trait', 'morceau', 'montage', 'source'].includes(r.filmId)) return send(404, { error: 'rendu inconnu' });
         // La version légère : seulement si elle a vraiment été rendue (url_leger).
         return send(200, { ...r, ...(r.url ? { url: absoluteUrl(req, r.url) } : {}), ...(r.urlLeger ? { urlLeger: absoluteUrl(req, r.urlLeger) } : {}), ...(r.apercu ? { apercu: absoluteUrl(req, r.apercu) } : {}) });
       }

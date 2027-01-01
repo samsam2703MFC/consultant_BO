@@ -2375,6 +2375,94 @@ async function main() {
           return `Apache → 403 · 422 × 4 · inconnu 404 · ${((Date.now() - t0) / 1000).toFixed(1)} s · 1080×1350 h264 · 30 images · le carré monte`;
         } finally { authToken = save; }
       });
+      await step('Couper, monter, extraire — dépôt, morceau, mini-film et instant (interne ; Apache 403)', async () => {
+        const save = authToken;
+        authToken = null;
+        try {
+          // La route est INTERNE, comme celle des posts animés : derrière Apache, 403.
+          const parApache = await fetch(`${BASE}/api/v1/films-trait/sources`, { method: 'POST', headers: { 'content-type': 'video/mp4', 'x-forwarded-for': '203.0.113.9' }, body: Buffer.from('x') });
+          if (parApache.status !== 403) throw new Error(`dépôt par Apache : HTTP ${parApache.status}`);
+
+          // Ce qui n'est pas une vidéo n'entre pas : le type annoncé ne décide de rien.
+          const poser = (buf, nom = '') => fetch(`${BASE}/api/v1/films-trait/sources?nom=${encodeURIComponent(nom)}`, { method: 'POST', headers: { 'content-type': 'video/mp4' }, body: buf })
+            .then(async (r) => ({ status: r.status, json: await r.json().catch(() => ({})) }));
+          const faux = await poser(Buffer.from('%PDF-1.7 pas une vidéo du tout'));
+          if (faux.status !== 422) throw new Error(`un PDF annoncé MP4 : HTTP ${faux.status}`);
+          const vide = await poser(Buffer.alloc(0));
+          if (vide.status !== 422) throw new Error(`corps vide : HTTP ${vide.status}`);
+
+          // Une source qui n'existe pas, et des bornes qui ne tiennent pas.
+          const absente = await raw('POST', '/api/v1/films-trait/morceaux', { source: '0'.repeat(24), de: 0, a: 2 });
+          if (absente.status !== 404) throw new Error(`source inconnue : HTTP ${absente.status}`);
+          for (const [label, body] of [
+            ['source mal formée', { source: 'pas-un-id', de: 0, a: 2 }],
+            ['a avant de', { source: '0'.repeat(24), de: 5, a: 2 }],
+          ]) {
+            const r = await raw('POST', '/api/v1/films-trait/morceaux', body);
+            if (r.status !== 422) throw new Error(`${label} : HTTP ${r.status}`);
+          }
+          for (const [label, n] of [['un seul morceau', 1], ['cinq morceaux', 5]]) {
+            const r = await raw('POST', '/api/v1/films-trait/montages', { morceaux: Array.from({ length: n }, () => ({ source: '0'.repeat(24) })) });
+            if (r.status !== 422) throw new Error(`${label} : HTTP ${r.status}`);
+          }
+          if (!hasFfmpeg) return 'Apache 403 · 422 × 4 · 404 · ffmpeg absent de ce poste : coupe et montage non essayées';
+
+          // Un vrai film de quatre secondes, fait ici, en portrait : sa mise au
+          // format dans un montage carré laissera des bandes de chaque côté.
+          const src = join(tmp, 'source.mp4');
+          execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=640x800:rate=30', '-t', '4',
+            '-c:v', 'libx264', '-pix_fmt', 'yuv420p', src]);
+          const dep = await poser(rf(src), 'essai');
+          if (dep.status !== 201 || !/^[a-f0-9]{24}$/.test(dep.json.id || '')) throw new Error(`dépôt : HTTP ${dep.status} ${JSON.stringify(dep.json)}`);
+
+          // L'instant : une image, tout de suite, sans file d'attente ni fichier gardé.
+          const inst = await raw('POST', '/api/v1/films-trait/instants', { source: dep.json.id, t: 2, largeur: 320 });
+          if (inst.status !== 200 || !String(inst.json.image || '').startsWith('data:image/jpeg;base64,')) throw new Error(`instant : HTTP ${inst.status} ${JSON.stringify(inst.json).slice(0, 120)}`);
+          const img = Buffer.from(inst.json.image.split(',')[1], 'base64');
+          if (img.length < 1000 || img[0] !== 0xff || img[1] !== 0xd8) throw new Error(`instant : ${img.length} octets, en-tête ${img[0].toString(16)}${img[1].toString(16)}`);
+
+          // Le morceau : réencodé, donc coupé EXACTEMENT où on l'a dit.
+          const coupe = await raw('POST', '/api/v1/films-trait/morceaux', { source: dep.json.id, de: 1, a: 2.5, nom: 'Morceau', largeur: 640, hauteur: 800 });
+          if (coupe.status !== 202) throw new Error(`coupe : HTTP ${coupe.status} ${JSON.stringify(coupe.json)}`);
+          const lire = async (id) => {
+            const t0 = Date.now();
+            let r;
+            do { await new Promise((ok) => setTimeout(ok, 400)); r = (await raw('GET', `/api/v1/films-trait/${id}`)).json; } while (Date.now() - t0 < 120000 && ['attente', 'rendu'].includes(r.status));
+            return r;
+          };
+          const rc = await lire(coupe.json.id);
+          if (rc.status !== 'pret') throw new Error(`coupe : ${JSON.stringify(rc)}`);
+          const fc = join(tmp, 'coupe.mp4');
+          wf(fc, Buffer.from(await (await fetch(`${BASE}/stories/${coupe.json.id}.mp4`)).arrayBuffer()));
+          const pc = probe(fc);
+          if (pc.streams[0].width !== 640 || pc.streams[0].height !== 800) throw new Error(`coupe, format : ${JSON.stringify(pc.streams[0])}`);
+          if (Math.abs(Number(pc.format.duration) - 1.5) > 0.12) throw new Error(`coupe, durée : ${pc.format.duration} s (1,5 attendue)`);
+          // La version légère garde le format du film : 720 de large en portrait.
+          if (!rc.urlLeger) throw new Error('version légère non annoncée');
+          const fl = join(tmp, 'coupe-leger.mp4');
+          wf(fl, Buffer.from(await (await fetch(`${BASE}/stories/${coupe.json.id}-leger.mp4`)).arrayBuffer()));
+          const pl = probe(fl).streams[0];
+          if (pl.width !== 720 || pl.height !== 900) throw new Error(`version légère : ${pl.width} × ${pl.height} (720 × 900 attendus)`);
+
+          // Le mini-film : trois morceaux bout à bout, au format demandé. Ce qui
+          // manque est comblé en CRÈME, jamais en noir (règle de Sam).
+          const mont = await raw('POST', '/api/v1/films-trait/montages', {
+            morceaux: [{ source: dep.json.id, de: 0, a: 1 }, { source: coupe.json.id, de: 0, a: 1 }, { source: dep.json.id, de: 3, a: 4 }],
+            nom: 'Mini-film', largeur: 1080, hauteur: 1080,
+          });
+          if (mont.status !== 202) throw new Error(`montage : HTTP ${mont.status} ${JSON.stringify(mont.json)}`);
+          const rm = await lire(mont.json.id);
+          if (rm.status !== 'pret') throw new Error(`montage : ${JSON.stringify(rm)}`);
+          const fm = join(tmp, 'montage.mp4');
+          wf(fm, Buffer.from(await (await fetch(`${BASE}/stories/${mont.json.id}.mp4`)).arrayBuffer()));
+          const pm = probe(fm);
+          if (pm.streams[0].width !== 1080 || pm.streams[0].height !== 1080) throw new Error(`montage, format : ${JSON.stringify(pm.streams[0])}`);
+          if (Math.abs(Number(pm.format.duration) - 3) > 0.2) throw new Error(`montage, durée : ${pm.format.duration} s (3 attendues)`);
+          const coin = execFileSync('ffmpeg', ['-v', 'error', '-ss', '0.5', '-i', fm, '-frames:v', '1', '-vf', 'crop=4:4:20:20', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']).subarray(0, 3);
+          if (coin[0] < 200 || coin[1] < 200 || coin[2] < 190) throw new Error(`la bande du montage n'est pas crème : ${[...coin]}`);
+          return `Apache 403 · 422 × 4 · 404 · instant ${img.length} o · coupe 1,5 s en 640×800 (légère 720×900) · mini-film 3 s en 1080×1080, bandes crème`;
+        } finally { authToken = save; }
+      });
     } finally {
       await call('PUT', '/api/v1/draft', { modules: st0.modules, playlists: st0.playlists, activePlaylistId: st0.activePlaylistId, secPerLine: st0.secPerLine, loop: st0.loop }).catch(() => {});
       await call('POST', '/api/v1/campaign-video/sweep', { now: new Date(Date.now() + 5 * 86400000).toISOString() }).catch(() => {});
