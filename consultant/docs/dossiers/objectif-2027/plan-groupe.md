@@ -1,8 +1,11 @@
 # Document 1 · Plan du groupe à 1, 3 et 5 ans
 
->! [Le but] Les mêmes produits et les mêmes process dans tous les magasins, et plus de marge pour chaque magasin.
+>! [Le but] Un chiffre d'affaires sain, avec des marges saines. Pour y arriver, on suit toujours les consignes de la franchise et de la marque.
 
->! [Le plus important] Un chiffre d'affaires sain, avec des marges saines. Pour y arriver, on suit toujours les consignes de la franchise et de la marque.
+>! [La base de tout, dans cet ordre]
+- 1. La production : de bons produits, une bonne qualité et une bonne rentabilité, pour offrir un bon food cost aux franchisés.
+- 2. Des franchisés qui développent au maximum leur capacité de vente, le commercial, la finition des produits et la formation de leur personnel.
+- Ensuite : les process, la visualisation, le développement.
 
 | Objectif | 2027 (1 an) | 2029 (3 ans) | 2031 (5 ans) |
 | --- | --- | --- | --- |
@@ -41,20 +44,20 @@
 
 ~ Chiffres magasin par magasin : annexes A1 à A4.
 
-## 2. Le plan à 1, 3 et 5 ans {Plan | produits, technologie, process, marque et visualisation}
+## 2. Le plan à 1, 3 et 5 ans {Plan | production, process, marque et visualisation, technologie}
 
 >! [En bref]
 - Trois objectifs : réduire le food cost, ouvrir des magasins, rénover les magasins.
-- Quatre axes pour y arriver : produits, technologie, process, marque et visualisation.
+- Quatre axes, dans cet ordre : la production et les produits d'abord, puis les process, la marque et la visualisation, la technologie.
 
 | | 2027 (1 an) | 2029 (3 ans) | 2031 (5 ans) |
 | --- | --- | --- | --- |
 | Magasins en fin d'année | 5 | 9 | 13 |
 | Ventes du réseau | 4,4 M€ | 7,3 M€ | 10,2 M€ |
-| Produits | arrêt des produits qui ne se vendent pas, gâteau à la part, un produit par saison, début des glaces, tubes de biscuits en juin | pain cuit en magasin, boissons du réseau | la même gamme partout, cuite par les robots (depuis 2030) |
-| Technologie | tablette pour toute l'équipe, webshop et fidélité, début du RFID, premier robot de cuisson | RFID en place, factures et paiements automatiques, abonnement pour les bureaux | robots de cuisson dans les magasins, livraison robotisée |
+| Production et produits | arrêt des produits qui ne se vendent pas, gâteau à la part, un produit par saison, début des glaces, tubes de biscuits en juin | pain cuit en magasin, boissons du réseau | la même gamme partout, cuite par les robots (depuis 2030) |
 | Process | le même standard partout, invendus chaque jour, contrôles, helpdesk, paiement intégré Stripe, tournées fixes pour les bureaux | tous les process automatisés, prix d'achat en baisse à chaque ouverture | 40 % de coûts au plus (depuis 2030), 2e Master et 3e camion |
 | Marque et visualisation | une seule charte graphique, écrans dans chaque magasin, la marque gère les réseaux sociaux de tous les magasins, 3 entreprises par magasin | rafraîchissement des magasins, sous conditions | à définir |
+| Technologie | tablette pour toute l'équipe, webshop et fidélité, début du RFID, premier robot de cuisson | RFID en place, factures et paiements automatiques, abonnement pour les bureaux | robots de cuisson dans les magasins, livraison robotisée |
 
 ### Les objectifs 2027
 

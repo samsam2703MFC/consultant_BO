@@ -3,6 +3,7 @@
 >! [Comment lire ce document] Une page par magasin : où il en est, ce qu'on y fait en 2027, et comment. Chaque franchisé reçoit sa page. Le plan du groupe est dans le document 1.
 
 >! [Pour tous les magasins]
+- Développer au maximum la vente, le commercial, la finition des produits et la formation du personnel.
 - Toute l'équipe sur tablette au 1er mars.
 - Toutes les recettes chiffrées fin janvier.
 - Invendus déclarés chaque jour, moins de 5 % jetés.
@@ -29,6 +30,7 @@
 
 ### Ce qu'on fait en 2027
 
+- Développer la vente, le commercial, la finition des produits et la formation du personnel.
 - Ramener les frais de personnel à 22 % du CA.
 - Mettre toute l'équipe sur la tablette : tâches, invendus, clôtures.
 - Encoder le budget et les frais généraux, aujourd'hui absents du panel.
@@ -60,6 +62,7 @@
 
 ### Ce qu'on fait en 2027
 
+- Développer la vente, le commercial, la finition des produits et la formation du personnel.
 - Réduire les jetés : moins d'entremets individuels, le gâteau à la part à la place.
 - Passer de 42 % à 100 % des tâches rendues.
 - Chiffrer les 153 recettes qui manquent.
@@ -89,6 +92,7 @@
 
 ### Ce qu'on fait en 2027
 
+- Développer la vente, le commercial, la finition des produits et la formation du personnel.
 - Chiffrer les 233 recettes qui manquent, et le coût des boissons.
 - Revoir les produits trop chers en matière, comme la mousse au chocolat et le tiramisu.
 - Déclarer les invendus chaque jour.
@@ -117,6 +121,7 @@
 
 ### Ce qu'on fait en 2027
 
+- Développer la vente, le commercial, la finition des produits et la formation du personnel.
 - Baisser le food cost et les frais de personnel.
 - Mettre toute l'équipe sur la tablette.
 - Aligner les prix sur la grille conseillée du réseau.
