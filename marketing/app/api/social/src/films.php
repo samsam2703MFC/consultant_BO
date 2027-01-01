@@ -33,6 +33,9 @@ declare(strict_types=1);
  *   POST /siege/films/montages                 {morceaux: [{media, de, a}], nom} → le mini-film, versé
  */
 
+// `socCorpsBrut()` vit dans la médiathèque du Social : un fichier déposé s'y lit déjà comme ça.
+require_once __DIR__ . '/mediatheque.php';
+
 /** Ce qu'une vidéo peut être : les trois mouvements. */
 const SOC_FILM_MOUVEMENTS = ['mini-film', 'illustration-animee', 'morceau'];
 /** Et l'image d'un instant, qui est une PHOTO — le fond d'un post (§9.2). */
@@ -63,6 +66,10 @@ function socFilmsRoute(string $method, string $path): ?array
         }
         if ($method === 'POST' && $path === '/siege/films/morceaux') { return [201, socFilmMorceau(body())]; }
         if ($method === 'POST' && $path === '/siege/films/montages') { return [201, socFilmMontage(body())]; }
+        // Déposer un film, le morceler, le taguer, l'envoyer (§10).
+        if ($method === 'POST' && $path === '/siege/films/depots') { return [201, socFilmDepot(socCorpsBrut(), $_GET)]; }
+        if ($method === 'GET' && preg_match('#^/siege/films/(\d{1,12})/frise$#', $path, $m)) { return [200, socFilmFrise((int) $m[1])]; }
+        if ($method === 'POST' && $path === '/siege/films/lots') { return [200, socFilmLot(body())]; }
     } catch (MarketingMediaError $e) {
         throw new HttpError($e->status, $e->getMessage());
     }
@@ -92,7 +99,16 @@ function socFilmsListe(array $get): array
     if (isset($get['page'])) { $q['page'] = (int) $get['page']; }
     $r = MarketingMedia::call('GET', 'media-assets', $q);
 
-    $films = array_map(static fn (array $m): array => [
+    $films = array_map('socFilmCarte', (array) ($r['data'] ?? []));
+
+    return ['films' => $films, 'meta' => (array) ($r['meta'] ?? []), 'mouvements' => SOC_FILM_MOUVEMENTS,
+        'montage' => ['min' => SOC_FILM_MONTAGE_MIN, 'max' => SOC_FILM_MONTAGE_MAX, 'dureeMax' => SOC_FILM_MINI_MAX_S]];
+}
+
+/** Ce qu'un écran voit d'un film : son identité, sa durée, son format, d'où il sort. */
+function socFilmCarte(array $m): array
+{
+    return [
         'id'        => (string) ($m['id'] ?? ''),
         'nom'       => (string) ($m['name'] ?? ''),
         'apercu'    => (string) ($m['thumbnailUrl'] ?? ''),
@@ -100,13 +116,11 @@ function socFilmsListe(array $get): array
         'largeur'   => $m['width'] ?? null,
         'hauteur'   => $m['height'] ?? null,
         'format'    => $m['format'] ?? null,
-        'mouvement' => (string) ((array) ($m['tags']['movements'] ?? []))[0] ?? '',
+        'poids'     => $m['bytes'] ?? null,
+        'mouvement' => (string) (((array) ($m['tags']['movements'] ?? []))[0] ?? ''),
         'origine'   => $m['clip'] ?? null,
         'saison'    => $m['season']['code'] ?? null,
-    ], (array) ($r['data'] ?? []));
-
-    return ['films' => $films, 'meta' => (array) ($r['meta'] ?? []), 'mouvements' => SOC_FILM_MOUVEMENTS,
-        'montage' => ['min' => SOC_FILM_MONTAGE_MIN, 'max' => SOC_FILM_MONTAGE_MAX, 'dureeMax' => SOC_FILM_MINI_MAX_S]];
+    ];
 }
 
 /** La fiche d'une vidéo de la médiathèque ; 404 si elle n'existe pas, 422 si ce n'est pas une vidéo. */
@@ -294,7 +308,11 @@ function socFilmMorceau(array $b): array
     if ($titre === '') {
         $titre = (string) ($media['name'] ?? 'Film') . ' — morceau ' . socFilmSecondes($de) . ' → ' . socFilmSecondes($a);
     }
-    return socFilmVerser($mp4, 'video/mp4', $titre, 'morceau', [
+    // Les étiquettes du lot, s'il y en a (§10.3) : elles s'ajoutent à l'origine du morceau,
+    // jamais à sa place — `originMediaId` et les bornes disent d'où il sort, et ça ne se négocie pas.
+    $extra = is_array($b['extra'] ?? null) ? $b['extra'] : [];
+
+    return socFilmVerser($mp4, 'video/mp4', $titre, 'morceau', $extra + [
         'originMediaId' => (string) $media['id'],
         'clipFromMs'    => (string) (int) round($de * 1000),
         'clipToMs'      => (string) (int) round($a * 1000),
@@ -414,4 +432,161 @@ function socFilmCote(array $media, bool $largeur): int
 function socFilmSecondes(float $s): string
 {
     return str_replace('.', ',', (string) round($s, 1)) . ' s';
+}
+
+/* --- Déposer un film, le morceler, le taguer, l'envoyer (01/01/2027, §10) ------------------------
+ *
+ * Sam : « Rajoute la possibilité de uploader une vidéo, de la morceler, la taguer et l'envoyer
+ * vers la médiathèque. » Le §9 partait d'un film DÉJÀ dans la médiathèque ; ici le film arrive
+ * de l'ordinateur, et les quatre verbes forment une seule traversée.
+ *
+ * Ce qui est neuf est le CHEMIN, pas les moyens : la coupe reste à la régie, le versement garde
+ * la voie éprouvée du 12/12/2026 (multipart par cURL, jamais le champ `cutout`). */
+
+/** Le pas de la frise : une image par seconde. */
+const SOC_FILM_FRISE_PAS = 1.0;
+
+/** Ce qu'un lot peut contenir : assez pour découper un film, pas de quoi en faire une usine. */
+const SOC_FILM_LOT_MAX = 12;
+
+/**
+ * `POST /siege/films/depots` : le film qui arrive de l'ordinateur.
+ *
+ * Il est rangé dans la médiathèque du Marketing SANS mouvement : un film entier n'est ni un
+ * mini-film, ni une illustration animée, ni un morceau — ce sont ses morceaux qui en seront.
+ * Il est aussi remis à la régie comme source, pour qu'elle puisse le morceler tout de suite.
+ *
+ * Le corps est le fichier lui-même (corps brut) ; le nom et le type viennent de la query.
+ */
+function socFilmDepot(string $octets, array $get): array
+{
+    $type = (string) ($get['type'] ?? 'video/mp4');
+    if (!in_array($type, ['video/mp4', 'video/quicktime', 'video/webm'], true)) {
+        throw new HttpError(422, 'Un film se dépose en MP4, MOV ou WebM.');
+    }
+    if ($octets === '') { throw new HttpError(422, 'Aucun fichier reçu. Si le film est lourd, le serveur a pu refuser l’envoi.'); }
+
+    // 1. La médiathèque du Marketing : elle mesure le fichier (durée, dimensions) et le garde.
+    $nom = trim((string) ($get['nom'] ?? ''));
+    $r = MarketingMedia::call('POST', 'media-assets', [
+        'source' => 'social',
+        'name'   => mb_substr($nom !== '' ? $nom : 'Film déposé', 0, 200),
+        'usages' => ['ecrans', 'reseaux'],
+    ], $octets, $type);
+    $media = (array) ($r['data'] ?? []);
+    if (!isset($media['id'])) { throw new HttpError(502, 'La médiathèque n’a pas rangé le film.'); }
+
+    // 2. La régie, pour pouvoir le couper. Si elle refuse, le film reste rangé : on le dit, on
+    //    ne défait rien — il est dans la médiathèque, c'est déjà la moitié de ce qui est demandé.
+    $source = '';
+    $ennui  = '';
+    try {
+        $source = socFilmSource($media);
+    } catch (HttpError $e) {
+        $ennui = $e->getMessage();
+    }
+
+    return ['media' => $media, 'source' => $source, 'duplicate' => !empty($r['meta']['duplicate']),
+        'frisePas' => SOC_FILM_FRISE_PAS, 'lotMax' => SOC_FILM_LOT_MAX,
+        'morceauMaxS' => SOC_FILM_MORCEAU_MAX_S, 'regie' => $ennui === '' ? null : $ennui];
+}
+
+/**
+ * `GET /siege/films/{media}/frise` : une image toutes les secondes, pour décider où couper.
+ *
+ * Prise à la demande et jamais gardée, comme les instants : c'est un aperçu, pas un rendu.
+ */
+function socFilmFrise(int $id): array
+{
+    $media = socFilmMedia($id);
+    $duree = (float) (($media['durationMs'] ?? 0) / 1000);
+    if ($duree <= 0) { throw new HttpError(422, 'La durée de ce film n’est pas connue : on ne peut pas en faire la frise.'); }
+    $source = socFilmSource($media);
+    [$code, $j] = SocRegie::envoyer('/api/v1/films-trait/frises',
+        ['source' => $source, 'duree' => $duree, 'pas' => SOC_FILM_FRISE_PAS, 'largeur' => 200]);
+    if ($code !== 200 || !is_array($j['images'] ?? null)) {
+        throw new HttpError(502, 'La régie n’a pas rendu la frise (HTTP ' . $code . (isset($j['error']) ? ' : ' . $j['error'] : '') . ').');
+    }
+
+    return ['film' => socFilmCarte($media), 'pas' => (float) ($j['pas'] ?? SOC_FILM_FRISE_PAS),
+        'duree' => $duree, 'images' => array_values($j['images'])];
+}
+
+/**
+ * `POST /siege/films/lots` : couper, taguer, ranger, et envoyer chez TF Buddy — en une fois.
+ *
+ * `{media, morceaux: [{de, a, nom, produits?}], commun: {...}, envoyer: bool}`
+ *
+ * Chaque morceau est traité à part et rend sa propre ligne : un refus n'arrête pas les autres,
+ * parce qu'on ne fait pas recommencer tout un découpage pour un morceau qui coince.
+ *
+ * L'envoi chez TF Buddy passe par la médiathèque du Marketing (`POST media-assets/{id}/tfbuddy`),
+ * qui connaît la forme que TF Buddy accepte. Le Social ne parle jamais à TF Buddy pour ça.
+ */
+function socFilmLot(array $b): array
+{
+    $media = socFilmMedia((int) ($b['media'] ?? 0));
+    $liste = is_array($b['morceaux'] ?? null) ? array_values($b['morceaux']) : [];
+    if ($liste === []) { throw new HttpError(422, 'Marquez au moins un morceau sur le film.'); }
+    if (count($liste) > SOC_FILM_LOT_MAX) {
+        throw new HttpError(422, 'Un lot porte ' . SOC_FILM_LOT_MAX . ' morceaux au plus. Faites-en deux.');
+    }
+    $commun  = is_array($b['commun'] ?? null) ? $b['commun'] : [];
+    $envoyer = (bool) ($b['envoyer'] ?? true);
+
+    // Ce qui vaut pour tout le lot. Le mouvement n'est pas demandé : ce qui sort d'un film déposé
+    // est un morceau, et rien d'autre (§10.2). L'écran le montre, il ne le choisit pas.
+    $base = [];
+    foreach (['moments' => 'moments', 'seasons' => 'seasons', 'freeTags' => 'freeTags'] as $de => $vers) {
+        if (is_array($commun[$de] ?? null) && $commun[$de] !== []) { $base[$vers] = array_values($commun[$de]); }
+    }
+    if (is_array($commun['usages'] ?? null) && $commun['usages'] !== []) { $base['usages'] = array_values($commun['usages']); }
+    foreach (['category' => 'category', 'subcategory' => 'subcategory', 'shopId' => 'shopId'] as $de => $vers) {
+        if (($commun[$de] ?? '') !== '' && $commun[$de] !== null) { $base[$vers] = (string) $commun[$de]; }
+    }
+
+    $lignes = [];
+    foreach ($liste as $i => $m) {
+        $nom = trim((string) ($m['nom'] ?? ''));
+        try {
+            $extra = $base;
+            if (is_array($m['produits'] ?? null) && $m['produits'] !== []) { $extra['products'] = array_values($m['produits']); }
+            $fait = socFilmMorceau(['media' => (int) $media['id'], 'de' => $m['de'] ?? 0, 'a' => $m['a'] ?? 0,
+                'nom' => $nom, 'extra' => $extra]);
+            $ligne = ['rang' => $i + 1, 'ok' => true, 'media' => $fait['media'],
+                'nom' => (string) ($fait['media']['name'] ?? $nom), 'erreur' => null, 'tfbuddy' => null];
+            if ($envoyer) { $ligne['tfbuddy'] = socFilmVersTfb((int) ($fait['media']['id'] ?? 0)); }
+            $lignes[] = $ligne;
+        } catch (HttpError $e) {
+            $lignes[] = ['rang' => $i + 1, 'ok' => false, 'media' => null,
+                'nom' => $nom !== '' ? $nom : 'Morceau ' . ($i + 1), 'erreur' => $e->getMessage(), 'tfbuddy' => null];
+        } catch (MarketingMediaError $e) {
+            $lignes[] = ['rang' => $i + 1, 'ok' => false, 'media' => null,
+                'nom' => $nom !== '' ? $nom : 'Morceau ' . ($i + 1), 'erreur' => $e->getMessage(), 'tfbuddy' => null];
+        }
+    }
+
+    $faits = count(array_filter($lignes, static fn (array $l): bool => $l['ok']));
+
+    return ['film' => socFilmCarte($media), 'morceaux' => $lignes,
+        'faits' => $faits, 'rates' => count($lignes) - $faits, 'envoye' => $envoyer];
+}
+
+/**
+ * Envoie un média de la médiathèque du Marketing dans celle de TF Buddy.
+ *
+ * Un refus de TF Buddy n'est pas une panne d'ici : il revient en `{ok: false, message}` et
+ * l'écran le montre à côté du morceau, qui reste rangé dans la médiathèque du Marketing.
+ */
+function socFilmVersTfb(int $mediaId): array
+{
+    if ($mediaId <= 0) { return ['ok' => false, 'tfbId' => null, 'message' => 'morceau sans numéro']; }
+    try {
+        $r = (array) (MarketingMedia::call('POST', 'media-assets/' . $mediaId . '/tfbuddy')['data'] ?? []);
+    } catch (MarketingMediaError $e) {
+        return ['ok' => false, 'tfbId' => null, 'message' => $e->getMessage()];
+    }
+
+    return ['ok' => !empty($r['ok']), 'tfbId' => isset($r['tfbId']) ? (int) $r['tfbId'] : null,
+        'message' => (string) ($r['message'] ?? '')];
 }

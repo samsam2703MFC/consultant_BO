@@ -41,7 +41,7 @@ import { s3Configured, S3Error } from './s3.js';
 import { storeMediaFile, freeMediaName, removeMediaFile, mediaStorage, mediaMaxBytes, mediaStorageStatus, checkMediaStorage, startMediaMigration } from './media-store.js';
 import { runConnectionTest, runDeployTests, tcpPing } from './livetest.js';
 import { storyHooks, listStoryFilms, startStoryRender, startSvgRender, startScenesRender, renderScenesApercus, storyRender, resolveStore, StoryError,
-  saveVideoSource, startClipRender, startMontageRender, videoInstant, SOURCE_MAX, MONTAGE_MIN, MONTAGE_MAX } from './story-render.js';
+  saveVideoSource, startClipRender, startMontageRender, videoInstant, videoFrise, SOURCE_MAX, MONTAGE_MIN, MONTAGE_MAX, FRISE_MAX } from './story-render.js';
 import { storeMatcher } from './campaign-video.js';
 
 function sessionToken(req) {
@@ -1290,8 +1290,13 @@ export async function handleApi(req, res, url, readBody, ctx, pathname) {
           const body = await readBody();
           return send(200, await videoInstant(body));
         }
+        // La frise : une image toutes les `pas` secondes, pour décider où couper (§10).
+        if (req.method === 'POST' && path === '/films-trait/frises') {
+          const body = await readBody();
+          return send(200, await videoFrise(body));
+        }
         if (req.method === 'GET' && path === '/films-trait/reglages') {
-          return send(200, { sourceMax: SOURCE_MAX, montageMin: MONTAGE_MIN, montageMax: MONTAGE_MAX });
+          return send(200, { sourceMax: SOURCE_MAX, montageMin: MONTAGE_MIN, montageMax: MONTAGE_MAX, friseMax: FRISE_MAX });
         }
       } catch (e) {
         if (e instanceof StoryError) return send(e.status, { error: e.message });

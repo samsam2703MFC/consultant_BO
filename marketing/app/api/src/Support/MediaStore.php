@@ -25,11 +25,34 @@ final class MediaStore
     /** Une photo de reflex en pleine définition tient dans 20 Mio. */
     public const IMAGE_MAX_BYTES = 20 * 1024 * 1024;
 
-    /** La limite que la médiathèque de Social appliquait déjà aux vidéos. */
+    /** La limite que la médiathèque de Social appliquait déjà aux vidéos : le plancher. */
     public const VIDEO_MAX_BYTES = 45 * 1024 * 1024;
+
+    /** La marge laissée aux autres champs du corps quand on déduit la limite de `post_max_size`. */
+    private const POST_MARGIN = 4 * 1024 * 1024;
 
     /** Côté long des vignettes. */
     public const THUMB_LONG = 480;
+
+    /**
+     * Ce qu'une vidéo a le droit de peser, ici et maintenant (01/01/2027, §10 de la spec des films).
+     *
+     * Ce n'est PAS une constante : la vraie borne est celle de PHP (`post_max_size`), parce qu'un
+     * corps plus gros est refusé par le serveur avant que le code ne le voie — l'écran afficherait
+     * alors « Aucun fichier reçu » sans savoir pourquoi. On prend donc le plus GRAND des deux
+     * (45 Mio, le plancher historique) et le plus PETIT face à ce que le serveur accepte vraiment.
+     * Pour déposer des films plus lourds, c'est `post_max_size` et `memory_limit` qu'on relève dans
+     * la configuration PHP du serveur : cette méthode suit toute seule.
+     */
+    public static function videoMaxBytes(): int
+    {
+        $post = self::iniBytes((string) ini_get('post_max_size'));
+        if ($post === null) {
+            return self::VIDEO_MAX_BYTES;
+        }
+
+        return max(self::VIDEO_MAX_BYTES, $post - self::POST_MARGIN);
+    }
 
     /**
      * Version web : 2 048 px de côté long, ce que Meta garde d'une photo. Tirée quand
@@ -68,7 +91,7 @@ final class MediaStore
         $extension = self::sniff($binary);
         [$kind, $mime] = self::FORMATS[$extension];
 
-        $limit = $kind === 'video' ? self::VIDEO_MAX_BYTES : self::IMAGE_MAX_BYTES;
+        $limit = $kind === 'video' ? self::videoMaxBytes() : self::IMAGE_MAX_BYTES;
         if (strlen($binary) > $limit) {
             throw new RuntimeException(sprintf(
                 '%s trop lourde : %s, maximum %s.',

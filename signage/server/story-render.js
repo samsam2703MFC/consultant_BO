@@ -225,7 +225,7 @@ export function startScenesRender({ scenes, nom }) {
 //
 // Un dépôt est une ligne de plus dans la même table (film_id « source »), rangée
 // avec les rendus, servie comme eux, et balayée au bout d'un jour.
-export const SOURCE_MAX = 50 * 1024 * 1024;
+export const SOURCE_MAX = 200 * 1024 * 1024;
 const SOURCE_TTL_MS = 24 * 3600 * 1000;
 export const CLIP_MAX_S = 60;
 export const MONTAGE_MIN = 2;
@@ -310,7 +310,7 @@ function legerTaille(job) {
 }
 
 /** Un morceau : l'extrait d'un film déjà déposé, coupé à l'entrée et à la sortie. */
-export function startClipRender({ source, de, a, nom, largeur, hauteur }) {
+export function startClipRender({ source, de, a, nom, largeur, hauteur, son }) {
   // La forme d'abord (422), l'existence ensuite (404) : on ne va pas chercher un
   // fichier pour des bornes qui ne tiennent pas.
   const { de: debut, duree } = bornes(de, a);
@@ -320,7 +320,7 @@ export function startClipRender({ source, de, a, nom, largeur, hauteur }) {
   const at = nowIso();
   getDb().prepare('INSERT INTO mar_sig_story_render(id, film_id, store_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
     .run(id, 'morceau', '', 'attente', at, at);
-  queue.push({ id, job: { kind: 'coupe', ...file, de: debut, duration: duree, w, h, name: String(nom || ''), leger: true } });
+  queue.push({ id, job: { kind: 'coupe', ...file, de: debut, duration: duree, w, h, name: String(nom || ''), leger: true, son: son !== false } });
   pump();
   return { id };
 }
@@ -353,6 +353,36 @@ export function startMontageRender({ morceaux, nom, largeur, hauteur }) {
  * C'est elle qui devient le FOND d'un visuel (§9.2 de la spec) — le produit, lui,
  * reste la vraie photo posée par-dessus.
  */
+/**
+ * La frise d'un film : une image toutes les `pas` secondes, en JPEG base64.
+ * C'est ce qu'on regarde pour décider où couper (§10). Rien n'est gardé.
+ * Bornée à FRISE_MAX images : une frise n'est pas un rendu, elle doit être rapide.
+ */
+export const FRISE_MAX = 40;
+export async function videoFrise({ source, duree, pas, largeur }) {
+  const d = Math.max(0, Number(duree) || 0);
+  if (d <= 0) throw new StoryError(422, 'durée du film attendue');
+  const p = Math.max(0.2, Number(pas) || 1);
+  const n = Math.min(FRISE_MAX, Math.max(1, Math.ceil(d / p)));
+  const l = Math.min(480, Math.max(60, Math.round(Number(largeur) || 120)));
+  const images = [];
+  for (let i = 0; i < n; i += 1) {
+    // Le milieu de la tranche : une image prise à 0 s tombe souvent sur un fondu d'ouverture.
+    const t = Math.min(d - 0.05, i * p + p / 2);
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      images.push(await videoInstant({ source, t, largeur: l }));
+    } catch {
+      // Au-delà de la fin du film : la frise s'arrête là. La durée est DÉCLARÉE par
+      // l'appelant ; si elle est trop longue, on rend ce qu'on a vu plutôt que rien.
+      break;
+    }
+  }
+  if (images.length === 0) throw new StoryError(422, 'aucune image : ce film est vide ou illisible');
+
+  return { images, pas: p, duree: d };
+}
+
 export async function videoInstant({ source, t, largeur }) {
   const file = sourceFile(source);
   const at = Math.max(0, Number(t) || 0);
@@ -391,7 +421,7 @@ async function renderCut(id, job, state) {
   if (job.kind === 'coupe') {
     args.push('-ss', job.de.toFixed(3), '-t', job.duration.toFixed(3), '-i', job.file);
     filtre = `[0:v]${miseAuFormat}[out]`;
-  } else {
+  } else if (job.kind === 'montage') {
     job.pieces.forEach((p) => {
       if (p.de !== undefined) args.push('-ss', p.de.toFixed(3), '-t', p.duree.toFixed(3));
       args.push('-i', p.file);
@@ -399,9 +429,16 @@ async function renderCut(id, job, state) {
     const etapes = job.pieces.map((_, i) => `[${i}:v]${miseAuFormat}[v${i}]`).join(';');
     const lien = job.pieces.map((_, i) => `[v${i}]`).join('');
     filtre = `${etapes};${lien}concat=n=${job.pieces.length}:v=1:a=0[out]`;
+  } else {
+    throw new StoryError(500, `genre de coupe inconnu : ${job.kind}`);
   }
-  args.push('-filter_complex', filtre, '-map', '[out]',
-    '-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-maxrate', '4M', '-bufsize', '8M',
+  args.push('-filter_complex', filtre, '-map', '[out]');
+  // Le son : une coupe garde celui du film dont elle sort, s'il en a un
+  // (`-map 0:a?` : le « ? » laisse passer un film muet sans faire échouer ffmpeg).
+  // Un montage reste muet : ses morceaux viennent de films différents.
+  if (job.kind === 'coupe' && job.son !== false) args.push('-map', '0:a?', '-c:a', 'aac', '-b:a', '128k');
+  else args.push('-an');
+  args.push('-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-maxrate', '4M', '-bufsize', '8M',
     '-pix_fmt', 'yuv420p', '-r', String(STORY_FPS), '-movflags', '+faststart', '-f', 'mp4', tmp);
 
   await runFfmpeg(args, state).done;

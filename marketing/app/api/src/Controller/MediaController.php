@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marketing\Controller;
 
 use Marketing\Repository\MediaRepository;
+use Marketing\Service\MediaTfbService;
 use Marketing\Service\MediaService;
 use Marketing\Support\AuthContext;
 use Marketing\Support\Envelope;
@@ -294,6 +295,43 @@ final class MediaController
         }
 
         return Envelope::ok($this->service->setArchived((int) $row['id'], true));
+    }
+
+    /**
+     * `POST …/media-assets/{id}/tfbuddy` : envoie CE média dans la médiathèque de TF Buddy
+     * (01/01/2027, §10 de la spec des films : « l'envoyer vers la médiathèque » depuis l'écran
+     * « Déposer un film », au lieu du workflow GitHub ou d'un plan JSON écrit à la main).
+     *
+     * Le chemin est celui qui marche depuis le 12/12/2026 et rien d'autre : multipart par cURL,
+     * le fichier seul au premier POST, le classement au second — **jamais le champ `cutout`**.
+     *
+     * 200 `{ok, tfbId, duplicate, message}` : envoyé, ou déjà là. 200 `{ok: false, …}` : TF Buddy
+     * l'a refusé, et `message` dit sa raison — ce n'est pas une panne de ce serveur, l'écran la
+     * montre. 409 : aucun compte TF Buddy ici. 404 : média inconnu.
+     */
+    public function tfbuddy(Request $request): array
+    {
+        if (($denied = self::deny()) !== null) {
+            return $denied;
+        }
+        $row = $this->found($request);
+        if (!isset($row['id'])) {
+            return $row;
+        }
+        if (($row['source'] ?? '') === 'tfbuddy') {
+            // Il EST la médiathèque de TF Buddy : l'y renvoyer n'aurait aucun sens.
+            return Envelope::ok(['ok' => true, 'tfbId' => $row['tfb_id'] ?? null, 'duplicate' => true,
+                'message' => 'ce fichier vient de la médiathèque de TF Buddy']);
+        }
+
+        try {
+            $r = (new MediaTfbService())->pushOne((int) $row['id']);
+        } catch (RuntimeException $e) {
+            return Envelope::error('TFBUDDY_UNAVAILABLE', $e->getMessage(), 409);
+        }
+
+        return Envelope::ok(['ok' => $r['ok'], 'tfbId' => $r['tfbId'], 'duplicate' => $r['duplicate'],
+            'message' => $r['message']]);
     }
 
     // --- Étiquettes proposées, à valider ---------------------------------------------

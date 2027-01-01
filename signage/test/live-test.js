@@ -2487,6 +2487,40 @@ async function main() {
           const pl = probe(fl).streams[0];
           if (pl.width !== 720 || pl.height !== 900) throw new Error(`version légère : ${pl.width} × ${pl.height} (720 × 900 attendus)`);
 
+          // La FRISE (01/01/2027, §10) : une image par seconde, pour décider où couper.
+          // Chaque image est prise au MILIEU de sa tranche — à 0 s on tombe souvent sur un fondu.
+          const frise = await raw('POST', '/api/v1/films-trait/frises', { source: dep.json.id, duree: 4, pas: 1, largeur: 200 });
+          if (frise.status !== 200 || !Array.isArray(frise.json.images)) throw new Error(`frise : HTTP ${frise.status} ${JSON.stringify(frise.json).slice(0, 120)}`);
+          if (frise.json.images.length !== 4) throw new Error(`frise : ${frise.json.images.length} images (4 attendues)`);
+          if (frise.json.images.some((i) => !String(i.image || '').startsWith('data:image/jpeg;base64,'))) throw new Error('frise : une image n’est pas un JPEG');
+          if (Math.abs(frise.json.images[0].t - 0.5) > 0.01) throw new Error(`frise : première image à ${frise.json.images[0].t} s (0,5 attendue)`);
+          // Une durée déclarée plus longue que le film : la frise s'arrête à la fin du
+          // film et rend ce qu'elle a vu, au lieu de tout refuser pour la dernière image.
+          const longue = await raw('POST', '/api/v1/films-trait/frises', { source: dep.json.id, duree: 600, pas: 1 });
+          if (longue.status !== 200 || longue.json.images.length !== 4) throw new Error(`frise trop longue : ${JSON.stringify(longue.json).slice(0, 120)}`);
+          const sansDuree = await raw('POST', '/api/v1/films-trait/frises', { source: dep.json.id, pas: 1 });
+          if (sansDuree.status !== 422) throw new Error(`frise sans durée : HTTP ${sansDuree.status}`);
+
+          // LE SON (§10) : un morceau garde celui du film dont il sort. Le film d'essai
+          // ci-dessus est MUET, et la coupe a marché quand même (`-map 0:a?`) : c'est la
+          // moitié de la règle. L'autre moitié se prouve avec un film qui a du son.
+          const srcSon = join(tmp, 'source-sonore.mp4');
+          execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=640x800:rate=30',
+            '-f', 'lavfi', '-i', 'sine=frequency=440', '-t', '4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', srcSon]);
+          const depSon = await poser(rf(srcSon), 'essai sonore');
+          if (depSon.status !== 201) throw new Error(`dépôt sonore : HTTP ${depSon.status}`);
+          const coupeSon = await raw('POST', '/api/v1/films-trait/morceaux', { source: depSon.json.id, de: 1, a: 2.5, nom: 'Morceau sonore', largeur: 640, hauteur: 800 });
+          if (coupeSon.status !== 202) throw new Error(`coupe sonore : HTTP ${coupeSon.status}`);
+          const rcs = await lire(coupeSon.json.id);
+          if (rcs.status !== 'pret') throw new Error(`coupe sonore : ${JSON.stringify(rcs)}`);
+          const fcs = join(tmp, 'coupe-sonore.mp4');
+          wf(fcs, Buffer.from(await (await fetch(`${BASE}/stories/${coupeSon.json.id}.mp4`)).arrayBuffer()));
+          const pistes = (f) => execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', f]).toString().trim().split('\n');
+          const ps = pistes(fcs);
+          if (!ps.includes('audio')) throw new Error(`coupe sonore : pistes ${JSON.stringify(ps)} — le son s'est perdu`);
+          // Et la coupe du film muet, elle, n'a PAS de piste son inventée.
+          if (pistes(fc).includes('audio')) throw new Error('coupe d’un film muet : une piste son est apparue');
+
           // Le mini-film : trois morceaux bout à bout, au format demandé. Ce qui
           // manque est comblé en CRÈME, jamais en noir (règle de Sam).
           const mont = await raw('POST', '/api/v1/films-trait/montages', {
@@ -2503,7 +2537,7 @@ async function main() {
           if (Math.abs(Number(pm.format.duration) - 3) > 0.2) throw new Error(`montage, durée : ${pm.format.duration} s (3 attendues)`);
           const coin = execFileSync('ffmpeg', ['-v', 'error', '-ss', '0.5', '-i', fm, '-frames:v', '1', '-vf', 'crop=4:4:20:20', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']).subarray(0, 3);
           if (coin[0] < 200 || coin[1] < 200 || coin[2] < 190) throw new Error(`la bande du montage n'est pas crème : ${[...coin]}`);
-          return `Apache 403 · 422 × 4 · 404 · instant ${img.length} o · coupe 1,5 s en 640×800 (légère 720×900) · mini-film 3 s en 1080×1080, bandes crème`;
+          return `Apache 403 · 422 × 5 · 404 · instant ${img.length} o · frise ${frise.json.images.length} images · son gardé sur une coupe, pas inventé sur un film muet · coupe 1,5 s en 640×800 (légère 720×900) · mini-film 3 s en 1080×1080, bandes crème`;
         } finally { authToken = save; }
       });
 
