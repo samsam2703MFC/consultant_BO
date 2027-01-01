@@ -45,7 +45,7 @@ foreach ($liste as $id => $nom) {
     $total = 0.0; $vides = 0; $lus = 0;
     $dim = ['n' => 0, 'avec_apm' => 0, 'matin' => 0.0, 'apm' => 0.0, 'heures' => []];
     $parJourSem = array_fill(1, 7, 0.0); $nbJourSem = array_fill(1, 7, 0);
-    $mois = [];
+    $mois = []; $dimH = [];
     foreach ($rep as $j => $r) {
         if ($r === null) { $vides++; continue; }
         $lus++;
@@ -56,6 +56,7 @@ foreach ($liste as $id => $nom) {
             $heure = (int) substr((string) ($l['hour_from'] ?? '00:00'), 0, 2);
             $jour += $inc;
             if ($inc > 0) { $h[] = $heure; }
+            if ((int) (new DateTimeImmutable($j))->format('N') === 7) { $dimH[$heure] = ($dimH[$heure] ?? 0) + $inc; }
             if ($heure < 13) { $m += $inc; } else { $a += $inc; }
         }
         $total += $jour;
@@ -75,6 +76,7 @@ foreach ($liste as $id => $nom) {
     if ($dim['n'] > 0) {
         printf("CA moyen d'un dimanche : matin (avant 13 h) %.0f · après-midi %.0f · part de l'après-midi %.1f %%\n",
             $dim['matin'] / $dim['n'], $dim['apm'] / $dim['n'], $dim['matin'] + $dim['apm'] > 0 ? 100 * $dim['apm'] / ($dim['matin'] + $dim['apm']) : 0);
+        ksort($dimH); echo "CA moyen du dimanche par heure : "; foreach ($dimH as $x => $v) { printf("%dh %.0f · ", $x, $v / $dim['n']); } echo "\n";
         echo "heures avec des ventes (nombre de dimanches) : ";
         foreach ($dim['heures'] as $x => $c) { echo "{$x}h:$c "; }
         echo "\n";
