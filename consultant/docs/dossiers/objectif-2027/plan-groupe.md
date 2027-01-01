@@ -7,6 +7,8 @@
 - 2. Des franchisés qui développent au maximum leur capacité de vente, le commercial, la finition des produits et la formation de leur personnel.
 - Ensuite : les process, la visualisation, le développement.
 
+>> [Rester dans la franchise, c'est un choix] Vous avez signé un contrat pour une idée : soit on la suit ensemble, soit on se sépare. S'il reste, chaque franchisé suit la structure et les contrôles de la marque. La marque ne peut pas se disperser ni ramener chacun dans le cadre à chaque fois. Chacun se discipline, sinon cela coûte trop cher, et c'est le franchisé qui y perd.
+
 | Objectif | 2027 (1 an) | 2029 (3 ans) | 2031 (5 ans) |
 | --- | --- | --- | --- |
 | Food cost et marge | quiches et tartes à 24,90 € : 51,4 % de marge | prix d'achat en baisse à chaque ouverture | 60 % de marge atteints (depuis 2030) |
@@ -187,7 +189,6 @@ Gâteau à la part, 3,90 € · Quiches et tartes entières à 24,90 € · Déb
 >! [En bref]
 - La marque n'est pas obligée d'investir dans les magasins.
 - Tous les 5 ans, elle peut participer au rafraîchissement, sous conditions.
-- Rester dans la franchise est un choix.
 
 ### La participation de la marque au rafraîchissement
 
@@ -209,7 +210,6 @@ La marque n'est pas obligée d'investir dans les magasins. Tous les 5 ans, elle 
 
 - Les dates de rénovation se décident magasin par magasin (document 2).
 
->> [Rester dans la franchise, c'est un choix] Chaque franchisé décide lui-même s'il veut continuer dans la franchise. S'il reste, il suit la structure et les contrôles de la marque. La marque ne met pas en place de structure chez ceux qui vont à contre-courant.
 
 > [Tenir notre ligne] Par rapport au business d'il y a 20 ans, c'est la dynamique qui change. Elle est extrêmement rapide en ce moment, et les tendances changent très vite. Nous devons tenir notre ligne, toujours.
 
