@@ -50,5 +50,22 @@ Lire aussi le `CLAUDE.md` de la racine. Le détail du fonctionnement est dans `R
   `<id>-leger.mp4` — 720 × 1280, H.264 Main 3.1, CRF 24, son muet AAC 44,1 kHz, `+faststart` —, gardée dans la colonne
   `url_leger` de `mar_sig_story_render` (jamais déduite du nom : si ffmpeg échoue, le rendu principal reste bon et
   l'adresse n'est pas annoncée).
-- **Tests** : `npm ci && npm test` (111 contrôles, sur une base locale jetable) ; `npm run test:live` contre le
+- **Couper, monter, extraire, et le fond d'un post animé** (01/01/2027, lot 3 de la même spec) : quatre routes
+  **internes** de plus (`server/story-render.js`, `server/api.js`) — `POST /api/v1/films-trait/sources` (une vidéo à
+  travailler, 50 Mo au plus, gardée 24 h puis purgée), `POST …/morceaux` (un extrait, réencodé, jamais `-c copy`),
+  `POST …/montages` (2 à 4 morceaux bout à bout ; ce qui manque au format est comblé en **CRÈME**, jamais en noir) et
+  `POST …/instants` (l'image d'une seconde, en JPEG). `POST /api/v1/rendus-svg` accepte en plus `fond` : la source
+  d'une vidéo que ffmpeg passe SOUS le dessin (le SVG est rendu sur fond transparent, `omitBackground`). Le Social
+  s'en sert pour les trois sorties de la médiathèque (`marketing/app/CLAUDE.md`).
+- **Le tiroir « Médiathèque » a une cinquième source** : l'onglet « Mini-films » (`public/js/film-editor.js`), les
+  mouvements de la médiathèque du Marketing (`GET /film-media/marketing?mouvement=…`) — des DÉCORS qui se posent sous
+  le trait, jamais un produit.
+- **« Créer un mini-film »** (maquette validée `docs/maquettes/films-au-trait/8-creer-mini-film.png`,
+  `server/minifilm.js`) : un motif, un fond, une durée, et **la consigne est écrite par la régie**, jamais tapée —
+  quoi qu'on choisisse, elle se termine par « Aucun objet, aucune personne, aucun texte, aucun logo. » C'est là qu'est
+  la garantie. Routes de la session : `GET /api/v1/minifilms/reglages`, `POST /api/v1/minifilms/consigne`.
+  **La génération reste FERMÉE** : c'est le lot 4 de la spec, il n'y a ni clé Higgsfield ni crédits. Le solde est
+  celui qu'on a RELEVÉ, avec son jour (réglages `minifilm_solde`, `minifilm_solde_le` ; 0,08 crédit le 01/01/2027),
+  jamais lu en direct. Aucun appel à Higgsfield n'existe dans ce code.
+- **Tests** : `npm ci && npm test` (114 contrôles, sur une base locale jetable) ; `npm run test:live` contre le
   serveur après livraison.

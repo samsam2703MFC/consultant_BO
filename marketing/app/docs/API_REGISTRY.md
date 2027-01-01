@@ -1736,3 +1736,47 @@ Cron `bin/cron.php cm` : `animations: {touches, pretes}`. Publication : `/{page}
 médiathèque de TF Buddy ; sans vidéo, la photo. Écarts au standard : ceux des routes qu'elles complètent.
 Recette : « La carte du post » et « Posts animés » dans `api/social/bin/tests.php` ; « Post animé » dans le
 `npm test` de la régie.
+
+## Les mouvements de la médiathèque, et ce que le Social en fait (01/01/2027)
+
+Demandes de Sam du 01/01/2027 (« récupérer des morceaux de film dans la médiathèque et des illustrations dynamiques
+dans la médiathèque » ; « générer dans le social des posts et des animations et des mini-films en fonction des films
+de la médiathèque »), spec `docs/superpowers/specs/2027-01-01-films-au-trait-community-manager-design.md` (racine) §9,
+lot 3. Modules `api/social/src/films.php`, `api/src/Service/MediaService.php` ; migration `067_mediatheque_mouvements.sql`.
+
+**La médiathèque** (`{api}/api/v1/marketing`, session du Marketing ou jeton de service) :
+
+| Route | Ajout |
+|---|---|
+| `GET /media-assets` | `filter[movement][eq]=<mouvement>` et `filter[movement][in]=a,b,c` — `mini-film`, `illustration-animee`, `morceau`, `image-de-film` (famille d'étiquettes `mouvement`) |
+| `GET /media-assets`, `GET /media-assets/{id}` | chaque média rend `durationMs` (lue DANS le fichier au dépôt : `MediaStore::videoInfo`, sans ffmpeg) et `clip` (`{of: {id, nom}, from, to}` : d'où sort un morceau ou l'image d'un instant, en millisecondes), et `tags.movements` |
+| `POST /media-assets`, `PATCH /media-assets/{id}` | acceptent `movements` (un seul), `originMediaId`, `clipFromMs`, `clipToMs` |
+
+Rattrapage des vidéos déposées avant : `php api/bin/mesurer-videos.php [--essai] [--limite=N]` (taille et durée lues
+dans le fichier ; rien d'autre n'est touché).
+
+**Le Social** (`{social}/api/v1/social`, session du Marketing) — ces routes FABRIQUENT et RANGENT, elles ne publient
+rien (« rien ne part sans le clic », §9.4) :
+
+| Route | Rôle |
+|---|---|
+| `GET /siege/films?mouvement=&page=&perPage=` | `{films: [{id, nom, apercu, duree, largeur, hauteur, format, mouvement, origine, saison}], meta, mouvements, montage: {min, max, dureeMax}}` ; le genre suit le mouvement (`image-de-film` rend des PHOTOS, les trois autres des vidéos) ; 422 mouvement inconnu |
+| `GET /siege/films/{media}/instants?n=` | une frise de 8 instants au plus, en JPEG base64 (`[{t, image}]`), prise à la demande et jamais gardée ; 404 média inconnu, 422 ce n'est pas une vidéo |
+| `POST /siege/films/{media}/instants` | `{t, nom?}` → l'image de cet instant, versée dans la médiathèque en PHOTO étiquetée `image-de-film`, avec son origine et son instant |
+| `POST /siege/films/morceaux` | `{media, de, a, nom?}` → le morceau, coupé par la régie et versé étiqueté `morceau` (20 s au plus) ; 422 bornes |
+| `POST /siege/films/montages` | `{morceaux: [{media, de, a}] (2 à 4), nom?}` → le mini-film, monté bout à bout et versé étiqueté `mini-film` (5 s au plus) ; **422 si un morceau montre un produit** — « le produit n'est jamais dans le film » (§9.4) |
+| `POST /siege/assistant/apercu`, `POST /siege/assistant/posts` | la proposition peut porter `fondFilm` (le numéro d'un média de la médiathèque) : une PHOTO prend l'image d'un instant déjà versée en fond du visuel (sous un voile de crème, `SOC_VA_VOILE`), une ANIMATION fait glisser le FILM sous le SVG, à la régie. Le produit reste par-dessus, en vraie photo |
+
+Régie (`signage/`), routes **internes** (demande de ce serveur, sans en-tête de mandataire ; sinon 403) :
+`POST /api/v1/films-trait/sources` (dépôt d'une vidéo à couper, 50 Mo, gardée 24 h), `POST …/morceaux`,
+`POST …/montages`, `POST …/instants`, `GET …/reglages` ; `POST /api/v1/rendus-svg` accepte `fond` (la source d'une
+vidéo, glissée sous le dessin). Dans la session de la régie : `GET /api/v1/minifilms/reglages` (le modèle, le coût, le
+solde RELEVÉ et son jour, et pourquoi la génération est fermée) et `POST /api/v1/minifilms/consigne`
+(`{motif, autre?, fond, duree}` → la consigne que la RÉGIE écrit, toujours close par « Aucun objet, aucune personne,
+aucun texte, aucun logo. » ; 422 motif, fond ou durée). **La génération d'un décor IA n'existe pas encore** : c'est le
+lot 4, elle attend une clé Higgsfield et des crédits.
+
+Écarts au standard : ceux du Social (chemin sans segment `{app}`, pas d'enveloppe `{success, data, meta}`, erreurs
+`{error}` sans code machine) ; la médiathèque garde les siens. Recette : « Le fond de film » et les films dans
+`api/social/bin/tests.php`, « Couper, monter, extraire » et « Créer un mini-film » dans le `npm test` de la régie,
+`api/tests/smoke.php` pour la médiathèque.

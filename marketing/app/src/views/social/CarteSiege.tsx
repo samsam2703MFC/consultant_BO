@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { dLabel } from '../../lib/social/format'
 import type { AnimationSiege, Illustrations, InstagramSiege, OptionsSiege, PageSiege, PositionTexte, PostProgramme, ProduitsSiege, PropositionSiege, PubEditeur, TextesVisuel } from '../../lib/social/api-trooper-siege'
 import Heure24 from '../../components/Heure24'
+import { filmsDeLaMediatheque, type FilmDeLaMediatheque } from '../../lib/social/api-films'
 
 /**
  * La carte d'un post du siège (17/12/2026, maquette docs/maquettes/editeur-unique ; Sam : « les deux éditeurs doivent
@@ -114,11 +115,28 @@ export default function CarteSiege(p: CarteSiegeProps) {
   const [illus, setIllus] = useState<{ produit: string; l: Illustrations | null; erreur: string } | null>(null)
   const [texteIg, setTexteIg] = useState<string | null>(null)
   const [brouillonT, setBrouillonT] = useState<TextesVisuel>({})
+  // Le fond du visuel (01/01/2027, spec §9.2) : ce que la médiathèque propose.
+  // Une photo prend une IMAGE DE FILM déjà versée ; une animation prend le FILM,
+  // que la régie glisse sous le dessin. Chargé une fois par genre, à l'ouverture.
+  const [fonds, setFonds] = useState<{ photos: FilmDeLaMediatheque[]; films: FilmDeLaMediatheque[] }>({ photos: [], films: [] })
   // Un autre magasin regardé : son texte Instagram et ses textes du visuel à lui.
   useEffect(() => {
     setTexteIg(null)
     setBrouillonT({})
   }, [c.vu])
+  useEffect(() => {
+    let vivant = true
+    // Un mouvement à la fois : le serveur ne mélange pas les photos et les films.
+    Promise.all([
+      filmsDeLaMediatheque('image-de-film').catch(() => null),
+      Promise.all(['mini-film', 'illustration-animee', 'morceau'].map((m) => filmsDeLaMediatheque(m).catch(() => null))),
+    ]).then(([ph, fs]) => {
+      if (!vivant) return
+      const films = fs.flatMap((r) => r?.films ?? [])
+      setFonds({ photos: ph?.films ?? [], films })
+    })
+    return () => { vivant = false }
+  }, [])
   // Le post animé, montré tel quel : le SVG (ses animations CSS tournent dans une image).
   const svgAnime = vue?.anime?.svg ?? null
   const urlAnime = useMemo(() => (svgAnime ? URL.createObjectURL(new Blob([svgAnime], { type: 'image/svg+xml' })) : null), [svgAnime])
@@ -187,6 +205,10 @@ export default function CarteSiege(p: CarteSiegeProps) {
   // ----- Photo ou animation, la place du texte, les textes du visuel -----
   const anime = prop.anime ?? null
   const animations = o?.animations ?? []
+  // Un post animé prend un FILM dessous ; une photo prend l'IMAGE d'un instant
+  // déjà versée dans la médiathèque (on ne la refabrique pas à chaque aperçu).
+  const fondFilm = (prop.fondFilm as number | null | undefined) ?? null
+  const choixFond = anime ? fonds.films : fonds.photos
   const vitrine = (prop.mise || 'vitrine') === 'vitrine'
   const position: PositionTexte = prop.position ?? 'haut'
   const siens = prop.textes?.[c.vu] ?? {}
@@ -287,7 +309,7 @@ export default function CarteSiege(p: CarteSiegeProps) {
             <div className="tsg__rang">
               <small>Le post</small>
               <span className="tsg__seg" role="group" aria-label="Photo ou animation">
-                <button type="button" className={!anime ? 'is-on' : ''} aria-pressed={!anime} disabled={ferme} onClick={() => anime && p.onChanger({ anime: null })}>
+                <button type="button" className={!anime ? 'is-on' : ''} aria-pressed={!anime} disabled={ferme} onClick={() => anime && p.onChanger({ anime: null, fondFilm: null })}>
                   Photo
                 </button>
                 <button
@@ -296,7 +318,7 @@ export default function CarteSiege(p: CarteSiegeProps) {
                   aria-pressed={!!anime}
                   disabled={ferme || !prop.produit}
                   title={prop.produit ? undefined : 'Une animation montre un produit'}
-                  onClick={() => !anime && p.onChanger({ anime: selection ? 'defile' : animations[0]?.id ?? 'entree' })}
+                  onClick={() => !anime && p.onChanger({ anime: selection ? 'defile' : animations[0]?.id ?? 'entree', fondFilm: null })}
                 >
                   Animation
                 </button>
@@ -325,6 +347,33 @@ export default function CarteSiege(p: CarteSiegeProps) {
                 })}
               </div>
               <span className="muted fpub__petit">En vidéo sur la Page Facebook{p.libelleReseaux.includes('Instagram') ? ' ; Instagram garde la photo.' : '.'}</span>
+            </div>
+          ) : null}
+
+          {/* Le fond : un mouvement de la médiathèque (spec §9.2). Le produit reste
+              par-dessus, en vraie photo — « le produit n'est jamais dans le film ». */}
+          {choixFond.length ? (
+            <div className="tsg__rang">
+              <small>Le fond</small>
+              <select
+                className="fpub__champ tsg__fond"
+                value={fondFilm == null ? '' : String(fondFilm)}
+                disabled={ferme}
+                aria-label="Le fond du visuel"
+                onChange={(e) => p.onChanger({ fondFilm: e.target.value ? Number(e.target.value) : null })}
+              >
+                <option value="">Aplat de la charte</option>
+                {choixFond.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.nom}{f.duree ? ` · ${f.duree.toString().replace('.', ',')} s` : ''}
+                  </option>
+                ))}
+              </select>
+              <span className="muted fpub__petit">
+                {anime
+                  ? 'Le film passe sous le dessin, voilé de crème. La photo du produit reste par-dessus.'
+                  : 'L’image d’un instant de film devient le fond. La photo du produit reste par-dessus.'}
+              </span>
             </div>
           ) : null}
 

@@ -115,6 +115,8 @@
 .tsg__illus small { font-size: 10px; color: var(--muted); line-height: 1.2; text-align: center; }
 .tsg__seg--plein { margin-top: 4px; }
 .tsg__ph select.fpub__champ { margin-top: 6px; width: 100%; font-size: 12.5px; }
+/* Le fond du visuel : un mouvement de la médiathèque (01/01/2027, spec §9.2). */
+.tsg__fond { max-width: 260px; font-size: 12.5px; }
 
 /* Le post Instagram du magasin regardé (17/12/2026, maquette docs/maquettes/siege-instagram-modeles) */
 .tsg__ig { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }

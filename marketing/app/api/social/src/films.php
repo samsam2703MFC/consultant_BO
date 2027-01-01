@@ -33,8 +33,12 @@ declare(strict_types=1);
  *   POST /siege/films/montages                 {morceaux: [{media, de, a}], nom} → le mini-film, versé
  */
 
-/** Ce qu'une vidéo peut être : les trois mouvements, plus l'image d'un instant. */
+/** Ce qu'une vidéo peut être : les trois mouvements. */
 const SOC_FILM_MOUVEMENTS = ['mini-film', 'illustration-animee', 'morceau'];
+/** Et l'image d'un instant, qui est une PHOTO — le fond d'un post (§9.2). */
+const SOC_FILM_IMAGE = 'image-de-film';
+/** Ce que la liste accepte : les mouvements qui bougent, et l'image d'un instant. */
+const SOC_FILM_LISTABLES = [...SOC_FILM_MOUVEMENTS, SOC_FILM_IMAGE];
 
 /** Un mini-film dure 5 s au plus (§6) ; un morceau, le temps d'un plan. */
 const SOC_FILM_MINI_MAX_S   = 5.0;
@@ -76,14 +80,15 @@ function socFilmsRoute(string $method, string $path): ?array
  */
 function socFilmsListe(array $get): array
 {
-    $q = ['filter' => ['kind' => ['eq' => 'video']], 'perPage' => min(100, max(1, (int) ($get['perPage'] ?? 60))), 'sort' => '-createdAt'];
     $mouvement = (string) ($get['mouvement'] ?? '');
-    if ($mouvement !== '') {
-        if (!in_array($mouvement, SOC_FILM_MOUVEMENTS, true)) {
-            throw new HttpError(422, 'Mouvement attendu : ' . implode(', ', SOC_FILM_MOUVEMENTS) . '.');
-        }
-        $q['filter']['movement'] = ['eq' => $mouvement];
+    if ($mouvement !== '' && !in_array($mouvement, SOC_FILM_LISTABLES, true)) {
+        throw new HttpError(422, 'Mouvement attendu : ' . implode(', ', SOC_FILM_LISTABLES) . '.');
     }
+    // Le genre suit le mouvement : « image de film » est une PHOTO (l'instant
+    // qu'on a versé), les trois autres sont des vidéos.
+    $genre = $mouvement === SOC_FILM_IMAGE ? 'image' : 'video';
+    $q = ['filter' => ['kind' => ['eq' => $genre]], 'perPage' => min(100, max(1, (int) ($get['perPage'] ?? 60))), 'sort' => '-createdAt'];
+    if ($mouvement !== '') { $q['filter']['movement'] = ['eq' => $mouvement]; }
     if (isset($get['page'])) { $q['page'] = (int) $get['page']; }
     $r = MarketingMedia::call('GET', 'media-assets', $q);
 

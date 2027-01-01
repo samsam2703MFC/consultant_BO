@@ -91,6 +91,29 @@ ceux de la racine du dépôt.
   la médiathèque de TF Buddy (catégorie « Posts animés ») jusqu'à 36 h avant (tâche `cm` du cron) et Facebook le reçoit
   par `/{page}/videos` (lien signé). Instagram garde la photo ; sans vidéo à l'heure (150 s d'attente, trois rendus
   manqués), le post part en photo et `anime.erreur` dit pourquoi.
+- **Les mouvements de la médiathèque, et ce que le Social en fait** (01/01/2027, demandes de Sam : « récupérer des
+  morceaux de film dans la médiathèque et des illustrations dynamiques dans la médiathèque » et « générer dans le
+  social des posts et des animations et des mini-films en fonction des films de la médiathèque » ; spec
+  `docs/superpowers/specs/2027-01-01-films-au-trait-community-manager-design.md` de la racine, §9, lot 3) :
+  - **La médiathèque sait ce qui bouge** : une famille d'étiquettes `mouvement` (`mini-film`, `illustration-animee`,
+    `morceau`, `image-de-film`, **un seul à la fois**), la durée LUE DANS LE FICHIER au dépôt (`MediaStore::videoInfo`,
+    un lecteur ISO BMFF sans ffmpeg ; `php api/bin/mesurer-videos.php` rattrape les vidéos d'avant) et, pour ce qui
+    sort d'un autre média, son origine (`origin_media_id`, `clip_from_ms`, `clip_to_ms`). Migration
+    `db/migrations/067_mediatheque_mouvements.sql`. L'écran : un filtre « Mouvement » (et « Tout ce qui bouge »), la
+    durée sur la vignette, la ligne « Mouvement » des étiquettes, et « En faire… » sur la fiche d'une vidéo
+    (`src/views/media/EnFaire.tsx`) — une image du film, un morceau, un mini-film.
+  - **Trois sorties dans le Social, et pas une de plus** (`api/social/src/films.php`, routes `/siege/films…` ; le
+    client `src/lib/social/api-films.ts`, et nulle part ailleurs) : un POST (l'image d'un instant devient le fond du
+    visuel, versée une fois en photo `image-de-film` — on ne la refabrique pas à chaque aperçu), une ANIMATION (le
+    film glisse SOUS le SVG animé, la régie le met dessous au rendu ; le post garde sa photo pour Instagram et sa
+    vidéo pour Facebook), un MINI-FILM (2 à 4 morceaux bout à bout, 5 s au plus, rendus par la régie et reversés).
+    La carte du post porte `fondFilm` (`CarteSiege.tsx`, ligne « Le fond »).
+  - **Le produit n'est jamais dans le film** (§9.4) : un montage dont un morceau porte une étiquette `produit` est
+    refusé en 422, avec la phrase qui le dit ; le reste est dit à l'écran, parce qu'aucun serveur ne voit ce qu'une
+    image montre. Le produit se pose par-dessus, en VRAIE photo (règle du 27/12/2026). **Rien ne part sans le clic** :
+    ces routes fabriquent et rangent, elles ne publient pas.
+  - La coupe, le montage et l'extraction d'un instant sont faits par la RÉGIE (`signage/`, routes internes
+    `/api/v1/films-trait/…`) : il n'y a pas de second moteur vidéo ici. Registre : `docs/API_REGISTRY.md`.
 - **« Se connecter avec mon téléphone »** (18/12/2026, maquette `docs/maquettes/passage-portails/`) : sans session,
   `GET …/session` rend `connexion_commune` (l'« aller » du cockpit vers le Marketing, tiré de `pil_api_url` ; null sans
   adresse publiée) et `LoginView` en fait l'action principale, bordeaux ; le compte de l'ERP passe dessous, en blanc.

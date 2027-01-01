@@ -4293,6 +4293,23 @@ check('« Le prix » : le nouveau prix en grand, l’ancien barré ; « L’éti
     && str_contains($vaEt, 'x="80" y="936"') && str_contains($vaEt, '2,24 €') && str_contains($vaEt, '2,80 €') && !str_contains($vaEt, 'A360 360')
     && $vaD0['grand'] === '' && $vaD0['pastille'] === '' && str_contains($vaEt0, 'x="80" y="936"') && !str_contains($vaEt0, '€')
     && !preg_match('/\{[a-z_]+\}/', $vaPrix . $vaEt . $vaEt0), json_encode([$vaD['grand'], $vaD['avant'], $vaD0['grand']]));
+// Le fond de film (01/01/2027, spec §9.2 : « l'image de cet instant devient le FOND du visuel »).
+// Trois états, et pas un de plus : l'aplat seul, l'image d'un instant sous un voile de crème, et —
+// pour une animation — l'aplat avec son voile CACHÉ, que src/anime.php échange quand la régie
+// glisse le film dessous. Le produit reste par-dessus, en vraie photo (règle du 27/12/2026).
+$vaFp = SOC_VA_FONDS['creme'];
+$vaF0 = socVaFondSvg([], $vaFp, 1080, 1350);
+$vaF1 = socVaFondSvg(['fondFilm' => ['data' => 'data:image/jpeg;base64,AAAA']], $vaFp, 1080, 1350);
+$vaF2 = socVaFondSvg(['fondFilmVideo' => true], $vaFp, 1080, 1350);
+check('le fond de film : aplat seul sans film ; l’image d’un instant sous un voile de crème ; une vidéo laisse l’aplat et cache le voile',
+    substr_count($vaF0, '<rect') === 1 && !str_contains($vaF0, 'va-fond-film') && !str_contains($vaF0, 'va-voile')
+    && str_contains($vaF1, 'class="va-fond-film"') && str_contains($vaF1, 'xMidYMid slice') && str_contains($vaF1, 'data:image/jpeg;base64,AAAA')
+    && substr_count($vaF1, '<rect') === 2 && str_contains($vaF1, 'class="va-voile"') && str_contains($vaF1, 'opacity="' . SOC_VA_VOILE . '"')
+    && !str_contains($vaF2, 'va-fond-film') && str_contains($vaF2, 'class="va-voile"') && str_contains($vaF2, 'style="display:none"')
+    // Jamais de noir : le voile est de la couleur du fond de la charte, pas une ombre.
+    && substr_count($vaF1, $vaFp['fond']) === 2 && stripos($vaF1, '#000') === false,
+    json_encode([strlen($vaF0), strlen($vaF1), strlen($vaF2)]));
+
 $vaG = socVaPost($vaHalle, sfModeleGamme(), null, [], 'fr', null, 'noir', 'gamme', ['titre' => 'Bûches et galettes', 'produits' => [
     [['name' => 'Cookie chocolat', 'price' => '2,80'], $vaPh], [['name' => 'Pain gris', 'price' => '3,10'], null], [['name' => 'Brioche', 'price' => '4,20'], $vaPh], [['name' => 'De trop', 'price' => '1'], null]]]);
 $vaGd = getimagesizefromstring((string) base64_decode(substr($vaG, (int) strpos($vaG, ',') + 1)));
@@ -5491,7 +5508,7 @@ check('le SVG : 1080 × 1350, cadre et pastille Ruby, titre en Vank, accroche ma
 $vaNoir = socVaSvg($vaR + ['produit' => socVisImage('img/illus/products/cookies.png'), 'produitDetoure' => true], socVaLogo('noir'), 'noir');
 $vaRubyEv = socVaSvg(socVaDonnees($vaShop, $tplsF['fp-evenement'], null, ['phrase' => 'Dégustation samedi à 11 h'], 'fr') + ['decor' => socVisImage('img/illus/products/cookies.png')], socVaLogo('ruby'), 'ruby');
 check('un fond Noir : le fond Encre, l’accent Abricot (cadre, titre, pastille), le bandeau Ruby ; Ruby : la façade d’un événement teintée Crème ; Crème sans filtre',
-    str_contains($vaNoir, '<rect width="1080" height="1350" fill="#232220"/>') && str_contains($vaNoir, 'stroke="#F2C9A0"') && !str_contains($vaNoir, 'stroke="#8D1D2C"')
+    str_contains($vaNoir, '<rect class="va-fond" width="1080" height="1350" fill="#232220"/>') && str_contains($vaNoir, 'stroke="#F2C9A0"') && !str_contains($vaNoir, 'stroke="#8D1D2C"')
     && str_contains($vaNoir, 'fill="#F2C9A0">COOKIE CHOCOLAT<') && str_contains($vaNoir, 'rx="10" fill="#8D1D2C"') && !str_contains($vaNoir, 'va-teinte')
     && str_contains($vaRubyEv, 'fill="#8D1D2C"/>') && str_contains($vaRubyEv, '<feFlood flood-color="#F5EFE4"/>') && str_contains($vaRubyEv, 'filter="url(#va-teinte)"')
     && !str_contains($vaSvg, 'va-teinte') && socVaLogo('ruby') !== null && socVaLogo('ruby') !== socVaLogo('creme'));
@@ -5519,7 +5536,7 @@ $vaS = [
 check('quatre mises en page de plus (11/12), chacune la sienne (1080 × 1350) : sélection (noms et prix), promotion en très grand, mot du boulanger, rendez-vous (le jour, les heures)',
     !array_filter($vaS, static fn ($x) => !str_contains($x, 'viewBox="0 0 1080 1350"')) && count(array_unique($vaS)) === 5
     && str_contains($vaS['selection'], '>NOTRE SÉLECTION<') && str_contains($vaS['selection'], '>Cookie noisette<') && str_contains($vaS['selection'], '>3,00 €<')
-    && str_contains($vaS['promotion'], '>-20 %<') && str_contains($vaS['promotion'], '<rect width="1080" height="1350" fill="#8D1D2C"/>')
+    && str_contains($vaS['promotion'], '>-20 %<') && str_contains($vaS['promotion'], '<rect class="va-fond" width="1080" height="1350" fill="#8D1D2C"/>')
     && str_contains($vaS['mot'], '« ') && str_contains($vaS['mot'], 'L’ÉQUIPE DE HALLE') && str_contains(mb_strtoupper($vaS['rdv']), 'SAMEDI 19 DÉCEMBRE') && str_contains($vaS['rdv'], '7:00 – 18:00')
     && str_contains($vaS['vitrine'], 'width="1020" height="1290"'), json_encode(array_map(static fn ($x) => strlen($x), $vaS)));
 // La phrase de la sélection (12/12/2026, maquette posts-phrase-produits) : à la typo du titre, et la place des photos est

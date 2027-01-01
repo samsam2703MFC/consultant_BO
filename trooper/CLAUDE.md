@@ -448,9 +448,13 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     relevé (`films.decor_solde`, `films.decor_solde_le`), jamais lu en direct : il n'y a ni clé ni crédits (0,08 crédit
     le 01/01/2027). Les décors se comptent genre `decor` dans `ai_tro_btq_depenses` — des crédits, que le budget en
     euros des boutiques ne somme JAMAIS (`tr_btq_depenses_declarees` les écarte avec `meta`).
-  - **Pas encore fait** (lots 3 et 4 de la spec) : la bibliothèque de mini-films (l'écran de la régie, le versement et le
-    taguage dans la médiathèque de TF Buddy, la cinquième source du tiroir) et la génération d'un décor IA par Higgsfield
-    (`decor_ia`) — elle attend une clé et des crédits.
+  - **La bibliothèque de mini-films est faite** (lot 3, 01/01/2027) : elle vit dans la régie et dans le Marketing, pas
+    ici — l'écran « Créer un mini-film » et la cinquième source du tiroir (`signage/CLAUDE.md`), les mouvements de la
+    médiathèque et les trois sorties du Social (`marketing/app/CLAUDE.md`). Troop n'a pas d'outil nouveau pour elles.
+  - **Pas encore fait** (lot 4 de la spec) : la génération d'un décor IA par Higgsfield (`decor_ia`) et la reprise
+    vidéo → vidéo — elles attendent une clé et des crédits (0,08 crédit le 01/01/2027). Le solde relevé est à deux
+    endroits, chacun pour son appelant : `films.decor_solde` ici (les décors des agents, en crédits par mois et par
+    magasin) et `minifilm_solde` dans la régie (son panneau) ; aucun des deux n'est lu en direct.
   - Tests : `php trooper/tests/film.php` (52 vérifications, fausse régie par `$GLOBALS['tr_film_transport']`) et
     `php trooper/tests/boutiques.php` (la boutique, fausse régie HTTP `tests/fausse_regie.php`, faux Claude : branche
     « le faiseur de FILMS AU TRAIT ») ; le rendu pour de vrai est vérifié par la régie (`cd signage && npm test`).
