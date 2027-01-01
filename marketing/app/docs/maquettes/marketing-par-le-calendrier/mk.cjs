@@ -177,7 +177,7 @@ const ECRANS = {
   <div class="mq">
     <div class="mq__barre">
       <button class="mq__btn">Nouvelle opération</button>
-      <button class="mq__btn sec">Faire poser l’année par le Community manager</button>
+      <button class="mq__btn sec">Faire poser l’année par le Spécialiste marketing</button>
       <span class="mq__note" style="margin:0 0 0 auto">2027 · 4 magasins · FR et NL (Halle)</span>
     </div>
 
@@ -185,9 +185,9 @@ const ECRANS = {
 
     <div class="mq__carte">
       <div class="mq__agent">
-        <span class="mq__port"><img src="__PORTRAIT_CM__" alt=""></span>
+        <span class="mq__port"><img src="__PORTRAIT_MKT__" alt=""></span>
         <div style="flex:1">
-          <p class="mq__qui">Community manager · MET‑26</p>
+          <p class="mq__qui">Spécialiste marketing · MET‑22</p>
           <p class="mq__q petit">J’ai posé les quatre trimestres de 2027 sur vos ventes produit par produit, la progression de chaque magasin et le trafic de 2026. Trois choses à regarder.</p>
           <div class="mq__trois">
             <div class="mq__fait"><span>Trafic</span><span class="att">avril et août : rien de posé</span></div>
@@ -227,9 +227,9 @@ const ECRANS = {
 
     <div class="mq__carte">
       <div class="mq__agent">
-        <span class="mq__port"><img src="__PORTRAIT_CM__" alt=""></span>
+        <span class="mq__port"><img src="__PORTRAIT_MKT__" alt=""></span>
         <div style="flex:1">
-          <p class="mq__qui">Community manager · MET‑26</p>
+          <p class="mq__qui">Spécialiste marketing · MET‑22</p>
           <p class="mq__q petit">Un trimestre a son rythme : un pic chaque week‑end, et sept jours de fête sur treize semaines. Voilà où sont les pics et le creux.</p>
           <div class="mq__trois">
             <div class="mq__fait"><span>Le pic de la semaine</span><span class="gris">samedi et dimanche</span></div>
@@ -317,7 +317,7 @@ const ECRANS = {
         <div class="mq__agent">
           <span class="mq__port"><img src="__PORTRAIT_MKT__" alt=""></span>
           <div style="flex:1">
-            <p class="mq__qui">Community manager · MET‑26</p>
+            <p class="mq__qui">Spécialiste marketing · MET‑22</p>
             <p class="mq__q">Sur ce trimestre, combien de jours spécifiques tenir ?</p>
             <div class="mq__rep">
               <button>Les 7 jours de fête</button>
@@ -383,7 +383,7 @@ const ECRANS = {
         <div class="mq__agent">
           <span class="mq__port"><img src="__PORTRAIT_MKT__" alt=""></span>
           <div style="flex:1">
-            <p class="mq__qui">Community manager · MET‑26</p>
+            <p class="mq__qui">Spécialiste marketing · MET‑22</p>
             <p class="mq__q petit">Il manque la promo caisse. L’an dernier, « 2 galettes » a fait 18 % des tickets galette — et c’est du trafic, pas seulement du panier.</p>
             <div class="mq__rep">
               <button class="is-on">Prépare‑la</button>
@@ -419,8 +419,8 @@ const ECRANS = {
               <tr><td class="nom">Écrans magasin</td><td>4 boucles</td><td class="gris">1920 × 1080</td><td class="gris">Régie</td><td class="att"><span class="mq__pt att"></span>À programmer</td></tr>
               <tr><td class="nom">Bâche vitrine</td><td>1 par magasin</td><td class="gris">100 × 150 cm</td><td class="gris">Imprimés</td><td class="att"><span class="mq__pt att"></span>À valider</td></tr>
               <tr><td class="nom">Leaflet A5</td><td>1 par magasin</td><td class="gris">A5, FR et NL</td><td class="gris">Imprimés</td><td class="faible"><span class="mq__pt off"></span>Pas demandé</td></tr>
-              <tr><td class="nom">Newsletter</td><td>1 envoi</td><td class="gris">e‑mail</td><td class="gris">MET‑26</td><td class="att"><span class="mq__pt att"></span>Brouillon</td></tr>
-              <tr><td class="nom">Webshop</td><td>1 bandeau</td><td class="gris">2000 × 600</td><td class="gris">MET‑26</td><td class="ok"><span class="mq__pt"></span>En ligne</td></tr>
+              <tr><td class="nom">Newsletter</td><td>1 envoi</td><td class="gris">e‑mail</td><td class="gris">MET‑22</td><td class="att"><span class="mq__pt att"></span>Brouillon</td></tr>
+              <tr><td class="nom">Webshop</td><td>1 bandeau</td><td class="gris">2000 × 600</td><td class="gris">MET‑22</td><td class="ok"><span class="mq__pt"></span>En ligne</td></tr>
               <tr><td class="nom">Caisse</td><td>1 promo</td><td class="gris">TF Buddy</td><td class="gris">MET‑22</td><td class="faible"><span class="mq__pt off"></span>Aucune</td></tr>
             </tbody>
             <tfoot><tr><td colspan="4">Une photo détourée, un décor : tout le reste est un recadrage</td><td class="nom">27 pièces</td></tr></tfoot>
@@ -495,12 +495,12 @@ const ECRANS = {
       <table>
         <thead><tr><th style="width:150px">Poste</th><th style="width:66px">Code</th><th>Dans le marketing, il fait</th><th style="width:180px">Il ne fait pas</th></tr></thead>
         <tbody>
-          <tr class="is-on"><td class="nom">Community manager</td><td class="gris">MET‑26</td>
-            <td>L’agent du marketing. Analyse les produits vendus l’an dernier, la progression de chaque magasin et le trafic ; pose l’année et le brief de chaque opération ; écrit les textes FR et NL, fait les visuels et les films ; programme, publie et monte les campagnes Meta</td>
+          <tr class="is-on"><td class="nom">Spécialiste marketing</td><td class="gris">MET‑22</td>
+            <td>L’agent du marketing : il décide <b>quoi, quand et combien</b>. Analyse les produits vendus l’an dernier, la progression de chaque magasin et le trafic ; pose le trimestre et le brief de chaque opération ; tient l’offre (promotions, bundles, bons, fidélité), la newsletter, le site public et les campagnes Meta</td>
+            <td class="gris">N’écrit pas les posts, ne dessine pas</td></tr>
+          <tr><td class="nom">Community manager</td><td class="gris">MET‑26</td>
+            <td>Rédige les posts et crée les designs, suivant le design system : textes FR et NL, visuels, stories, films au trait ; programme, publie et répond aux commentaires et aux avis</td>
             <td class="gris">Ne publie rien sans votre accord</td></tr>
-          <tr><td class="nom">Spécialiste marketing</td><td class="gris">MET‑22</td>
-            <td>L’offre : promotions, bundles et menus, bons, carte de fidélité. Il alimente l’opération en offres, et dit lesquelles ont fait entrer du monde</td>
-            <td class="gris">Ne tient pas le calendrier</td></tr>
           <tr><td class="nom">Spécialiste vente</td><td class="gris">MET‑27</td>
             <td>Dit ce qui se vend : les produits à mettre en avant, le panier, les offres qui ont marché</td>
             <td class="gris">Ne produit aucune pièce</td></tr>
@@ -514,7 +514,7 @@ const ECRANS = {
 
     <div class="mq__colonnes">
       <div class="mq__carte">
-        <p class="mq__lab">Sur quoi MET‑26 est jugé</p>
+        <p class="mq__lab">Sur quoi MET‑22 est jugé</p>
         <div class="mq__fait"><span>KPI principal</span><span>Le trafic et l’expérience client</span></div>
         <div class="mq__fait"><span>Trafic</span><span>Tickets par jour, par heure, par magasin</span></div>
         <div class="mq__fait"><span>Expérience client</span><span>Avis Google : note, nombre, verbatims</span></div>
@@ -532,11 +532,11 @@ const ECRANS = {
       <div class="mq__fiche">
         <h3>Ce qui disparaît</h3>
         <div class="mq__l"><span>Calendrier éditorial</span><b>supprimé — devient « Réseaux sociaux »</b></div>
-        <div class="mq__l"><span>Calendrier marketing</span><b>2 mois, devient l’année</b></div>
+        <div class="mq__l"><span>Calendrier marketing</span><b>2 mois, devient l’année et ses 4 trimestres</b></div>
         <div class="mq__l"><span>Régie des écrans</span><b class="gris">reçoit de l’opération</b></div>
         <div class="mq__l"><span>Imprimés et bâches</span><b class="gris">reçoivent de l’opération</b></div>
         <div class="mq__l"><span>Posts du quotidien</span><b class="gris">ligne « Toujours là », un lot par mois</b></div>
-        <p class="mq__note">Quatre endroits où l’on pose une date aujourd’hui. Après : <b>un seul, l’année</b> — les autres deviennent des surfaces d’une opération.</p>
+        <p class="mq__note">Quatre endroits où l’on pose une date aujourd’hui. Après : <b>un seul, la campagne du trimestre</b> — les autres deviennent des surfaces d’une opération.</p>
       </div>
     </div>
   </div>`,
@@ -571,9 +571,9 @@ const ECRANS = {
       <div>
         <div class="mq__carte">
           <div class="mq__agent">
-            <span class="mq__port"><img src="__PORTRAIT_CM__" alt=""></span>
+            <span class="mq__port"><img src="__PORTRAIT_MKT__" alt=""></span>
             <div style="flex:1">
-              <p class="mq__qui">Community manager · MET‑26</p>
+              <p class="mq__qui">Spécialiste marketing · MET‑22</p>
               <p class="mq__q petit">Gosselies est le seul à ne pas avoir suivi : ses écrans sont restés éteints du 2 au 5. Je reporte la leçon sur l’année.</p>
               <div class="mq__rep">
                 <button class="is-on">Écris la leçon</button>

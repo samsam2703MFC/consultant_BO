@@ -10,11 +10,22 @@ maquette qui intègre le spécialiste en marketing des agents IA ? »
 
 Précision de Sam, dans la foulée : « Le MET‑26, donc l'agent AI pour le marketing, fait des analyses produits qui ont
 été vendus l'année passée, analyse les montées de chiffre d'affaires ou les progressions de magasins et vérifie tout le
-temps les KPI de trafic. C'est son KPI principal, c'est le trafic et l'expérience client. » **L'agent du marketing est
-donc MET‑26, le Community manager** — celui qui tient déjà Facebook, la publication et, depuis le 01/01/2027, les
-campagnes publicitaires. La maquette le met partout : c'est lui qui analyse, qui pose l'année, qui produit et qui
-rend des comptes sur le trafic. MET‑22, le Spécialiste marketing, garde l'offre (promotions, bundles, bons,
-fidélité) et l'alimente.
+temps les KPI de trafic. C'est son KPI principal, c'est le trafic et l'expérience client. »
+
+**Corrigé par Sam le 01/01/2027**, la maquette faite : « Ce que je voulais dire, l'agent IA responsable marketing, pas
+le community manager. Le community manager rédige les posts et crée les designs suivant le design system. Le marketing
+décide quoi, quand et combien. » Son « MET‑26 » visait donc le poste marketing — comme sa demande du départ, « le
+spécialiste en marketing des agents IA ». D'où le partage que la maquette montre maintenant :
+
+- **MET‑22, le Spécialiste marketing, est l'agent du marketing** : il analyse les ventes, les progressions et le
+  trafic, pose le trimestre, décide de chaque opération — quoi, quand, combien — et rend des comptes sur le trafic et
+  l'expérience client. Il garde l'offre (promotions, bundles, bons, fidélité), la newsletter, le site public et les
+  campagnes publicitaires.
+- **MET‑26, le Community manager, rédige et dessine** : les textes FR et NL, les visuels, les stories et les films au
+  trait, au design system ; il programme, publie et répond aux commentaires et aux avis.
+
+La même correction a été faite le même jour sur l'assistant de campagnes publicitaires, lui déjà codé
+(`../agent-marketing-campagnes-pub/`).
 
 ## La structure proposée
 
@@ -69,7 +80,7 @@ Trois niveaux, visibles sur l'écran 4 :
 - **les jours de fête** — datés, sept sur les treize semaines de l'hiver ;
 - **le produit de la semaine** — pour les six semaines sans fête, pour qu'aucune semaine ne soit vide.
 
-Le creux se voit alors tout seul : S8 à S10 (11 → 31 janvier), trois semaines sans fête. C'est ce que MET‑26
+Le creux se voit alors tout seul : S8 à S10 (11 → 31 janvier), trois semaines sans fête. C'est ce que MET‑22
 surveille, puisque son KPI est le trafic.
 
 Ce que cela change, en une phrase : aujourd'hui le module est rangé **par canal** (Réseaux sociaux, Imprimés,
@@ -82,13 +93,13 @@ moment**, et les canaux deviennent des *surfaces* d'une opération.
 | --- | --- |
 | `1-avant-calendrier-marketing.png` | **Écran réel.** Le calendrier marketing d'aujourd'hui : une frise de **deux mois**, une ligne par canal, qui montre ce qui est **déjà prévu**. On ne pose pas une année dedans, et rien ne s'y crée. |
 | `2-avant-calendrier-editorial.png` | **Écran réel.** Le calendrier éditorial des posts — le deuxième endroit où l'on pose des dates. La régie des écrans et les imprimés en ont chacun un troisième et un quatrième. **Sam l'a tranché : celui-ci disparaît.** |
-| `3-apres-annee.png` | **Maquette.** L'année sur une frise de 12 mois, **quatre campagnes commerciales** en première ligne, puis les temps forts, les actions et ce qui tourne toujours. MET-26 l'a posée sur les ventes produit par produit, la progression de chaque magasin et le trafic ; il signale les mois vides (avril, août). Le rail est réorganisé : Le trimestre · Les opérations · Les surfaces · Mesure · Administration. |
+| `3-apres-annee.png` | **Maquette.** L'année sur une frise de 12 mois, **quatre campagnes commerciales** en première ligne, puis les temps forts, les actions et ce qui tourne toujours. MET-22 l'a posée sur les ventes produit par produit, la progression de chaque magasin et le trafic ; il signale les mois vides (avril, août). Le rail est réorganisé : Le trimestre · Les opérations · Les surfaces · Mesure · Administration. |
 | `4-apres-campagne-du-trimestre.png` | **Maquette — l'écran central.** La campagne commerciale de l'hiver 2026‑2027 : **les treize semaines**, chacune avec son jour spécifique (une fête datée, ou le samedi‑dimanche et son produit) ; le bingo de la saison ; la gamme du trimestre ; ce qui en descend ; et **les actions et promotions reprises de TF Buddy**, reliées à une opération ou encore libres. |
-| `5-apres-agent-pose-le-trimestre.png` | **Maquette.** MET-26 pose le trimestre **une question à la fois**, comme il le fait déjà pour publier. À droite : **ce qu'il regarde** (produits vendus, progression des magasins, trafic, avis Google) et son KPI principal, puis le trimestre qui se dessine. |
+| `5-apres-agent-pose-le-trimestre.png` | **Maquette.** MET-22 pose le trimestre **une question à la fois**, comme le community manager le fait déjà pour publier. À droite : **ce qu'il regarde** (produits vendus, progression des magasins, trafic, avis Google) et son KPI principal, puis le trimestre qui se dessine. |
 | `6-apres-une-operation.png` | **Maquette.** Une opération (la galette, semaine 7 de l'hiver). Le brief en haut, **les surfaces dessous** : neuf lignes, chacune avec son format, qui la fait et où elle en est. **C'est la même fiche pour toutes les opérations.** |
 | `7-apres-le-lot.png` | **Maquette.** Le lot produit : 27 pièces, validées **une par une**. Le Community manager (MET-26) a écrit les textes FR et NL et rendu les films ; rien ne part sans accord. |
-| `8-apres-retour-par-operation.png` | **Maquette.** Ce que l'opération a fait entrer, magasin par magasin : tickets, nouveaux visiteurs, note Google ; le panier vient après. MET-26 tire la leçon et la remonte dans le trimestre. |
-| `9-apres-qui-fait-quoi.png` | **Maquette.** Le partage des rôles entre postes de Troop, ce sur quoi MET-26 est jugé, et ce que la campagne du trimestre remplace. |
+| `8-apres-retour-par-operation.png` | **Maquette.** Ce que l'opération a fait entrer, magasin par magasin : tickets, nouveaux visiteurs, note Google ; le panier vient après. MET-22 tire la leçon et la remonte dans le trimestre. |
+| `9-apres-qui-fait-quoi.png` | **Maquette.** Le partage des rôles entre postes de Troop, ce sur quoi MET-22 est jugé, et ce que la campagne du trimestre remplace. |
 | `planche.png` | L'avant et l'après côte à côte. |
 
 ## Ce qui est vrai, et ce qui est un exemple
@@ -136,10 +147,11 @@ moment**, et les canaux deviennent des *surfaces* d'une opération.
 
 ## Ce qu'il reste à trancher (questions pour Sam)
 
-1. **Qui pose le trimestre ?** Ici : MET-26 propose, Sam valide, trimestre après trimestre. Variante possible :
-   Sam pose, MET-26 ne fait que signaler les creux de trafic.
-2. **MET-22 garde-t-il l'offre ?** La maquette lui laisse promotions, bundles, bons et fidélité, et fait de MET-26
-   l'agent du marketing. Si tout doit passer à MET-26, c'est une ligne à changer.
+1. **Qui pose le trimestre ?** Ici : MET-22 propose, Sam valide, trimestre après trimestre. Variante possible :
+   Sam pose, MET-22 ne fait que signaler les creux de trafic.
+2. **Où s'arrête le marketing, où commence le community manager ?** La maquette suit le mot de Sam : MET-22 décide
+   quoi, quand et combien (offre, newsletter, site public, campagnes Meta comprises), MET-26 rédige et dessine. La
+   newsletter et le bandeau du webshop sont les deux lignes les moins évidentes : à dire s'il les veut chez MET-26.
 3. **Le franchisé** voit l'année en lecture et reçoit les pièces de ses magasins. Peut-il demander une opération
    locale (une fête de quartier, une ouverture) ?
 4. **Jusqu'où va l'agent sans demander ?** La maquette s'arrête à « il produit, vous validez ». Faut-il qu'il
