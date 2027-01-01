@@ -1385,3 +1385,87 @@
   gap: 8px;
   padding: 3px 0;
 }
+
+/* « Déposer un film » : l'uploader, le morceler, le taguer, l'envoyer (01/01/2027, §10 de la spec
+   des films ; maquette validée `docs/maquettes/deposer-un-film/`). L'écran reprend la coquille de
+   l'assistant d'import (`.imp__*`) ; ce qui suit est ce qu'il a en propre. */
+
+/* `.imp__body` est une grille dont l'unique piste est `auto` : elle grandit jusqu'au contenu
+   maximal de ses enfants, et un tableau large pousserait la boîte entière. `minmax(0, 1fr)`
+   la borne à la largeur disponible. Posé ici, et pas sur `.imp__body`, pour ne rien changer
+   à l'assistant d'import qui s'en sert depuis toujours. */
+.dpf__body { grid-template-columns: minmax(0, 1fr); }
+
+.dpf__erreur { margin: 10px 0 0; color: var(--ruby, #8d1d2c); font-size: 13px; }
+.dpf__occupe { margin: 10px 0 0; font-size: 13px; }
+.dpf__petit { font-size: 12.5px; line-height: 1.45; }
+.dpf__note { font-size: 12.5px; color: var(--muted, #7a736a); margin: 8px 0 0; max-width: 64ch; line-height: 1.45; }
+
+/* 1 · Le film déposé. */
+.dpf__depot {
+  display: flex; gap: 14px; align-items: flex-start; margin-top: 14px;
+  border: 1px solid var(--line, #e7e0d5); border-radius: 12px; padding: 12px; background: #fff;
+}
+.dpf__depot-v { width: 96px; aspect-ratio: 4 / 5; border-radius: 8px; object-fit: cover; flex: none; background: var(--cream, #f5efe4); }
+.dpf__depot-n { font-weight: 600; font-size: 14.5px; }
+
+/* 2 · La frise et les morceaux marqués dessus. */
+.dpf__ligne { position: relative; margin: 10px 0 24px; max-width: 100%; }
+.dpf__frise { display: flex; border-radius: 10px; overflow: hidden; background: var(--cream, #f5efe4); }
+.dpf__frise img { flex: 1 1 0; min-width: 0; display: block; object-fit: cover; aspect-ratio: 4 / 5; max-height: 120px; }
+.dpf__seg {
+  position: absolute; top: -3px; bottom: 20px; border: 2px solid var(--ruby, #8d1d2c);
+  border-radius: 10px; background: rgb(141 29 44 / 14%); pointer-events: none;
+}
+.dpf__seg.is-bad { border-color: #b4641f; background: rgb(180 100 31 / 16%); }
+.dpf__seg b {
+  position: absolute; top: -12px; left: -12px; width: 24px; height: 24px; border-radius: 12px;
+  background: var(--ruby, #8d1d2c); color: #fff; font-size: 12px; line-height: 24px; text-align: center; font-weight: 700;
+}
+.dpf__ech { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted, #7a736a); margin-top: 4px; }
+/* La boîte de l'assistant fait `min(1180px, 100%)`, et son parent est une grille : une
+   colonne plus large que son contenu minimal ferait grandir la piste, donc la boîte, donc
+   la frise. Le tableau est en `fixed` et ses colonnes en pourcentage : il ne pousse plus. */
+.dpf__table { table-layout: fixed; }
+.dpf__table th:nth-child(1), .dpf__table td:nth-child(1) { width: 70px; }
+.dpf__table th:nth-child(3), .dpf__table td:nth-child(3),
+.dpf__table th:nth-child(4), .dpf__table td:nth-child(4) { width: 110px; }
+.dpf__table th:nth-child(5), .dpf__table td:nth-child(5) { width: 96px; }
+.dpf__table th:nth-child(6), .dpf__table td:nth-child(6) { width: 86px; }
+.dpf__table tr.is-bad td { background: #fdf6ef; }
+.dpf__bad { color: #b4641f; font-size: 12.5px; }
+.dpf__mini { width: 58px; height: 58px; border-radius: 8px; overflow: hidden; background: var(--cream, #f5efe4); }
+.dpf__mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dpf__nom { width: 100%; min-width: 0; box-sizing: border-box; }
+.dpf__s { width: 100%; max-width: 86px; box-sizing: border-box; }
+.dpf__nom, .dpf__s, .dpf__libres input, .dpf__c-n {
+  font: inherit; font-size: 13.5px; padding: 5px 8px;
+  border: 1px solid var(--line, #ddd6cb); border-radius: 8px; background: #fff;
+}
+
+/* Les lignes d'étiquettes du lot. */
+.dpf__r { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 9px 0; }
+.dpf__r label { display: flex; align-items: center; gap: 6px; }
+.dpf__n { font-size: 12.5px; color: var(--muted, #7a736a); white-space: nowrap; }
+.dpf__libres { flex: 1 1 220px; }
+.dpf__libres input { width: 100%; }
+
+/* 3 · Les cartes des morceaux. */
+.dpf__g { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin-top: 10px; }
+.dpf__c { border: 1px solid var(--line, #e7e0d5); border-radius: 12px; padding: 10px; background: #fff; }
+.dpf__c-v { position: relative; border-radius: 8px; overflow: hidden; aspect-ratio: 4 / 5; background: var(--cream, #f5efe4); }
+.dpf__c-v img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dpf__c-v .media__badge { position: absolute; left: 8px; bottom: 8px; margin: 0; }
+.dpf__c-n { display: block; width: 100%; box-sizing: border-box; font-size: 13px; margin-top: 9px; }
+.dpf__c-p { display: flex; align-items: center; gap: 6px; font-size: 12.5px; margin-top: 8px; }
+.dpf__c-w { font-size: 12px; margin: 7px 0 0; line-height: 1.35; }
+
+/* 4 · Ce qui est parti, et ce qui ne l'est pas. */
+.dpf__bilan { margin: 10px 0 14px; font-size: 13.5px; }
+.dpf__res-l { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line-soft, #efe9de); }
+.dpf__res-n { font-size: 13.5px; }
+.dpf__res-e { margin-left: auto; font-size: 12.5px; text-align: right; max-width: 48ch; }
+.dpf__res-e.is-ok { color: #2e6e4e; }
+.dpf__res-e.is-half { color: #b4641f; }
+.dpf__res-e.is-bad { color: var(--ruby, #8d1d2c); }
+.dpf__avert { margin: 2px 0 10px; max-width: 72ch; }

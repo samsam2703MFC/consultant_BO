@@ -8,6 +8,7 @@ import { SOURCE_LABEL, imageSize, tfbuddyLine } from './sources'
 import type { ImageSource, SourceImage } from './sources'
 import { dureeCourte, ProposalsPanel, TagEditor, TileTags } from './MediaTags'
 import EnFaire from './EnFaire'
+import { DeposerFilm } from './DeposerFilm'
 import { ImportAssistant } from './ImportAssistant'
 import { proposeForAssets } from './tagRules'
 import './media.css'
@@ -176,6 +177,8 @@ function FilesLibrary() {
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [uploads, setUploads] = useState<Upload[]>([])
+  // « Déposer un film » (01/01/2027, §10) : l'assistant qui morcelle, tague et envoie.
+  const [filmAssistant, setFilmAssistant] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
   const [view, setView] = useState<'grid' | 'proposals'>('grid')
@@ -449,6 +452,14 @@ function FilesLibrary() {
           <button type="button" className="btn btn--primary" onClick={() => setAssistant(true)}>
             Importer des photos
           </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setFilmAssistant(true)}
+            title="Un film, ses morceaux, leurs étiquettes, et l’envoi vers la médiathèque de TF Buddy"
+          >
+            Déposer un film
+          </button>
           <input ref={fileInput} type="file" accept="image/*,video/*" multiple hidden onChange={onPick} />
         </div>
 
@@ -487,7 +498,8 @@ function FilesLibrary() {
         <p className="muted media__count">
           {loading && !list.length ? 'Chargement…' : `${total} fichier${total > 1 ? 's' : ''}${query.archived ? ' retiré' + (total > 1 ? 's' : '') : ''}`}
           {!query.archived ? tfbuddyLine(lib?.counts ?? null) : ''}
-          {' · '}glissez des photos ou des vidéos n’importe où sur cet écran pour les déposer.
+          {' · '}glissez des photos ou des vidéos n’importe où sur cet écran pour les déposer ; un film se morcelle
+          par « Déposer un film ».
         </p>
 
         {!loading && !list.length && !error ? (
@@ -523,6 +535,20 @@ function FilesLibrary() {
         ) : null}
         </div>
       </section>
+
+      {filmAssistant && lib ? (
+        <DeposerFilm
+          library={lib}
+          shops={shops.data ?? []}
+          onClose={(depose) => {
+            setFilmAssistant(false)
+            if (depose) {
+              setRefreshKey((k) => k + 1)
+              setView('grid')
+            }
+          }}
+        />
+      ) : null}
 
       {assistant && lib ? (
         <ImportAssistant

@@ -1751,6 +1751,8 @@ lot 3. Modules `api/social/src/films.php`, `api/src/Service/MediaService.php` ; 
 | `GET /media-assets` | `filter[movement][eq]=<mouvement>` et `filter[movement][in]=a,b,c` — `mini-film`, `illustration-animee`, `morceau`, `image-de-film` (famille d'étiquettes `mouvement`) |
 | `GET /media-assets`, `GET /media-assets/{id}` | chaque média rend `durationMs` (lue DANS le fichier au dépôt : `MediaStore::videoInfo`, sans ffmpeg) et `clip` (`{of: {id, nom}, from, to}` : d'où sort un morceau ou l'image d'un instant, en millisecondes), et `tags.movements` |
 | `POST /media-assets`, `PATCH /media-assets/{id}` | acceptent `movements` (un seul), `originMediaId`, `clipFromMs`, `clipToMs` |
+| `POST /media-assets/{id}/tfbuddy` | **nouveau (01/01/2027)** — envoie CE média dans la médiathèque de TF Buddy depuis un écran, au lieu du workflow GitHub ou d'un plan JSON écrit à la main. `{success, data: {ok, tfbId, message, duplicate?}}` ; 404 média inconnu, 409 `TFBUDDY_UNAVAILABLE` (pas de compte sur ce serveur). La forme du dépôt ne change pas : multipart par cURL, **jamais le champ `cutout`**, classement par un second POST portant l'`id` |
+| la taille d'un dépôt vidéo | suit le serveur : `MediaStore::videoMaxBytes()` = max(45 Mio, `post_max_size` − 4 Mio). PHP refuse un corps trop gros AVANT que le code le voie ; pour des films plus lourds, relever `post_max_size` et `memory_limit` dans la configuration PHP |
 
 Rattrapage des vidéos déposées avant : `php api/bin/mesurer-videos.php [--essai] [--limite=N]` (taille et durée lues
 dans le fichier ; rien d'autre n'est touché).
@@ -1765,11 +1767,16 @@ rien (« rien ne part sans le clic », §9.4) :
 | `POST /siege/films/{media}/instants` | `{t, nom?}` → l'image de cet instant, versée dans la médiathèque en PHOTO étiquetée `image-de-film`, avec son origine et son instant |
 | `POST /siege/films/morceaux` | `{media, de, a, nom?}` → le morceau, coupé par la régie et versé étiqueté `morceau` (20 s au plus) ; 422 bornes |
 | `POST /siege/films/montages` | `{morceaux: [{media, de, a}] (2 à 4), nom?}` → le mini-film, monté bout à bout et versé étiqueté `mini-film` (5 s au plus) ; **422 si un morceau montre un produit** — « le produit n'est jamais dans le film » (§9.4) |
+| `POST /siege/films/depots?type=&nom=` | le film lui-même, en CORPS BRUT (MP4, MOV, WebM) → `{media, source, duplicate, frisePas, lotMax, morceauMaxS, regie}` ; rangé dans la médiathèque SANS mouvement (un film entier n'est ni mini-film ni morceau) et remis à la régie comme source. Si la régie refuse, le film reste rangé et `regie` dit pourquoi ; 422 type ou corps |
+| `GET /siege/films/{media}/frise` | `{film, pas, duree, images: [{t, largeur, image}]}` — une image par seconde (40 au plus), prise au MILIEU de sa tranche ; 422 si la durée du film n'est pas connue |
+| `POST /siege/films/lots` | `{media, morceaux: [{de, a, nom, produits?}] (1 à 12), commun: {usages?, moments?, seasons?, freeTags?, category?, subcategory?, shopId?}, envoyer?}` → `{film, morceaux: [{rang, ok, nom, media, erreur, tfbuddy}], faits, rates, envoye}`. Coupe, tague, range et envoie en une fois ; **chaque morceau rend sa ligne et un refus n'arrête pas les autres** — on ne fait pas recommencer un découpage entier pour un morceau qui coince. Sans `envoyer`, `tfbuddy` reste `null` : la médiathèque range, elle ne publie pas |
 | `POST /siege/assistant/apercu`, `POST /siege/assistant/posts` | la proposition peut porter `fondFilm` (le numéro d'un média de la médiathèque) : une PHOTO prend l'image d'un instant déjà versée en fond du visuel (sous un voile de crème, `SOC_VA_VOILE`), une ANIMATION fait glisser le FILM sous le SVG, à la régie. Le produit reste par-dessus, en vraie photo |
 
 Régie (`signage/`), routes **internes** (demande de ce serveur, sans en-tête de mandataire ; sinon 403) :
-`POST /api/v1/films-trait/sources` (dépôt d'une vidéo à couper, 50 Mo, gardée 24 h), `POST …/morceaux`,
-`POST …/montages`, `POST …/instants`, `GET …/reglages` ; `POST /api/v1/rendus-svg` accepte `fond` (la source d'une
+`POST /api/v1/films-trait/sources` (dépôt d'une vidéo à couper, **200 Mo**, gardée 24 h), `POST …/morceaux`
+(qui garde le SON du film dont le morceau sort, `-map 0:a?` ; un montage reste muet), `POST …/montages`,
+`POST …/instants`, `POST …/frises` (`{source, duree, pas?, largeur?}` → `{images, pas, duree}` ; une durée déclarée
+trop longue arrête la frise à la fin du film au lieu de tout refuser), `GET …/reglages` (qui rend aussi `friseMax`) ; `POST /api/v1/rendus-svg` accepte `fond` (la source d'une
 vidéo, glissée sous le dessin). Dans la session de la régie : `GET /api/v1/minifilms/reglages` (le modèle, le coût, le
 solde RELEVÉ et son jour, et pourquoi la génération est fermée) et `POST /api/v1/minifilms/consigne`
 (`{motif, autre?, fond, duree}` → la consigne que la RÉGIE écrit, toujours close par « Aucun objet, aucune personne,
@@ -1777,6 +1784,6 @@ aucun texte, aucun logo. » ; 422 motif, fond ou durée). **La génération d'un
 lot 4, elle attend une clé Higgsfield et des crédits.
 
 Écarts au standard : ceux du Social (chemin sans segment `{app}`, pas d'enveloppe `{success, data, meta}`, erreurs
-`{error}` sans code machine) ; la médiathèque garde les siens. Recette : « Le fond de film » et les films dans
-`api/social/bin/tests.php`, « Couper, monter, extraire » et « Créer un mini-film » dans le `npm test` de la régie,
+`{error}` sans code machine) ; la médiathèque garde les siens. Recette : « Le fond de film » et « Déposer un film, le morceler,
+le taguer, l'envoyer » dans `api/social/bin/tests.php`, « Couper, monter, extraire » et « Créer un mini-film » dans le `npm test` de la régie,
 `api/tests/smoke.php` pour la médiathèque.

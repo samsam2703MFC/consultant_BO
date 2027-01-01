@@ -6959,6 +6959,166 @@ SocRegie::$transportJson = null; SocRegie::$transport = null; Tfb::$transport = 
 
 
 
+/**
+ * Appelle une route des films comme le ferait api.php, en posant le corps (JSON ou brut) et la
+ * requête là où le code les lit, et en rendant une erreur comme un couple [code, corps].
+ *
+ * @param array<string,mixed> $json  le corps JSON
+ * @param array<string,string> $get  la requête
+ * @return array{0:int,1:array<string,mixed>}
+ */
+function socFilmsRouteEssai(string $method, string $path, array $json = [], array $get = [], ?string $brut = null): array
+{
+    $getAvant = $_GET;
+    $_GET = $get;
+    $GLOBALS['SOC_BODY'] = $json;
+    if ($brut !== null) { $GLOBALS['SOC_RAW'] = $brut; }
+    try {
+        $r = socFilmsRoute($method, $path);
+        return $r === null ? [404, []] : [(int) $r[0], (array) $r[1]];
+    } catch (HttpError $e) {
+        return [$e->status, ['error' => $e->getMessage()]];
+    } finally {
+        $_GET = $getAvant;
+        unset($GLOBALS['SOC_BODY'], $GLOBALS['SOC_RAW']);
+    }
+}
+
+echo "Déposer un film, le morceler, le taguer, l’envoyer (§10)\n";
+// Deux faux serveurs : la médiathèque du Marketing et la régie. Ils rendent ce que les vrais
+// rendent, et retiennent ce qu'on leur a demandé : c'est la forme des appels qu'on vérifie ici.
+$dfMedias = [
+    '40' => ['id' => '40', 'kind' => 'video', 'name' => 'Vitrine de midi', 'durationMs' => 15000, 'width' => 1080,
+        'height' => 1350, 'format' => 'portrait', 'bytes' => 4600000, 'thumbnailUrl' => null,
+        'stableUrls' => ['original' => 'https://m.test/api/v1/public/marketing/media-files/aaa'],
+        'tags' => ['movements' => [], 'products' => []]],
+];
+$dfAppels = [];
+$dfProchain = 41;
+// Le jeton de service, comme pour la médiathèque plus haut : un fichier de la recette, jamais un vrai.
+$dfJeton = $tmp . '/service-token-films';
+file_put_contents($dfJeton, str_repeat('t', 40));
+socSettingPut('marketing_service_token_file', $dfJeton);
+socSettingPut('marketing_media_api', 'http://marketing.test/api/v1/marketing');
+socSettingPut('regie_interne', 'http://regie.test/signage');
+MarketingMedia::$transport = static function (string $method, string $url, array $headers, ?string $body) use (&$dfMedias, &$dfAppels, &$dfProchain): array {
+    $chemin = (string) parse_url($url, PHP_URL_PATH);
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+    $dfAppels[] = [$method, $chemin, $q, $body === null ? null : strlen($body)];
+    $rep = static fn (int $c, array $j): array => [$c, (string) json_encode($j)];
+    if ($method === 'POST' && str_ends_with($chemin, '/media-assets')) {
+        $id = (string) $dfProchain++;
+        $dfMedias[$id] = ['id' => $id, 'kind' => 'video', 'name' => (string) ($q['name'] ?? ''), 'durationMs' => 3000,
+            'width' => 1080, 'height' => 1350, 'format' => 'portrait', 'bytes' => strlen((string) $body),
+            'thumbnailUrl' => null, 'stableUrls' => ['original' => 'https://m.test/api/v1/public/marketing/media-files/' . $id],
+            'tags' => ['movements' => array_values((array) ($q['movements'] ?? [])), 'products' => array_values((array) ($q['products'] ?? []))],
+            'recu' => $q];
+        return $rep(201, ['success' => true, 'data' => $dfMedias[$id], 'meta' => ['duplicate' => false]]);
+    }
+    if (preg_match('#/media-assets/(\d+)/tfbuddy$#', $chemin, $m)) {
+        return $rep(200, ['success' => true, 'data' => ['ok' => true, 'tfbId' => 900 + (int) $m[1], 'message' => 'versé']]);
+    }
+    if (preg_match('#/media-assets/(\d+)$#', $chemin, $m)) {
+        $x = $dfMedias[$m[1]] ?? null;
+        return $x === null ? $rep(404, ['success' => false, 'error' => ['code' => 'NOT_FOUND', 'message' => 'inconnu']])
+            : $rep(200, ['success' => true, 'data' => $x]);
+    }
+    return $rep(404, ['success' => false, 'error' => ['code' => 'NOT_FOUND', 'message' => $chemin]]);
+};
+$dfRegie = [];
+// Le fichier du média, et les rendus de la régie : la recette les rend, aucune requête ne sort.
+// Un MP4 commence par sa boîte `ftyp`, un JPEG par FFD8 : le code le vérifie, la recette le respecte.
+$dfMp4 = "\x00\x00\x00\x18" . 'ftypmp42' . str_repeat('v', 512);
+$dfJpg = "\xFF\xD8\xFF\xE0" . str_repeat('j', 256);
+SocRegie::$transport = static function (string $url) use ($dfMp4, $dfJpg): array {
+    return [200, str_ends_with($url, '.jpg') ? $dfJpg : $dfMp4];
+};
+SocFilmFichier::$transport = static fn (string $url): array => [200, str_repeat('F', 4096)];
+SocRegie::$transportFichier = static function (string $chemin, string $octets, string $type) use (&$dfRegie): array {
+    $dfRegie[] = ['POST', $chemin, strlen($octets)];
+    return [201, ['id' => 'abc0000000000000000000ef']];
+};
+SocRegie::$transportJson = static function (string $methode, string $url, ?array $json) use (&$dfRegie): array {
+    $dfRegie[] = [$methode, $url, $json];
+    if (str_ends_with($url, '/films-trait/frises')) {
+        $n = (int) ceil(((float) ($json['duree'] ?? 0)) / ((float) ($json['pas'] ?? 1)));
+        $im = [];
+        for ($i = 0; $i < $n; $i++) { $im[] = ['t' => $i * $json['pas'] + $json['pas'] / 2, 'largeur' => $json['largeur'] ?? 200, 'image' => 'data:image/jpeg;base64,/9j/x']; }
+        return [200, ['images' => $im, 'pas' => $json['pas'], 'duree' => $json['duree']]];
+    }
+    if (str_ends_with($url, '/films-trait/morceaux')) { return [202, ['id' => str_pad(dechex(count($dfRegie)), 24, '0', STR_PAD_LEFT)]]; }
+    if (preg_match('#/films-trait/[a-f0-9]{24}$#', $url)) {
+        return [200, ['status' => 'pret', 'url' => 'http://regie.test/signage/stories/x.mp4', 'apercu' => 'http://regie.test/signage/stories/x.jpg']];
+    }
+    return [404, []];
+};
+
+// Le dépôt : le type est vérifié ICI, avant d'occuper le réseau avec un fichier qui ne passera pas.
+$dfCorps = str_repeat('M', 2048);
+[$c] = socFilmsRouteEssai('POST', '/siege/films/depots', [], ['type' => 'application/pdf']);
+check('dépôt : un PDF annoncé comme tel → 422 sans toucher la médiathèque', $c === 422);
+[$c] = socFilmsRouteEssai('POST', '/siege/films/depots', [], ['type' => 'video/mp4'], '');
+check('dépôt : corps vide → 422', $c === 422);
+$dfAppels = [];
+[$c, $dep] = socFilmsRouteEssai('POST', '/siege/films/depots', [], ['type' => 'video/mp4', 'nom' => 'Vitrine de midi'], $dfCorps);
+check('dépôt : 201, le film rangé dans la médiathèque et remis à la régie', $c === 201 && ($dep['media']['id'] ?? '') === '41'
+    && ($dep['source'] ?? '') !== '' && array_key_exists('regie', $dep) && $dep['regie'] === null, json_encode([$c, $dep['media']['id'] ?? null, $dep['source'] ?? null, $dep['regie'] ?? null]));
+check('dépôt : le film entier n’a PAS de mouvement — il n’est ni mini-film ni morceau',
+    !array_key_exists('movements', (array) ($dfMedias['41']['recu'] ?? [])), json_encode($dfMedias['41']['recu'] ?? null));
+check('dépôt : l’écran reçoit les bornes du découpage (pas, lot, durée d’un morceau)',
+    ($dep['frisePas'] ?? 0) === SOC_FILM_FRISE_PAS && ($dep['lotMax'] ?? 0) === SOC_FILM_LOT_MAX && ($dep['morceauMaxS'] ?? 0) === SOC_FILM_MORCEAU_MAX_S);
+
+// La régie refuse la source : le film reste rangé. On le DIT, on ne défait rien.
+$regieAvant = SocRegie::$transportFichier;
+SocRegie::$transportFichier = static fn (string $c, string $o, string $t): array => [503, ['error' => 'régie éteinte']];
+$GLOBALS['SOC_FILM_OUBLIER'] = true;
+[$c, $dep2] = socFilmsRouteEssai('POST', '/siege/films/depots', [], ['type' => 'video/mp4', 'nom' => 'Sans régie'], $dfCorps);
+check('dépôt : régie absente → le film est quand même rangé, et l’écran sait pourquoi il ne pourra pas le couper',
+    $c === 201 && ($dep2['media']['id'] ?? '') !== '' && ($dep2['source'] ?? 'x') === '' && is_string($dep2['regie'] ?? null), json_encode([$c, $dep2['regie'] ?? null]));
+SocRegie::$transportFichier = $regieAvant;
+$GLOBALS['SOC_FILM_OUBLIER'] = true;
+
+// La frise : une image par seconde, prise au MILIEU de sa tranche.
+[$c, $fr] = socFilmsRouteEssai('GET', '/siege/films/40/frise');
+check('frise : 15 images pour 15 s, la première au milieu de sa tranche', $c === 200 && count($fr['images'] ?? []) === 15
+    && abs(((float) ($fr['images'][0]['t'] ?? 0)) - 0.5) < 0.01 && ($fr['film']['nom'] ?? '') === 'Vitrine de midi', json_encode([$c, count($fr['images'] ?? [])]));
+$dfMedias['42'] = ['id' => '42', 'kind' => 'video', 'name' => 'Durée inconnue', 'durationMs' => null, 'tags' => ['movements' => [], 'products' => []]];
+[$c] = socFilmsRouteEssai('GET', '/siege/films/42/frise');
+check('frise : sans durée lue dans le fichier → 422, au lieu d’une frise vide', $c === 422);
+
+// Le lot : couper, taguer, ranger, envoyer — et un refus n'arrête pas les autres.
+$dfAppels = [];
+[$c, $lot] = socFilmsRouteEssai('POST', '/siege/films/lots', [
+    'media' => '40',
+    'morceaux' => [['de' => 0.5, 'a' => 2.0, 'nom' => 'Les mains'], ['de' => 2.5, 'a' => 5.5, 'nom' => 'La vitrine']],
+    'commun' => ['usages' => ['ecrans', 'reseaux'], 'moments' => ['midi'], 'freeTags' => ['lunch']],
+    'envoyer' => true,
+]);
+check('lot : deux morceaux coupés, rangés, envoyés', $c === 200 && ($lot['faits'] ?? 0) === 2 && ($lot['rates'] ?? 1) === 0
+    && ($lot['morceaux'][0]['tfbuddy']['ok'] ?? false) === true, json_encode([$c, $lot['faits'] ?? null, $lot['morceaux'][0]['erreur'] ?? null]));
+$versés = array_values(array_filter($dfAppels, static fn ($a) => $a[0] === 'POST' && str_ends_with($a[1], '/media-assets')));
+check('lot : chaque morceau porte le mouvement « morceau », les étiquettes du lot, et d’où il sort',
+    count($versés) === 2 && ($versés[0][2]['movements'] ?? []) === ['morceau'] && ($versés[0][2]['moments'] ?? []) === ['midi']
+    && (int) ($versés[0][2]['originMediaId'] ?? 0) === 40 && (int) ($versés[0][2]['clipFromMs'] ?? 0) === 500
+    && (int) ($versés[0][2]['clipToMs'] ?? 0) === 2000, json_encode($versés[0][2] ?? null));
+[$c, $lot2] = socFilmsRouteEssai('POST', '/siege/films/lots', [
+    'media' => '40', 'morceaux' => [['de' => 0, 'a' => 1, 'nom' => 'Bon'], ['de' => 9, 'a' => 3, 'nom' => 'Bornes à l’envers']], 'commun' => [], 'envoyer' => false,
+]);
+check('lot : un morceau refusé n’arrête pas les autres — chacun rend sa ligne',
+    $c === 200 && ($lot2['faits'] ?? 0) === 1 && ($lot2['rates'] ?? 0) === 1
+    && ($lot2['morceaux'][0]['ok'] ?? false) === true && ($lot2['morceaux'][1]['ok'] ?? true) === false
+    && is_string($lot2['morceaux'][1]['erreur'] ?? null), json_encode([$lot2['faits'] ?? null, $lot2['rates'] ?? null, $lot2['morceaux'][1]['erreur'] ?? null]));
+check('lot : sans « envoyer », rien ne part chez TF Buddy — la médiathèque range, elle ne publie pas',
+    ($lot2['envoye'] ?? true) === false && array_key_exists('tfbuddy', $lot2['morceaux'][0]) && $lot2['morceaux'][0]['tfbuddy'] === null,
+    json_encode([$lot2['envoye'] ?? null, $lot2['morceaux'][0]['tfbuddy'] ?? 'absent']));
+[$c] = socFilmsRouteEssai('POST', '/siege/films/lots', ['media' => '40', 'morceaux' => [], 'commun' => []]);
+check('lot : aucun morceau → 422', $c === 422);
+[$c] = socFilmsRouteEssai('POST', '/siege/films/lots', ['media' => '40',
+    'morceaux' => array_fill(0, SOC_FILM_LOT_MAX + 1, ['de' => 0, 'a' => 1]), 'commun' => []]);
+check('lot : plus de ' . SOC_FILM_LOT_MAX . ' morceaux → 422', $c === 422);
+MarketingMedia::$transport = null; SocRegie::$transport = null; SocRegie::$transportFichier = null; SocRegie::$transportJson = null; SocFilmFichier::$transport = null;
+@unlink($dfJeton);
+
 echo "Authentification partagée avec le cockpit\n";
 Db::exec("INSERT INTO ceo_app_setting VALUES ('authSecret', ?), ('authPasswordHash', ?)", [json_encode('S3CR3T'), json_encode(password_hash('x', PASSWORD_DEFAULT))]);
 $exp = (string) (time() + 3600);

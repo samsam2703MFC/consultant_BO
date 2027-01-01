@@ -168,6 +168,9 @@ final class SocFilmFichier
 function socFilmSource(array $media): string
 {
     static $vues = [];
+    // La recette rejoue le même média avec d'autres transports : sans cela elle lirait la
+    // source de l'essai précédent. En ligne, une requête ne voit qu'une fois chaque film.
+    if (array_key_exists('SOC_FILM_OUBLIER', $GLOBALS)) { $vues = []; unset($GLOBALS['SOC_FILM_OUBLIER']); }
     $id = (string) ($media['id'] ?? '');
     if (isset($vues[$id])) { return $vues[$id]; }
 

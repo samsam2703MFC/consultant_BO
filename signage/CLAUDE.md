@@ -52,11 +52,17 @@ Lire aussi le `CLAUDE.md` de la racine. Le détail du fonctionnement est dans `R
   l'adresse n'est pas annoncée).
 - **Couper, monter, extraire, et le fond d'un post animé** (01/01/2027, lot 3 de la même spec) : quatre routes
   **internes** de plus (`server/story-render.js`, `server/api.js`) — `POST /api/v1/films-trait/sources` (une vidéo à
-  travailler, 50 Mo au plus, gardée 24 h puis purgée), `POST …/morceaux` (un extrait, réencodé, jamais `-c copy`),
+  travailler, 200 Mo au plus, gardée 24 h puis purgée), `POST …/morceaux` (un extrait, réencodé, jamais `-c copy`),
   `POST …/montages` (2 à 4 morceaux bout à bout ; ce qui manque au format est comblé en **CRÈME**, jamais en noir) et
   `POST …/instants` (l'image d'une seconde, en JPEG). `POST /api/v1/rendus-svg` accepte en plus `fond` : la source
   d'une vidéo que ffmpeg passe SOUS le dessin (le SVG est rendu sur fond transparent, `omitBackground`). Le Social
   s'en sert pour les trois sorties de la médiathèque (`marketing/app/CLAUDE.md`).
+  **La frise** (01/01/2027, §10) : `POST /api/v1/films-trait/frises {source, duree, pas?, largeur?}` rend une image
+  toutes les N secondes (40 au plus), prise au MILIEU de chaque tranche — à 0 s on tombe souvent sur un fondu
+  d'ouverture. Une durée déclarée plus longue que le film ne fait pas tout échouer : la frise s'arrête à la fin et
+  rend ce qu'elle a vu. **Le son** : une coupe garde celui du film dont elle sort (`-map 0:a?` — le « ? » laisse
+  passer un film muet sans rien inventer) ; un montage reste muet, ses morceaux venant de films différents. Une
+  source monte à **200 Mo** : la borne est celle de PHP côté Marketing, pas celle de la régie.
 - **Le tiroir « Médiathèque » a une cinquième source** : l'onglet « Mini-films » (`public/js/film-editor.js`), les
   mouvements de la médiathèque du Marketing (`GET /film-media/marketing?mouvement=…`) — des DÉCORS qui se posent sous
   le trait, jamais un produit.

@@ -114,6 +114,23 @@ ceux de la racine du dépôt.
     ces routes fabriquent et rangent, elles ne publient pas.
   - La coupe, le montage et l'extraction d'un instant sont faits par la RÉGIE (`signage/`, routes internes
     `/api/v1/films-trait/…`) : il n'y a pas de second moteur vidéo ici. Registre : `docs/API_REGISTRY.md`.
+  - **Déposer un film, le morceler, le taguer, l'envoyer** (01/01/2027, Sam : « Rajoute la possibilité de uploader
+    une vidéo, de la morceler, la taguer et l'envoyer vers la médiathèque » ; spec §10, maquette
+    `docs/maquettes/deposer-un-film/`) : un bouton « Déposer un film » dans la médiathèque ouvre un assistant à quatre
+    étapes (`src/views/media/DeposerFilm.tsx`, la coquille `.imp__*` de l'assistant d'import) — **Le film · Les
+    morceaux · Les étiquettes · L'envoi**. Le film entier est rangé SANS mouvement (il n'est ni mini-film ni
+    morceau) et remis à la régie comme source (`POST /siege/films/depots`) ; la frise d'une image par seconde
+    (`GET /siege/films/{media}/frise`) sert à choisir les bornes ; le lot coupe, tague, range et envoie en une fois
+    (`POST /siege/films/lots`), chaque morceau rendant sa ligne — **un refus n'arrête pas les autres**. L'envoi chez
+    TF Buddy se fait par `POST /api/v1/marketing/media-assets/{id}/tfbuddy` (`MediaTfbService::pushOne`), la forme qui
+    passe depuis le 12/12/2026 ; un refus de TF Buddy est une réponse, pas une panne, et l'écran la montre.
+    « Il montre » liste les produits du WEBSHOP, pas une case à cocher : c'est le seul vocabulaire que la médiathèque
+    accepte, et sans lui la garde du mini-film (§9.4) n'aurait rien à lire.
+  - **La taille d'un film déposé suit le serveur** : `MediaStore::videoMaxBytes()` prend le plus grand des 45 Mio
+    historiques et de ce que `post_max_size` accepte, moins une marge. C'est PHP qui refuse un corps trop gros avant
+    que le code le voie : pour des films plus lourds on relève `post_max_size` et `memory_limit` dans la configuration
+    PHP du serveur, et la médiathèque suit toute seule. TF Buddy, lui, plafonne un fichier à 40 Mo : ce sont les
+    morceaux qui partent, pas le film entier.
 - **« Se connecter avec mon téléphone »** (18/12/2026, maquette `docs/maquettes/passage-portails/`) : sans session,
   `GET …/session` rend `connexion_commune` (l'« aller » du cockpit vers le Marketing, tiré de `pil_api_url` ; null sans
   adresse publiée) et `LoginView` en fait l'action principale, bordeaux ; le compte de l'ERP passe dessous, en blanc.
