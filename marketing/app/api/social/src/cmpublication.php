@@ -39,7 +39,7 @@ declare(strict_types=1);
  */
 
 const SOC_CMPUB_TYPES = ['post' => 'Post photo', 'story' => 'Story', 'reel' => 'Reel', 'carrousel' => 'Carrousel', 'evenement' => 'Événement'];
-const SOC_CMPUB_SOURCES = ['video_ecran' => 'Vidéo écran magasin', 'animation' => 'Mon animation'];
+const SOC_CMPUB_SOURCES = ['video_ecran' => 'Vidéo écran magasin', 'animation' => 'Mon animation', 'film_trait' => 'Film au trait'];
 const SOC_CMPUB_RESEAUX = ['fb' => 'Facebook', 'ig' => 'Instagram', 'les_deux' => 'Les deux'];
 // Le magasin avant le film : la régie liste les vidéos écran d'UN magasin (demande des écrans du Marketing, 18/12/2026).
 const SOC_CMPUB_ORDRE = ['type', 'source', 'magasin', 'film', 'reseaux', 'quand', 'boost'];
@@ -635,6 +635,41 @@ function socCmPubDuree(array $b, array $film): ?float
 }
 
 /**
+ * Le post d'une story à valider (mar_sa_content, « À valider », `origine: cm`), écrit tel quel : `socCmPubSoumettre` et le
+ * film au trait qu'un magasin remet au réseau (`sfAbFilm`) passent tous deux par ici, donc par la même file.
+ * `$a` : contentId, titre, le (AAAA-MM-JJ HH:MM), magasin, fb, ig, campagne, boost, source, conversation, auteur,
+ * tfbId, rendu, filmId, filmNom, duree, sourceVideo.
+ */
+function socCmPubStoryPost(array $a): array
+{
+    $cid = (string) $a['contentId'];
+    $le = (string) $a['le'];
+    $mag = (string) $a['magasin'];
+    return array_replace(socItem('posts', $cid) ?? [], [
+        'id' => $cid, 'title' => (string) $a['titre'], 'type' => 'Story', 'status' => 'À valider',
+        'date' => substr($le, 0, 10), 'time' => substr($le, 11, 5), 'campaign' => $a['campagne'] ?? null,
+        'shops' => [$mag], 'ch' => [$mag => ['fb' => (bool) $a['fb'], 'ig' => (bool) $a['ig']]], 'fb' => (bool) $a['fb'], 'ig' => (bool) $a['ig'],
+        'text' => '', 'textNl' => '', 'img' => socCmPubLienEcran($cid, 'apercu'), 'media' => [], 'author' => (string) $a['auteur'],
+        // La story est dans la médiathèque de TF Buddy (storyTfbId) ; les écrans la lisent par la route du Social.
+        'origine' => 'cm', 'story' => 'seule', 'storyVideo' => socCmPubLienEcran($cid, 'video'), 'storyImg' => socCmPubLienEcran($cid, 'apercu'),
+        'storyTfbId' => (int) $a['tfbId'], 'storyRendu' => (string) $a['rendu'], 'filmId' => (string) $a['filmId'],
+        'source' => (string) $a['source'], 'conversation' => $a['conversation'] ?? null, 'boost' => (int) ($a['boost'] ?? 0), 'soumisLe' => date('Y-m-d H:i:s'),
+        // Ce que le calendrier du siège montre (CalendrierView) : le nom du film, sa durée, la vidéo écran d'origine.
+        'filmNom' => (string) ($a['filmNom'] ?? ''), 'duree' => $a['duree'] ?? null, 'sourceVideo' => $a['sourceVideo'] ?? null,
+    ]);
+}
+
+/** Demande la validation du franchiseur pour ce post : en attente, échéance = l'heure prévue. Rejouée, elle se remet à neuf. */
+function socCmPubValidationDemander(string $cid, string $auteur, string $echeance, int $boost): void
+{
+    Db::exec('INSERT INTO mar_sa_validation (content_id, statut, demandee_par, demandee_le, echeance, decidee_par, decidee_le, motif, boost_centimes)
+              VALUES (?, \'en_attente\', ?, ?, ?, NULL, NULL, NULL, ?)
+              ON DUPLICATE KEY UPDATE statut = \'en_attente\', demandee_par = VALUES(demandee_par), demandee_le = VALUES(demandee_le),
+              echeance = VALUES(echeance), decidee_par = NULL, decidee_le = NULL, motif = NULL, boost_centimes = VALUES(boost_centimes)',
+        [$cid, $auteur, date('Y-m-d H:i:s'), $echeance, $boost]);
+}
+
+/**
  * Soumet la story au franchiseur : le post (mar_sa_content, « À valider », `origine: cm`) et sa validation (en attente,
  * échéance = l'heure prévue ; « maintenant » = dans 15 minutes, le temps de valider). Rien n'entre dans la file de
  * publication : c'est l'approbation qui l'y met (socCmPubDecider). Une story renvoyée « à corriger » garde son post.
@@ -670,27 +705,17 @@ function socCmPubSoumettre(string $id, array $b): array
         $fb = in_array($r['reseaux'], ['fb', 'les_deux'], true);
         $ig = in_array($r['reseaux'], ['ig', 'les_deux'], true);
         $cid = $c['content_id'] ?? ('cm' . bin2hex(random_bytes(8)));
-        $avant = socItem('posts', $cid) ?? [];
-        $post = array_replace($avant, [
-            'id' => $cid, 'title' => 'Story · ' . ($film['nom'] !== '' ? $film['nom'] : $film['filmId']), 'type' => 'Story', 'status' => 'À valider',
-            'date' => substr($le, 0, 10), 'time' => substr($le, 11, 5), 'campaign' => $c['contexte']['campagneId'] ?? null,
-            'shops' => [$mag], 'ch' => [$mag => ['fb' => $fb, 'ig' => $ig]], 'fb' => $fb, 'ig' => $ig, 'text' => '', 'textNl' => '',
-            'img' => socCmPubLienEcran($cid, 'apercu'), 'media' => [], 'author' => socUser(),
-            // La story est dans la médiathèque de TF Buddy (storyTfbId) ; les écrans la lisent par la route du Social.
-            'origine' => 'cm', 'story' => 'seule', 'storyVideo' => socCmPubLienEcran($cid, 'video'), 'storyImg' => socCmPubLienEcran($cid, 'apercu'),
-            'storyTfbId' => $tfbId, 'storyRendu' => $rendu, 'filmId' => $film['filmId'],
-            'source' => $r['source'], 'conversation' => $c['id'], 'boost' => (int) $r['boost'], 'soumisLe' => date('Y-m-d H:i:s'),
-            // Ce que le calendrier du siège montre (CalendrierView) : le nom du film, sa durée, la vidéo écran d'origine.
-            'filmNom' => $film['nom'], 'duree' => $duree, 'sourceVideo' => $film['video'] ?? null,
+        $post = socCmPubStoryPost([
+            'contentId' => $cid, 'titre' => 'Story · ' . ($film['nom'] !== '' ? $film['nom'] : $film['filmId']), 'le' => $le,
+            'magasin' => $mag, 'fb' => $fb, 'ig' => $ig, 'campagne' => $c['contexte']['campagneId'] ?? null, 'boost' => (int) $r['boost'],
+            'source' => (string) $r['source'], 'conversation' => $c['id'], 'auteur' => socUser(),
+            'tfbId' => $tfbId, 'rendu' => $rendu, 'filmId' => (string) $film['filmId'], 'filmNom' => (string) $film['nom'],
+            'duree' => $duree, 'sourceVideo' => $film['video'] ?? null,
         ]);
         socItemPut('posts', $post);
         socUnqueue($cid);
         $echeance = $le . ':00';
-        Db::exec('INSERT INTO mar_sa_validation (content_id, statut, demandee_par, demandee_le, echeance, decidee_par, decidee_le, motif, boost_centimes)
-                  VALUES (?, \'en_attente\', ?, ?, ?, NULL, NULL, NULL, ?)
-                  ON DUPLICATE KEY UPDATE statut = \'en_attente\', demandee_par = VALUES(demandee_par), demandee_le = VALUES(demandee_le),
-                  echeance = VALUES(echeance), decidee_par = NULL, decidee_le = NULL, motif = NULL, boost_centimes = VALUES(boost_centimes)',
-            [$cid, $c['auteur'], date('Y-m-d H:i:s'), $echeance, (int) $r['boost']]);
+        socCmPubValidationDemander($cid, (string) $c['auteur'], $echeance, (int) $r['boost']);
         $c['statut'] = 'soumise';
         $c['content_id'] = $cid;
         socCmPubEcrire($c);

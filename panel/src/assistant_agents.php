@@ -487,7 +487,8 @@ function agtBudgetDe(mixed $b): ?array
     if (is_array($b['detail'] ?? null)) {
         $d = $b['detail'];
         $out['detail'] = ['questions' => round((float) ($d['questions'] ?? 0), 2), 'textes' => round((float) ($d['textes'] ?? 0), 2), 'pub' => round((float) ($d['pub'] ?? 0), 2), 'voix' => round((float) ($d['voix'] ?? 0), 2),
-            'affiches' => round((float) ($d['affiches'] ?? 0), 2)];   // les affiches du community manager (10/12/2026, src/assistant_affiche.php)
+            'affiches' => round((float) ($d['affiches'] ?? 0), 2),   // les affiches du community manager (10/12/2026, src/assistant_affiche.php)
+            'films' => round((float) ($d['films'] ?? 0), 2)];         // ses films au trait (01/01/2027, src/assistant_film.php)
     }
     return $out;
 }

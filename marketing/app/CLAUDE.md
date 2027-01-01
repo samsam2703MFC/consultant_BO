@@ -68,6 +68,18 @@ ceux de la racine du dépôt.
   médiathèque de TF Buddy (compte admin ; Sam : « ovh n'existe pas, tout est via la médiathèque, api tfbuddy ») : le post
   garde `storyTfbId`, les écrans la lisent par `…/siege/publications/medias/{id}/video|apercu` (renvoi vers un lien signé
   15 min) et Meta reçoit un lien signé demandé à la publication. Relevés J+1 / J+7 (`mar_sa_releve`, tâche `cm` du cron). Lot 1 : story seulement, sans boost.
+- **Le film au trait d'un magasin, publié en story** (01/01/2027, lot 2 de la spec
+  `docs/superpowers/specs/2027-01-01-films-au-trait-community-manager-design.md` de la racine) : « Film au trait »
+  s'ajoute aux sources d'une publication (`SOC_CMPUB_SOURCES`, `film_trait`), à côté de « Vidéo écran magasin » et de
+  « Mon animation ». Le magasin fait son film chez Troop (la régie le rend) et le remet au réseau au clic du franchisé :
+  `POST /integration/franchise/films` (`sfAbFilm` de `api/social/src/agentboutique.php`, jeton de service, gate
+  « Avec Trooper ») — la vidéo reçue n'est qu'une ADRESSE de la régie (`socCmPubRenduRegie` en tire le numéro du rendu),
+  le MP4 est repris **chez la régie** et versé dans la médiathèque de TF Buddy, et la story part « À valider » avec sa
+  validation du franchiseur (`mar_sa_validation`), exactement comme celles du siège : `socCmPubStoryPost` et
+  `socCmPubValidationDemander` (extraits de `socCmPubSoumettre`) servent les deux. Facebook seul (Instagram reste au
+  siège), sans boost, rien dans la file : c'est l'approbation qui l'y met. La clé `film:<n° chez Troop>` est gardée dans
+  `post.filmCle` : jamais deux stories pour le même film. Le jour est le premier que le calendrier du réseau ouvre à ce
+  magasin, à l'heure du réseau. Côté magasin : `panel/CLAUDE.md` › « Le film au trait du magasin ».
 - **La carte du post : textes, place du texte, photo ou animation** (18/12/2026, maquette
   `docs/maquettes/carte-post-textes-animation/`, spec `docs/superpowers/specs/2026-12-18-carte-post-textes-positions-animation-design.md`
   de la racine) : dans `CarteSiege.tsx` (siège et magasin), les quatre textes du visuel (`textes` de la proposition,

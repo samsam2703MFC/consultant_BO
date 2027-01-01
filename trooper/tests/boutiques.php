@@ -17,7 +17,7 @@ $tmp = sys_get_temp_dir() . '/trooper-boutiques-' . getmypid();
 @mkdir("$tmp/donnees", 0770, true);
 file_put_contents("$tmp/config.php", "<?php return ['dsn' => 'sqlite:$tmp/t.sqlite', 'user' => '', 'pass' => '', 'donnees' => '$tmp/donnees', 'boutiques' => '$tmp/aucune'];\n");
 $site = dirname(__DIR__) . '/public/trooper';
-[$pc, $ps, $pso, $pel] = [18951, 18952, 18953, 18954];
+[$pc, $ps, $pso, $pel, $prg] = [18951, 18952, 18953, 18954, 18955];
 putenv("TROOPER_CONFIG=$tmp/config.php");
 putenv("TROOPER_ANTHROPIC_URL=http://127.0.0.1:$pc");
 putenv("TROOPER_SOCIAL_URL=http://127.0.0.1:$pso");
@@ -26,6 +26,9 @@ putenv("TROOPER_ELEVENLABS_URL=http://127.0.0.1:$pel");
 putenv("FAUX_JOURNAL=$tmp/claude.jsonl");
 putenv("FAUX_EL_JOURNAL=$tmp/el.jsonl");
 putenv("FAUX_SOCIAL_ETAT=$tmp/social.json");
+putenv("TROOPER_SIGNAGE_URL=http://127.0.0.1:$prg/signage");   // la régie des écrans, pour les films au trait (01/01/2027)
+putenv("FAUSSE_REGIE_JOURNAL=$tmp/regie.jsonl");
+putenv("FAUSSE_REGIE_ETAT=$tmp/regie.json");
 putenv('TROOPER_SANS_SYNCHRO_AUTO=1');
 foreach (['ANTHROPIC_API_KEY', 'WSM_ANTHROPIC_API_KEY', 'GITHUB_TOKEN', 'ELEVENLABS_API_KEY'] as $e) putenv($e);
 $log = fn($n) => [1 => ['file', "$tmp/$n.log", 'a'], 2 => ['file', "$tmp/$n.log", 'a']];
@@ -34,6 +37,7 @@ $procs = [
     proc_open([PHP_BINARY, '-S', "127.0.0.1:$ps", '-t', $site], $log('site'), $x2, $site, null),
     proc_open([PHP_BINARY, '-S', "127.0.0.1:$pso", __DIR__ . '/faux_social.php'], $log('social'), $x3, null, null),
     proc_open([PHP_BINARY, '-S', "127.0.0.1:$pel", __DIR__ . '/faux_elevenlabs.php'], $log('el'), $x4, null, null),
+    proc_open([PHP_BINARY, '-S', "127.0.0.1:$prg", __DIR__ . '/fausse_regie.php'], $log('regie'), $x5, null, null),
 ];
 register_shutdown_function(function () use ($procs, $tmp) { foreach ($procs as $p) proc_terminate($p); exec('rm -rf ' . escapeshellarg($tmp)); });
 usleep(700000);
@@ -52,6 +56,7 @@ function btq(array $corps, ?string $jeton = 'jeton-social-test'): array {
     return [$c, json_decode($r, true) ?? $r];
 }
 $claude = fn(): array => is_file("$tmp/claude.jsonl") ? array_map(fn($l) => json_decode($l, true), file("$tmp/claude.jsonl", FILE_IGNORE_NEW_LINES)) : [];
+$regie = fn(): array => is_file("$tmp/regie.jsonl") ? array_map(fn($l) => json_decode($l, true), file("$tmp/regie.jsonl", FILE_IGNORE_NEW_LINES)) : [];
 $corbais = ['id' => '2', 'nom' => 'Berlo - Corbais', 'ville' => 'Corbais'];
 $semaine = ['posts' => 0, 'quota' => 3, 'aTraiter' => 1, 'enRetard' => 0, 'note' => 4.6];
 $j1 = date('Y-m-d', strtotime('+2 days')); $j2 = date('Y-m-d', strtotime('+5 days')); $j3 = date('Y-m-d', strtotime('+8 days'));
@@ -552,6 +557,114 @@ ok('budget épuisé : 402, sans appel à Claude', $c === 402 && ($j['type'] ?? '
 [$c2, $j2] = btq(['op' => 'affiche_post', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $af['id'] ?? 0, 'langues' => ['fr']]);
 ok('budget épuisé : un nouveau post d\'affiche 402 ; celui déjà fait revient', $c === 402 && ($j['type'] ?? '') === 'budget' && $c2 === 200 && ($j2['deja'] ?? false) === true
     && count($claude()) === $avant, json_encode([$j, $c2]));
+tr_reglage_ecrire('boutique.budget_mois.atelier-by', '');
+
+echo "Les films au trait de la boutique (01/01/2027, lot 2)\n";
+// Ce que le gérant peut choisir, avant toute demande : les dessins de la régie, les couleurs de la charte, le décor fermé.
+$avant = count($claude());
+[$c, $ch] = btq(['op' => 'film_choix', 'client' => 'atelier-by', 'boutique' => $corbais]);
+$hexs = array_column((array) ($ch['couleurs'] ?? []), 'hex');
+ok('les choix du gérant : les dessins que la régie sert, les couleurs de la charte, sans appel à Claude',
+    $c === 200 && count((array) ($ch['traits'] ?? [])) === 3 && ($ch['traits'][1]['nom'] ?? '') === 'Couronne des rois'
+    && ($ch['regie'] ?? false) === true && count($claude()) === $avant, json_encode($ch['traits'] ?? $ch, JSON_UNESCAPED_UNICODE));
+ok('ni noir ni fond clair dans les couleurs proposées : un trait doit se voir sur le fond crème',
+    !in_array('#000000', $hexs, true) && !in_array('#FBF8F2', $hexs, true) && !in_array('#FFFFFF', $hexs, true) && !in_array('#F5EFE4', $hexs, true)
+    && in_array('#8D1D2C', $hexs, true) && ($ch['couleur_defaut'] ?? '') === '#8D1D2C', implode(' ', $hexs));
+ok('le décor IA est dit fermé, avec sa raison (lot 4) : le dashboard ne l\'invente pas',
+    ($ch['decor']['ouvert'] ?? true) === false && str_contains((string) ($ch['decor']['raison'] ?? ''), 'fond crème'), json_encode($ch['decor'] ?? null));
+ok('les bornes du magasin sont dites, jamais réglées par lui', ($ch['scenes_max'] ?? 0) === 3 && ($ch['duree_max'] ?? 0) == 12
+    && ($ch['largeur'] ?? 0) === 1080 && ($ch['hauteur'] ?? 0) === 1920, json_encode([$ch['scenes_max'] ?? null, $ch['duree_max'] ?? null]));
+
+// Le film lui-même : le gérant choisit son dessin et sa couleur, Troop compose, la régie rend.
+$avantR = count($regie());
+[$c, $f] = btq(['op' => 'film', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'un film pour la galette des rois',
+    'produit' => ['nom' => 'Galette frangipane', 'prix' => '24,90', 'gamme' => 'Épiphanie'], 'trait' => 'assets/crown.png', 'couleur' => '#6E4A2B', 'nouvelle' => true]);
+ok('le film est rendu : titre, phrase, durée, 1080 × 1920 et sa version légère', $c === 200 && ($f['titre'] ?? '') === 'Galette des rois — Corbais'
+    && str_contains((string) ($f['phrase'] ?? ''), 'story') && ($f['duree'] ?? 0) == 7.5 && ($f['largeur'] ?? 0) === 1080 && ($f['hauteur'] ?? 0) === 1920
+    && ($f['leger'] ?? false) === true && ($f['id'] ?? 0) > 0, json_encode($f, JSON_UNESCAPED_UNICODE));
+$demande = '';
+foreach ($claude() as $a) foreach ((array) ($a['body']['messages'] ?? []) as $m) foreach ((array) $m['content'] as $b)
+    if (($b['type'] ?? '') === 'text' && str_contains((string) $b['text'], 'Le gérant demande')) $demande = (string) $b['text'];
+ok('la demande porte les choix du gérant : son produit et son prix, son dessin, sa couleur', str_contains($demande, '« Galette frangipane » — 24,90 € (gamme Épiphanie)')
+    && str_contains($demande, 'assets/crown.png') && str_contains($demande, '#6E4A2B'), $demande);
+$env = [];
+foreach ($regie() as $r) if (($r['quoi'] ?? '') === 'film') $env = $r;
+ok('la régie reçoit les scènes AU PORTRAIT (p et boxP posés) et le nom du film', ($env['nom'] ?? '') === 'Galette des rois — Corbais'
+    && isset($env['scenes'][0]['layers'][0]['p']['x']) && isset($env['scenes'][0]['layers'][1]['boxP']['x']), json_encode($env['scenes'][0]['layers'][0] ?? null));
+ok('Troop a regardé son film avant de le faire rendre (essayer_film → aperçus de la régie)',
+    count(array_filter($regie(), fn($r) => ($r['quoi'] ?? '') === 'apercus')) >= 1);
+$sysF = ''; $outilsF = [];
+foreach ($claude() as $a) {
+    $t = (string) ($a['body']['system'][0]['text'] ?? '');
+    if (!str_contains($t, 'faiseur de FILMS AU TRAIT')) continue;
+    $sysF = $t;
+    $outilsF = array_column((array) ($a['body']['tools'] ?? []), 'name');
+}
+ok('ses seuls outils : modele_film, essayer_film, rendre_film (ni affiche, ni post, ni publication)',
+    $outilsF === ['modele_film', 'essayer_film', 'rendre_film'], implode(', ', $outilsF));
+ok('son prompt : le community manager de CETTE boutique, pas de noir, le produit jamais redessiné, rien n\'est publié',
+    str_contains($sysF, 'COMMUNITY MANAGER (MET-26)') && str_contains($sysF, 'Berlo - Corbais') && str_contains($sysF, 'JAMAIS de noir')
+    && str_contains($sysF, "n'est JAMAIS redessiné") && str_contains($sysF, 'Tu ne publies rien')
+    && !str_contains($sysF, 'mémoire du PDG') && !str_contains($sysF, 'Tes algorithmes'), mb_substr($sysF, 0, 200));
+ok('un outil hors de ses droits est refusé même appelé (preparer_post_facebook, $ctx[permis])',
+    (bool) count(array_filter($claude(), function ($a) {
+        foreach ((array) ($a['body']['messages'] ?? []) as $m) foreach ((array) $m['content'] as $b)
+            if (($b['type'] ?? '') === 'tool_result' && str_contains(json_encode($b, JSON_UNESCAPED_UNICODE), 'ne t\u2019est pas ouvert') || str_contains(json_encode($b, JSON_UNESCAPED_UNICODE), "ne t'est pas ouvert")) return true;
+        return false;
+    })));
+$conv = tr_un('SELECT * FROM ai_tro_conversations WHERE type = ? ORDER BY id DESC LIMIT 1', ['btq_film']);
+ok('sa conversation est du type btq_film, au client et à la boutique, hors du PDG',
+    $conv && (string) $conv['client'] === 'atelier-by' && (string) $conv['boutique'] === '2' && (int) $conv['personne_id'] === 0, json_encode($conv ? [$conv['type'], $conv['client'], $conv['boutique']] : null));
+
+// Les fichiers : à la boutique qui l'a demandé, et à elle seule.
+[$c, $fi] = btq(['op' => 'film_fichier', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $f['id'] ?? 0, 'f' => 'mp4']);
+ok('le MP4 revient à la boutique qui l\'a demandé, nommé d\'après le titre', $c === 200 && ($fi['type'] ?? '') === 'video/mp4'
+    && str_starts_with((string) ($fi['nom'] ?? ''), 'Galette-des-rois') && str_contains(base64_decode((string) ($fi['octets'] ?? '')), 'ftyp'), json_encode([$c, $fi['nom'] ?? null, $fi['type'] ?? null]));
+[$c, $fl] = btq(['op' => 'film_fichier', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $f['id'] ?? 0, 'f' => 'leger']);
+ok('la version légère pour Facebook a son propre fichier', $c === 200 && str_contains((string) ($fl['nom'] ?? ''), '-facebook.mp4'), (string) ($fl['nom'] ?? ''));
+[$c, $fa] = btq(['op' => 'film_fichier', 'client' => 'atelier-by', 'boutique' => $corbais, 'id' => $f['id'] ?? 0, 'f' => 'apercu']);
+ok('l\'image du film aussi (JPEG)', $c === 200 && ($fa['type'] ?? '') === 'image/jpeg' && str_starts_with(base64_decode((string) ($fa['octets'] ?? '')), "\xFF\xD8"));
+[$c, $j] = btq(['op' => 'film_fichier', 'client' => 'atelier-by', 'boutique' => ['id' => '4', 'nom' => 'Halle'], 'id' => $f['id'] ?? 0, 'f' => 'mp4']);
+ok('une autre boutique ne le voit pas : 404', $c === 404, json_encode($j));
+[$c] = btq(['op' => 'film_fichier', 'client' => 'autre-client', 'boutique' => $corbais, 'id' => $f['id'] ?? 0, 'f' => 'mp4']);
+ok('un autre client non plus : 404', $c === 404);
+$adr = (array) json_decode((string) tr_un('SELECT params FROM ai_tro_actions WHERE genre = ? ORDER BY id DESC LIMIT 1', ['film_boutique'])['params'], true);
+ok('l\'action garde les trois adresses, remontées sur le préfixe public de la régie (/signage)',
+    str_starts_with((string) ($adr['url'] ?? ''), '/signage/stories/') && str_ends_with((string) ($adr['url_leger'] ?? ''), '-leger.mp4')
+    && str_ends_with((string) ($adr['apercu'] ?? ''), '.jpg') && ($adr['client'] ?? '') === 'atelier-by' && ($adr['boutique'] ?? '') === '2', json_encode($adr['url'] ?? null));
+
+// Les règles de la marque sont vérifiées ICI, avant la régie : un film refusé repart à Troop avec la raison.
+$avantR = count(array_filter($regie(), fn($r) => ($r['quoi'] ?? '') === 'film'));
+[$c, $f2] = btq(['op' => 'film', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'MARQUEUR_NOIR un film de la galette', 'nouvelle' => true]);
+$refus = '';
+foreach ($claude() as $a) foreach ((array) ($a['body']['messages'] ?? []) as $m) foreach ((array) $m['content'] as $b)
+    if (($b['type'] ?? '') === 'text' && str_contains((string) $b['text'], 'Le serveur refuse ton film')) $refus = (string) $b['text'];
+ok('un trait noir est refusé avant tout appel à la régie, la raison repart à Troop, qui corrige', $c === 200 && str_contains($refus, 'le noir est interdit')
+    && count(array_filter($regie(), fn($r) => ($r['quoi'] ?? '') === 'film')) === $avantR + 1, $refus !== '' ? 'refus dit' : json_encode($f2));
+[$c, $f3] = btq(['op' => 'film', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'MARQUEUR_LONG un film de la galette', 'nouvelle' => true]);
+$refus2 = '';
+foreach ($claude() as $a) foreach ((array) ($a['body']['messages'] ?? []) as $m) foreach ((array) $m['content'] as $b)
+    if (($b['type'] ?? '') === 'text' && str_contains((string) $b['text'], '3 scènes au plus')) $refus2 = (string) $b['text'];
+ok('un film de magasin fait 3 scènes au plus (6 au siège) : refusé, dit, corrigé', $c === 200 && $refus2 !== '', $refus2);
+
+// Ce que le magasin ne choisit pas.
+[$c, $j] = btq(['op' => 'film', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'un film', 'couleur' => '#123456']);
+ok('une couleur hors de la charte : 422, sans appel à la régie', $c === 422 && str_contains((string) ($j['erreur'] ?? ''), 'couleur'), json_encode($j, JSON_UNESCAPED_UNICODE));
+[$c, $j] = btq(['op' => 'film', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'un film', 'trait' => '../../etc/passwd']);
+ok('un dessin qui n\'est pas de la régie : 422', $c === 422 && str_contains((string) ($j['erreur'] ?? ''), 'trait'), json_encode($j, JSON_UNESCAPED_UNICODE));
+[$c, $j] = btq(['op' => 'film', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'un film', 'decor' => 'ia']);
+ok('le décor IA demandé : refusé poliment (409), il attend le lot 4', $c === 409 && ($j['type'] ?? '') === 'decor', json_encode($j, JSON_UNESCAPED_UNICODE));
+[$c] = btq(['op' => 'film', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => '']);
+ok('sans demande : 422', $c === 422);
+
+// Le budget du mois de la boutique : les films s'y comptent, et s'y arrêtent.
+[, $b] = btq(['op' => 'budget', 'client' => 'atelier-by', 'boutique' => $corbais, 'detail' => true]);
+ok('les films ont leur ligne dans le détail du budget montré', isset($b['budget']['detail']['films']) && $b['budget']['detail']['films'] > 0
+    && !isset($b['budget']['coef']), json_encode($b['budget']['detail'] ?? null));
+tr_reglage_ecrire('boutique.budget_mois.atelier-by', '0,01');
+$avant = count($claude());
+[$c, $j] = btq(['op' => 'film', 'client' => 'atelier-by', 'boutique' => $corbais, 'demande' => 'encore un film']);
+ok('budget épuisé : 402, sans appel à Claude ni à la régie', $c === 402 && ($j['type'] ?? '') === 'budget' && count($claude()) === $avant, json_encode($j, JSON_UNESCAPED_UNICODE));
 tr_reglage_ecrire('boutique.budget_mois.atelier-by', '');
 
 // Dans le cockpit (sans TROOPER_CONFIG), l'entrée de serveur à serveur lit le jeton avant tout accès à la base : la

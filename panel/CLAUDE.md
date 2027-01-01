@@ -1214,6 +1214,24 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
     (« – nom: prix € », le nom de TF Buddy tel quel ; « Prix » éteint : les noms seuls), puis les heures. Au Marketing
     (`sfCmTexteSelection`), le même à l'aperçu et à la programmation ; le réseau le réécrit (« Sélection FR / NL » des modèles).
     Rien au cockpit.
+  - **Le film au trait du magasin** (01/01/2027, Sam : « les illustrations animées comme dans Red Bull », lot 2 de la spec
+    `docs/superpowers/specs/2027-01-01-films-au-trait-community-manager-design.md` ; maquette validée
+    `docs/maquettes/films-au-trait/`) : `src/assistant_film.php` (préfixe `agf`, table `panel_aia_film`), quatrième onglet
+    du travail du community manager, « Le film » (`IAF` / `iaf*` de `dashboard.js`, `.ia-film-*` de `dashboard.css`) ; sur
+    la page seulement, jamais au téléphone. Le gérant CHOISIT ce qu'on lui propose : un produit de « Créer un post » (un
+    produit **sans photo n'est pas proposé** : le produit n'est jamais redessiné), une illustration au trait et une couleur
+    de la marque que la régie sert (op `film_choix` de `boutique.php`, aucun appel au modèle), puis ce que le film doit
+    dire. **Le magasin ne règle rien du réseau** : ni le nombre de scènes, ni la durée, ni le format — les bornes viennent
+    de Troop. « Faire le film » : une réservation avant l'appel (un film à la fois, 409 sinon), op `film`, le rendu gardé
+    avec la boutique ; le fichier se relit par le numéro GARDÉ chez Troop (`film_fichier`, jamais un numéro du navigateur),
+    ses octets contrôlés (`ftyp` pour le MP4, `\xFF\xD8` pour le JPEG). Le décor IA n'est pas ouvert : les deux boutons
+    sont éteints et disent pourquoi (409 `{type: decor}` de Troop, passé tel quel). Au budget IA du mois (« Films » dans la
+    jauge). **« Publier en story » est LE CLIC DU FRANCHISÉ** : le film part au Marketing
+    (`POST /integration/franchise/films`, clé `film:<n° Troop>` : jamais deux posts) avec l'ADRESSE DE LA RÉGIE, jamais des
+    octets du navigateur — le Marketing y reprend le MP4 lui-même, comme pour une story, et le met en validation du
+    franchiseur (`mar_sa_validation`, « À valider ») ; un refus net libère la réservation, une issue incertaine la garde
+    (504, rien n'est renvoyé). Rien n'est publié ici. « Mettre à l'écran du magasin » est le lot 3 et n'est pas codé.
+    Tests : `php panel/bin/tests_assistant_film.php` (42 vérifications, sans base ni réseau).
   - **Le message du magasin, écrit par Trooper dans le cadre** (16/12/2026, Sam : « je dois pouvoir donner au community
     manager le message à faire passer, et il doit vérifier si c'est dans le cadre », « pas d'arbitrage, faire seulement
     tourner le moteur IA » contre la charte du réseau, puis « Valider et coder » ; maquette `docs/maquettes/cm-message-cadre`,

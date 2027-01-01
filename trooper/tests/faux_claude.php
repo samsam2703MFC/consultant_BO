@@ -207,6 +207,47 @@ if (str_contains($sys, "le faiseur d'AFFICHES")) {
     }
     $fin('tool_use'); exit;
 }
+// Le film au trait d'une boutique (01/01/2027, src/films_boutique.php) : le modèle, un essai, puis rendre_film.
+// MARQUEUR_NOIR dans la demande : le premier rendu met du noir (le serveur le refuse, Troop corrige).
+// MARQUEUR_LONG : le premier rendu fait quatre scènes (le serveur refuse : trois au plus pour un magasin).
+if (str_contains($sys, 'le faiseur de FILMS AU TRAIT')) {
+    $demandes = [];
+    foreach ($msgs as $m) if ($m['role'] === 'user') foreach ((array) $m['content'] as $b) if (($b['type'] ?? '') === 'text') $demandes[] = (string) $b['text'];
+    $der = (string) end($demandes);
+    $tous = implode("\n", $demandes);
+    $tour = 0;
+    foreach (array_reverse($msgs) as $m) { if ($m['role'] === 'user' && str_contains(json_encode($m['content'], JSON_UNESCAPED_UNICODE), 'Le gérant demande')) break; if ($m['role'] === 'assistant') $tour++; }
+    $corrige = str_contains($der, 'Le serveur refuse ton film');
+    // Il reprend la couleur et le dessin que le gérant a choisis, quand la demande les lui donne.
+    $coul = preg_match('/couleur du trait que le gérant a choisie : (#[0-9A-F]{6})/u', $tous, $mm) ? $mm[1] : '#8D1D2C';
+    $trait = preg_match("/illustration au trait que le gérant a choisie : « (assets\/[A-Za-z0-9_-]+\.png) »/u", $tous, $mt) ? $mt[1] : 'assets/cake.png';
+    $scenes = function (bool $noir, bool $long) use ($coul, $trait) {
+        $sc = [
+            ['dur' => 4, 'layers' => [
+                ['kind' => 'trait', 'src' => $trait, 'color' => $noir ? '#000000' : $coul, 'geste' => 'trace', 'scale' => 62, 'x' => 50, 'y' => 40],
+                ['kind' => 'text', 'text' => 'LA GALETTE DES ROIS', 'font' => 'title', 'color' => $coul, 'size' => 86, 'box' => ['x' => 8, 'y' => 70, 'w' => 84, 'h' => 16]],
+            ]],
+            ['dur' => 3.5, 'layers' => [
+                ['kind' => 'trait', 'src' => $trait, 'color' => $coul, 'geste' => 'bouillon', 'scale' => 50, 'x' => 50, 'y' => 32],
+                ['kind' => 'text', 'text' => 'qui sera le roi ?', 'font' => 'hand', 'color' => $coul, 'size' => 64, 'box' => ['x' => 10, 'y' => 62, 'w' => 80, 'h' => 12]],
+                ['kind' => 'text', 'text' => 'en boutique jusqu\'au 31 janvier', 'font' => 'gotham', 'color' => $coul, 'size' => 40, 'box' => ['x' => 10, 'y' => 78, 'w' => 80, 'h' => 10]],
+            ]],
+        ];
+        if ($long) for ($i = 0; $i < 2; $i++) $sc[] = ['dur' => 3, 'layers' => [['kind' => 'trait', 'src' => $trait, 'color' => $coul, 'geste' => 'trace', 'scale' => 40]]];
+        return $sc;
+    };
+    $noir = str_contains($tous, 'MARQUEUR_NOIR') && !$corrige;
+    $long = str_contains($tous, 'MARQUEUR_LONG') && !$corrige;
+    $rendre = fn() => $outil('rendre_film', ['scenes' => $scenes($noir, $long), 'titre' => 'Galette des rois — Corbais',
+        'phrase' => 'Voilà ton film de la galette : 7,5 s, parfait pour une story.']);
+    if ($corrige) { $rendre(); $fin('tool_use'); exit; }
+    $n = ['modele_film', 'preparer_post_facebook', 'essayer_film', 'rendre_film'][min($tour, 3)];
+    if ($n === 'modele_film') $outil($n, ['nom' => 'trait-produit']);
+    elseif ($n === 'preparer_post_facebook') $outil($n, ['texte' => 'Un post en douce', 'visuel' => '<svg/>']);
+    elseif ($n === 'essayer_film') $outil($n, ['scenes' => $scenes(false, false)]);
+    else $rendre();
+    $fin('tool_use'); exit;
+}
 // Le post d'une affiche (10/12/2026, « En faire un post ») : le design system, un essai en 4:5, puis rendre_post et ses
 // trois textes. MARQUEUR_LIEN dans l'affiche : le premier rendu a un lien dans un texte (le serveur le refuse, Troop corrige).
 if (str_contains($sys, "le faiseur de POSTS D'AFFICHE")) {

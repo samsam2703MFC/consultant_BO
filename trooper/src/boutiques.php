@@ -65,7 +65,7 @@ function tr_btq_reglages(string $client): array {
 }
 
 /** Les types des conversations d'une boutique : « Créer un post » et l'audit Google, ses affiches (src/affiches_boutique.php). */
-const TR_BTQ_TYPES = ['boutique', 'btq_affiche'];
+const TR_BTQ_TYPES = ['boutique', 'btq_affiche', 'btq_film'];
 
 /** Ce que les conversations d'une boutique ont coûté depuis une date, en euros réels (1 € = 1 $ par prudence). */
 function tr_btq_depense(string $client, string $boutique, string $depuis): float {
@@ -87,9 +87,10 @@ function tr_btq_depense_conversations(string $client, string $boutique, string $
 
 /** Les dépenses déclarées par le module Social depuis une date (pubs engagées, rédaction), en euros réels ; `$genre` : l'une seule. */
 function tr_btq_depenses_declarees(string $client, string $boutique, string $depuis, ?string $genre = null): float {
-    // Sans genre : le budget IA, sans la pub payée à Meta (genre `meta`, son budget à part depuis le 12/12/2026).
+    // Sans genre : le budget IA, sans la pub payée à Meta (genre `meta`, son budget à part depuis le 12/12/2026) ni les
+    // décors IA des films (genre `decor`, 01/01/2027 : des crédits Higgsfield, leur plafond à eux, jamais des euros).
     $v = tr_val("SELECT COALESCE(SUM(reel), 0) FROM ai_tro_btq_depenses WHERE client = ? AND boutique = ? AND statut = 'engage' AND cree >= ?"
-        . ($genre !== null ? ' AND genre = ?' : " AND genre <> 'meta'"), $genre !== null ? [$client, $boutique, $depuis, $genre] : [$client, $boutique, $depuis]);
+        . ($genre !== null ? ' AND genre = ?' : " AND genre NOT IN ('meta', 'decor')"), $genre !== null ? [$client, $boutique, $depuis, $genre] : [$client, $boutique, $depuis]);
     return round((float) $v, 4);
 }
 
@@ -799,7 +800,8 @@ function tr_btq_budget_detail(string $client, string $boutique): array {
         [$client, $boutique, $depuis, TR_BTQ_REF_QUESTION . '%']), 4);
     $voix = tr_btq_depenses_declarees($client, $boutique, $depuis, 'voix');
     $affiches = tr_btq_depense_conversations($client, $boutique, $depuis, 'btq_affiche');
-    $textes = max(0.0, tr_btq_depense($client, $boutique, $depuis) - $pub - $questions - $voix - $affiches);   // conversations + rédaction déclarée
+    $films = tr_btq_depense_conversations($client, $boutique, $depuis, 'btq_film');
+    $textes = max(0.0, tr_btq_depense($client, $boutique, $depuis) - $pub - $questions - $voix - $affiches - $films);   // conversations + rédaction déclarée
     return ['questions' => round($questions * $coef, 2), 'textes' => round($textes * $coef, 2), 'pub' => round($pub * $coef, 2), 'voix' => round($voix * $coef, 2),
-        'affiches' => round($affiches * $coef, 2)];
+        'affiches' => round($affiches * $coef, 2), 'films' => round($films * $coef, 2)];
 }

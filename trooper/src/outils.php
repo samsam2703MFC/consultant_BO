@@ -69,6 +69,7 @@ function tr_outils(string $role): array {
     if ($role === 'boutique') return tr_btq_outils();   // le community manager des boutiques : son seul outil (src/boutiques.php)
     if ($role === 'btq_affiche') return tr_btqa_outils();   // ses affiches (src/affiches_boutique.php)
     if ($role === TR_BTQA_POST_ROLE) return tr_btqa_post_outils();   // le post d'une affiche (src/affiches_boutique.php)
+    if ($role === TR_BTQF_TYPE) return tr_btqf_outils();   // ses films au trait (src/films_boutique.php, 01/01/2027)
     if ($role === TR_BTQN_ROLE) return tr_btqn_outils();   // le message d'un magasin (src/annonces_boutique.php)
     if ($role === TR_BTQN_LIBRE_ROLE) return tr_btqn_textes_outils();   // le texte du gérant, corrigé (même fichier)
     $s = fn($d) => ['type' => 'string', 'description' => $d];

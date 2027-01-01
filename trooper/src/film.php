@@ -51,6 +51,43 @@ const TR_FILM_COULEURS = [
 const TR_FILM_NOIR = '#000000';
 
 const TR_FILM_POLICES = ['title', 'hand', 'gotham'];
+
+/**
+ * LE DÉCOR IA (back office → Budget, carte « Les décors IA des films », 01/01/2027, lot 2 de la spec ; maquette validée
+ * `docs/maquettes/films-au-trait/5-budget-apres.png`). Le film au trait ne coûte rien : l'illustration, le texte et le
+ * rendu MP4 sont faits par la régie. Seul le décor est payant, en crédits Higgsfield. Les plafonds sont en CRÉDITS par
+ * mois, **fermés par défaut** (0) : tant qu'ils le sont, aucun décor ne part et le calque décor reste vide — le film au
+ * trait sort quand même. La génération elle-même est le lot 4 : elle attend une clé et des crédits.
+ */
+const TR_FILM_DECOR_DEFAUT = ['reseau' => '0', 'magasin' => '0', 'duree' => '4'];
+const TR_FILM_DECOR_DUREE_MIN = 2;
+const TR_FILM_DECOR_DUREE_MAX = 10;
+const TR_FILM_DECOR_GENRE = 'decor';   // le genre des lignes d'ai_tro_btq_depenses : des crédits, jamais des euros
+
+/** Un réglage du décor IA : `films.decor_<clé>`. */
+function tr_film_decor(string $cle): string {
+    return (string) tr_reglage("films.decor_$cle", TR_FILM_DECOR_DEFAUT[$cle] ?? '');
+}
+
+/** Les décors IA générés ce mois-ci, en crédits (genre `decor`, jamais compté au budget en euros des boutiques). */
+function tr_film_decors_du_mois(): float {
+    $d = tr_val("SELECT COALESCE(SUM(reel), 0) FROM ai_tro_btq_depenses WHERE genre = ? AND statut = 'engage' AND cree >= ?",
+        [TR_FILM_DECOR_GENRE, date('Y-m-01 00:00:00')]);
+    return round((float) $d, 2);
+}
+
+/**
+ * Ce que le back office montre de la carte : les plafonds en crédits, la durée d'un décor, les décors de ce mois et le
+ * solde chez Higgsfield tel qu'il a été relevé (`films.decor_solde`, `films.decor_solde_le`). Le solde n'est pas lu en
+ * direct : il n'y a ni clé ni crédits (vérifié le 01/01/2027), comme le solde Anthropic que le PDG relève à la Console.
+ */
+function tr_film_decor_etat(): array {
+    return [
+        'reseau' => tr_film_decor('reseau'), 'magasin' => tr_film_decor('magasin'), 'duree' => tr_film_decor('duree'),
+        'mois' => tr_film_decors_du_mois(), 'ouvert' => (float) tr_film_decor('reseau') > 0,
+        'solde' => (string) tr_reglage('films.decor_solde', ''), 'solde_le' => (string) tr_reglage('films.decor_solde_le', ''),
+    ];
+}
 const TR_FILM_GESTES = ['aucun', 'trace', 'bouillon'];
 const TR_FILM_ANIMS_IN = ['none', 'hand', 'type', 'fade', 'slideUp', 'slideLeft'];
 const TR_FILM_ANIMS_OUT = ['none', 'fade'];

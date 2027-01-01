@@ -30,6 +30,7 @@ require_once __DIR__ . '/credit.php';
 require_once __DIR__ . '/formateur.php';
 require_once __DIR__ . '/boutiques.php';
 require_once __DIR__ . '/affiches_boutique.php';
+require_once __DIR__ . '/films_boutique.php';
 require_once __DIR__ . '/annonces_boutique.php';
 require_once __DIR__ . '/equipe_boutique.php';
 require_once __DIR__ . '/rappels_paiement.php';

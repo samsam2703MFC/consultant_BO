@@ -430,10 +430,30 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   - Le community manager (MET-26) le sait : une ligne de `TR_FICHE_COMPETENCES`, une règle de sa fiche, ses sources,
     et les mots du film dans `TR_ROLES_MOTS`. Sa fiche avec son rapport fait 6 500 caractères : `TR_FICHE_MAX` est
     passé de 6 000 à 7 000 (sinon ses leçons, qui priment sur la fiche, étaient coupées).
-  - **Pas encore fait** (lots 2 à 4 de la spec) : les surfaces (magasins, siège), la bibliothèque de mini-films, et la
-    génération d'un décor IA par Higgsfield (`decor_ia`) — elle attend une clé et des crédits.
-  - Test : `php trooper/tests/film.php` (52 vérifications, fausse régie par `$GLOBALS['tr_film_transport']`) ; le rendu
-    pour de vrai est vérifié par la régie (`cd signage && npm test`).
+  - **Le film au trait d'une BOUTIQUE** (lot 2, `src/films_boutique.php`) : ops `film {client, boutique: {id, nom, ville},
+    demande, produit, trait, couleur}`, `film_choix` et `film_fichier {id, f: mp4|leger|apercu}` d'`api/boutique.php`,
+    sur le modèle des affiches du 10/12/2026 — conversation `btq_film`, rôle `btq_film`, trois outils seulement
+    (`TR_BTQF_OUTILS` : `modele_film`, `essayer_film`, `rendre_film`) imposés par `$ctx['permis']`, trois essais, 3 scènes
+    et 12 s au plus, la palette SANS les fonds clairs ni le noir. Au budget du mois de la boutique (détail `films`), 402
+    sans appel à Claude quand il est épuisé ; le fichier ne sort qu'à la boutique qui l'a demandé (404 sinon). Le rôle est
+    déclaré DANS `tr_outils()` ET DANS `tr_outils_envoyes()` (sinon la matrice par personne vide sa liste d'outils).
+    **Rien n'est publié** : le dashboard le remet au Marketing au clic du franchisé (`panel/CLAUDE.md`), et Sam valide
+    chaque post un par un. Le décor IA n'est pas ouvert : 409 `{type: decor}`, que `boutique.php` laisse passer tel quel
+    (sa liste de codes repris porte 402, 404, 409 et 429 ; le reste devient 502). L'op rend `url` et `url_leger`, les
+    adresses de la régie, pour le serveur du dashboard SEUL (le Marketing y reprend le MP4) : jamais pour un navigateur.
+  - **Les décors IA, au back office → Budget** (lot 2, carte « Les décors IA des films », maquette validée
+    `docs/maquettes/films-au-trait/5-budget-apres.png`) : `TR_FILM_DECOR_DEFAUT` (`films.decor_reseau`,
+    `films.decor_magasin` en CRÉDITS Higgsfield par mois, **0 = fermé, le défaut** ; `films.decor_duree` 4 s, de 2 à 10),
+    op `budget_decors` d'`api/admin.php`, `tr_film_decor_etat()` dans l'état du back office. Le solde est celui qu'on a
+    relevé (`films.decor_solde`, `films.decor_solde_le`), jamais lu en direct : il n'y a ni clé ni crédits (0,08 crédit
+    le 01/01/2027). Les décors se comptent genre `decor` dans `ai_tro_btq_depenses` — des crédits, que le budget en
+    euros des boutiques ne somme JAMAIS (`tr_btq_depenses_declarees` les écarte avec `meta`).
+  - **Pas encore fait** (lots 3 et 4 de la spec) : la bibliothèque de mini-films (l'écran de la régie, le versement et le
+    taguage dans la médiathèque de TF Buddy, la cinquième source du tiroir) et la génération d'un décor IA par Higgsfield
+    (`decor_ia`) — elle attend une clé et des crédits.
+  - Tests : `php trooper/tests/film.php` (52 vérifications, fausse régie par `$GLOBALS['tr_film_transport']`) et
+    `php trooper/tests/boutiques.php` (la boutique, fausse régie HTTP `tests/fausse_regie.php`, faux Claude : branche
+    « le faiseur de FILMS AU TRAIT ») ; le rendu pour de vrai est vérifié par la régie (`cd signage && npm test`).
 - **Les rôles de Troop** (29/11/2026, Sam : « en fonction des questions, mets un des profils de Troop, de très content à pas
   content du tout », « quand la question est pour un des rôles, c'est le poste spécifique qui revient », « une matrice de
   quel profil fait quoi et rend quoi comme compte ») : la matrice `TR_ROLES` (`src/caractere.php` : assistant de

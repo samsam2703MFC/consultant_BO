@@ -1484,6 +1484,69 @@ socItemPut('ftemplates', array_merge($afTpl, ['active' => false]));
 socItemPut('ftemplates', $afTpl);
 check('« Avec Trooper » fermé par le réseau : le calendrier le dit (le bouton disparaît), la route répond 403', ($afCal2['affiches']['ouvert'] ?? null) === false && $c1 === 403
     && str_contains((string) $x1['error'], 'fermé'), json_encode([$afCal2['affiches'] ?? null, $c1]));
+echo "  « Publier en story » : le film au trait d’un magasin remis au réseau (01/01/2027)\n";
+// consultant_BO panel/src/assistant_film.php : le magasin a fait son film au trait chez Troop (la régie l'a rendu) ;
+// au clic du franchisé, le dashboard le remet ici. Le MP4 est repris CHEZ LA RÉGIE, versé dans la médiathèque de TF
+// Buddy, et la story part en validation du franchiseur comme celles du siège : Sam valide chaque post un par un.
+$flRendu = str_repeat('d4', 12);
+$flRegieAvant = SocRegie::$transport; $flTfbAvant = Tfb::$transport; $flRegieLus = []; $flTfbEnvois = [];
+SocRegie::$transport = static function (string $url) use (&$flRegieLus, $flRendu): array {
+    $flRegieLus[] = $url;
+    if (!preg_match('#^http://127\.0\.0\.1:8080/signage/stories/([a-f0-9]{24})\.(mp4|jpg)$#', $url, $m) || $m[1] !== $flRendu) { return [404, '']; }
+    return $m[2] === 'jpg' ? [200, "\xFF\xD8\xFF\xE0" . str_repeat('j', 64)] : [200, "\x00\x00\x00\x18ftypisom" . str_repeat('v', 256)];
+};
+Tfb::$transport = static function (string $m, string $url, array $h, ?string $body) use (&$flTfbEnvois, $flTfbAvant): array {
+    $p = (string) parse_url($url, PHP_URL_PATH);
+    if ($m === 'POST' && $p === '/api/v1/admin/media-library') { $flTfbEnvois[] = json_decode((string) $body, true); return [200, json_encode(['data' => ['id' => 5151]])]; }
+    return $flTfbAvant($m, $url, $h, $body);
+};
+$flCorps = ['shop' => '4', 'cle' => 'film:77', 'video' => 'https://185.180.206.46/signage/stories/' . $flRendu . '.mp4',
+    'titre' => 'La galette est là', 'phrase' => 'À emporter dès vendredi.', 'duree' => 8.0, 'largeur' => 1080, 'hauteur' => 1920];
+$flPosts = static fn (): array => array_values(array_filter(socItems('posts'), static fn ($p) => ($p['filmDe'] ?? '') === 'magasin'));
+[$c1] = $fr('POST', '/integration/franchise/films', ['cle' => '77'] + $flCorps);
+[$c2] = $fr('POST', '/integration/franchise/films', ['video' => 'https://185.180.206.46/signage/stories/' . $flRendu . '.mov'] + $flCorps);
+[$c3] = $fr('POST', '/integration/franchise/films', ['video' => 'https://ailleurs.test/film.mp4'] + $flCorps);
+[$c4, $x4] = $fr('POST', '/integration/franchise/films', ['duree' => 90] + $flCorps);
+check('refusés (422), rien n’est créé : une clé illisible, une vidéo qui n’est pas une story rendue par la régie, une durée hors des bornes de Meta',
+    $c1 === 422 && $c2 === 422 && $c3 === 422 && $c4 === 422 && str_contains((string) $x4['error'], 'secondes') && $flPosts() === [] && $flTfbEnvois === [],
+    json_encode([$c1, $c2, $c3, $c4, count($flTfbEnvois)]));
+unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
+[$c1] = $fr('POST', '/integration/franchise/films', $flCorps);
+$_SERVER['HTTP_X_SERVICE_TOKEN'] = 'JETON-SERVICE-TEST';
+[$c2] = $fr('POST', '/integration/franchise/films', ['shop' => '999'] + $flCorps);
+check('sans jeton de service : 401 ; une boutique hors du réseau : 404', $c1 === 401 && $c2 === 404 && $flPosts() === [], json_encode([$c1, $c2]));
+[$code, $flR] = $fr('POST', '/integration/franchise/films', $flCorps + ['status' => 'Publié', 'shops' => ['5'], 'storyTfbId' => 1]);
+$flP = $code === 200 ? socItem('posts', (string) $flR['id']) : null;
+$flVal = $flP ? Db::row('SELECT * FROM mar_sa_validation WHERE content_id = ?', [(string) $flR['id']]) : null;
+check('la story part « À valider » : le magasin qui l’a demandée, Facebook seul (Instagram reste au siège), sans boost, rien dans la file',
+    $code === 200 && ($flR['ok'] ?? null) === true && ($flR['deja'] ?? null) === false && ($flR['statut'] ?? '') === 'À valider' && $flP !== null
+    && $flP['status'] === 'À valider' && $flP['type'] === 'Story' && $flP['shops'] === ['4'] && $flP['fb'] === true && $flP['ig'] === false
+    && $flP['origine'] === 'cm' && $flP['story'] === 'seule' && (int) $flP['boost'] === 0 && $flP['title'] === 'Story · La galette est là'
+    && ($flP['source'] ?? '') === 'film_trait' && ($flP['filmCle'] ?? '') === 'film:77' && (float) $flP['duree'] === 8.0,
+    json_encode([$code, $flR, $flP ? array_diff_key($flP, ['img' => 1, 'media' => 1, 'storyVideo' => 1, 'storyImg' => 1]) : null]));
+check('sa validation attend le franchiseur, pour l’heure prévue, demandée au nom du magasin', $flVal !== null && $flVal['statut'] === 'en_attente'
+    && str_starts_with((string) $flVal['demandee_par'], 'Magasin ') && substr((string) $flVal['echeance'], 0, 16) === ($flR['quand'] ?? '')
+    && (int) $flVal['boost_centimes'] === 0, json_encode($flVal));
+$flCh = [];
+foreach ((array) ($flTfbEnvois[0]['champs'] ?? []) as [$k, $v]) { $flCh[(string) $k] = (string) $v; }
+$flFi = (array) ($flTfbEnvois[0]['fichiers'] ?? []);
+check('son MP4 est repris CHEZ LA RÉGIE (jamais l’adresse reçue) et versé dans la médiathèque de TF Buddy, avec son image', count($flTfbEnvois) === 1
+    && ($flCh['category'] ?? '') === SOC_STORY_TFB_CATEGORIE && ($flCh['video_width'] ?? '') === '1080' && ($flCh['video_height'] ?? '') === '1920'
+    && str_contains((string) ($flCh['title'] ?? ''), 'La galette est là') && ($flFi['file']['type'] ?? '') === 'video/mp4' && ($flFi['poster']['type'] ?? '') === 'image/jpeg'
+    && (int) ($flP['storyTfbId'] ?? 0) === 5151 && ($flP['storyRendu'] ?? '') === $flRendu
+    && $flRegieLus === ['http://127.0.0.1:8080/signage/stories/' . $flRendu . '.mp4', 'http://127.0.0.1:8080/signage/stories/' . $flRendu . '.jpg'],
+    json_encode([count($flTfbEnvois), $flCh, array_keys($flFi), $flP['storyTfbId'] ?? null]));
+[$code, $flR2] = $fr('POST', '/integration/franchise/films', $flCorps);
+check('rejouée (double clic, relance) : « déjà envoyée », le même post, aucun versement de plus', $code === 200 && ($flR2['deja'] ?? null) === true
+    && $flR2['id'] === $flR['id'] && count($flPosts()) === 1 && count($flTfbEnvois) === 1, json_encode([$code, $flR2, count($flTfbEnvois)]));
+$flTpl = socItem('ftemplates', 'fp-trooper');
+socItemPut('ftemplates', array_merge($flTpl, ['active' => false]));
+[$c1, $x1] = $fr('POST', '/integration/franchise/films', ['cle' => 'film:78'] + $flCorps);
+socItemPut('ftemplates', $flTpl);
+check('« Avec Trooper » fermé par le réseau : la story ne part pas (403), rien n’est versé', $c1 === 403 && str_contains((string) $x1['error'], 'fermé')
+    && count($flPosts()) === 1 && count($flTfbEnvois) === 1, json_encode([$c1, $x1]));
+SocRegie::$transport = $flRegieAvant; Tfb::$transport = $flTfbAvant;
+
 echo "  Le message du magasin, écrit par Trooper dans le cadre (16/12/2026)\n";
 // consultant_BO panel/src/assistant_annonce.php : le cadre lu ici, Trooper écrit, la charte du réseau relit, puis ici.
 $anProd = array_values(array_filter(sfCatalogue('4'), static fn ($p) => !empty($p['apiId'])))[0] ?? null;

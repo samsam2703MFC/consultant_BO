@@ -242,6 +242,8 @@ function tr_acces_etat(): array {
             'boutique_mois' => (string) tr_reglage('boutique.budget_mois'), 'boutique_coef' => (string) tr_reglage('boutique.coef'), 'boutiques' => tr_btq_budgets_du_mois(),
             // la voix et l'écoute des boutiques, payées au budget (09/12/2026) : € réels par 1 000 caractères et par minute
             'boutique_prix_voix' => (string) tr_reglage('boutique.prix_voix', TR_BTQ_PRIX_VOIX), 'boutique_prix_ecoute' => (string) tr_reglage('boutique.prix_ecoute', TR_BTQ_PRIX_ECOUTE),
+            // les décors IA des films (01/01/2027, src/film.php) : en crédits Higgsfield, fermés par défaut
+            'decors' => tr_film_decor_etat(),
             // la pub des posts, en euros payés à Meta (12/12/2026) : ses réglages et la pub du mois de chaque boutique
             'pub' => array_combine(array_keys(TR_BTQ_PUB_DEFAUT), array_map(static fn($k) => (string) tr_reglage("pub.$k", TR_BTQ_PUB_DEFAUT[$k]), array_keys(TR_BTQ_PUB_DEFAUT))),
             'pub_boutiques' => tr_btq_pub_du_mois()],
