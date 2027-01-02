@@ -19,6 +19,7 @@ import {
   envoyerLienFormation, lireFormation, lireReferentielFormation, nouveauLienFormation, poserFormateur, rouvrirBlocFormation,
   suivreFormation, urlAttestationFormation, urlRapportFormation, type FmtCandidat, type FmtPhase, type FmtReferentiel, type FmtSuivi, envoyerAccesApp, nouveauPinApp } from './api'
 import type { Candidate } from './data'
+import { estFerme } from './data'
 import AssistantApplication from './AssistantApplication'
 
 const ACCENT = '#8D1D2C'
@@ -150,7 +151,7 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
     )
   }
   const suivis = new Set(d.candidats.map((c) => c.nom))
-  const ajoutables = candidates.filter((c) => !c.closed && !suivis.has(c.name)).map((c) => c.name).sort((a, b) => a.localeCompare(b, 'fr'))
+  const ajoutables = candidates.filter((c) => !estFerme(c) && !suivis.has(c.name)).map((c) => c.name).sort((a, b) => a.localeCompare(b, 'fr'))
   const filtre = q.trim().toLowerCase()
   const liste = d.candidats.filter((c) => !filtre || `${c.nom} ${c.zone}`.toLowerCase().includes(filtre))
   const connus = d.formateurs.map((f) => f.nom)

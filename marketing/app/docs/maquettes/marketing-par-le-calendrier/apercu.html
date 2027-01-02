@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le marketing par la campagne du trimestre — maquette</title>
+<meta name="claude:search" content="Maquette d’un back-office marketing réorganisé autour du calendrier de l’année, pour un réseau de boulangeries-pâtisseries. On clique d’un écran à l’autre : l’état actuel, la frise des douze mois, l’agent IA qui pose l’année, la fiche d’une opération et ses surfaces, le lot de pièces à valider, le retour mesuré en trafic. Sobre, fond crème et bordeaux, tableaux compacts. Autres noms : maquette marketing annuel, calendrier éditorial, planning marketing, visionneuse de maquettes.">
+<style>
+:root{
+  --ink:#1c1a17; --muted-2:#5c5852; --muted:#7a736a; --faint:#B8B2A8;
+  --paper:#faf7f2; --table-head:#FBF9F5; --total-line:#F8F4EE; --chip:#EDE7DE; --line:#e6e0d8;
+  --accent:#8D1D2C; --accent-soft:rgba(141,29,44,.05); --prize-ink:#7A5207; --green:#3f7a52;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line);padding:18px 28px 0}
+.wrap{max-width:1500px;margin:0 auto}
+h1{margin:0 0 3px;font-size:19px;font-weight:600;letter-spacing:-.01em}
+.kick{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin:0 0 4px}
+.intro{margin:0 0 14px;color:var(--muted);font-size:13px;max-width:92ch}
+nav{display:flex;gap:7px;flex-wrap:wrap;padding-bottom:0}
+nav button{border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;background:var(--table-head);
+  color:var(--muted-2);padding:9px 14px;font:inherit;font-size:13px;cursor:pointer;position:relative;top:1px}
+nav button:hover{background:#fff}
+nav button[aria-selected=true]{background:#fff;color:var(--accent);border-color:var(--line);box-shadow:inset 0 2px 0 var(--accent)}
+nav button .n{color:var(--faint);margin-right:7px;font-variant-numeric:tabular-nums}
+nav button[aria-selected=true] .n{color:var(--accent)}
+main{padding:20px 28px 40px}
+.shot{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin:0 0 14px}
+.shot img{width:100%;display:block;border-radius:6px}
+.cap{display:grid;grid-template-columns:auto 1fr;gap:0 14px;align-items:baseline;margin:0 0 16px;padding:0 2px}
+.tag{font-size:11px;letter-spacing:.07em;text-transform:uppercase;border:1px solid var(--line);border-radius:6px;
+  padding:3px 8px;color:var(--muted)}
+.tag.reel{color:var(--green);border-color:rgba(63,122,82,.35)}
+.tag.maq{color:var(--accent);border-color:rgba(141,29,44,.3)}
+.cap p{margin:0;color:var(--muted-2);font-size:13.5px;line-height:1.55;max-width:100ch}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.carte{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.carte h2{margin:0 0 12px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:600}
+.flux{margin:0;font-size:13px;line-height:1.85;color:var(--muted-2)}
+.flux b{font-weight:600;color:var(--ink)}
+.flux .fl{color:var(--faint);padding:0 2px}
+ol{margin:0;padding-left:20px;font-size:13.5px;color:var(--muted-2);line-height:1.6}
+ol li{margin-bottom:9px}
+ol li b{color:var(--ink);font-weight:600}
+.note{margin:14px 0 0;font-size:12.5px;color:var(--muted);line-height:1.6}
+footer{color:var(--faint);font-size:12px;padding:0 28px 30px;text-align:center}
+@media (max-width:900px){.deux{grid-template-columns:1fr}main,header{padding-left:14px;padding-right:14px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <p class="kick">L’Atelier By · maquette du 1<sup>er</sup> janvier 2027 · rien n’est codé</p>
+    <h1>Le marketing par la campagne du trimestre</h1>
+    <p class="intro">Le calendrier devient la colonne : d’une opération descendent les posts, les
+      illustrations et les animations, les écrans des magasins, les bâches et les imprimés. La même structure à
+      chaque fois — un seul endroit où l’on pose une date. Le chef d’orchestre, c’est la <b>campagne commerciale du
+      trimestre</b> : treize semaines, celles de la carte de bingo. L’agent qui la tient est le Spécialiste marketing
+      (MET‑22) : il décide quoi, quand et combien, et il est jugé sur le trafic et l’expérience client. Le Community
+      manager (MET‑26) rédige les posts et crée les designs.</p>
+    <nav id="onglets" role="tablist"></nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="shot"><img id="vue" src="3-apres-annee.png" alt=""></div>
+    <div class="cap"><span class="tag" id="etiq">Maquette</span><p id="legende"></p></div>
+
+    <div class="deux">
+      <div class="carte">
+        <h2>La structure, toujours la même</h2>
+        <p class="flux">
+          <b>L’année</b><span class="fl"> → </span><b>la campagne du trimestre</b><span class="fl"> → </span><b>une opération</b><span class="fl"> → </span><b>les surfaces</b><span class="fl"> → </span><b>les pièces</b><span class="fl"> → </span><b>le lot</b><span class="fl"> → </span><b>le retour</b><span class="fl"> → </span><b>la médiathèque</b>
+        </p>
+        <p class="note"><b>La base, c’est le trimestre.</b> Quatre par an, treize semaines chacun — et ce découpage
+          existe déjà : ce sont les quatre saisons de la carte de bingo, avec leurs dates, leurs produits de la
+          semaine et leurs jours de fête. On y choisit les moments, on y décide la gamme, on y relie les actions et
+          promotions de TF Buddy. Tout le reste en descend.</p>
+        <p class="note">Aujourd’hui le module est rangé <b>par canal</b> — réseaux sociaux, imprimés, marketing en
+          magasin, offres — chacun avec son calendrier et son chemin de création. Après, il est rangé <b>par
+          moment</b>, et les canaux deviennent des surfaces d’une opération. Le retour d’une opération pose celle de
+          l’année suivante : la boucle se referme.</p>
+        <p class="note">Les écrans « réel » sont l’application telle qu’elle tourne, servie en local sans base : d’où
+          les listes vides. Ce qui est comparé, c’est la structure, pas le contenu. Tous les chiffres des écrans
+          « maquette » sont posés pour l’exemple — aucun n’a été lu en caisse, chez Google ni chez Meta.</p>
+      </div>
+
+      <div class="carte">
+        <h2>Tranché, et ce qui reste</h2>
+        <p class="note" style="margin:0 0 12px"><b>Tranché le 1<sup>er</sup> janvier.</b> La base est le <b>trimestre</b>,
+          chef d’orchestre de l’année, avec sa périodicité et ses <b>jours spécifiques</b> ; <b>MET‑22 propose, vous
+          validez</b>, et rien n’est produit avant votre accord. « Les batchs » = <b>les
+          bâches</b> : la bâche de vitrine est une surface de l’opération, validée plus tôt parce qu’elle passe par
+          l’imprimeur. Et <b>le calendrier éditorial disparaît</b> : un seul endroit où l’on pose une date ;
+          les posts du quotidien vivent sur la ligne « Toujours là », un lot par mois.</p>
+        <ol>
+          <li><b>Où s’arrête le marketing, où commence le community manager ?</b> Ici MET‑22 décide quoi, quand et
+            combien — offre, newsletter, site public, campagnes Meta comprises — et MET‑26 rédige et dessine. La
+            newsletter et le bandeau du webshop sont les deux lignes les moins évidentes.</li>
+          <li><b>Le franchisé</b> voit l’année et reçoit les pièces de ses magasins. Peut‑il demander une opération
+            locale ?</li>
+          <li><b>Jusqu’où va l’agent sans demander ?</b> Ici il produit, vous validez. Peut‑il programmer seul les
+            surfaces sans risque — écrans, bandeau webshop ?</li>
+          <li><b>Le trafic, d’où le lit‑on ?</b> Les tickets de caisse (API TF Buddy), faute de compteur d’entrées.
+            « Visiteurs nouveaux » suppose la carte de fidélité : à confirmer avant de le promettre.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>Dépôt : <code>marketing/app/docs/maquettes/marketing-par-le-calendrier/</code></footer>
+
+<script>
+const ECRANS = [
+  { n: 'A', t: 'Aujourd’hui · l’année', f: '1-avant-calendrier-marketing.png', reel: true,
+    l: 'Le calendrier marketing tel qu’il est : une frise de <b>deux mois</b>, une ligne par canal, qui montre ce qui est déjà prévu. On n’y pose pas une année, et rien ne s’y crée.' },
+  { n: 'B', t: 'Aujourd’hui · les posts', f: '2-avant-calendrier-editorial.png', reel: true,
+    l: 'Le calendrier éditorial : le deuxième endroit où l’on pose des dates. La régie des écrans et les imprimés en ont chacun un troisième et un quatrième. <b>Tranché : celui‑ci disparaît</b> — il devient « Réseaux sociaux », une surface parmi d’autres.' },
+  { n: '1', t: 'L’année', f: '3-apres-annee.png',
+    l: 'Les douze mois d’un coup d’œil, et en première ligne <b>les quatre campagnes commerciales</b> — treize semaines chacune. Dessous : les temps forts, les actions, ce qui tourne toujours. MET‑22 a posé les quatre trimestres sur les ventes produit par produit, la progression de chaque magasin et le trafic de l’an dernier ; il montre les mois vides, avril et août.' },
+  { n: '2', t: 'La campagne du trimestre', f: '4-apres-campagne-du-trimestre.png',
+    l: '<b>Le chef d’orchestre.</b> Le trimestre arrive <b>proposé par MET‑22, à valider</b> — rien n’est produit avant votre accord. Treize semaines, chacune avec son <b>jour spécifique</b> : sept jours de fête datés (cougnou, Saint‑Nicolas, Noël, Nouvel An, Épiphanie, Chandeleur, Saint‑Valentin) et, les six autres semaines, le produit de la semaine — le pic restant le samedi‑dimanche. À droite la carte de bingo de la saison, la gamme décidée pour le trimestre, et ce qui en descend. En bas, <b>Happy Promotion</b>, le module promotions de TF Buddy : ses cinq sortes d’actions, reliées à une opération ou encore libres. TF Buddy n’ayant aucun champ pour rattacher une promotion à une opération, c’est le marketing qui garde le lien — la promotion reste écrite une seule fois, chez lui. Ce découpage existe déjà : ce sont les quatre saisons du bingo.' },
+  { n: '3', t: 'L’agent pose le trimestre', f: '5-apres-agent-pose-le-trimestre.png',
+    l: 'Une question à la fois, comme le community manager le fait déjà pour publier. À droite, ce que le Spécialiste marketing regarde — produits vendus, progression des magasins, trafic, avis Google — et son KPI principal : <b>le trafic et l’expérience client</b>. Les quatre trimestres se posent l’un après l’autre.' },
+  { n: '4', t: 'Une opération', f: '6-apres-une-operation.png',
+    l: 'Le brief en haut, <b>les surfaces dessous</b>. Neuf lignes — Facebook, Instagram, films, écrans, <b>bâche</b>, leaflet, newsletter, webshop, caisse — chacune avec son format, qui la fait et où elle en est. <b>La même fiche pour toutes les opérations.</b> La bâche passe par l’imprimeur : elle se valide avant les autres.' },
+  { n: '5', t: 'Le lot', f: '7-apres-le-lot.png',
+    l: 'Ce que l’agent a produit : 27 pièces pour neuf jours, validées <b>une par une</b>. Un seul décor payé, réutilisé 27 fois ; les produits gardent leur vraie photo. Rien ne part sans accord.' },
+  { n: '6', t: 'Le retour', f: '8-apres-retour-par-operation.png',
+    l: 'Ce que l’opération a fait entrer, magasin par magasin : tickets, nouveaux visiteurs, note Google. Le panier vient après. L’agent tire la leçon — ici les écrans éteints de Gosselies — et la remonte dans le trimestre.' },
+  { n: '7', t: 'Qui fait quoi', f: '9-apres-qui-fait-quoi.png',
+    l: 'Aucun nouvel agent : MET‑22 tient le marketing et décide quoi, quand et combien ; MET‑26 rédige et dessine ; MET‑27 dit ce qui se vend ; la régie rend les films. Dessous, ce qui ne change pas, et les calendriers que celui du trimestre remplace.' },
+]
+const onglets = document.getElementById('onglets')
+const vue = document.getElementById('vue')
+const legende = document.getElementById('legende')
+const etiq = document.getElementById('etiq')
+let actif = 3
+
+function montrer(i) {
+  actif = i
+  const e = ECRANS[i]
+  vue.src = e.f
+  vue.alt = e.t
+  legende.innerHTML = e.l
+  etiq.textContent = e.reel ? 'Écran réel' : 'Maquette'
+  etiq.className = 'tag ' + (e.reel ? 'reel' : 'maq')
+  for (const b of onglets.children) b.setAttribute('aria-selected', String(Number(b.dataset.i) === i))
+  const cle = e.t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  if (location.hash.slice(1) !== cle) history.replaceState(null, '', '#' + cle)
+}
+
+ECRANS.forEach((e, i) => {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.role = 'tab'
+  b.dataset.i = String(i)
+  b.innerHTML = '<span class="n">' + e.n + '</span>' + e.t
+  b.addEventListener('click', () => montrer(i))
+  onglets.appendChild(b)
+})
+
+addEventListener('keydown', (ev) => {
+  if (ev.key === 'ArrowRight') montrer((actif + 1) % ECRANS.length)
+  if (ev.key === 'ArrowLeft') montrer((actif - 1 + ECRANS.length) % ECRANS.length)
+})
+
+function duHash() {
+  const h = location.hash.slice(1)
+  const i = ECRANS.findIndex((e) => e.t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') === h)
+
+  return i >= 0 ? i : 2
+}
+addEventListener('hashchange', () => montrer(duHash()))
+montrer(duHash())
+</script>
+</body>
+</html>

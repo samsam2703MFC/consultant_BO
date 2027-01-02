@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { type Candidate, type Stage, isSuccessClosure, isConverted, stopStage, AGE_BRACKETS, PENDING_ZONE } from './data'
+import { type Candidate, type Stage, estFerme, isSuccessClosure, isConverted, stopStage, AGE_BRACKETS, PENDING_ZONE } from './data'
 import { saveSettings, type AiSettings, type Campaign } from './api'
 import GeoSection from './GeoAnalysis'
 import ImmersionSection from './ImmersionStats'
@@ -47,10 +47,10 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
   // Chatbox : le pouls des 30 derniers jours (messages, candidats actifs, non-lus).
   const m = useMemo(() => {
     const total = candidates.length
-    const closed = candidates.filter((c) => c.closed)
+    const closed = candidates.filter((c) => estFerme(c))
     const success = closed.filter((c) => isSuccessClosure(c.closureReason))
     const abandons = closed.filter((c) => !isSuccessClosure(c.closureReason))
-    const active = candidates.filter((c) => !c.closed)
+    const active = candidates.filter((c) => !estFerme(c))
     const byZone = new Map<string, number>()
     candidates.forEach((c) => { const z = c.zone || '—'; byZone.set(z, (byZone.get(z) ?? 0) + 1) })
     const byStage = stages.map((s, i) => ({ label: s.name, value: active.filter((c) => c.stageIdx === i).length }))

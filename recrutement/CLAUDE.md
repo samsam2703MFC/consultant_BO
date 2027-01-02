@@ -183,6 +183,44 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   70 px après le badge « Formulaire »). Il vivait dans l'ancien tableau « Candidats
   par emplacement » ; retiré avec lui, il serait sorti du CRM sans bruit.
 
+## Archivage des dossiers immobiles (3 mois — 02/01/2027)
+
+- Client : « retire les candidats qui n'ont pas bougé depuis 3 mois, pour tous les endroits » · « les mettre en
+  archivé ». Audit `docs/audit-candidats-immobiles-2027-01-02.md`, maquette `docs/maquettes/archivage-3-mois/`,
+  décisions de Sam : **les dossiers déjà immobiles sont archivés dès le premier passage**, **aucune exception**
+  (ni rappel posé, ni rendez-vous, ni étape avancée), et un archivé reste joignable **comme un arrêté** côté
+  newsletters. Relevé du 02/01/2027 : 34 des 111 dossiers ouverts, dont 32 déjà affichés « Dormants ».
+- **Ce n'est pas un nouvel état** : `crm_candidates.auto_archived` existait déjà (transporté par
+  `read_state`/`write_state`, lu partout comme `closed || autoArchived`, remis à 0 par les quatre chemins de
+  réactivation). Seule la fonction qui l'allumait avait disparu avec l'écran « Archives → Archivés auto ».
+- **Passe serveur** `crm_archivage_immobiles()` (`api/index.php`), dans `crm_passes()` : une fois par jour
+  (`archivage_immobiles_last`), seuil `archivage_immobiles_jours` (**90** par défaut, `ARCHIVAGE_IMMOBILES_JOURS` ;
+  **0 éteint la règle** sans mise en ligne), 500 fiches par passage. « Bougé » =
+  `GREATEST(stage_changed_at, last_activity_at, created_at)` — la règle de `bouge()` (`web/src/data.ts`), en SQL.
+  Sous le verrou `state_rev FOR UPDATE` de `write_state` et **`state_rev` avancé** : un onglet resté ouvert ne peut
+  pas réécrire `auto_archived = 0` avec son ancien état (409, il relit). Une note au fil (`crm_messages`, canal
+  `note`, étiquette « Archivage ») dit la raison — jamais `crm_notes`, que `write_state` réécrit. Bilan
+  `archivage_immobiles_bilan` + `audit_log`. **Rien ne part au candidat.** Elle est appelée DEUX fois : dans
+  `crm_passes()` (cron, `POST /passes` — qui rend `archives`, dit dans le bilan de « Rafraîchir ») **et dans
+  `read_state`**, comme le countdown et les baux. La seconde est la seule qui tourne vraiment : le cron n'est pas
+  installé chez l'hébergeur et le rail n'a plus de « ↻ Rafraîchir » depuis sa refonte du 17/12/2026 (il ne reste
+  que dans ⌘K) — `passes_last_run` était resté au **11/12/2026**, trois semaines sans la moindre tâche de fond.
+  **Une nouvelle passe quotidienne s'accroche à `read_state`, jamais à `crm_passes` seul.** Les passes qui n'y
+  sont pas (`ann_passe`, `exp_passe`, sonde et rattrapage Meta, relances d'immersion) ne tournent donc plus :
+  à reprendre. `tools/diag-donnees.php` dit si la passe a tourné (`passes_last_run`, `archivage_immobiles_last`,
+  `_jours`, `_bilan`).
+- **`estFerme(c)` (`data.ts`) est la SEULE lecture autorisée** : `!!c.closed || !!c.autoArchived`. Un écran qui
+  teste `!c.closed` seul recompte les archivés — c'était le cas de 17 fichiers du front (Accueil, Analyse,
+  Localisations, newsletters, Écrire à un groupe, Retenir, assistants, Parcours, Contrats, Franchisés,
+  Implantations, Fichiers, appli mobile, barre de commande) et de 5 requêtes du serveur (`lib/reseau.php`,
+  `lib/expansion_retours.php`, `lib/sf_cockpit.php`, `index.php` DIP DocuSign et leads de campagne), tous alignés
+  le 02/01/2027. Un nouvel écran qui compte des dossiers ouverts lit `estFerme`.
+- **À l'écran** : badge gris « Archivé » dans la MÊME colonne fixe que « Nouveau » (règle des badges alignés),
+  seulement si `autoArchived && !closed` ; `ouLigne` dit « Archivé — aucun mouvement depuis N jours » ; la fiche
+  affiche « Archivé automatiquement » en gris (pas en bordeaux : ce n'est pas un arrêt décidé) et son bouton
+  devient « ↺ Réactiver » (le même `followupReactivate` que « Rouvrir »). Tests :
+  `tests/archivageImmobiles.test.ts`.
+
 ## Localité et province (à côté du code postal)
 
 - Demande client (oct. 2026) : « en plus du code postal, la localité et la

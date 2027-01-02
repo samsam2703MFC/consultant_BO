@@ -14,7 +14,7 @@
 import { BadgeLangue } from './langueLieu'
 import { useState } from 'react'
 import type { Candidate, MotifATraiter, Phase, Stage } from './data'
-import { clamp, GROUPES_NOUVEAU, groupeNouveau, phaseInk } from './data'
+import { clamp, estFerme, GROUPES_NOUVEAU, groupeNouveau, phaseInk } from './data'
 
 const ACCENT = '#8D1D2C'
 /** L'or de l'onglet « Nouveaux » (menu) — repris en tête de sa liste. */
@@ -214,7 +214,7 @@ export function VueCandidats(p: {
                   {/* Une seule couleur porte un sens sur la ligne : celle de l'étape, à droite. */}
                   <span style={{ width: 32, height: 32, borderRadius: '50%', background: on ? (quest ? VERT_Q : '#8D1D2C') : '#E6E0D8', color: on ? '#fff' : '#5C5852', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 400, flex: '0 0 auto' }}>{initialesDe(c.name)}</span>
                   <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: '13px', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.closed ? MUT : '#1C1A17' }}>{c.name}</span>
+                    <span style={{ display: 'block', fontSize: '13px', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: estFerme(c) ? MUT : '#1C1A17' }}>{c.name}</span>
                     <span title={qi ? `${lieu} · ${qi.nom}` : lieu} style={{ display: 'block', fontSize: '11.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: MUT }}>{qi ? `${lieu} · ${qi.nom}` : lieu}</span>
                   </span>
                   {/* Colonne FIXE : quand le questionnaire a été rempli. */}
@@ -223,8 +223,12 @@ export function VueCandidats(p: {
                   <span style={{ flex: '0 0 auto', width: 46, display: 'inline-flex', justifyContent: 'center' }}>{(() => { const x = p.lieuLangue?.(c); return x ? <BadgeLangue cp={x.cp} nom={x.nom} /> : null })()}</span>
                   {/* Colonne FIXE : l'étape, et « Nouveau » dessous (règle client : badges alignés). */}
                   <span style={{ flex: '0 0 auto', width: 50, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
-                    <BadgeEtape i={i} N={N} phases={p.phases} gris={!!c.closed} />
+                    <BadgeEtape i={i} N={N} phases={p.phases} gris={estFerme(c)} />
                     {p.estNouveau(c) && <span style={{ width: 50, textAlign: 'center', fontSize: '9.5px', fontWeight: 400, background: '#E38A3C', color: '#fff', borderRadius: 4, padding: '1px 0' }}>Nouveau</span>}
+                    {/* Archivé faute de mouvement (client, 02/01/2027) : dans la MÊME colonne fixe que « Nouveau »
+                        (règle des badges alignés), gris et non bordeaux — ce n'est pas un arrêt décidé, et
+                        « Réactiver » le défait. Un dossier arrêté à la main ne le porte pas. */}
+                    {!c.closed && c.autoArchived && <span title="Archivé automatiquement : aucun mouvement depuis trois mois. « Réactiver » le ramène dans « En cours »." style={{ width: 50, textAlign: 'center', fontSize: '9.5px', fontWeight: 400, background: '#EDE7DE', color: '#7A736A', borderRadius: 4, padding: '1px 0' }}>Archivé</span>}
                   </span>
                 </button>
               </div>

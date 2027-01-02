@@ -18,7 +18,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { lireCountdowns, lireLegalSuivi, majCdnPoint, type CdnProjetLigne, type CdnResp, type DocTemplate, type LegalSuivi } from './api'
-import { aSigne, clamp, dateEtape, delaiEtape, type Candidate, type Phase, type Stage } from './data'
+import { aSigne, clamp, dateEtape, delaiEtape, estFerme, type Candidate, type Phase, type Stage } from './data'
 import { BadgeEtape } from './VueCandidats'
 import type { FicheProps } from './FicheCandidat'
 import AssistantContrat, { type DemandeGeneration } from './AssistantContrat'
@@ -148,7 +148,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
       const pretFaits = [docs.pret, docs.pacte].filter(Boolean).length
       const ouv = jour(cdn?.ouverture)
       const ouvert = (!!ouv && ouv.getTime() <= auj.getTime()) || (!!c.closed && estSigne)
-      const arrete = !!c.closed && !estSigne
+      const arrete = estFerme(c) && !estSigne
       // Un parcours arrêté sans signature n'est plus un candidat franchisé (client, 31 oct.
       // 2026 : « quand j'efface un parcours, je l'efface de la liste aussi ») : il sort de la
       // liste — « ⛔ Arrêter » le retire sous les yeux ; il reste dans Candidats → Arrêtés et

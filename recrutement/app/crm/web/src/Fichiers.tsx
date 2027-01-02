@@ -20,7 +20,7 @@ import {
   listProjets, listFichiersProjet, deposerFichierProjet, majFichierProjet, supprimerFichierProjet, urlFichierProjet, getImplantation,
   type ComptesProjets, type DossierProjet, type FichierProjet, type VisibleProjet, type Opportunity, type ImplListItem, type Implantation,
 } from './api'
-import { aSigne, type Candidate } from './data'
+import { aSigne, estFerme, type Candidate } from './data'
 import DossierImpl, { ChoixLangueDossier, useLangueDossier } from './DossierImpl'
 import { calculerDossier } from './implref'
 
@@ -105,7 +105,7 @@ export default function Fichiers(p: {
   const oppObj = p.opportunities.find((o) => o.id === opp) ?? null
   const nomProjet = opp === 0 ? 'Réseau' : oppObj ? p.oppName(oppObj) : `Emplacement ${opp}`
   const candidats = useMemo(() => (opp > 0 ? p.candidatsDu(opp) : []), [opp, p.candidatsDu])
-  const ouverts = candidats.filter((c) => !c.closed)
+  const ouverts = candidats.filter((c) => !estFerme(c))
   const etapeSig = comptes?.signature.etape ?? null
   const signes = ouverts.filter((c) => aSigne(c, etapeSig)).length
   const impl = opp > 0 ? p.implList.find((x) => x.oppId === opp) ?? null : null

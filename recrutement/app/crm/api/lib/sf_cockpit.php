@@ -617,7 +617,7 @@ function sf_rattraper(): array
     $pdo = db();
     $sig = proj_etape_signature($pdo);
     $etape = $sig !== null ? 'c.stage_idx >= ' . (int) $sig : '0 = 1';
-    $sql = "SELECT c.id, c.name, c.stage_idx, c.stage_dates FROM crm_candidates c WHERE c.closed = 0 AND c.suivi_franchise_le IS NULL AND ($etape%s) ORDER BY c.id";
+    $sql = "SELECT c.id, c.name, c.stage_idx, c.stage_dates FROM crm_candidates c WHERE c.closed = 0 AND c.auto_archived = 0 AND c.suivi_franchise_le IS NULL AND ($etape%s) ORDER BY c.id";
     try {
         $rows = $pdo->query(sprintf($sql, " OR EXISTS (SELECT 1 FROM crm_documents d WHERE d.prospect = c.name AND d.piece = 'contrat-docusign')"))->fetchAll(PDO::FETCH_ASSOC);
     } catch (Throwable $e) {

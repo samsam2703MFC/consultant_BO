@@ -168,6 +168,21 @@ ${car('Les investisseurs', `<div class="tb"><table class="qui" style="margin-top
     $$('[data-annuler]', z).forEach(x => { x.onclick = () => agir(x, async () => { await api('DELETE', 'espace/creneaux/' + x.dataset.annuler); await maj(); }); });
   }
 
+  /* Ce qu'est un magasin L'Atelier By, en images. Elles viennent de la base (Gestion › Documents) ; une place vide garde son texte. */
+  const VUES = [['ensemble', 'Un magasin L’Atelier By', 'Du pain, des viennoiseries, des tartes, des sandwiches et du café. On emporte, ou on s’assied.'], ['atelier', 'On voit l’atelier', 'Une grande vitre donne sur les fours. Le client voit le pain cuire.'], ['comptoir', 'Un long comptoir vitré', 'Pâtisserie, salades, sandwiches et tartes, derrière la même vitre.'], ['table', 'Une place pour s’asseoir', 'Douze places le long de la vitrine, pour un café ou un repas de midi.'], ['porte', 'Un retrait à part', 'Les commandes en ligne se retirent à part, sans faire la file au comptoir.']];
+  const APPORTS = [['Les recettes et la carte', 'Les mêmes produits dans tous les magasins.'], ['Le plan du magasin', 'Dessins, meubles et matériaux, prêts pour le menuisier.'], ['Les fournisseurs', 'Les ingrédients et le matériel déjà choisis.'], ['La formation', 'Des cours, puis la pratique dans un magasin ouvert.'], ['La publicité', 'Le logo, les affiches, les réseaux sociaux.'], ['Le suivi', 'Un consultant passe tous les mois.']];
+  const DATES = [['2002', 'Corbais, le premier magasin'], ['2006', 'Halle'], ['2022', 'La première franchise, et Gosselies'], ['2025', 'Sombreffe'], ['Dour', 'En projet']];
+  function magasinType(z) {
+    const fig = ([k, t, x]) => `<figure>${D.vues[k] ? `<img src="${INVEST.doc(D.vues[k])}" alt="${t}">` : ''}<figcaption><b>${t}</b><span>${x}</span></figcaption></figure>`;
+    z.innerHTML = `<div class="vis un">${fig(VUES[0])}</div>${Object.keys(D.vues).length ? '<p class="s m leg">Images 3D de nos projets de magasins. Le magasin construit peut être différent.</p>' : ''}<div class="vis">${VUES.slice(1).map(fig).join('')}</div>${car('Ce que la marque apporte au franchisé', `<div class="li2">${APPORTS.map(([t, x]) => `<div><b>${t}</b><span>${x}</span></div>`).join('')}</div>`)}${car('Nos dates', `<div class="dates">${DATES.map(([t, x]) => `<div><b>${t}</b><span>${x}</span></div>`).join('')}</div>`)}`;
+  }
+
+  /* Le calcul d'un prêt et qui paie un magasin : sortis de la page publique, ils se lisent ici même sans magasin à financer. */
+  function calcul(z) {
+    z.innerHTML = '<div class="car"><h3>Combien ça rapporte</h3><div class="calc" id="ccal"></div></div><div class="car"><h3>Qui paie un magasin</h3><div id="cpain"></div></div>';
+    INVEST.calc($('#ccal'), R); INVEST.pain($('#cpain'), R);
+  }
+
   /* ---- Documents et compte ---- */
   const listeDocs = L => `<dl>${L.map(d => LI(`<span style="color:var(--t)">${es(d.titre)}</span>${d.description ? `<br><span class="s">${es(d.description)}</span>` : ''}`, lienDoc(d))).join('')}</dl>`;
   function mesDocs(z) { const C = D.placements.filter(p => p.nature === 'pret'); z.innerHTML = car('', D.documents.compte.length || C.length ? `${D.documents.compte.length ? listeDocs(D.documents.compte) : ''}<dl>${C.map(p => LI(`<span style="color:var(--t)">Contrat de prêt, ${es(p.libelle)}</span><br><span class="s">Le texte, avec vos montants</span>`, `<button class="lien" style="padding:0" data-contrat="${p.id}">Lire</button>`)).join('')}</dl>` : vide('Vos contrats, certificats et relevés arriveront ici.')); }
@@ -184,8 +199,8 @@ ${D.placements.length ? car('Rester incognito', `<dl>${D.placements.map(p => `<d
   const MENU = {
     tb: () => [['', 'Vue d’ensemble', ensemble], ...suivis().map(p => [String(p.id), p.nature === 'actions' ? 'Mes actions' : p.libelle, z => placement(z, p)]), ...(prepa().length ? [['prepa', 'En préparation', preparation]] : [])],
     magasins: () => [['', 'Objectifs', objectifs], ...prets().map(m => ['rap-' + m.id, 'Rapport ' + INVEST.de(m.nom), z => rapport(z, m)]), ['res', 'Compte de résultat', resultats], ...prets().map(m => ['res-' + m.id, 'Résultat ' + INVEST.de(m.nom), z => resultat(z, m)]), ['val', 'Valeur', valeurs], ['sco', 'Scoring', scoring]],
-    marque: () => [['', 'Valeur et actions', actions], ['ca', 'Chiffre d’affaires', chiffres], ['met', 'Méthode de calcul', methode], ['prop', 'Propriétaires', proprietaires], ['dev', 'Développement', developpement], ['ctr', 'Contrat du magasin', contratMagasin]],
-    financer: () => [['', 'Magasins à financer', liste]],
+    marque: () => [['', 'Le magasin', magasinType, 'Ceci n’est pas qu’une boulangerie'], ['val', 'Valeur et actions', actions], ['ca', 'Chiffre d’affaires', chiffres], ['met', 'Méthode de calcul', methode], ['prop', 'Propriétaires', proprietaires], ['dev', 'Développement', developpement], ['ctr', 'Contrat du magasin', contratMagasin]],
+    financer: () => [['', 'Magasins à financer', liste], ['calcul', 'Le calcul', calcul]],
     documents: () => [['', 'Mes documents', mesDocs], ['types', 'Documents types', types], ['compte', 'Mon compte', compte]]
   };
   const aller = h => { if (location.hash === '#' + h) rendre(); else location.hash = h; };
@@ -196,7 +211,7 @@ ${D.placements.length ? car('Rester incognito', `<dl>${D.placements.map(p => `<d
     $('#sous').innerHTML = sous; $('#sous').hidden = !sous; const ac = $('#sous [aria-current]'); if (ac) $('#sous').scrollLeft = ac.offsetLeft - 60;
     const ens = v === 'tb' && x[0] === '', p = pj && D.projets.find(q => q.id === pj);
     $('#sum').hidden = !ens || !suivis().length; if (ens) $('#sum').innerHTML = resume();
-    $('#tete').innerHTML = pj ? `<div><button class="lien" data-va="financer">Tous les magasins à financer</button><h1 style="margin-top:8px">${p ? es(p.ville) : 'Magasin'}</h1>${p ? `<p class="m s" style="margin-top:6px">${es([p.province, INVEST.ouverture(p.ouverture)].filter(Boolean).join(', '))}</p>` : ''}</div>` : `<h1>${ens ? 'Bonjour ' + es(D.moi.nom.split(' ')[0]) : es(x[1])}</h1>${ens ? `<p class="m s">Situation au ${date(D.aujourdhui)}</p>` : ''}`;
+    $('#tete').innerHTML = pj ? `<div><button class="lien" data-va="financer">Tous les magasins à financer</button><h1 style="margin-top:8px">${p ? es(p.ville) : 'Magasin'}</h1>${p ? `<p class="m s" style="margin-top:6px">${es([p.province, INVEST.ouverture(p.ouverture)].filter(Boolean).join(', '))}</p>` : ''}</div>` : `<h1>${ens ? 'Bonjour ' + es(D.moi.nom.split(' ')[0]) : es(x[3] || x[1])}</h1>${ens ? `<p class="m s">Situation au ${date(D.aujourdhui)}</p>` : ''}`;
     z.innerHTML = ''; pj ? projet(z, pj) : x[2](z); G.survol(z);
   }
   document.addEventListener('click', e => {

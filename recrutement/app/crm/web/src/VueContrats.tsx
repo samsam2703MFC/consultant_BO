@@ -26,7 +26,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { lireLegalSuivi, type DocTemplate, type LegalSuivi } from './api'
-import { aSigne, clamp, dateEtape, delaiEtape, type Candidate, type Phase, type Stage } from './data'
+import { aSigne, clamp, dateEtape, delaiEtape, estFerme, type Candidate, type Phase, type Stage } from './data'
 import { BadgeEtape } from './VueCandidats'
 import ConditionsContrat from './ConditionsContrat'
 import type { FicheProps } from './FicheCandidat'
@@ -123,7 +123,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
       }
       if (!possibleDes && dipRemis) possibleDes = finDelaiDip(dipRemis)
       const dernier = ds[ds.length - 1]
-      const groupe: Ligne['groupe'] = estSigne ? 'signe' : c.closed ? 'arrete' : !dipRemis ? 'avant'
+      const groupe: Ligne['groupe'] = estSigne ? 'signe' : estFerme(c) ? 'arrete' : !dipRemis ? 'avant'
         : possibleDes && possibleDes.getTime() <= aujourdhui.getTime() ? 'possible' : 'attente'
       out.push({ c, idx, i, dipGenere: jour(docs.dip), dipRemis, possibleDes, contratGenere: jour(docs.contrat), associe: jour(docs.associe), avenants: docs.avenants ?? 0,
         pretMarque: !!suivi?.pretMarque?.[c.name], convention: jour(docs.pret), pacte: jour(docs.pacte),

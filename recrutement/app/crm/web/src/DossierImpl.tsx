@@ -491,7 +491,7 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
                 part chez un banquier ou un bailleur, pas dans l'équipe. Seul le
                 nombre de candidatures en cours reste, sans identité. */}
             <div>
-              {(() => { const n = lies.filter((cd) => !cd.closed).length; return n === 0 ? t('Aucune candidature en cours à ce jour.') : plur(n, '{n} candidature en cours sur cet emplacement.', '{n} candidatures en cours sur cet emplacement.') })()}
+              {(() => { const n = lies.filter((cd) => !(cd.closed || cd.autoArchived)).length; return n === 0 ? t('Aucune candidature en cours à ce jour.') : plur(n, '{n} candidature en cours sur cet emplacement.', '{n} candidatures en cours sur cet emplacement.') })()}
             </div>
           </div>
           )}

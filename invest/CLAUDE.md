@@ -7,7 +7,7 @@ maquette `recrutement/docs/maquettes/investisseurs/` (`source.html`) validée pa
 
 | Page | Pour qui | Entrée |
 |---|---|---|
-| `/invest/` | tout le monde : la page d'appel, la demande d'accès | libre |
+| `/invest/` | tout le monde : la page d'appel (le concept, sans aucun montant), la demande d'accès | libre |
 | `/invest/questionnaire/` | six étapes à choix, puis ce qui colle aux réponses ; `?essai=1` : l'équipe l'essaie, rien n'est envoyé | FERMÉ (Gestion › Conditions) |
 | `/invest/connexion/` | e-mail, mot de passe, puis code par SMS ; `#invitation=<jeton>` pour choisir le sien | libre |
 | `/invest/espace/` | l'investisseur : placements, magasins, la marque, à financer, documents | compte `investisseur` |
@@ -49,9 +49,11 @@ JavaScript et CSS à la main, sans construction : `invest.js` (`window.INVEST` :
 - **Les textes et les photos de la page d'appel** se règlent dans le CMS de la landing (dépôt `landing`, CMS › Investisseurs,
   `lp_invest_i18n` / `lp_invest_photos`), lus par son API publique `lp_api.php?r=invest_page` (`investCms`, `INVEST_LANDING_URL`,
   une minute de cache). Un nouveau texte : `data-t="clé"` dans `index.html` ET sa ligne dans `lp_invest_page.php` de la landing.
-  CMS muet : la page garde les siens. Les montants viennent de Gestion › Conditions ; les risques sont fixes dans la page.
+  CMS muet : la page garde les siens. Les risques sont fixes dans la page.
 - **Le questionnaire** : `investReponses` / `investProposition` (le serveur choisit). Qui ne peut pas perdre l'argent, ou en a
   besoin avant la fin du prêt, reçoit « ce n'est pas le bon moment » ; les actions ne se proposent que si la marque en vend.
+- **« La marque › Le magasin »** (d'après le dossier de Dour) : cinq images déposées par l'équipe (Gestion › Documents,
+  `inv_document` cible `vue`, `INVEST_VUES`). **Jamais dans le dépôt, qui est public.** Une place vide garde son texte.
 - Fichiers (CV, contrats, comptes) : en base, 8 Mo au plus, servis après vérification des droits
   (`investDocumentPermis`). Vidéo : un lien https.
 
@@ -59,6 +61,8 @@ JavaScript et CSS à la main, sans construction : `invest.js` (`window.INVEST` :
 
 - 75.000 € par magasin, dont 25.000 € TOUJOURS par la marque (abricot dans la jauge). Magasin = simple prêt subordonné,
   10 % sur 5 ans, sans garantie en actions. Marque = actions. Tout se règle dans Gestion › Conditions.
+- **Aucun montant, taux ni magasin à financer avant la connexion** (02/01/2027) : ni sur la page d'appel, ni dans le
+  questionnaire, ni dans `GET /invest/public`. Le concept seulement ; le calcul et « qui paie un magasin » sont dans l'espace.
 - Pas de pourcentage d'intérêt dans les titres. Le gain déjà payé et la hausse des actions ne s'additionnent jamais.
 - **Sans accord écrit du franchisé, ses chiffres n'entrent que dans le total du réseau.** Un seul magasin caché se
   déduirait du total : les autres se cachent alors avec lui, ou le total disparaît (`investVisibles`). Le rapport complet
