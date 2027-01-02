@@ -19,9 +19,9 @@ final class PalletInvoiceService
     private const MONTHS = [1 => 'Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
     private const STATES = [1 => 'w budowie', 2 => 'gotowa', 3 => 'wysłana'];
 
-    /** @var ?array<int, array{next:int, in_ksef:bool}> zastąpiona WDT → nowa */
+    /** @var ?array<int, int> zastąpiona WDT → nowa */
     private ?array $replacedBy = null;
-    /** @var array<int, string> WDT → faktura, której numer KSeF nosi */
+    /** @var array<int, array{id:int, number:string, date:?string}> WDT → faktura, której numer KSeF nosi */
     private array $borrowed = [];
 
     public function __construct(private PalletInvoiceRepository $repo)
@@ -64,6 +64,7 @@ final class PalletInvoiceService
             $elsewhere = count(array_filter($rows, static fn(array $r) => $r['date'] < $from || $r['date'] > $to));
         }
         $hits = count($rows);
+        $known = $exact !== null && isset($rows[$exact]);
         if ($customer) {
             $rows = array_filter($rows, static fn(array $r) => $r['customer_id'] === $customer || in_array($customer, array_column($r['docs'], 'customer_id'), true));
         }
@@ -72,6 +73,8 @@ final class PalletInvoiceService
         foreach ($rows as $r) foreach (['all', ...($r['flags'] ?: ['ok'])] as $k) $counts[$k]++;
         $show = isset(self::TILES[$text('show')]) ? $text('show') : 'all';
         if ($show !== 'all') $rows = array_filter($rows, static fn(array $r) => in_array($show, $r['flags'] ?: ['ok'], true));
+
+        $exactHidden = $known && !isset($rows[$exact]);
 
         // Szukana paleta, potem to, co trzeba wyjaśnić, potem od najnowszej palety.
         uasort($rows, static fn(array $a, array $b) => [$a['id'] !== $exact, $a['rank'], $b['date'], $b['id']] <=> [$b['id'] !== $exact, $b['rank'], $a['date'], $a['id']]);
@@ -82,7 +85,7 @@ final class PalletInvoiceService
 
         return ['rows' => array_values($rows), 'counts' => $counts, 'tiles' => self::TILES, 'show' => $show, 'q' => $q, 'period' => $period, 'periods' => $periods,
             'period_label' => $periods[$period] ?? $period, 'customer' => $customer, 'customers' => $customers, 'elsewhere' => $elsewhere,
-            'exact' => $exact, 'hidden' => $q === '' || $total ? 0 : $hits, 'total' => $total, 'page' => $page, 'pages' => $pages];
+            'exact' => $exact, 'exact_hidden' => $exactHidden, 'hidden' => $q === '' || $total ? 0 : $hits, 'total' => $total, 'page' => $page, 'pages' => $pages];
     }
 
     /** @return array{name:string, content:string} średnik i BOM : Excel otwiera plik od razu z polskimi znakami */
@@ -94,7 +97,7 @@ final class PalletInvoiceService
         $put(['Paleta', 'Dzień wysyłki', 'Stan', 'Klient palety', 'Faktura WDT', 'Zafakturowana na', 'Kartony na palecie', 'Kartony na fakturze', 'KSeF', 'Wynik', 'Co zrobić']);
         foreach ($d['rows'] as $r) {
             $docs = array_filter($r['docs'], static fn(array $x) => $x['active']);
-            $put([$r['code'], $r['date'], $r['state'], $r['customer'], implode(' + ', array_column($docs, 'number')), implode(' + ', array_column($docs, 'customer')), $r['cartons'],
+            $put([$r['code'], $r['date'], $r['state'], $r['customer'], implode(' + ', array_map(static fn(array $x) => substr($x['title'], 4), $docs)), implode(' + ', array_column($docs, 'customer')), $r['cartons'],
                 implode(' + ', array_column($docs, 'cartons')), implode(' + ', array_column($docs, 'ksef')), implode(', ', array_column($r['labels'], 'text')), implode(' ', $r['notes'])]);
         }
         rewind($h);
@@ -119,19 +122,27 @@ final class PalletInvoiceService
     {
         $pallets = $this->repo->pallets($ids);
         $docs = $this->documents($this->repo->lines($ids));
-        $content = $moved = $names = [];
+        $content = $names = [];
         foreach ($this->repo->cartons($ids) as $c) {
             $names[(int) $c['id_product']] = (string) ($c['product'] ?? '') ?: 'Produkt #' . (int) $c['id_product'];
             $content[(int) $c['id_palet']][(int) $c['id_product']] = (int) $c['cartons'];
         }
-        foreach ($this->repo->rescanned($ids) as $c) $moved[(int) $c['id_palet']][(int) $c['id_product']][(int) $c['other']] = (int) $c['cartons'];
-        $others = [];
-        foreach ($moved as $byProduct) foreach ($byProduct as $on) $others += $on;
-        $others = array_keys($others);
-        $otherDocs = $docs + $this->documents($this->repo->lines(array_diff($others, $ids)));
-        $billedOn = [];
+        $again = $this->repo->rescanned($ids);
+        // Te same kartony na fakturze innej palety : jej kartony spoza tej palety mają na tej fakturze pierwszeństwo.
+        $others = array_values(array_unique(array_column($again, 'other')));
+        $missing = array_diff($others, $ids);
+        $otherDocs = $docs + $this->documents($this->repo->lines($missing));
+        $otherContent = $content;
+        foreach ($this->repo->cartons($missing) as $c) $otherContent[(int) $c['id_palet']][(int) $c['id_product']] = (int) $c['cartons'];
+        $billed = [];
         foreach ($others as $o) {
-            foreach (PalletInvoiceCheck::active($otherDocs[$o] ?? []) as $d) foreach ($d['items'] as $p => $n) $billedOn[$o][$p] = ($billedOn[$o][$p] ?? 0) + $n;
+            foreach (PalletInvoiceCheck::active($otherDocs[$o] ?? []) as $d) foreach ($d['items'] as $p => $n) $billed[$o][$p] = ($billed[$o][$p] ?? 0) + $n;
+        }
+        $elsewhere = [];
+        foreach ($again as $c) {
+            [$o, $p] = [(int) $c['other'], (int) $c['id_product']];
+            $own = ($otherContent[$o][$p] ?? 0) - (int) $c['there'];
+            $elsewhere[(int) $c['id_palet']][$p][$o] = max(0, min((int) $c['cartons'], ($billed[$o][$p] ?? 0) - $own));
         }
         $out = [];
         foreach ($ids as $id) {
@@ -141,7 +152,7 @@ final class PalletInvoiceService
             $status = $pallet ? (int) $pallet['status'] : null;
             $date = $pallet ? (string) $pallet['delivery_date'] : (string) ($mine[0]['date'] ?? '');
             $v = PalletInvoiceCheck::verdict($pallet ? ['status' => $status, 'date' => $date, 'customer_id' => (int) $pallet['id_customer']] : null,
-                $mine, $content[$id] ?? [], $moved[$id] ?? [], $billedOn, $today);
+                $mine, $content[$id] ?? [], $elsewhere[$id] ?? [], $today);
             if (!$any && !$v['active'] && !$v['flags'] && $status !== PalletInvoiceCheck::SHIPPED) continue;
             $out[$id] = $this->present($id, $pallet, $mine, $content[$id] ?? [], $names, $v);
         }
@@ -158,9 +169,9 @@ final class PalletInvoiceService
             $wdt = (int) $l['id_wdt'];
             $borrowed = $this->borrowed[$wdt] ?? null;
             $d ??= ['id' => (int) $l['id_wdt'], 'number' => (string) $l['doc_num'], 'customer_id' => (int) $l['id_customer'], 'customer' => (string) $l['customer'],
-                'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $l['established_date']) ? $l['established_date'] : null, 'created_at' => $l['created_at'], 'newer' => $this->newer($wdt), 'new_in_ksef' => $this->newInKsef($wdt),
+                'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $l['established_date']) ? $l['established_date'] : null, 'created_at' => $l['created_at'], 'newer' => $this->newer($wdt),
                 'in_ksef' => $borrowed === null && PalletInvoiceCheck::inKsef($l['ksef_status'], $l['ksef_environment']), 'borrowed' => $borrowed !== null, 'holder' => $borrowed,
-                'uncertain' => $l['ksef_status'] === 'uncertain' && $l['ksef_environment'] === 'production',
+                'accepted' => $borrowed === null && $l['ksef_status'] === 'accepted' && $l['ksef_environment'] === 'production', 'uncertain' => $l['ksef_status'] === 'uncertain' && $l['ksef_environment'] === 'production',
                 'ksef' => $borrowed !== null ? 'nie ma jej w KSeF' : ($l['ksef_status'] === null ? 'nie wysłana' : (InvoicesKsefDayService::KSEF_LABELS[$l['ksef_status']] ?? $l['ksef_status']) . ($l['ksef_environment'] === 'test' ? ' (test)' : '')),
                 'ksef_bad' => $borrowed !== null || in_array($l['ksef_status'], ['rejected', 'failed', 'uncertain'], true), 'items' => [], 'products' => [], 'cartons' => 0];
             $d['items'][(int) $l['id_product']] = (int) $l['cartons'];
@@ -168,19 +179,25 @@ final class PalletInvoiceService
             $d['cartons'] += (int) $l['cartons'];
             unset($d);
         }
-        return array_map('array_values', $out);
+        return array_map(static function (array $docs): array {
+            // Dwie WDT mogły dostać ten sam numer tego samego dnia : wtedy także numer wiersza w ERP.
+            $numbers = array_count_values(array_column($docs, 'number'));
+            foreach ($docs as &$d) {
+                $twin = $numbers[$d['number']] > 1 || ($d['holder']['number'] ?? null) === $d['number'];
+                $d['title'] = 'WDT ' . $d['number'] . ($twin ? ' (ERP ' . $d['id'] . ')' : '');
+                $d['name'] = self::wdtName($d['number'], $d['date'], $twin ? $d['id'] : null);
+                if ($d['holder']) $d['holder'] = self::wdtName($d['holder']['number'], $d['holder']['date'], $twin ? $d['holder']['id'] : null);
+            }
+            return array_values($docs);
+        }, $out);
     }
 
     /** Zastąpienia i pożyczone numery KSeF : kilka wierszy, czytane raz. */
     private function loadKsef(): void
     {
         if ($this->replacedBy !== null) return;
-        foreach ($this->repo->borrowedKsefNumbers() as $b) $this->borrowed[(int) $b['id']] = self::wdtName((string) $b['holder'], $b['holder_date']);
-        $this->replacedBy = [];
-        foreach ($this->repo->replacements() as $r) {
-            $next = (int) $r['superseded_by'];
-            $this->replacedBy[(int) $r['id']] = ['next' => $next, 'in_ksef' => !isset($this->borrowed[$next]) && PalletInvoiceCheck::inKsef($r['status'], $r['environment'])];
-        }
+        foreach ($this->repo->borrowedKsefNumbers() as $b) $this->borrowed[(int) $b['id']] = ['id' => (int) $b['holder_id'], 'number' => (string) $b['holder'], 'date' => $b['holder_date']];
+        $this->replacedBy = $this->repo->replacements();
     }
 
     /** Wszystkie nowsze WDT, także gdy nową znowu zastąpiono. @return list<int> */
@@ -188,23 +205,17 @@ final class PalletInvoiceService
     {
         $out = [];
         for ($id = $wdt; isset($this->replacedBy[$id]); ) {
-            $id = $this->replacedBy[$id]['next'];
+            $id = $this->replacedBy[$id];
             if ($id === $wdt || in_array($id, $out, true)) break;
             $out[] = $id;
         }
         return $out;
     }
 
-    private function newInKsef(int $wdt): bool
+    private static function wdtName(string $number, ?string $date, ?int $id): string
     {
-        foreach ([$wdt, ...$this->newer($wdt)] as $id) if ($this->replacedBy[$id]['in_ksef'] ?? false) return true;
-        return false;
-    }
-
-    /** Dwie WDT jednego tygodnia mogły mieć ten sam numer : zawsze z datą. */
-    private static function wdtName(string $number, ?string $date): string
-    {
-        return 'WDT ' . $number . ($date ? ' z ' . date('d.m.Y', strtotime($date)) : '');
+        $date = $date && ($t = strtotime($date)) ? ' z ' . date('d.m.Y', $t) : '';
+        return 'WDT ' . $number . $date . ($id ? ' (ERP ' . $id . ')' : '');
     }
 
     private function present(int $id, ?array $pallet, array $docs, array $content, array $names, array $v): array
@@ -237,7 +248,7 @@ final class PalletInvoiceService
             'client' => ['Faktura na innego klienta'],
             'count' => [array_sum($v['diff']) === 0 ? 'Inne produkty na fakturze' : 'Inna liczba kartonów'],
             default => array_map(static fn(string $r) => ['deleted' => 'Palety nie ma już w ERP', 'not_shipped' => 'Na fakturze, a nie oznaczona jako wysłana', 'overdue' => 'Dzień minął, brak dokumentów',
-                'again' => 'Ta sama paleta na dwóch fakturach', 'old_in_ksef' => 'W KSeF jest stara faktura', 'borrowed' => 'Faktury nie ma w KSeF'][$r], $v['reasons']),
+                'again' => 'Ta sama paleta na dwóch fakturach', 'old_in_ksef' => 'W KSeF jest stara faktura', 'old_maybe_ksef' => 'Stara faktura może być w KSeF', 'borrowed' => 'Faktury nie ma w KSeF'][$r], $v['reasons']),
         };
     }
 
@@ -245,19 +256,25 @@ final class PalletInvoiceService
     private function notes(array $v, array $docs): array
     {
         $n = static fn(int $k): string => $k . ' ' . ($k === 1 ? 'karton' : (in_array($k % 10, [2, 3, 4], true) && !in_array($k % 100, [12, 13, 14], true) ? 'kartony' : 'kartonów'));
-        $name = static fn(array $d): string => self::wdtName($d['number'], $d['date']);
-        $names = static fn(array $list): string => implode(', ', array_map($name, $list));
-        $active = array_filter($docs, static fn(array $d) => in_array($d['id'], $v['active'], true));
-        $uncertain = array_filter($active, static fn(array $d) => $d['uncertain']);
+        $names = static fn(array $list): string => implode(', ', array_column($list, 'name'));
+        $pick = static fn(callable $f): array => array_filter($docs, $f);
+        $accepted = $pick(static fn(array $d) => $d['accepted']);
+        $uncertain = $pick(static fn(array $d) => $d['uncertain']);
+        $waiting = $pick(static fn(array $d) => $d['in_ksef'] && !$d['accepted'] && !$d['uncertain']);
+        $hold = $pick(static fn(array $d) => !$d['in_ksef'] && !$d['newer']);
+        $dropped = array_filter($hold, static fn(array $d) => !in_array($d['id'], $v['active'], true));
         $out = [];
+        if ($v['extra_cartons'] > 0) $out[] = 'Policzono dwa razy : ' . $n($v['extra_cartons']) . '.';
+        if ($uncertain) $out[] = 'Nie wiadomo, czy KSeF przyjął : ' . $names($uncertain) . '. Najpierw sprawdź to w KSeF.';
         if ($v['extra_cartons'] > 0) {
-            $in = array_filter($active, static fn(array $d) => $d['in_ksef']);
-            $out[] = 'Policzono dwa razy : ' . $n($v['extra_cartons']) . '.';
-            if ($uncertain) $out[] = 'Zanim cokolwiek zmienisz, sprawdź w KSeF : ' . $names($uncertain) . '. Nie wiadomo, czy została przyjęta.';
-            elseif (count($in) > 1) $out[] = 'Te faktury są już w KSeF, więc żadnej nie można usunąć : potrzebna jest faktura korygująca w programie księgowym.';
-            elseif ($in) $out[] = 'W KSeF jest już ' . $names($in) . '. Nie wysyłaj do KSeF : ' . $names(array_diff_key($active, $in)) . '. Jeśli błędna jest ta, która już tam jest, potrzebna jest faktura korygująca.';
-            else $out[] = 'Ustal z księgowością, która faktura zostaje, a drugiej nie wysyłaj do KSeF.';
-        } elseif ($uncertain) $out[] = 'Nie wiadomo, czy KSeF przyjął : ' . $names($uncertain) . '. Sprawdź jej stan w « Wysyłki i dokumenty ».';
+            if ($waiting) $out[] = 'Czeka na odpowiedź KSeF : ' . $names($waiting) . '.';
+            if ($accepted) $out[] = 'Już w KSeF : ' . $names($accepted) . '.';
+            if (!$accepted && !$uncertain && !$waiting) $out[] = 'Ustal z księgowością, która faktura zostaje. Pozostałych nie wysyłaj do KSeF.';
+            elseif ($hold) $out[] = 'Nie wysyłaj do KSeF : ' . $names($hold) . '.';
+            if ($v['extra_ksef'] > 0) $out[] = $waiting || $uncertain ? 'Jeśli KSeF przyjmie więcej niż jedną, potrzebna będzie faktura korygująca w programie księgowym.'
+                : 'Faktur, które są już w KSeF, nie można usunąć : potrzebna jest faktura korygująca w programie księgowym.';
+            elseif ($accepted) $out[] = 'Jeśli błędna jest ta, która już tam jest, potrzebna jest faktura korygująca.';
+        }
         foreach ($v['shared'] as $other => $k) $out[] = 'Te same kartony są też na fakturze palety P-' . $other . ' : ' . $n($k) . '. Jeśli towar nie wrócił i nie sprzedano go ponownie, policzono go dwa razy.';
         if (in_array('none', $v['flags'], true)) $out[] = 'Paleta jest oznaczona jako wysłana, ale żadna ważna faktura WDT jej nie ma. Sprawdź wysyłkę tego dnia.';
         if (in_array('client', $v['flags'], true)) $out[] = 'Paleta była przygotowana dla innego klienta niż ten na fakturze. Sprawdź, do kogo pojechała.';
@@ -270,13 +287,14 @@ final class PalletInvoiceService
             'deleted' => 'Paletę usunięto z ERP albo zmieniono jej numer, a faktura została.',
             'not_shipped' => 'Uwaga : następna wysyłka tego klienta na ten dzień może policzyć ją drugi raz.',
             'overdue' => 'Jeśli paleta pojechała, nie ma ani WZ, ani faktury. Jeśli stoi w hali, zmień jej datę w « Stany i palety ».',
-            'again' => 'Ten sam produkt tej palety jest na dwóch fakturach. Mogła urosnąć po pierwszej fakturze : sprawdź, czy tych samych kartonów nie policzono dwa razy.',
-            'old_in_ksef' => 'W KSeF jest stara faktura, a nowej tam nie ma. Zgłoś to księgowości.',
+            'again' => 'Ten sam produkt z tej palety jest na więcej niż jednej fakturze. Być może po pierwszej fakturze dołożono kartony : sprawdź, czy tych samych nie policzono dwa razy.',
+            'old_in_ksef' => 'W KSeF jest stara faktura, a tej, która ją zastąpiła, tam nie ma : ' . $names($dropped) . '. Zgłoś to księgowości.',
+            'old_maybe_ksef' => 'Stara faktura może być w KSeF, a tej, która ją zastąpiła, tam nie ma : ' . $names($dropped) . '. Nie wysyłaj jej, zanim to się nie wyjaśni.',
             'borrowed' => '',
         };
         foreach ($docs as $d) {
-            if ($d['borrowed']) $out[] = $name($d) . ' nie ma w KSeF : nosi numer KSeF innej faktury (' . $d['holder'] . '). Zgłoś to księgowości.';
-            if ($d['newer'] && !in_array($d['id'], $v['active'], true)) $out[] = $name($d) . ' jest zastąpiona nową i nie liczy się.';
+            if ($d['borrowed']) $out[] = $d['name'] . ' : nie ma jej w KSeF, nosi numer KSeF innej faktury (' . $d['holder'] . '). Zgłoś to księgowości.';
+            if ($d['newer'] && !in_array($d['id'], $v['active'], true)) $out[] = $d['name'] . ' : zastąpiona nową, nie liczy się.';
         }
         return array_values(array_filter($out));
     }

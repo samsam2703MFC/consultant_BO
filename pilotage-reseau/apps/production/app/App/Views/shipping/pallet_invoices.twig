@@ -43,10 +43,10 @@
 .pf-note{grid-column:1/-1;background:#fff;border:1px solid var(--at-line);border-radius:10px;padding:10px 14px}.pf-note div+div{margin-top:3px}
 .pf-note.bad{background:rgba(196,30,58,.07);border-color:transparent}
 .pf-foot{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:12px}
-@media print{.pf-bar,.pf-tiles,.pf-det,.pf-pages,.pf-open .bi{display:none!important}.pf-table{font-size:10.5px}.pf-table>tbody>tr>td,.pf-table>thead th{padding:4px 5px}.pf-row{break-inside:avoid}.card{border:0;box-shadow:none}}
+@media print{@page{size:A4 landscape;margin:10mm}.table-responsive{overflow:visible}.pf-table>thead th,.pf-table .text-nowrap{white-space:normal!important}.pf-bar,.pf-tiles,.pf-det,.pf-pages,.pf-open .bi{display:none!important}.pf-table{font-size:10.5px}.pf-table>tbody>tr>td,.pf-table>thead th{padding:4px 5px}.pf-row{break-inside:avoid}.card{border:0;box-shadow:none}}
 </style>
 <section class="section">
-    <form class="pf-bar" method="get" action="{{ href }}">
+    <form class="pf-bar" method="get" autocomplete="off" action="{{ href }}">
         <input type="search" class="form-control pf-q" name="q" value="{{ q }}" maxlength="80" placeholder="Numer palety (P-4121), klient albo numer faktury" aria-label="Szukaj palety, klienta albo faktury">
         <select class="form-select" name="period" aria-label="Okres" data-auto>{% for k, label in periods %}<option value="{{ k }}" {{ k ~ '' == period ? 'selected' }}>{{ label }}</option>{% endfor %}</select>
         <select class="form-select" name="customer" aria-label="Klient" data-auto><option value="">Wszyscy klienci</option>
@@ -64,6 +64,7 @@
     </div>
 
     {% if q %}<p class="pf-mu">Wyniki dla « {{ q }} »{% if elsewhere %}, także z innych miesięcy{% endif %}. <a href="{{ href }}?{{ link|merge({'q': null})|url_encode }}">Wyczyść</a></p>{% endif %}
+    {% if exact_hidden and not hidden %}<p>Paletę P-{{ exact }} ukrywa wybrany filtr. <a href="{{ href }}?{{ link|merge({'show': null, 'customer': null})|url_encode }}">Pokaż ją</a></p>{% endif %}
     {% if print %}<p><b>{{ tiles[show] }}</b> · {{ period_label }}{% if customer %} · {{ customers[customer] ?? '' }}{% endif %} · {{ total }}</p>{% endif %}
 
     <div class="card"><div class="table-responsive">
@@ -77,7 +78,7 @@
                     <td><button type="button" class="pf-open" aria-expanded="false" aria-controls="pf-{{ r.id }}"><i class="bi bi-chevron-right"></i>{{ r.code }}</button></td>
                     <td class="text-nowrap">{{ r.date ? r.date|date('d.m.Y') : '—' }}{% if r.state != 'wysłana' %}<span class="pf-l pf-mu">{{ r.state }}</span>{% endif %}</td>
                     <td>{{ r.customer ?: '—' }}</td>
-                    <td>{% for d in docs %}<span class="pf-l text-nowrap">WDT {{ d.number }}</span>{% else %}<span class="pf-mu">brak</span>{% endfor %}</td>
+                    <td>{% for d in docs %}<span class="pf-l text-nowrap">{{ d.title }}</span>{% else %}<span class="pf-mu">brak</span>{% endfor %}</td>
                     <td>{% for d in docs %}{% if loop.first or d.customer != docs|first.customer %}<span class="pf-l {{ d.other_customer ? 'pf-bad' }}">{{ d.customer }}</span>{% endif %}{% else %}<span class="pf-mu">—</span>{% endfor %}</td>
                     <td class="n">{{ r.exists or r.cartons ? r.cartons : '—' }}</td>
                     <td class="n {{ 'double' in r.flags or 'count' in r.flags ? 'pf-bad' }}">{{ docs ? docs|map(d => d.cartons)|join(' + ') : '—' }}</td>
@@ -88,8 +89,8 @@
                     <div class="pf-box"><h6>Na palecie {{ r.code }}</h6><p>{{ r.state }}{{ r.date ? ', ' ~ r.date|date('d.m.Y') }}{{ r.customer ? ' · ' ~ r.customer }}</p>
                         <table>{% for p in r.products %}<tr><td>{{ p.name }}</td><td class="n">{{ p.cartons }}</td></tr>{% endfor %}<tr><td>Razem kartony</td><td class="n">{{ r.cartons }}</td></tr></table></div>
                     {% for d in r.docs %}
-                        <div class="pf-box"><h6 class="{{ d.active ? '' : 'pf-old' }}">WDT {{ d.number }}</h6>
-                            <p>{{ d.created_at ? d.created_at|date('d.m.Y, H:i') : (d.date ? d.date|date('d.m.Y') : 'bez daty') }} · <span class="{{ d.other_customer ? 'pf-bad' }}">{{ d.customer }}</span> · KSeF : {{ d.ksef }}{% if d.newer %} · zastąpiona nową{% endif %}</p>
+                        <div class="pf-box"><h6 class="{{ d.active ? '' : 'pf-old' }}">{{ d.title }}</h6>
+                            <p>{{ d.created_at ? d.created_at|date('d.m.Y, H:i') : (d.date ? d.date|date('d.m.Y') : 'bez daty') }} · <span class="{{ d.other_customer ? 'pf-bad' }}">{{ d.customer }}</span> · KSeF : {{ d.ksef }}{% if d.newer %} · zastąpiona nową{% endif %}{% if not d.active %} · nie liczy się{% endif %}</p>
                             <table>{% for p in d.products %}<tr><td>{{ p.name }}</td><td class="n">{{ p.cartons }}</td></tr>{% endfor %}<tr><td>Z tej palety</td><td class="n">{{ d.cartons }}</td></tr></table>
                             <button type="button" class="btn btn-light btn-sm" data-wdt="{{ d.id }}"><i class="bi bi-file-earmark-pdf"></i> Otwórz fakturę</button></div>
                     {% endfor %}
@@ -97,8 +98,8 @@
                 </div></td></tr>{% endif %}
             {% else %}
                 <tr><td colspan="9"><p class="at-empty text-center">{% if hidden %}Pasujące palety : {{ hidden }}, ale ukrywa je wybrany filtr{{ customer ? ' (' ~ customers[customer] ~ ')' : '' }}. <a href="{{ href }}?{{ link|merge({'show': null, 'customer': null})|url_encode }}">Pokaż je</a>
-                    {%- elseif q %}Nie ma palety ani faktury o numerze « {{ q }} », a w okresie {{ period_label }} nie ma też klienta o tej nazwie. Klienta szukamy tylko w wybranym okresie.
-                    {%- else %}{{ show == 'all' ? 'Brak palet' : 'Brak takich palet' }}{{ customer ? ' klienta ' ~ customers[customer] }} w okresie {{ period_label }}.{% endif %}</p></td></tr>
+                    {%- elseif q %}Nie ma palety ani faktury o numerze « {{ q }} », a w wybranym okresie ({{ period_label }}) nie ma też klienta o tej nazwie.
+                    {%- else %}{{ show == 'all' ? 'Brak palet' : 'Brak takich palet' }}{{ customer ? ' klienta ' ~ customers[customer] }} w wybranym okresie ({{ period_label }}).{% endif %}</p></td></tr>
             {% endfor %}
             </tbody>
         </table></div>
@@ -121,6 +122,8 @@
         s.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); s.form.submit(); } else keys = true; });
         s.addEventListener('change', () => { if (!keys) s.form.submit(); });
     });
+    // Powrót w przeglądarce : lista i filtry znowu pokazują to samo.
+    window.addEventListener('pageshow', () => document.querySelector('.pf-bar').reset());
     const toggle = (row) => {
         const detail = document.getElementById('pf-' + row.dataset.pallet);
         if (!detail) return;
@@ -132,7 +135,7 @@
         const wdt = e.target.closest('[data-wdt]');
         if (wdt) { downloadPDF('/ajax/wdt-documents/' + wdt.dataset.wdt + '/document'); return; }
         const row = e.target.closest('.pf-row');
-        if (row && !String(getSelection())) toggle(row);
+        if (row && (e.target.closest('.pf-open') || !String(getSelection()))) toggle(row);
     });
     {% if not print %}const rows = document.querySelectorAll('.pf-row'), exact = document.querySelector('[data-pallet="{{ exact ?? 0 }}"]');
     if (exact || rows.length === 1) toggle(exact || rows[0]);

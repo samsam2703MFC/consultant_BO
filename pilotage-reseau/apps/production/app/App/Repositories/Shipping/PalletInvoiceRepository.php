@@ -84,10 +84,11 @@ final class PalletInvoiceRepository extends WorkshopRepository
             GROUP BY c.id_palet, cs.id_product ORDER BY c.id_palet, product");
     }
 
-    /** Te same kartony zeskanowane też na innej palecie (wcześniej albo później). @return list<array> */
+    /** Te same kartony zeskanowane też na innej palecie (wcześniej albo później) ; there : ile z nich jest tam teraz. @return list<array> */
     public function rescanned(array $ids): array
     {
-        return $this->chunks($ids, 'SELECT c.id_palet, o.id_palet AS other, cs.id_product, COUNT(DISTINCT c.id_carton) AS cartons
+        return $this->chunks($ids, 'SELECT c.id_palet, o.id_palet AS other, cs.id_product, COUNT(DISTINCT c.id_carton) AS cartons,
+                COUNT(DISTINCT CASE WHEN o.id_key = (SELECT MAX(x.id_key) FROM carton_pallet_connection x WHERE x.id_carton = o.id_carton) THEN o.id_carton END) AS there
             FROM carton_pallet_connection c
             JOIN carton_pallet_connection o ON o.id_carton = c.id_carton AND o.id_palet <> c.id_palet
             JOIN carton_stock cs ON cs.id_carton = c.id_carton
@@ -95,19 +96,19 @@ final class PalletInvoiceRepository extends WorkshopRepository
             GROUP BY c.id_palet, o.id_palet, cs.id_product');
     }
 
-    /** Zastąpione WDT i stan KSeF nowej. @return list<array> */
+    /** @return array<int, int> zastąpiona WDT → nowa */
     public function replacements(): array
     {
-        return $this->all('SELECT sup.id_document_wdt AS id, sup.superseded_by, ks.status, ks.environment FROM n_wdt_superseded sup LEFT JOIN ksef_submission ks ON ks.id_document_wdt = sup.superseded_by');
+        return array_map('intval', array_column($this->all('SELECT id_document_wdt, superseded_by FROM n_wdt_superseded'), 'superseded_by', 'id_document_wdt'));
     }
 
     /**
      * WDT z numerem KSeF innej faktury (przed kontrolą duplikatów druga faktura dostawała numer pierwszej) : w KSeF jej nie ma.
-     * @return list<array{id:int, holder:string, holder_date:?string}>
+     * @return list<array{id:int, holder_id:int, holder:string, holder_date:?string}>
      */
     public function borrowedKsefNumbers(): array
     {
-        return $this->all("SELECT k.id_document_wdt AS id, w.doc_num AS holder, LEFT(CAST(w.established_date AS CHAR), 10) AS holder_date
+        return $this->all("SELECT k.id_document_wdt AS id, w.id AS holder_id, w.doc_num AS holder, LEFT(CAST(w.established_date AS CHAR), 10) AS holder_date
             FROM (SELECT ksef_number, MIN(id) AS first_id FROM ksef_submission WHERE status = 'accepted' AND environment = 'production' AND ksef_number <> '' GROUP BY ksef_number HAVING COUNT(*) > 1) f
             JOIN ksef_submission k ON k.ksef_number = f.ksef_number AND k.id <> f.first_id AND k.status = 'accepted' AND k.environment = 'production'
             JOIN ksef_submission h ON h.id = f.first_id
