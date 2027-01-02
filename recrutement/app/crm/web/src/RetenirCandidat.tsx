@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { listMsgTemplates, retenirCandidat, sendNewsletter, type MsgTemplate, type Opportunity } from './api'
 import type { Candidate } from './data'
+import { estFerme } from './data'
 
 /* « Retenir ce candidat pour l'emplacement » — LE geste de fin de sélection.
  *
@@ -42,8 +43,8 @@ export default function RetenirCandidat({ candidat, opp, autres, reasons, user, 
   onFlash: (ok: boolean, text: string) => void
 }) {
   const lieu = ((opp.spot || '').trim() ? `${opp.city} — ${opp.spot}` : opp.city).trim()
-  const vivants = useMemo(() => autres.filter((c) => !c.closed), [autres])
-  const arretes = useMemo(() => autres.filter((c) => c.closed), [autres])
+  const vivants = useMemo(() => autres.filter((c) => !estFerme(c)), [autres])
+  const arretes = useMemo(() => autres.filter((c) => estFerme(c)), [autres])
   const [decision, setDecision] = useState<Record<string, Decision>>({})
   const [prevenir, setPrevenir] = useState<Record<string, boolean>>({})
   // Le motif est TOUJOURS « emplacement attribué » au départ — même si la liste

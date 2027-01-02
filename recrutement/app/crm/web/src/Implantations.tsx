@@ -6,6 +6,7 @@ import {
   saveImplOverrides, uploadImplFile, deleteImplFile, renameImplFile, type ImplListItem, type Implantation, type ImplReseau, type ImplOverride, type ImplFile,
 } from './api'
 import type { Candidate } from './data'
+import { estFerme } from './data'
 import { OPT, SECTIONS, fmtE, posteBrut, calculerDossier, SOURCE_LABEL, pnlLabels, type Champ } from './implref'
 import { NATURES_ANNEXE8 } from './amenagement'
 import DossierImpl, { ChoixLangueDossier, useLangueDossier } from './DossierImpl'
@@ -395,10 +396,10 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                   : (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {linked.map((cd) => (
-                        <span key={cd.name} title={cd.closed ? 'Parcours arrêté' : (stages[cd.stageIdx] ? `Étape ${cd.stageIdx + 1} · ${stages[cd.stageIdx]}` : '')}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: cd.closed ? '#EDE7DE' : '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 8, padding: '5px 11px', fontSize: '11.5px', fontWeight: 400, color: cd.closed ? '#7A736A' : '#1C1A17' }}>
+                        <span key={cd.name} title={estFerme(cd) ? 'Parcours arrêté' : (stages[cd.stageIdx] ? `Étape ${cd.stageIdx + 1} · ${stages[cd.stageIdx]}` : '')}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: estFerme(cd) ? '#EDE7DE' : '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 8, padding: '5px 11px', fontSize: '11.5px', fontWeight: 400, color: estFerme(cd) ? '#7A736A' : '#1C1A17' }}>
                           {cd.name}
-                          <small style={{ color: cd.closed ? '#9B2C2C' : '#B8B2A8', fontWeight: 400 }}>{cd.closed ? 'arch.' : `${cd.stageIdx + 1}/${Math.max(stages.length, cd.stageIdx + 1)}`}</small>
+                          <small style={{ color: estFerme(cd) ? '#9B2C2C' : '#B8B2A8', fontWeight: 400 }}>{estFerme(cd) ? 'arch.' : `${cd.stageIdx + 1}/${Math.max(stages.length, cd.stageIdx + 1)}`}</small>
                         </span>
                       ))}
                     </div>

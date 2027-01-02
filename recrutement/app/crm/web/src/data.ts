@@ -194,6 +194,9 @@ export type Candidate = {
   suiviFranchiseLe?: string
   /** Dernier SMS jamais remis sur son téléphone (accusé de l'opérateur ; serveur, lecture seule). */
   smsNonDelivre?: { statut: string; at: string; to: string } | null
+  /** Archivé automatiquement : aucun mouvement depuis le seuil (90 jours, serveur, `crm_archivage_immobiles`).
+   *  Réversible — « Réactiver » le remet à false. Un dossier archivé compte partout comme un dossier arrêté :
+   *  lire `estFerme(c)`, jamais `!c.closed` seul. */
   autoArchived?: boolean
   /** Contact tant que l'appel n'a pas eu lieu, candidat une fois l'étape de
    *  bascule franchie. **Décidé par le serveur** (write_state) : le navigateur
@@ -623,6 +626,15 @@ function heureDans(texte: string): string {
   if (h > 23) return ''
   return `${p2(h)}:${m[2] ?? '00'}`
 }
+
+/**
+ * Ce dossier est-il hors des listes de travail ?
+ *
+ * Parcours arrêté ou abouti (`closed`) OU archivé faute de mouvement (`autoArchived`, client 02/01/2027).
+ * Les deux se comportent pareil PARTOUT : hors de « En cours », des compteurs, des lieux, des destinataires
+ * d'office. C'est la seule lecture autorisée : un écran qui teste `!c.closed` seul recompte les archivés.
+ */
+export const estFerme = (c: Pick<Candidate, 'closed' | 'autoArchived'>): boolean => !!c.closed || !!c.autoArchived
 
 /**
  * Quand ce dossier a-t-il bougé pour la dernière fois ?

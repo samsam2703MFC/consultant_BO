@@ -3630,7 +3630,7 @@ function crm_dip_lieux_remis(array &$b): array
     $pdo = db();
     $lieux = [];
     try {
-        $q = $pdo->query("SELECT DISTINCT c.name, c.opp_id FROM crm_documents d JOIN crm_candidates c ON c.name = d.prospect WHERE d.piece IN ('dip-docusign', 'dip-remise') AND c.closed = 0");
+        $q = $pdo->query("SELECT DISTINCT c.name, c.opp_id FROM crm_documents d JOIN crm_candidates c ON c.name = d.prospect WHERE d.piece IN ('dip-docusign', 'dip-remise') AND c.closed = 0 AND c.auto_archived = 0");
         foreach ($q->fetchAll() as $c) {
             if ((int) $c['opp_id'] > 0) $lieux[(int) $c['opp_id']] = true;
             else $b['sans_emplacement'] = ($b['sans_emplacement'] ?? 0) + 1;
@@ -4081,6 +4081,73 @@ function msg_template_row(array $r): array
 
 /* « Leads sans réponse » (relance J+7, clôture J+14) : RETIRÉ le 11 nov. 2026 (client : « retire aussi la relance »).
    Plus rien ne part tout seul à un lead ; les réglages lead_silence_* restent en base, plus lus. */
+
+/** Trois mois sans mouvement = archivé (client, 02/01/2027). Réglage `archivage_immobiles_jours` ; 0 = éteint. */
+const ARCHIVAGE_IMMOBILES_JOURS = 90;
+
+/**
+ * Archivage des dossiers immobiles (client, 02/01/2027 : « retire les candidats qui n'ont pas bougé depuis 3 mois,
+ * mets-les en archivé » ; audit `docs/audit-candidats-immobiles-2027-01-02.md`, maquette validée, décisions de Sam :
+ * les dossiers déjà immobiles sont archivés dès le premier passage, AUCUNE exception — ni rappel posé, ni
+ * rendez-vous, ni étape avancée —, et un archivé reste joignable comme un arrêté côté newsletters).
+ *
+ * Il ne s'agit PAS d'un nouvel état : `crm_candidates.auto_archived` existe depuis toujours, est transporté par
+ * `read_state` / `write_state` et lu partout comme `closed || autoArchived`. Seule la fonction qui l'allumait avait
+ * disparu avec l'écran « Archives → Archivés auto ». Les quatre chemins de réactivation (rouvrir le parcours,
+ * recommencer, bascule Suivi franchisé, clic dans une newsletter) la remettent déjà à 0.
+ *
+ * « Bougé » = la PLUS RÉCENTE de stage_changed_at, last_activity_at et created_at — la règle de `bouge()`
+ * (`web/src/data.ts`), la seule mesure de l'écran. Rien ne part au candidat : l'archivage est interne et silencieux,
+ * une note au fil de la fiche en dit la raison, et « Réactiver » ramène le dossier dans « En cours ».
+ *
+ * Cadence : une fois par jour (réglage `archivage_immobiles_last`). Seuil : `archivage_immobiles_jours`
+ * (90 par défaut) — 0 éteint la règle sans mise en ligne.
+ */
+function crm_archivage_immobiles(bool $force = false): array
+{
+    $bilan = ['archives' => 0, 'seuil' => 0, 'passe' => false];
+    try {
+        $jours = setting('archivage_immobiles_jours');
+        $jours = $jours === null || $jours === '' ? ARCHIVAGE_IMMOBILES_JOURS : (int) $jours;
+        $bilan['seuil'] = $jours;
+        if ($jours <= 0) return $bilan;                       // règle éteinte
+        if (!$force && (string) setting('archivage_immobiles_last') === date('Y-m-d')) return $bilan;
+        $pdo = db();
+        $bouge = "GREATEST(COALESCE(stage_changed_at, '1000-01-01'), COALESCE(last_activity_at, '1000-01-01'), COALESCE(created_at, '1000-01-01'))";
+        $st = $pdo->prepare("SELECT id, name, $bouge AS bouge FROM crm_candidates
+                              WHERE closed = 0 AND auto_archived = 0 AND $bouge < DATE_SUB(NOW(), INTERVAL ? DAY)
+                              ORDER BY bouge LIMIT 500");
+        $st->execute([$jours]);
+        $fiches = $st->fetchAll();
+        $bilan['passe'] = true;
+        setting_put('archivage_immobiles_last', date('Y-m-d'));
+        if (!$fiches) { setting_put('archivage_immobiles_bilan', json_encode($bilan + ['at' => date('Y-m-d H:i:s')], JSON_UNESCAPED_UNICODE)); return $bilan; }
+        $pdo->beginTransaction();
+        try {
+            // Le même verrou que write_state : un onglet resté ouvert ne doit pas réécrire auto_archived = 0
+            // avec son ancien état. state_rev avancé, son enregistrement repart de l'état relu (409).
+            $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ? FOR UPDATE')->execute(['state_rev']);
+            $maj = $pdo->prepare('UPDATE crm_candidates SET auto_archived = 1 WHERE id = ? AND closed = 0 AND auto_archived = 0');
+            $note = $pdo->prepare("INSERT INTO crm_messages (prospect, direction, channel, subject, body, status, tags, created_by)
+                                   VALUES (?, 'sortant', 'note', ?, ?, 'envoye', 'Archivage', 'Archivage automatique')");
+            $mois = (int) round($jours / 30);
+            foreach ($fiches as $c) {
+                $maj->execute([(int) $c['id']]);
+                if (!$maj->rowCount()) continue;
+                $le = substr((string) $c['bouge'], 0, 10);
+                $le = $le > '1000-01-01' ? date('d/m/Y', strtotime($le)) : 'jamais';
+                $note->execute([(string) $c['name'], 'Archivé automatiquement',
+                    "Aucun mouvement depuis $jours jours (dernier geste : $le). Le dossier rejoint « Arrêtés » et sort des listes de travail ; rien n'est parti au candidat. « Réactiver » le ramène dans « En cours »."]);
+                $bilan['archives']++;
+            }
+            if ($bilan['archives']) $pdo->exec("UPDATE crm_settings SET svalue = CAST(svalue AS UNSIGNED) + 1 WHERE skey = 'state_rev'");
+            $pdo->commit();
+        } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+        setting_put('archivage_immobiles_bilan', json_encode($bilan + ['mois' => $mois, 'at' => date('Y-m-d H:i:s')], JSON_UNESCAPED_UNICODE));
+        if ($bilan['archives']) audit_log('archivage_immobiles', 'candidate', "{$bilan['archives']} dossier(s) archivé(s) — aucun mouvement depuis $jours jours", $bilan);
+    } catch (Throwable $e) { error_log('crm_archivage_immobiles: ' . $e->getMessage()); }
+    return $bilan;
+}
 
 /** Découpage proposé tant que le métier n'en a pas défini un. */
 function crm_default_phases(): array
@@ -12258,7 +12325,7 @@ function campaign_route_leads(int $campaignId, ?array $seulement = null): array
         $autres = array_values(array_filter($autres, fn (string $x): bool => $x !== ''));
 
         $sql = "SELECT id, name, email FROM crm_candidates
-                 WHERE campaign_id = ? AND closed = 0 AND opp_id IS NULL
+                 WHERE campaign_id = ? AND closed = 0 AND auto_archived = 0 AND opp_id IS NULL
                    AND lead_at IS NOT NULL AND is_manual = 0
                    AND (zone IS NULL OR TRIM(zone) = '' OR zone = 'En attente')";
         if ($seulement !== null) $sql .= ' AND id IN (' . implode(',', array_map('intval', $seulement)) . ')';
@@ -13458,6 +13525,9 @@ function crm_passes(bool $cron, string $cronNow): array
     try { require_once __DIR__ . '/lib/baux.php'; baux_passe(); } catch (Throwable $e) { error_log('baux_passe: ' . $e->getMessage()); }
     // Annonces des sites des agences : un site pas relu depuis 24 h, une fois par heure au plus.
     try { require_once __DIR__ . '/lib/annonces.php'; ann_passe(); } catch (Throwable $e) { error_log('ann_passe: ' . $e->getMessage()); }
+    // Dossiers sans mouvement depuis 3 mois : archivés (1×/jour). Rien ne part au candidat.
+    $archivage = ['archives' => 0];
+    try { $archivage = crm_archivage_immobiles(); } catch (Throwable $e) { error_log('archivage_immobiles: ' . $e->getMessage()); }
     // Suivi franchisé basculé : les fiches signées pas encore passées au cockpit, une fois par heure au plus (10 par passage).
     try { require_once __DIR__ . '/lib/sf_cockpit.php'; sf_rattrapage_passe(); } catch (Throwable $e) { error_log('sf_rattrapage: ' . $e->getMessage()); }
     // Fiches d'immersion non rendues : J+1 à l'accompagnant, J+3 au
@@ -13508,7 +13578,7 @@ function crm_passes(bool $cron, string $cronNow): array
         if (meta_attente_validee() > 0) meta_traiter_attente();
     } catch (Throwable $e) { /* jamais bloquant */ }
     try { setting_put('passes_last_run', $cronNow); } catch (Throwable $e) { /* jamais bloquant */ }
-    return ['immersion' => $immersion, 'leads' => $leads];
+    return ['immersion' => $immersion, 'leads' => $leads, 'archivage' => $archivage];
 }
 
 /** Fetch recent INBOX e-mails, log new ones as incoming, matched to prospects. */
@@ -17738,7 +17808,8 @@ try {
         @set_time_limit(120);
         $p = crm_passes(false, (new DateTime('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i:s'));
         $l = is_array($p['leads'] ?? null) ? $p['leads'] : [];
-        out(['ok' => true, 'relances' => (int) ($l['relances'] ?? $l['relanced'] ?? 0), 'clotures' => (int) ($l['clotures'] ?? $l['closed'] ?? 0)]);
+        out(['ok' => true, 'relances' => (int) ($l['relances'] ?? $l['relanced'] ?? 0), 'clotures' => (int) ($l['clotures'] ?? $l['closed'] ?? 0),
+             'archives' => (int) (($p['archivage']['archives'] ?? 0))]);
     }
     if ($method === 'POST' && $path === '/messages/fetch') {
         out(imap_fetch());

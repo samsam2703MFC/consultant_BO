@@ -14,7 +14,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { listLeadsReponses, type LeadReponses } from './api'
-import { arriveeDossier, celluleCsv, clamp, formuleDe, FORMULES, type Candidate, type Formule } from './data'
+import { arriveeDossier, celluleCsv, clamp, estFerme, formuleDe, FORMULES, type Candidate, type Formule } from './data'
 // Mêmes mots et couleurs que les badges de la note d'arrivée sur la fiche.
 import { DEMARCHE as DEM, INVESTIR as INV, MOTIVATION as MOT } from './noteLead'
 
@@ -157,7 +157,7 @@ export default function ReponsesTri({ candidates, N, lieuLabel, onOuvrir, onForm
 
   const exporter = () => {
     const tete = ['Nom', 'E-mail', 'Téléphone', 'Lieu', 'Étape', 'Arrivé le', 'Formulaire', 'Démarche', 'Prêt à investir', 'Motivation', 'Fonds propres', 'Propriétaire', 'Échéance', 'Activité principale', 'Tri proposé', 'Formule', 'Statut']
-    const rows = affichees.map((l) => [l.c.name, l.c.email ?? '', l.c.phone ?? '', lieuLabel(l.c), l.c.closed ? 'arrêté' : `${clamp(l.c.stageIdx, N) + 1}/${N}`,
+    const rows = affichees.map((l) => [l.c.name, l.c.email ?? '', l.c.phone ?? '', lieuLabel(l.c), estFerme(l.c) ? (l.c.closed ? 'arrêté' : 'archivé') : `${clamp(l.c.stageIdx, N) + 1}/${N}`,
       l.arrivee ? new Date(l.arrivee).toLocaleDateString('fr-BE') : '', l.r?.form ?? '',
       l.r?.brut.d?.[1] ?? '', l.r?.brut.i?.[1] ?? '', l.r?.brut.m?.[1] ?? '', l.r?.fonds ?? '', l.r?.proprio ?? '', l.r?.echeance ?? '', l.r?.activite ?? '',
       TRIS[l.tri][0].replace(/^\S+\s(?=[A-ZÀ-Ü])/u, ''), l.c.formule ? `Formule ${l.c.formule}` : l.sugg ? `Formule ${l.sugg} (suggérée)` : '', l.c.leadStatus ?? ''])
@@ -295,9 +295,9 @@ export default function ReponsesTri({ candidates, N, lieuLabel, onOuvrir, onForm
                 <span style={col(20)}><input type="checkbox" checked={on} aria-label={`Sélectionner ${c.name}`} style={{ accentColor: ACCENT }}
                   onChange={() => setSel((s) => { const n = new Set(s); if (n.has(l.idx)) n.delete(l.idx); else n.add(l.idx); return n })} /></span>
                 <button type="button" onClick={() => onOuvrir(l.idx)} title={`Ouvrir la fiche${l.r?.form ? ` — formulaire « ${l.r.form} »` : ''}`} className="crm-rt-nom"
-                  style={{ flex: '1 1 auto', minWidth: 150, border: 'none', background: 'none', padding: 0, textAlign: 'left', fontFamily: 'inherit', fontSize: 13, fontWeight: 400, color: c.closed ? MUT : '#1C1A17', cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</button>
+                  style={{ flex: '1 1 auto', minWidth: 150, border: 'none', background: 'none', padding: 0, textAlign: 'left', fontFamily: 'inherit', fontSize: 13, fontWeight: 400, color: estFerme(c) ? MUT : '#1C1A17', cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</button>
                 <span className="crm-rt-lieu" style={{ ...col(130), fontSize: 12.5, color: '#5C5852' }} title={lieuLabel(c)}>{lieuLabel(c)}</span>
-                <span className="crm-rt-info" style={{ ...col(46), fontSize: 11.5, fontWeight: 400, color: c.closed ? PALE : '#5C5852' }} title={c.closed ? `Arrêté${c.closureReason ? ` — ${c.closureReason}` : ''}` : undefined}>{c.closed ? 'arrêté' : `${clamp(c.stageIdx, N) + 1}/${N}`}</span>
+                <span className="crm-rt-info" style={{ ...col(46), fontSize: 11.5, fontWeight: 400, color: estFerme(c) ? PALE : '#5C5852' }} title={c.closed ? `Arrêté${c.closureReason ? ` — ${c.closureReason}` : ''}` : c.autoArchived ? 'Archivé : aucun mouvement depuis trois mois' : undefined}>{estFerme(c) ? (c.closed ? 'arrêté' : 'archivé') : `${clamp(c.stageIdx, N) + 1}/${N}`}</span>
                 <span className="crm-rt-info" style={{ ...col(52), fontSize: 12, color: MUT }}>{l.arrivee ? new Date(l.arrivee).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit' }) : ''}</span>
                 {reponse(l, 'd', DEM, 128)}
                 {reponse(l, 'i', INV, 146)}

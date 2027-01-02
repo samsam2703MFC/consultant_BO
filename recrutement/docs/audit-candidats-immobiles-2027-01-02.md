@@ -95,7 +95,17 @@ C'est le vrai travail de « pour tous les endroits ». 17 fichiers du front et 5
   répond à un e-mail ou reçoit un geste **revient tout seul**.
 - **Première passe = 34 fiches d'un coup.** Prévoir le bilan à l'écran (« 34 dossiers archivés »).
 
-## 5. Ce qui reste à trancher (questions pour Sam)
+## 5. Ce que Sam a tranché (02/01/2027) — et qui est codé
+
+1. **Le délai** : 3 mois (90 jours), réglable sans mise en ligne (`archivage_immobiles_jours` ; 0 éteint la règle).
+2. **Rattrapage** : les 34 dossiers déjà immobiles sont archivés **dès le premier passage**.
+3. **Exceptions** : **aucune** — ni rappel posé, ni rendez-vous à venir, ni étape avancée.
+4. **Newsletters** : **comme un arrêté** — il sort de « En cours » et de « Tous les dossiers ouverts », il reste
+   joignable par « Tous les leads reçus » et par la case « Dossiers arrêtés aussi ».
+5. **Où les voir** : dans la puce « Arrêtés », avec un badge gris « Archivé » qui les distingue des parcours
+   arrêtés à la main, et « ↺ Réactiver » sur la fiche.
+
+## 5 bis. Les questions telles qu'elles se posaient
 
 1. **Le délai** : 3 mois pile (90 jours), comme demandé ? Les 53 dossiers de la tranche « 1 à 3 mois »
    basculeront au fil des semaines : environ une dizaine par mois.
@@ -110,12 +120,15 @@ C'est le vrai travail de « pour tous les endroits ». 17 fichiers du front et 5
 5. **Où les voir** : ils tombent dans la puce « Arrêtés » avec les parcours arrêtés à la main. Faut-il un
    badge « Archivé » distinct dans cette liste (proposé dans la maquette), ou une puce à part ?
 
-## 6. Ce que je propose de coder, une fois validé
+## 6. Ce qui a été codé le 02/01/2027
 
-1. Passe serveur `crm_archivage_immobiles()` dans `crm_passes()` + bilan + note au fil.
-2. Les 17 fichiers du front et les 5 requêtes serveur du § 3.2 alignés sur `closed || autoArchived`.
-3. Badge « Archivé · sans mouvement depuis 3 mois » dans la liste des Arrêtés et sur la fiche, avec
-   « Réactiver ».
-4. Le seuil en réglage (`crm_settings`), pour qu'il se change sans mise en ligne.
-5. Tests : la règle de 3 mois, les exceptions, la réversibilité, et un test qui vérifie qu'aucun écran ne
-   compte un archivé comme ouvert.
+1. Passe serveur `crm_archivage_immobiles()` dans `crm_passes()` : 1×/jour, seuil réglable, verrou `state_rev`,
+   note au fil de la fiche, bilan et journal d'audit. Rien ne part au candidat.
+2. `estFerme(c)` dans `data.ts` — la seule lecture autorisée —, et les 17 fichiers du front + 5 requêtes serveur
+   du § 3.2 alignés dessus.
+3. Badge gris « Archivé » dans la colonne fixe des badges, « Archivé — aucun mouvement depuis N jours » sous la
+   ligne, « Archivé automatiquement » et « ↺ Réactiver » sur la fiche.
+4. Le bilan de « ↻ Rafraîchir » annonce « N dossiers archivés (3 mois sans mouvement) ».
+5. Tests `tests/archivageImmobiles.test.ts` (seuil et réversibilité) ; `npx tsc --noEmit`, `npm run build`,
+   `tests_noms_globaux.php`, `test_chargement.php`, `tests_portails.php`, `tests_cles_acces.php` et
+   `tools/check-traduction.sh` passent.
