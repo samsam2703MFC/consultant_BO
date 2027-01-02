@@ -7,22 +7,31 @@ import {
   repondreAgentPub,
 } from '../../lib/social/api-pub-agent'
 import type { ConversationPubAgent, FinPubAgent, QuestionPubAgent } from '../../lib/social/api-pub-agent'
-import { PORTRAIT_CM } from './PanneauCm'
 import type { Assistant } from './PublicitesView'
 import './panneau-cm.css'
 
 /**
- * Le community manager monte une campagne publicitaire (01/01/2027, choix de Sam : « Met 26 / créer en pause / siège » ;
- * maquette `docs/maquettes/assistant-campagnes-pub/`).
+ * Le spécialiste marketing monte une campagne publicitaire (01/01/2027 ; maquettes
+ * `docs/maquettes/assistant-campagnes-pub/` puis `docs/maquettes/agent-marketing-campagnes-pub/`).
  *
- * Même panneau que la publication FB/IG (`PanneauCm`, validé le 18/12/2026) : mêmes styles, même portrait, une question
- * à la fois. Tout ce qui décide est au serveur (`api/social/src/pubagent.php`) : l'écran pose la question qu'on lui
- * donne, renvoie la réponse, et n'invente ni choix ni valeur par défaut.
+ * L'agent est **MET-22, le Spécialiste marketing**. Le premier lot du 01/01/2027 avait été codé pour le Community
+ * manager (MET-26) ; Sam a corrigé le jour même : « l'agent IA responsable marketing, pas le community manager. Le
+ * community manager rédige les posts et crée les designs suivant le design system. Le marketing décide quoi, quand
+ * et combien. » D'où le partage : le marketing décide (pour qui, quoi, quand, combien), le community manager fait le
+ * visuel quand il n'y a pas de publication à reprendre.
+ *
+ * Même panneau que la publication FB/IG du community manager (`PanneauCm`, validé le 18/12/2026) : mêmes styles
+ * (`panneau-cm.css`), une question à la fois, un autre portrait. Tout ce qui décide est au serveur
+ * (`api/social/src/pubagent.php`) : l'écran pose la question qu'on lui donne, renvoie la réponse, et n'invente ni
+ * choix ni valeur par défaut.
  *
  * À la fin, l'agent crée la campagne EN PAUSE. Deux sorties possibles, et l'écran les montre telles quelles :
- *   - le visuel reste à choisir → il ouvre l'assistant à l'étape 4, tout le reste déjà rempli ;
+ *   - le visuel reste à faire → il ouvre l'assistant à l'étape 4, tout le reste déjà rempli ;
  *   - un contrôle du module bloque → rien n'est créé, et on lit lequel.
  */
+
+/** Le Spécialiste marketing de Troop (MET-22), celui qui décide quoi, quand et combien. */
+export const PORTRAIT_MKT = `${import.meta.env.BASE_URL}img/trooper/trooper_M04-direction_MET-22_specialiste-marketing_H3-neutre.svg`
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e)) || 'erreur'
 
@@ -36,13 +45,13 @@ interface Props {
   /** Change de valeur pour (r)ouvrir le panneau. */
   ouverture?: number
   onFerme: () => void
-  /** Le visuel reste à choisir : l'assistant s'ouvre à l'étape 4 avec ce qui est déjà décidé. */
+  /** Le visuel revient au community manager : l'assistant s'ouvre à l'étape 4 avec ce qui est déjà décidé. */
   onEtape4: (spec: Assistant) => void
   /** La campagne est créée, en pause. */
   onCreee: (fin: FinPubAgent<Assistant>) => void
 }
 
-export default function PanneauCmPub({ origine = 'publicites', campagneId, pour, magasins, ouverture = 0, onFerme, onEtape4, onCreee }: Props) {
+export default function PanneauMktPub({ origine = 'publicites', campagneId, pour, magasins, ouverture = 0, onFerme, onEtape4, onCreee }: Props) {
   const [conv, setConv] = useState<ConversationPubAgent | null>(null)
   const [erreur, setErreur] = useState('')
   const [occupe, setOccupe] = useState(false)
@@ -155,12 +164,12 @@ export default function PanneauCmPub({ origine = 'publicites', campagneId, pour,
   const saisie = autre === q?.cle || libreSeul
 
   return (
-    <aside className="cmp" aria-label="Community manager · nouvelle campagne publicitaire">
+    <aside className="cmp" aria-label="Spécialiste marketing · nouvelle campagne publicitaire">
       <div className="cmp-tete">
-        <img src={PORTRAIT_CM} alt="" />
+        <img src={PORTRAIT_MKT} alt="" />
         <div>
           <b>Nouvelle campagne</b>
-          <small>Community manager · publicité</small>
+          <small>Spécialiste marketing · publicité</small>
         </div>
         <span className="sp" />
         <button type="button" className="x" aria-label="Fermer" onClick={onFerme}>

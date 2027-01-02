@@ -46,7 +46,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # consultant/, panel/, pilotage-reseau/), et TARGET_DIR/public est le site ASSEMBLÉ (shared/bin/assembler_public.php) :
 # des liens vers le public/ de chaque domaine, et les fichiers déposés (uploads/), qui ne bougent pas.
 REPO_SRC="$(cd "$SCRIPT_DIR/../.." && pwd)"
-DOMAINES_CODE="shared marketing formation consultant panel commercial trooper"
+DOMAINES_CODE="shared marketing formation consultant panel commercial trooper invest"
 
 log()  { printf '\033[1;34m[deploy]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[deploy]\033[0m %s\n' "$*"; }
@@ -398,6 +398,13 @@ AliasMatch ^/commercial/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
 # Avant « Alias /commercial/ ».
 Alias /commercial/assets/ ${TARGET_DIR}/public/assets/
 Alias /commercial/ ${TARGET_DIR}/public/commercial/
+# Les investisseurs à la racine du serveur, comme /commercial/ (02/01/2027) : la page d'appel, les espaces et la gestion
+# (public/invest), leur API par le même contrôleur, la garde par /invest/assets/. API, puis assets, puis pages.
+RedirectMatch 301 ^/invest\$ /invest/
+RedirectMatch 301 ^${ALIAS_PATH}/invest(/.*)?\$ /invest\$1
+AliasMatch ^/invest/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
+Alias /invest/assets/ ${TARGET_DIR}/public/assets/
+Alias /invest/ ${TARGET_DIR}/public/invest/
 # Le Suivi franchisé à la racine du serveur, comme /commercial/ (12/12/2026) : la page (public/suivi-franchise, du domaine
 # Formation) et son API juste à côté d'elle, par le même contrôleur ; la garde par /suivi-franchise/assets/. Ouvert sous
 # le site du cockpit (${ALIAS_PATH}/suivi-franchise/), il revient ici, le jeton ?de= gardé. API, puis assets, puis page.

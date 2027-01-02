@@ -235,11 +235,17 @@ et `…/specs/2026-12-18-carte-post-textes-positions-animation-design.md` (racin
 
 ## Ce qui a changé le 01/01/2027
 
-Maquette validée `docs/maquettes/assistant-campagnes-pub/` ; spec
-`docs/superpowers/specs/2027-01-01-campagnes-pub-agent-cm-design.md` (racine du dépôt) ; routes :
-`docs/API_REGISTRY.md`. Demande de Sam : monter soi-même les campagnes publicitaires, pour les magasins et pour la
-marque, par trois chemins. Ses trois choix devant la maquette : agent **MET‑26**, il **crée en pause**, **siège
-seul**.
+Maquettes `docs/maquettes/assistant-campagnes-pub/` (validée) et `docs/maquettes/agent-marketing-campagnes-pub/`
+(la correction de l'agent) ; spec `docs/superpowers/specs/2027-01-01-campagnes-pub-agent-cm-design.md` (racine du
+dépôt) ; routes : `docs/API_REGISTRY.md`. Demande de Sam : monter soi-même les campagnes publicitaires, pour les
+magasins et pour la marque, par trois chemins. Ses trois choix devant la maquette : l'agent, il **crée en pause**,
+**siège seul**.
+
+**Qui est l'agent** : le **Spécialiste marketing, MET‑22**. Le lot a d'abord été codé pour le community manager
+(MET‑26) ; Sam l'a corrigé le soir même : « l'agent IA responsable marketing, pas le community manager. Le community
+manager rédige les posts et crée les designs suivant le design system. Le marketing décide quoi, quand et combien. »
+MET‑26 garde donc les posts, les stories et les visuels — et c'est à lui que l'agent passe la main à l'étape 4 quand
+il n'y a pas de publication à reprendre.
 
 - **« Par quoi commencez-vous ? »** (`src/views/social/NouvellePub.tsx`, `ParOuCommencer`) : l'étape 1 de
   « Nouvelle publicité » s'ouvre désormais sur un écran d'entrée. D'abord **Pour qui** — Un magasin, Plusieurs
@@ -248,7 +254,7 @@ seul**.
   1. **Reprendre une campagne** — amène au bloc « Repartir d'une pub existante », déjà là ; il est désactivé s'il
      n'y a rien à reprendre, et le compte affiché est celui de la liste réelle.
   2. **Copier telle quelle chez Meta** — une liste et un bouton « Copier, en pause ».
-  3. **Partir d'une idée, avec le community manager** — ouvre le panneau de l'agent.
+  3. **Partir d'une idée, avec le spécialiste marketing** — ouvre le panneau de l'agent.
   L'avertissement du bas n'apparaît que si Meta a signalé quelque chose sur le compte : c'est la note posée par la
   récupération (`src/metacampagnes.php`), pas une phrase écrite d'avance.
 - **Reprendre une campagne faite hors du module** (`src/pubreprise.php`) : jusqu'ici « Repartir d'une pub
@@ -271,11 +277,12 @@ seul**.
   la repasser par les contrôles, il faut la reprendre dans l'assistant à l'étape 1.
   `POST /pub/copier` `{id, nom?}` → `{metaId, de, statut, lien}` ; 422 sur une pub créée ici, 502 si Meta ne rend
   pas l'identifiant.
-- **Le community manager monte une campagne publicitaire** (`src/pubagent.php`, écran
-  `src/views/social/PanneauCmPub.tsx`) : même mécanique que la publication FB/IG du 18/12/2026 — une question à la
-  fois, déterministe (pas de Claude ici), la conversation gardée (`mar_sa_pub_conversation`) et reprise à la
-  dernière question, sur ce poste ou un autre. Le panneau reprend le CSS et le portrait de `PanneauCm.tsx`. Le
-  raccourci **« Avec le community manager »** reste dans la barre de l'écran Publicités Meta.
+- **Le spécialiste marketing monte une campagne publicitaire** (`src/pubagent.php`, écran
+  `src/views/social/PanneauMktPub.tsx`) : même mécanique que la publication FB/IG du 18/12/2026 — une question à la
+  fois, déterministe (pas de Claude ici), la conversation gardée (`mar_sa_pub_conversation`, `spec.parAgent` =
+  `MET-22`) et reprise à la dernière question, sur ce poste ou un autre. Le panneau reprend le CSS de `PanneauCm.tsx`
+  et le portrait de MET‑22 (`PORTRAIT_MKT`). Le raccourci **« Avec le spécialiste marketing »** reste dans la barre
+  de l'écran Publicités Meta.
   - **Sept questions, dans cet ordre** : « Pour qui ? » (Un magasin, Plusieurs magasins, La marque) · « Lequel ? » /
     « Lesquels ? » (sautée pour la marque : c'est le compte réseau qui paie, donc tous les magasins, même ceux sans
     compte à eux) · « Elle doit faire quoi ? » (les cinq buts de l'écran, copiés à l'identique pour que les deux
@@ -290,7 +297,7 @@ seul**.
     est déjà le défaut. Les magasins viennent du réseau, le minimum quotidien du compte publicitaire chez Meta, les
     visuels des publications que le module a réellement publiées, le bénéficiaire DSA du réglage `meta_dsa`.
   - **Trois sorties à la création** : `{adId, statut: PAUSED, pub}` ; `{aSuivre: 'etape4', spec}` quand le visuel
-    reste à choisir — l'agent ne décide pas à votre place de ce qui est montré ; `{aSuivre: 'controles', controles}`
+    reste à choisir — il revient au community manager, à l'étape 4, et l'agent ne le devine pas ; `{aSuivre: 'controles', controles}`
     quand un contrôle bloque, et **rien n'est créé**. C'est le siège qui réveille la campagne.
   - **Le siège seul** : pas de création depuis l'espace boutique.
   - Routes : `POST /pub/agent/conversations` `{origine: publicites|campagne, campagneId?, pour?, magasins?}` ·
@@ -330,7 +337,7 @@ Toutes les données **et toutes les clés** sont stockées et lues dans la base
 | `mar_sa_validation` | la validation d'une story du community manager (en_attente, approuvee, refusee, expiree, a_corriger ; échéance = heure prévue ; qui, quand, motif) — 18/12/2026 |
 | `mar_sa_releve` | les relevés J+1 et J+7 de chaque publication de ces stories (portée, interactions, clics, dépense, motif) — 18/12/2026 |
 | `mar_sa_pub_brouillon` | le brouillon de l'assistant « Nouvelle publicité », un par personne (étape, description complète de la pub, heure) |
-| `mar_sa_pub_conversation` | la conversation du community manager qui monte une campagne publicitaire (contexte, réponses, statut, pub créée) — 01/01/2027 |
+| `mar_sa_pub_conversation` | la conversation du spécialiste marketing (MET-22) qui monte une campagne publicitaire (contexte, réponses, statut, pub créée) — 01/01/2027 |
 | `mar_sa_activite` | le journal d'activité |
 
 Chaque table a des colonnes typées (lisibles en SQL) et une colonne `data` qui

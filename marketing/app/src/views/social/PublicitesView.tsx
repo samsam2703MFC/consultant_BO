@@ -35,7 +35,7 @@ import {
 import type { CommentaireDark, ComptesPub, DarkPost, Demandes, ImportMeta, Meilleurs, PostBoost, ReglesPause } from '../../lib/social/api-publicites'
 import Erreur, { TexteAvecRemedes } from '../../components/Erreur'
 import NouvellePub from './NouvellePub'
-import PanneauCmPub from './PanneauCmPub'
+import PanneauMktPub from './PanneauMktPub'
 
 export interface PublicitesViewProps {
   /** « Gérer les formulaires de leads → » : l'écran Leads du module. */
@@ -292,9 +292,9 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
   const [replaceId, setReplaceId] = useState<string | null>(null)
   /** Le nouvel assistant (« Nouvelle publicité ») ; l'ancien reste derrière « Mode avancé » (wizOpen). */
   const [npub, setNpub] = useState<{ initial: Assistant; reprendre: boolean; etape?: number; replace: string | null; cle: number } | null>(null)
-  /** Le community manager qui monte la campagne (01/01/2027) : 0 = fermé, sinon la clé d'ouverture. */
-  const [cmPub, setCmPub] = useState(0)
-  const [cmPour, setCmPour] = useState<'magasin' | 'magasins' | 'marque' | undefined>(undefined)
+  /** Le spécialiste marketing qui monte la campagne (01/01/2027) : 0 = fermé, sinon la clé d'ouverture. */
+  const [mktPub, setMktPub] = useState(0)
+  const [mktPour, setMktPour] = useState<'magasin' | 'magasins' | 'marque' | undefined>(undefined)
   const [toast, setToast] = useState('')
   const toastT = useRef<number | undefined>(undefined)
   const boostT = useRef<number | undefined>(undefined)
@@ -786,13 +786,13 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
           <button
             type="button"
             className="btn"
-            title="Le community manager pose une question à la fois, puis crée la campagne en pause chez Meta"
+            title="Le spécialiste marketing pose une question à la fois, puis crée la campagne en pause chez Meta"
             onClick={() => {
-              setCmPour(undefined)
-              setCmPub(Date.now())
+              setMktPour(undefined)
+              setMktPub(Date.now())
             }}
           >
-            Avec le community manager
+            Avec le spécialiste marketing
           </button>
           <button type="button" className="btn btn--primary" onClick={() => openWiz('')}>
             Nouvelle publicité
@@ -1254,8 +1254,8 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
           onDupliquer={(x) => setNpub({ initial: x, reprendre: false, etape: 6, replace: null, cle: Date.now() })}
           onAgent={(p) => {
             setNpub(null)
-            setCmPour(p)
-            setCmPub(Date.now())
+            setMktPour(p)
+            setMktPub(Date.now())
           }}
           onCopiee={(m) => {
             setNpub(null)
@@ -1265,17 +1265,17 @@ function Publicites({ etat, serveur, avis, onGererFormulaires }: { etat: EtatSoc
         />
       ) : null}
 
-      {cmPub ? (
-        <PanneauCmPub
-          ouverture={cmPub}
-          pour={cmPour}
-          onFerme={() => setCmPub(0)}
+      {mktPub ? (
+        <PanneauMktPub
+          ouverture={mktPub}
+          pour={mktPour}
+          onFerme={() => setMktPub(0)}
           onEtape4={(spec) => {
-            setCmPub(0)
+            setMktPub(0)
             ouvrirNouvelle(spec, { etape: 4, nouvelle: false })
           }}
           onCreee={(fin) => {
-            setCmPub(0)
+            setMktPub(0)
             dire(fin.message)
             void charger()
             if (fin.adId) setSelId(fin.adId)

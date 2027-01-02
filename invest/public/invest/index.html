@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>L'Atelier By : investir dans un magasin</title>
+<link rel="stylesheet" href="invest.css">
+</head>
+<body>
+<header class="h"><div class="w"><img src="logo.png" alt="L'Atelier By"><nav class="pub"><a href="#gain">Vos gains</a><a href="#marque">La marque</a><a href="#direct" data-act>Investir dans la marque</a><a href="#magasins">Les magasins</a><a href="#risques">Les risques</a></nav>
+<a class="btn b pt fin0" href="connexion/">Se connecter</a><a class="btn pt pub1" href="#acces">Demander un accès</a></div></header>
+<main>
+<div class="w hero"><h1>Investissez dans nos prochaines boulangeries</h1>
+<p class="lead" id="lead"></p>
+<div class="row"><a class="btn" href="#gain">Faire le calcul</a><a class="btn b" href="#magasins">Voir les magasins</a></div>
+<div id="pain"></div><p class="err" id="muet"></p></div>
+
+<section class="sec" id="gain"><div class="w"><h2>Combien ça rapporte ?</h2><div class="car calc" id="calcpub"></div></div></section>
+
+<section class="sec"><div class="w"><h2>Comment ça se passe</h2>
+<ol class="et"><li><b>On s'appelle</b>Vous laissez vos coordonnées. Nous vous téléphonons, puis vous recevez votre accès.</li><li><b>Vous regardez les dossiers</b>Pour chaque magasin : le candidat, l'adresse, le loyer, le plan financier.</li><li><b>Vous rencontrez le candidat</b>Une heure ensemble, dans un de nos magasins ou sur place. Quelqu'un de chez nous est là aussi.</li><li><b>Vous signez</b>Vous recevez le contrat à l'avance pour le lire. Après l'ouverture, les chiffres du magasin sont dans votre espace.</li></ol></div></section>
+
+<section class="sec" id="marque"><div class="w"><h2>Qui sommes-nous ?</h2>
+<p class="lead">Une boulangerie belge, avec du pain, des viennoiseries, des tartes et des sandwiches à emporter. Nous avons commencé à Corbais en 2002 et nous travaillons en franchise depuis 2021.</p>
+<div class="mar"><div class="bl">
+<div><b>La production</b>Elle se fait dans notre atelier et chez des franchisés qui produisent aussi. Les magasins sont livrés tous les jours.</div>
+<div><b>Le franchisé</b>Il a sa propre société et tient son magasin. Il ne doit pas être boulanger, nous le formons pendant six semaines.</div>
+<div><b>Le suivi</b>Quelqu'un de chez nous reste dans le magasin les six premières semaines. Ensuite, un consultant passe tous les mois.</div>
+<div><b>Ce que nous touchons</b>Un pourcentage des ventes du magasin. Le détail est dans votre espace.</div></div>
+<div class="car"><h3>Nos magasins</h3><table style="margin-top:10px"><thead><tr><th>Magasin</th><th>Ouvert en</th><th>Aujourd'hui</th></tr></thead><tbody>
+<tr><td>Corbais</td><td>2002</td><td>Magasin mère</td></tr><tr><td>Halle</td><td>2006</td><td>Franchisé depuis 2026</td></tr><tr><td>Gosselies</td><td>2022</td><td>Franchisé</td></tr><tr><td>Sombreffe</td><td>2025</td><td>Franchisé</td></tr><tr class="m"><td>Quaregnon</td><td>2022</td><td>Fermé en 2023, raison familiale</td></tr></tbody></table></div></div></div></section>
+
+<section class="sec" id="direct" data-act hidden><div class="w"><h2>Acheter des actions de la marque</h2>
+<p class="lead">Vous pouvez aussi investir dans la société L'Atelier By. C'est elle qui possède le nom, les recettes et le savoir-faire, et elle touche un pourcentage sur les ventes de tous les magasins.</p>
+<div class="car calc" id="direct1"></div></div></section>
+
+<section class="sec" id="magasins"><div class="w"><h2>Les magasins à financer</h2>
+<p class="lead">Avec un accès, vous voyez la vidéo du candidat, son CV et ce qu'il compte faire du magasin.</p>
+<div class="car mag"><div id="cartepub"></div><div><div id="listepub"></div><p class="s m" style="margin-top:16px">Il faut un accès pour voir l'adresse, les chiffres et le candidat.</p></div></div></div></section>
+
+<div class="w"><section class="risq" id="risques"><h2>Les risques</h2><ul>
+<li>Un magasin peut marcher moins bien que prévu, ou fermer. Quaregnon a fermé en 2023. Vous pouvez perdre une partie de votre argent, ou tout.</li>
+<li>Vous ne récupérez pas votre argent avant la fin du prêt.</li>
+<li>C'est un prêt subordonné. Si le magasin ne peut plus payer, la banque est remboursée d'abord, et il peut ne rien rester pour vous.</li>
+<li>Les actions peuvent perdre de la valeur et sont difficiles à revendre. Sans bénéfice, il n'y a pas de dividende.</li>
+<li>Les chiffres de vente sont des estimations. Nous ne garantissons pas le remboursement.</li></ul></section></div>
+
+<section class="sec" id="acces"><div class="w"><div class="car mar" style="margin:0"><div><h2>Demander un accès</h2><p class="lead">Laissez vos coordonnées, nous vous rappelons. Cela ne vous engage à rien.</p></div><div id="fzone">
+<form id="fa"><label class="ch">Prénom et nom<input name="nom" required maxlength="120" autocomplete="name"></label><label class="ch">Téléphone<input name="telephone" required type="tel" maxlength="40" autocomplete="tel"></label><label class="ch pl">E-mail<input name="email" required type="email" maxlength="160" autocomplete="email"></label>
+<div class="pl" id="fmontant"></div><div class="pl" id="fregion"></div><label class="hp" aria-hidden="true">Site<input name="site" tabindex="-1" autocomplete="off"></label>
+<label class="cs pl"><input type="checkbox" name="risque" required><span>Je sais que je peux perdre l'argent que j'investis.</span></label><button class="btn pl">Demander un accès</button><p class="err pl" role="alert"></p></form></div></div></div></section>
+</main>
+<footer><div class="w"><img src="logo-blanc.png" alt="L'Atelier By"><p>Cette page présente des projets. Elle n'est pas une offre : seuls les contrats signés engagent.</p></div></footer>
+<script src="carte.js"></script><script src="invest.js"></script><script src="public.js"></script>
+</body></html>

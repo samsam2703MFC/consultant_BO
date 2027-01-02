@@ -13953,6 +13953,13 @@ try {
         $r = sms_api_send($tel, $texte);
         out(['ok' => !empty($r['ok']), 'error' => empty($r['ok']) ? (string) ($r['error'] ?? 'sms') : null], empty($r['ok']) ? 502 : 200);
     }
+    // L'espace investisseurs (02/01/2027, invest/) : les emplacements et leur candidat. Lecture seule, jeton de service.
+    if ($method === 'GET' && $path === '/v1/integration/recrutement/investissements') {
+        if (!cles_jeton_service_ok(db())) out(['error' => 'jeton'], 401);
+        require_once __DIR__ . '/lib/reseau.php';
+        require_once __DIR__ . '/lib/investissements.php';
+        out(invs_vue());
+    }
     if ($method === 'GET' && $path === '/v1/integration/recrutement/compte-resultat') {
         if (!cles_jeton_service_ok(db())) out(['error' => 'jeton'], 401);
         ensure_crm_loc_schema();

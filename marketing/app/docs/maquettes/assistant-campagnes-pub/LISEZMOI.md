@@ -1,9 +1,16 @@
-# Maquette — Créer et copier une campagne publicitaire, avec le Community manager (01/01/2027)
+# Maquette — Créer et copier une campagne publicitaire, avec l'agent du marketing (01/01/2027)
 
 **Statut : maquette validée et codée le 01/01/2027.** Sam a tranché : « Met 26 / créer en pause / siège ».
 
+> **Corrigé le 01/01/2027, après le codage** : l'agent est le **Spécialiste marketing (MET‑22)**, pas le Community
+> manager — « l'agent IA responsable marketing, pas le community manager. Le community manager rédige les posts et
+> crée les designs suivant le design system. Le marketing décide quoi, quand et combien. » Les écrans `5-` et `6-`
+> ci-dessous montrent donc le mauvais portrait et le mauvais nom ; l'avant/après de la correction est dans
+> `../agent-marketing-campagnes-pub/`. Le reste de la maquette (les trois chemins, la reprise, la création en
+> pause) est inchangé.
+
 Les six écrans existent dans l'application : `NouvellePub.tsx` (l'entrée « Par quoi commencez-vous ? » et le bloc de
-reprise), `PublicitesView.tsx` (le bouton de copie), `PanneauCmPub.tsx` (le community manager), et côté serveur
+reprise), `PublicitesView.tsx` (le bouton de copie), `PanneauMktPub.tsx` (l'agent du marketing), et côté serveur
 `api/social/src/pubreprise.php` et `api/social/src/pubagent.php`. Ce qui s'écarte de la maquette, et pourquoi, est
 dit plus bas (« Corrigé le 01/01/2027, en codant »).
 
@@ -16,9 +23,9 @@ et pour la marque les campagnes publicitaires. »
 | --- | --- |
 | `1-avant-publicites.png` | **Écran réel**, « Publicités Meta ». Les campagnes de l'agence récupérées chez Meta, en złotys, chacune avec « Compte publicitaire impayé chez Meta ». Aucune ne se duplique : on peut seulement la mettre en pause, la relancer, l'arrêter, changer son budget. |
 | `2-avant-assistant.png` | **Écran réel**, « Nouvelle publicité », étape 1. En bas, « Repartir d'une pub existante » → **« Aucune pub créée ici »**, grisé : la liste écarte les campagnes de l'agence (`a.origin !== 'meta' && a.spec`, `NouvellePub.tsx:1075`). |
-| `3-apres-trois-options.png` | **Maquette** : l'entrée de l'assistant. D'abord **pour qui** — un magasin, plusieurs, ou la marque sur le compte réseau. Puis **trois chemins** : reprendre, copier telle quelle, ou partir d'une idée avec le Community manager. |
+| `3-apres-trois-options.png` | **Maquette** : l'entrée de l'assistant. D'abord **pour qui** — un magasin, plusieurs, ou la marque sur le compte réseau. Puis **trois chemins** : reprendre, copier telle quelle, ou partir d'une idée avec l'agent du marketing (libellé corrigé depuis : « avec le spécialiste marketing »). |
 | `4-apres-reprendre.png` | **Maquette** : « Reprendre une campagne ». Celles de l'agence y entrent. Chaque ligne dit **ce qui se reprend** et, en rouge, ce que Meta ne rend pas. Dessous, le détail de ce que l'assistant récupère de PROMO_WEBSHOP. |
-| `5-apres-community-manager.png` | **Maquette** : le Community manager (MET-26) pose **une question à la fois**, comme il le fait déjà pour la publication FB/IG. À droite, la campagne qui se dessine. Il atterrit à l'étape 6 « Vérifier et publier ». |
+| `5-apres-community-manager.png` | **Maquette** : l'agent pose **une question à la fois**, comme le community manager le fait déjà pour la publication FB/IG. À droite, la campagne qui se dessine. Il atterrit à l'étape 6 « Vérifier et publier ». *(Portrait et nom corrigés depuis : c'est le Spécialiste marketing MET‑22 qui parle.)* |
 | `6-apres-creee-en-pause.png` | **Maquette** : ce que l'agent rend. Il a créé chez Meta 1 campagne, 4 ensembles — un par magasin — et 4 publicités, **toutes en pause**. C'est le siège qui réveille. |
 | `planche.png` | Avant et après, côte à côte. |
 
@@ -63,7 +70,7 @@ des publicités, qui appelle la duplication native de Meta et rend une campagne 
 
 | | Décision | Ce que ça veut dire |
 | --- | --- | --- |
-| **Quel agent parle** | **Community manager, MET-26** | Celui qui tient déjà Facebook et la publication FB/IG dans ce module ; mêmes portraits, même façon d'écrire, même mécanique de questions. |
+| **Quel agent parle** | **Spécialiste marketing, MET-22** (corrigé le 01/01/2027 ; « Met 26 » visait le poste marketing) | Même façon d'écrire et même mécanique de questions que le community manager, son portrait à lui. Le community manager garde les posts, les designs et le visuel de l'étape 4. |
 | **Jusqu'où il va** | **Il crée la campagne en pause chez Meta** | Il ne s'arrête pas à l'étape 6 : il passe les contrôles, puis crée campagne, ensembles et publicités avec `status: PAUSED`. Le siège réveille. |
 | **Qui a le droit** | **Le siège seul** | Pas de création depuis l'espace boutique ; la question du budget par magasin (`trooper-budget-pub`, 04/12/2026) reste fermée pour ce lot. |
 | **La copie fidèle** | **Gardée** (non tranché, défaut) | Sam a demandé « les 3 options » : la duplication native Meta reste la deuxième. À dire s'il préfère s'en passer. |

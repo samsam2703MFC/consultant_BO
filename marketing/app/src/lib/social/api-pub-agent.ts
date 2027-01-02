@@ -1,7 +1,7 @@
 import { socialApi } from './store'
 
 /**
- * Le community manager (MET-26) qui monte une campagne publicitaire (01/01/2027, api/social/src/pubagent.php).
+ * Le spécialiste marketing (MET-22) qui monte une campagne publicitaire (01/01/2027, api/social/src/pubagent.php).
  * Une question à la fois, déterministe côté serveur ; l'écran ne fait que poser et répondre.
  */
 
