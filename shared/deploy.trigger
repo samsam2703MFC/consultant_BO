@@ -839,3 +839,4 @@
 2027-01-02T09:15:56Z Investisseurs : page d'appel au style de la landing avec photos, code par SMS à la connexion, textes et photos depuis le CMS de la landing, questionnaire (fermé)
 2027-01-02T10:12:04Z Investisseurs : page publique sans aucun montant (« On mangera toujours du bon pain »), calcul des gains dans l'espace connecté
 2027-01-02T10:20:25Z Investisseurs : « La marque › Le magasin » dans l'espace connecté, images déposées dans Gestion › Documents
+2027-01-02T10:30:03Z Investisseurs : La marque › Le magasin, légende et format des images
