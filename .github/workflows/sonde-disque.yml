@@ -6,6 +6,8 @@ name: Sonde — le disque et Apache du serveur
 # est prise par des données. Cette sonde dit OÙ, dossier par dossier. Elle ne supprime RIEN.
 #
 # Déclenchement : pousser ce fichier sur la branche ci-dessous, ou « Run workflow ».
+# 02/01/2027 07:35 — nouveau passage : la livraison relancée a rerempli le disque à 100 % (la copie du dépôt,
+# 2,7 Go dans /opt/consulant_bo_src) avant de s'arrêter ; vérifier qu'Apache a tenu, le relancer sinon.
 
 on:
   push:
