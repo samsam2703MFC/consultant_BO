@@ -135,6 +135,19 @@ moment**, et les canaux deviennent des *surfaces* d'une opération.
 - **MET-22 propose, Sam valide.** Réponse de Sam le 02/01/2027 : « MET-22 propose, je valide. » L'agent pose le
   trimestre et le soumet ; **rien n'est produit avant l'accord de Sam**. L'écran 4 le montre : le trimestre arrive
   « Proposé par MET-22 · à valider », avec *Valider le trimestre*, *Modifier* et *Faire reposer par MET-22*.
+- **« Happy Promotion » = le module promotions de TF Buddy** (Sam, 02/01/2027). Le dépôt le documente déjà :
+  `marketing/src/promos_doc.php`, sonde du 23/10/2026, champ par champ — la documentation publique de TF Buddy étant
+  muette sur le seuil de ticket et le canal. **Cinq sortes**, sous `/api/v1/admin/promotions/{sorte}` et
+  `/api/v1/admin/voucher-campaigns` : `bundles`, `buy-x-get-y`, `quantity`, `scheduled-product-discount`,
+  `voucher-campaigns`. Trois conséquences pour l'écran :
+  1. **Seules deux sortes portent des dates** (`valid_from` / `valid_to`) : « X achetés = Y » et « remise
+     programmée ». Un bundle se règle par jour et par heure (`day_of_week`, `time_from`, `time_to`), et une remise
+     quantité n'a aucune date. Une action ne se pose donc pas sur une semaine de la même façon selon sa sorte.
+  2. **TF Buddy n'a aucun champ qui rattache une promotion à une opération marketing.** Le lien se garde donc côté
+     marketing (une table `mar_`), et la promotion reste écrite une seule fois, chez TF Buddy — jamais recopiée.
+  3. **Ces routes demandent un compte admin** : elles rendent 401 depuis une session cloud
+     (`reference_api_tfbuddy_session_cloud`). Elles s'appellent depuis le serveur du cockpit, comme le fait déjà
+     `consultant/bin/creer_promotion.php`.
 - **La périodicité et les jours spécifiques.** « Dans un trimestre, il y a une périodicité avec des pics, donc […]
   des jours spécifiques, à introduire. » Trois niveaux : le pic du week-end, les jours de fête datés, le produit de
   la semaine pour les semaines sans fête.
@@ -159,10 +172,7 @@ moment**, et les canaux deviennent des *surfaces* d'une opération.
    programme tout seul les surfaces sans risque (écrans magasin, bandeau webshop) ?
 4. **Reprise de l'existant.** Les opérations de 2027 doivent-elles être remontées des campagnes déjà saisies, ou
    chaque trimestre se pose-t-il à blanc ?
-5. **« Happy Promotion ».** Ce nom n'existe nulle part dans le dépôt : l'écran 4 reprend donc les promotions telles
-   que le module les connaît (bundles, X achetés = Y, remise quantité, bons). Si « Happy Promotion » est un module
-   de TF Buddy avec ses propres objets et sa propre API, il faut son nom exact et sa route avant de coder le lien.
-6. **Le trafic, d'où le lit-on ?** La maquette compte les **tickets de caisse** (API TF Buddy) comme mesure du trafic,
+5. **Le trafic, d'où le lit-on ?** La maquette compte les **tickets de caisse** (API TF Buddy) comme mesure du trafic,
    faute de compteur d'entrées. « Visiteurs nouveaux » suppose de reconnaître un client d'un ticket à l'autre : c'est
    possible par la carte de fidélité, pas pour un client de passage. À confirmer avant de promettre ce chiffre.
 

@@ -296,18 +296,23 @@ const ECRANS = {
     </div>
 
     <div class="mq__carte">
-      <p class="mq__lab">Actions &amp; promotions · reprises de TF Buddy</p>
+      <p class="mq__lab">Actions &amp; promotions · Happy Promotion, le module promotions de TF Buddy</p>
       <table>
         <thead><tr><th>ACTION</th><th>TYPE</th><th>PRODUITS</th><th>QUAND</th><th>RELIÉE À</th><th>ÉTAT</th></tr></thead>
         <tbody>
           <tr><td class="nom">« 2 galettes, la 3ᵉ offerte »</td><td class="gris">X achetés = Y</td><td class="gris">Galette frangipane, pommes</td><td>S6 → S7</td><td>Galette des rois</td><td class="ok"><span class="mq__pt ok"></span>Reliée</td></tr>
-          <tr><td class="nom">Bon des Rois — 2 €</td><td class="gris">Bon du bingo</td><td class="gris">tous</td><td>dès 3 cases</td><td>Bingo · S7</td><td class="ok"><span class="mq__pt ok"></span>Reliée</td></tr>
-          <tr><td class="nom">Menu de midi</td><td class="gris">Bundle</td><td class="gris">Sandwich, boisson, dessert</td><td>toute la saison</td><td class="gris">Toujours là</td><td class="ok"><span class="mq__pt ok"></span>Reliée</td></tr>
-          <tr><td class="nom">La crêpe du 2 février</td><td class="gris">Remise quantité</td><td class="gris">Crêpes</td><td>S11</td><td class="att">Chandeleur — opération à créer</td><td class="att"><span class="mq__pt att"></span>À relier</td></tr>
-          <tr><td class="nom">Bon carte pleine — 10 €</td><td class="gris">Bon du bingo</td><td class="gris">tous</td><td>13 / 13</td><td>Bingo · tirage 22/02</td><td class="ok"><span class="mq__pt ok"></span>Reliée</td></tr>
+          <tr><td class="nom">Bon des Rois — 2 €</td><td class="gris">Campagne de bons</td><td class="gris">tous</td><td>dès 3 cases</td><td>Bingo · S7</td><td class="ok"><span class="mq__pt ok"></span>Reliée</td></tr>
+          <tr><td class="nom">Menu de midi</td><td class="gris">Bundle</td><td class="gris">Sandwich, boisson, dessert</td><td class="gris">midi, en semaine</td><td class="gris">Toujours là</td><td class="ok"><span class="mq__pt ok"></span>Reliée</td></tr>
+          <tr><td class="nom">La crêpe du 2 février</td><td class="gris">Remise programmée</td><td class="gris">Crêpes</td><td>S11</td><td class="att">Chandeleur — opération à créer</td><td class="att"><span class="mq__pt att"></span>À relier</td></tr>
+          <tr><td class="nom">Bon carte pleine — 10 €</td><td class="gris">Campagne de bons</td><td class="gris">tous</td><td>13 / 13</td><td>Bingo · tirage 22/02</td><td class="ok"><span class="mq__pt ok"></span>Reliée</td></tr>
         </tbody>
         <tfoot><tr><td colspan="5">Les actions viennent de TF Buddy : on les relie, on ne les ressaisit pas</td><td class="nom">5</td></tr></tfoot>
       </table>
+      <p class="mq__note" style="padding:0 10px 4px">Cinq sortes côté TF Buddy : <b>bundle</b>, <b>X achetés = Y</b>,
+        <b>remise quantité</b>, <b>remise programmée</b> et <b>campagne de bons</b>. Seules « X achetés = Y » et
+        « remise programmée » portent des dates : un bundle se règle par jour et par heure, une remise quantité n’a
+        aucune date. <b>TF Buddy n’a aucun champ qui rattache une promotion à une opération</b> — c’est donc le
+        marketing qui garde le lien, et la promotion reste écrite une seule fois, chez TF Buddy.</p>
     </div>
   </div>`,
 
