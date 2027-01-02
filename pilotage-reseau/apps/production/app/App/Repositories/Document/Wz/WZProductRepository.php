@@ -1,6 +1,7 @@
 <?php
 namespace App\Repositories\Document\Wz;
 
+use App\Repositories\Shipping\PaletDeliveryRepository;
 use App\Core\Helpers\BaseRepository;
 
 /**
@@ -29,7 +30,8 @@ class WZProductRepository extends BaseRepository
         return $this->query($sql, ['id_document_wz' => $id]);
     }
 
-    public function insertSelectForStandardShipping($data)
+    /** $palletIds : palety wysyłki (PaletDeliveryRepository::lockReady). */
+    public function insertSelectForStandardShipping($data, array $palletIds)
     {
         $sql = "INSERT INTO `document_wz_product`(
                                   `id_document_wz`, 
@@ -57,7 +59,7 @@ class WZProductRepository extends BaseRepository
                         INNER JOIN palets_delivery pd
                             ON cpc.id_palet = pd.id_palet
                             
-                            WHERE pd.id_customer = :id_customer AND DATE(pd.delivery_date) = :shipping_date AND pd.status > 1
+                            WHERE pd.id_palet IN (" . PaletDeliveryRepository::idList($palletIds) . ") AND " . PaletDeliveryRepository::LAST_PALLET . "
                             GROUP BY cs.id_product
                             ORDER BY fp.name";
         return $this->customInsert($sql, $data);

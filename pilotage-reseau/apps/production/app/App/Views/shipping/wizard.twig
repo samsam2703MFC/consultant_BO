@@ -304,6 +304,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const p = c.pending || { products: [], other_dates: [] };
             const ordered = p.products.reduce((s, x) => s + (+x.quantity_ordered || 0), 0);
             const scanned = p.products.reduce((s, x) => s + (+x.quantity_scanned || 0), 0);
+            // Drugi odjazd dnia : palety, które już wyjechały, są w sumie dnia, ale nie na nowych dokumentach.
+            const gone = p.ready_cartons == null ? 0 : scanned - p.ready_cartons;
             const other = (p.other_dates || []).map((d) => dayPl(d.shipping_date) + ' (' + d.order_count + ' zam.)').join(', ');
             // [442] Zaległe zamówienia klienta (data przed dniem wysyłki, nadal otwarte) : zaznaczone zamykają się razem z wysyłką.
             c.late ??= new Set();
@@ -320,7 +322,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return '<tr data-client="' + c.id + '">' +
                 '<td style="width:36px"><input type="checkbox" class="form-check-input" data-include="' + c.id + '"' + (c.include ? ' checked' : '') + (p.has_pallets ? '' : ' disabled') + ' aria-label="Wysyłaj: ' + esc(c.company) + '"></td>' +
                 '<td><strong>' + esc(c.company) + '</strong>' + (other ? '<span class="at-run-msg text-warning"><i class="bi bi-calendar-event"></i> Inne aktywne zamówienia: ' + esc(other) + '</span>' : '') + lateBox + replacementsNote(c.id) + '</td>' +
-                '<td class="text-end">' + ordered + '</td><td class="text-end">' + scanned + '</td>' +
+                '<td class="text-end">' + ordered + '</td><td class="text-end">' + scanned + (gone > 0 ? '<span class="at-run-msg">już wysłane : ' + gone + '<br>nowe dokumenty : ' + p.ready_cartons + '</span>' : '') + '</td>' +
                 '<td><span class="at-pill ' + st.cls + '">' + esc(st.text) + '</span></td>' +
                 '<td class="text-end">' + (p.products.length ? '<button type="button" class="at-link-btn" data-products="' + c.id + '">Produkty (' + p.products.length + ')</button>' : '') +
                     // Braki : e-mail z przeprosinami w języku klienta (formularz wiadomości w nowej karcie, wysyła się dopiero po kliknięciu).
@@ -445,6 +447,12 @@ document.addEventListener('DOMContentLoaded', function () {
     /* --- 4. Podsumowanie ------------------------------------------------------ */
     // Kontrola przed wysyłką (ProductionApp : ShipmentDispatchService::preview) : jakie powiadomienie dostanie klient.
     // Tylko odczyt ; dokumenty powstają niezależnie od wyniku. E-mail z WZ wychodzi tylko dla zaznaczonych.
+    // Przeszkoda wykryta przed wysyłką : paleta, która jest już na fakturze.
+    const obstacle = (c) => {
+        const k = c.control || {};
+        return k.blocked ? '<span class="at-run-msg text-danger"><i class="bi bi-exclamation-octagon"></i> Dokumenty nie powstaną. ' + esc(k.blocked) + '</span>'
+            : (k.warning ? '<span class="at-run-msg text-warning"><i class="bi bi-exclamation-triangle"></i> ' + esc(k.warning) + '</span>' : '');
+    };
     function channelCell(c) {
         const k = c.control;
         if (!k) return '<span class="at-pill at-pill-muted">Nie sprawdzono</span>';
@@ -480,7 +488,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const row = box.querySelector('[data-carrier-row="' + c.id + '"]');
             const st = completeness(c);
             const sec = c.carrier.id_carrier_sec ? '<span class="at-run-msg">+ ' + esc(carrierName(c.carrier.id_carrier_sec)) + ' · ' + esc(regis(row.querySelector('[data-field="id_sec_vehicle"]'))) + '</span>' : '';
-            return '<tr><td><strong>' + esc(c.company) + '</strong></td>' +
+            return '<tr><td><strong>' + esc(c.company) + '</strong>' + obstacle(c) + '</td>' +
                 '<td>' + esc(carrierName(c.carrier.id_carrier)) + ' · ' + esc(regis(row.querySelector('[data-field="id_vehicle"]'))) + sec + '</td>' +
                 '<td><span class="at-pill ' + st.cls + '">' + esc(st.text) + '</span></td>' +
                 '<td>' + channelCell(c) + '</td></tr>';

@@ -14,6 +14,12 @@ class PaletDeliveryRepository extends BaseRepository
 
     protected string $table = 'palets_delivery';
 
+    /** palets_delivery.status : 1 = w przygotowaniu, 2 = gotowa do wysyłki, 3 = wysłana. */
+    public const READY = 2;
+    public const SHIPPED = 3;
+    /** Karton przełożony albo zeskanowany dwa razy liczy się raz : na ostatniej palecie (alias cpc = carton_pallet_connection). */
+    public const LAST_PALLET = 'cpc.id_key = (SELECT MAX(x.id_key) FROM carton_pallet_connection x WHERE x.id_carton = cpc.id_carton)';
+
     protected $allowedColumns = [
 
     ];
@@ -93,6 +99,7 @@ class PaletDeliveryRepository extends BaseRepository
                     WHERE pd.id_customer     = :id_customer_scan
                       AND DATE(pd.delivery_date) = :shipping_date_scan
                       AND pd.status > 1
+                      AND " . self::LAST_PALLET . "
                     GROUP BY cs.id_product
                 ) scanned ON fp.id = scanned.id_product
 
@@ -130,16 +137,116 @@ class PaletDeliveryRepository extends BaseRepository
         ]);
     }
 
-    public function updateStatusByDateAndCustomer($deliveryDate, $customerId, $status)
+    /** Palety gotowe i jeszcze niewysłane (tylko odczyt). @return list<int> */
+    public function readyIds(int $customerId, string $deliveryDate): array
     {
-        $sql = "UPDATE palets_delivery 
-                SET status = :status 
-                WHERE delivery_date = :delivery_date AND id_customer = :id_customer";
-        return $this->customUpdate($sql, [
-            'status' => $status,
-            'delivery_date' => $deliveryDate,
-            'id_customer' => $customerId
-        ]);
+        $st = $this->db->prepare('SELECT id_palet FROM palets_delivery WHERE delivery_date = ? AND id_customer = ? AND status = ? ORDER BY id_palet');
+        $st->execute([$deliveryDate, $customerId, self::READY]);
+        return array_map('intval', $st->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * Palety, które pojadą : te z $ids (readyIds), które nadal są gotowe, zablokowane do końca transakcji. Ta sama lista służy
+     * WZ, CMR, WDT i zmianie statusu. readyIds przed transakcją, a to jako jej pierwsze zapytanie : blokada tylko po kluczu
+     * głównym (wysyłki różnych klientów nie zakleszczają się), a dalsze odczyty widzą dane sprzed chwili. Miejsce kartonów też
+     * stoi do końca : karton przełożony na tablecie między WZ a WDT byłby na jednym dokumencie, a na drugim nie. @return list<int>
+     */
+    public function lockReady(int $customerId, string $deliveryDate, array $ids): array
+    {
+        if (!$ids) return [];
+        $st = $this->db->prepare('SELECT id_palet FROM palets_delivery FORCE INDEX (PRIMARY) WHERE id_palet IN (' . self::idList($ids) . ') AND delivery_date = ? AND id_customer = ? AND status = ? ORDER BY id_palet FOR UPDATE');
+        $st->execute([$deliveryDate, $customerId, self::READY]);
+        $locked = array_map('intval', $st->fetchAll(\PDO::FETCH_COLUMN));
+        if ($locked) $this->db->query('SELECT x.id_key FROM carton_pallet_connection c JOIN carton_pallet_connection x ON x.id_carton = c.id_carton
+            WHERE c.id_palet IN (' . self::idList($locked) . ') LOCK IN SHARE MODE')->fetchAll();
+        return $locked;
+    }
+
+    /** Kartony na tych paletach. */
+    public function cartonsOn(array $palletIds): int
+    {
+        return (int) $this->db->query('SELECT COUNT(*) FROM carton_pallet_connection cpc JOIN carton_stock cs ON cs.id_carton = cpc.id_carton
+            WHERE cpc.id_palet IN (' . self::idList($palletIds) . ') AND ' . self::LAST_PALLET . ' LOCK IN SHARE MODE')->fetchColumn();
+    }
+
+    /**
+     * Te z palet, które są już na fakturze WDT (np. tablet otworzył i zamknął paletę po wysyłce). repack : nie wolno jej pominąć,
+     * bo przybyło kartonów albo fakturę dostał inny klient (pusta paleta nikomu nie przeszkadza).
+     * unsure : liczby się zgadzają tylko dlatego, że część kartonów przełożono, a doszły inne. @return array<int, array{wdt:string, repack:bool, unsure:bool}> paleta → ostatnia faktura
+     */
+    public function alreadyInvoiced(array $palletIds, int $customerId): array
+    {
+        $out = [];
+        foreach ($this->invoicedContent($palletIds) as $id => $p) {
+            $more = array_filter($p['now'], static fn($n, $product) => $n > ($p['sold'][$product] ?? 0), ARRAY_FILTER_USE_BOTH);
+            $swapped = array_filter($p['now'], static fn($n, $product) => $n + ($p['gone'][$product] ?? 0) > ($p['sold'][$product] ?? 0), ARRAY_FILTER_USE_BOTH);
+            $out[$id] = ['wdt' => $p['wdt'], 'repack' => $p['now'] !== [] && ($p['customer'] !== $customerId || $more !== []), 'unsure' => $swapped !== []];
+        }
+        return $out;
+    }
+
+    /**
+     * Kartony, które stoją na tych paletach, a zostały zafakturowane na poprzedniej (brakuje ich tam wobec faktury).
+     * @return list<array{pallet:int, from:int, wdt:string, cartons:int}>
+     */
+    public function movedAfterInvoice(array $palletIds): array
+    {
+        $moved = $this->db->query('SELECT cpc.id_palet, o.id_palet AS source, cs.id_product, COUNT(DISTINCT cpc.id_carton) AS n
+            FROM carton_pallet_connection cpc
+            JOIN carton_pallet_connection o ON o.id_carton = cpc.id_carton AND o.id_key < cpc.id_key AND o.id_palet <> cpc.id_palet
+            JOIN carton_stock cs ON cs.id_carton = cpc.id_carton
+            WHERE cpc.id_palet IN (' . self::idList($palletIds) . ') AND ' . self::LAST_PALLET . '
+            GROUP BY cpc.id_palet, o.id_palet, cs.id_product ORDER BY cpc.id_palet, o.id_palet')->fetchAll(\PDO::FETCH_ASSOC);
+        $sources = $moved ? $this->invoicedContent(array_unique(array_column($moved, 'source'))) : [];
+        $out = [];
+        foreach ($moved as $m) {
+            $p = $sources[(int) $m['source']] ?? null;
+            $missing = $p ? min((int) $m['n'], ($p['sold'][(int) $m['id_product']] ?? 0) - ($p['now'][(int) $m['id_product']] ?? 0)) : 0;
+            if ($missing <= 0) continue;
+            $key = $m['id_palet'] . '-' . $m['source'];
+            $out[$key] = ['pallet' => (int) $m['id_palet'], 'from' => (int) $m['source'], 'wdt' => $p['wdt'], 'cartons' => $missing + ($out[$key]['cartons'] ?? 0)];
+        }
+        return array_values($out);
+    }
+
+    /** Palety z fakturą : ostatni WDT i jego klient, kartony na fakturze (sold), na palecie teraz (now) i przełożone z niej (gone), produkt → liczba. */
+    private function invoicedContent(array $palletIds): array
+    {
+        $ids = self::idList($palletIds);
+        $out = [];
+        foreach ($this->db->query("SELECT p.id_palette, p.id_product, w.doc_num, w.id_customer, SUM(p.quantity) AS n FROM document_wdt_product p JOIN document_wdt w ON w.id = p.id_document_wdt
+            WHERE p.id_palette IN ({$ids}) AND p.id_palette > 0 GROUP BY p.id_palette, w.id, w.doc_num, w.id_customer, p.id_product ORDER BY w.id")->fetchAll(\PDO::FETCH_ASSOC) as $r) {
+            $id = (int) $r['id_palette'];
+            $product = (int) $r['id_product'];
+            $sold = $out[$id]['sold'] ?? [];
+            $sold[$product] = max($sold[$product] ?? 0, (int) $r['n']);
+            $out[$id] = ['wdt' => (string) $r['doc_num'], 'customer' => (int) $r['id_customer'], 'sold' => $sold, 'now' => [], 'gone' => []];
+        }
+        if (!$out) return [];
+        foreach ($this->db->query('SELECT cpc.id_palet, cs.id_product, COUNT(*) AS n FROM carton_pallet_connection cpc JOIN carton_stock cs ON cs.id_carton = cpc.id_carton
+            WHERE cpc.id_palet IN (' . self::idList(array_keys($out)) . ') AND ' . self::LAST_PALLET . ' GROUP BY cpc.id_palet, cs.id_product')->fetchAll(\PDO::FETCH_ASSOC) as $r) {
+            $out[(int) $r['id_palet']]['now'][(int) $r['id_product']] = (int) $r['n'];
+        }
+        foreach ($this->db->query('SELECT o.id_palet, cs.id_product, COUNT(DISTINCT o.id_carton) AS n FROM carton_pallet_connection o
+            JOIN carton_pallet_connection cpc ON cpc.id_carton = o.id_carton AND cpc.id_palet <> o.id_palet JOIN carton_stock cs ON cs.id_carton = o.id_carton
+            WHERE o.id_palet IN (' . self::idList(array_keys($out)) . ') AND ' . self::LAST_PALLET . ' GROUP BY o.id_palet, cs.id_product')->fetchAll(\PDO::FETCH_ASSOC) as $r) {
+            $out[(int) $r['id_palet']]['gone'][(int) $r['id_product']] = (int) $r['n'];
+        }
+        return $out;
+    }
+
+    /** Oznacza dokładnie te palety jako wysłane ; false, gdy któraś zmieniła się w międzyczasie. */
+    public function markShipped(array $palletIds): bool
+    {
+        $st = $this->db->prepare('UPDATE palets_delivery SET status = ? WHERE id_palet IN (' . self::idList($palletIds) . ') AND status = ?');
+        $st->execute([self::SHIPPED, self::READY]);
+        return $st->rowCount() === count($palletIds);
+    }
+
+    /** Lista identyfikatorów do « IN (…) » ; pusta → 0 (nic). */
+    public static function idList(array $ids): string
+    {
+        return implode(',', array_map('intval', $ids)) ?: '0';
     }
 
 }

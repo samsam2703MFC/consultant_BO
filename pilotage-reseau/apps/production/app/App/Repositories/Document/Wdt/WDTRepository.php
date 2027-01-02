@@ -1,6 +1,7 @@
 <?php
 namespace App\Repositories\Document\Wdt;
 
+use App\Repositories\Shipping\PaletDeliveryRepository;
 use App\Core\Helpers\BaseRepository;
 
 /**
@@ -63,7 +64,8 @@ class WDTRepository extends BaseRepository
 
     }
 
-    public function insertSelectForStandardShipping($data)
+    /** $palletIds : palety wysyłki (PaletDeliveryRepository::lockReady). */
+    public function insertSelectForStandardShipping($data, array $palletIds)
     {
         $sql = "INSERT INTO `document_wdt`(
                           `doc_num`,
@@ -101,7 +103,7 @@ class WDTRepository extends BaseRepository
                             :invoiced_date,
                             :shipping_date,
                             SUM(dwp.weight_total),
-                            (SELECT GROUP_CONCAT(' ',id_palet) FROM palets_delivery WHERE id_customer = :id_customer_pd AND DATE(delivery_date) = :shipping_date_pd),
+                            (SELECT GROUP_CONCAT(' ',id_palet) FROM palets_delivery WHERE id_palet IN (" . PaletDeliveryRepository::idList($palletIds) . ")),
                             (
                                 SELECT 
                                     SUM(x.price)
@@ -116,7 +118,7 @@ class WDTRepository extends BaseRepository
                                 ON cs.id_product = fp.id
                                 LEFT JOIN (SELECT * FROM final_product_customer_price WHERE id_customer = :id_customer_total_net_price_1) fpcp
                                 ON fp.id = fpcp.id_final_product
-                                WHERE pd.id_customer = :id_customer_total_net_price_2 AND DATE(pd.delivery_date) = :shipping_date_total_net_price
+                                WHERE pd.id_palet IN (" . PaletDeliveryRepository::idList($palletIds) . ") AND " . PaletDeliveryRepository::LAST_PALLET . "
                                 GROUP BY cs.id_product)x)
                             FROM document_wz_product dwp
                             WHERE dwp.id_document_wz = :id_document_wz";

@@ -68,6 +68,8 @@ class ShippingService
      * dans la même transaction, puis l'avis aux boutiques intégrées est mis en file (Stan wysyłek › Sklepy franczyzy (wysyłki)) :
      * une livraison groupée par WDT (OrderFulfilmentService::queueShopNotices). Client hors réseau : e-mail avec le WZ
      * (ShipmentMailService), seulement si l'assistant l'a demandé (shipment_mail = true), lui aussi après la validation.
+     * Palettes : seulement celles prêtes et pas encore parties (statut 2), la même liste pour tous les documents ; une palette
+     * déjà sur un WDT n'est jamais facturée une seconde fois.
      */
     public function insertNewShipping($data)
     {
@@ -77,7 +79,11 @@ class ShippingService
         $network = false;
         $this->lastShopNotices = [];
         $this->lastShipmentMail = null;
-        $id = $this->transactionManager->execute(function () use ($data, &$shipped, &$wdtId, &$integrated, &$network) {
+        [$customerId, $date] = [(int) ($data['id_customer'] ?? 0), (string) ($data['shipping_date'] ?? '')];
+        $invoiced = $this->setAsideInvoiced($customerId, $date);
+        $ids = $this->paletDeliveryRepository->readyIds($customerId, $date);
+        $id = $this->transactionManager->execute(function () use ($data, $customerId, $date, $ids, $invoiced, &$shipped, &$wdtId, &$integrated, &$network) {
+            $pallets = $this->readyPallets($customerId, $date, $ids, $invoiced);
 
             $carrier_sec_data = [
                 'id_carrier_sec' => null,
@@ -128,10 +134,8 @@ class ShippingService
             $wzInsertedId = $resInsertSelectWz;
 
             $resInsertWzProduct = $this->wzProductRepository->insertSelectForStandardShipping([
-                "id_customer" => $data['id_customer'],
-                "shipping_date" => $data['shipping_date'],
                 "id_wz" => $wzInsertedId
-            ]);
+            ], $pallets);
             if (!$resInsertWzProduct) {
                 throw new CustomException("INSERT_WZ_PRODUCT_FAILED", 'errors', 500);
             }
@@ -197,14 +201,10 @@ class ShippingService
                 "consignee_nip" => $customer_data['tax_number'],
                 "invoiced_date" => $data['shipping_date'],
                 "shipping_date" => $data['shipping_date'],
-                "id_customer_pd" => $data['id_customer'],
-                "shipping_date_pd" => $data['shipping_date'],
                 "shipping_date_week" => $data['shipping_date'],
                 "id_customer_total_net_price_1" => $data['id_customer'],
-                "id_customer_total_net_price_2" => $data['id_customer'],
-                "shipping_date_total_net_price" => $data['shipping_date'],
                 "id_document_wz" => $wzInsertedId
-            ]);
+            ], $pallets);
             if (!$resInsertWDT) {
                 throw new CustomException("INSERT_WDT_FAILED", 'errors', 500);
             }
@@ -216,12 +216,10 @@ class ShippingService
             if ($customer_data['franchisee_uid'] == null) {
                 $resInsertWDTProduct = $this->wdtProductRepository->insertSelectForStandardShipping([
                     'id_document_wdt' => $wdtInsertedId,
-                    'shipping_date' => $data['shipping_date'],
-                    'id_customer' => $data['id_customer'],
                     'id_customer_price' => $data['id_customer'],
-                ]);
+                ], $pallets);
             } else {
-                $products = $this->getProductsWithExternalPrices($wdtInsertedId, $data['shipping_date'], $data['id_customer'], $data['id_customer']);
+                $products = $this->getProductsWithExternalPrices($wdtInsertedId, $data['shipping_date'], $data['id_customer'], $data['id_customer'], $pallets);
                 $resInsertWDTProduct = true;
                 foreach ($products as $product) {
                     $inserted = $this->wdtProductRepository->insert($product);
@@ -277,8 +275,7 @@ class ShippingService
                 1
             );
 
-            $resUpdatePalettDelivery = $this->paletDeliveryRepository->updateStatusByDateAndCustomer($data['shipping_date'], $data['id_customer'], 3);
-            if (!$resUpdatePalettDelivery) {
+            if (!$this->paletDeliveryRepository->markShipped($pallets)) {
                 throw new CustomException("UPDATE_PALET_DELIVERY_FAILED", 'errors', 500);
             }
 
@@ -327,6 +324,114 @@ class ShippingService
             }
         }
         return $id;
+    }
+
+    /**
+     * Palettes remises « prêtes » par la tablette alors que leur facture existe déjà, sans nouveau carton : elles redeviennent
+     * parties, hors de la nouvelle expédition (en cas de doute, elles restent « prêtes » : unsure). @return array<int, string> palette → numéro du WDT
+     */
+    private function setAsideInvoiced(int $customerId, string $date): array
+    {
+        $ids = $this->paletDeliveryRepository->readyIds($customerId, $date);
+        if (!$ids) return [];
+        return $this->transactionManager->execute(function () use ($customerId, $date, $ids) {
+            $pallets = $this->paletDeliveryRepository->lockReady($customerId, $date, $ids);
+            $done = array_filter($pallets ? $this->paletDeliveryRepository->alreadyInvoiced($pallets, $customerId) : [], static fn($i) => !$i['repack']);
+            $sure = array_keys(array_filter($done, static fn($i) => !$i['unsure']));
+            if ($sure && !$this->paletDeliveryRepository->markShipped($sure)) throw new CustomException('UPDATE_PALET_DELIVERY_FAILED', 'errors', 500);
+            return array_map(static fn($i) => $i['wdt'], $done);
+        });
+    }
+
+    /** @param array<int, string> $invoiced palette → WDT */
+    private static function invoicedText(array $invoiced): string
+    {
+        return implode(', ', array_map(static fn($id, $wdt) => "paleta {$id} (WDT {$wdt})", array_keys($invoiced), $invoiced));
+    }
+
+    /** Palettes facturées dont une partie des cartons a été remplacée : peut-être des cartons sur aucune facture. */
+    private function unsureText(array $pallets, int $customerId): string
+    {
+        $unsure = array_keys(array_filter($pallets ? $this->paletDeliveryRepository->alreadyInvoiced($pallets, $customerId) : [], static fn($i) => $i['unsure']));
+        return $unsure ? ' Sprawdź paletę ' . implode(', ', $unsure) . ' : część kartonów wymieniono, więc mogą być na niej kartony, których nie ma na żadnej fakturze. Przełóż je na nową paletę.' : '';
+    }
+
+    /** Cartons facturés sur une palette puis mis sur une autre (retour renvoyé, ou erreur) : à dire, pas à refuser. */
+    private function movedText(array $pallets): ?string
+    {
+        $moved = $pallets ? $this->paletDeliveryRepository->movedAfterInvoice($pallets) : [];
+        return $moved ? 'Kartony już raz zafakturowane : ' . implode(' ; ', array_map(static fn($m) => "{$m['cartons']} kart. na palecie {$m['pallet']}, wcześniej paleta {$m['from']} (WDT {$m['wdt']})", $moved))
+            . '. Nowa faktura policzy je drugi raz.' : null;
+    }
+
+    /** @param array<int, string> $invoiced */
+    private static function nothingLeft(array $invoiced): string
+    {
+        return 'Palety tego klienta na ten dzień już wyjechały i są na fakturze : ' . self::invoicedText($invoiced) . '. Nie ma nic nowego do wysłania. Jeśli towar wrócił i ma jechać jeszcze raz, przełóż kartony na nową paletę.';
+    }
+
+    /** Palette déjà facturée qu'on ne peut pas laisser de côté sans rien dire, ou null. */
+    private function repackText(array $pallets, int $customerId): ?string
+    {
+        $repack = array_filter($pallets ? $this->paletDeliveryRepository->alreadyInvoiced($pallets, $customerId) : [], static fn($i) => $i['repack']);
+        return $repack ? 'Już na fakturze : ' . self::invoicedText(array_map(static fn($i) => $i['wdt'], $repack))
+            . '. Druga wysyłka tej samej palety to druga faktura za ten sam towar. Kartony, których nie ma na tej fakturze, przełóż na nową paletę i spróbuj ponownie.' : null;
+    }
+
+    /** Cartons qui iront sur les prochains documents de ce client ce jour-là ; null : les documents seront refusés (repackText). */
+    public function readyCartons(int $customerId, string $date): ?int
+    {
+        $pallets = $this->paletDeliveryRepository->readyIds($customerId, $date);
+        $done = $pallets ? $this->paletDeliveryRepository->alreadyInvoiced($pallets, $customerId) : [];
+        if (array_filter($done, static fn($i) => $i['repack'] || $i['unsure'])) return null;
+        return $this->paletDeliveryRepository->cartonsOn(array_diff($pallets, array_keys($done)));
+    }
+
+    /** Aucun carton sur les palettes prêtes, ou null. */
+    private function emptyText(array $pallets): ?string
+    {
+        return $this->paletDeliveryRepository->cartonsOn($pallets) === 0
+            ? 'Na gotowych paletach nie ma żadnego kartonu (paleta ' . implode(', ', $pallets) . '). Zeskanuj kartony i spróbuj ponownie.' : null;
+    }
+
+    /** Palettes à expédier, verrouillées ; refus clair quand rien ne peut partir. $ids : readyIds, $invoiced : setAsideInvoiced. @return list<int> */
+    private function readyPallets(int $customerId, string $date, array $ids, array $invoiced): array
+    {
+        $pallets = $this->paletDeliveryRepository->lockReady($customerId, $date, array_values(array_diff($ids, array_keys($invoiced))));
+        if (!$pallets && $invoiced) throw new CustomException(self::nothingLeft($invoiced) . $this->unsureText(array_keys($invoiced), $customerId), 'errors', 409);
+        if (!$pallets) {
+            $done = $this->shippingLogRepository->first(['id_customer' => $customerId, 'shipment_date' => $date]);
+            throw new CustomException($done
+                ? 'Palety tego klienta na ten dzień już wyjechały. Nie ma nic nowego do wysłania.'
+                : 'Klient nie ma gotowych palet na ten dzień. Zamknij paletę na tablecie pakowania i spróbuj ponownie.', 'errors', 409);
+        }
+        if ($empty = $this->emptyText($pallets)) throw new CustomException($empty, 'errors', 409);
+        if ($repack = $this->repackText($pallets, $customerId)) throw new CustomException($repack, 'errors', 409);
+        // Remise « prête » par la tablette depuis setAsideInvoiced (pendant la lecture du cennik) : jamais une seconde facture.
+        if ($late = $this->paletDeliveryRepository->alreadyInvoiced($pallets, $customerId)) {
+            throw new CustomException('W trakcie tworzenia tablet zmienił palety, które są już na fakturze : ' . self::invoicedText(array_map(static fn($i) => $i['wdt'], $late)) . '. Dokumenty nie powstały, spróbuj ponownie.', 'errors', 409);
+        }
+        return $pallets;
+    }
+
+    /**
+     * Contrôle avant l'envoi : palettes déjà facturées, cartons facturés puis déplacés. Lecture seule.
+     * @return array{blocked?:string, warning?:string}
+     */
+    public function obstacles(int $customerId, string $date): array
+    {
+        $pallets = $this->paletDeliveryRepository->readyIds($customerId, $date);
+        if ($repack = $this->repackText($pallets, $customerId)) return ['blocked' => $repack];
+        // Palety już zafakturowane, bez nowych kartonów : zostaną pominięte (setAsideInvoiced).
+        $invoiced = array_map(static fn($i) => $i['wdt'], $pallets ? $this->paletDeliveryRepository->alreadyInvoiced($pallets, $customerId) : []);
+        $unsure = $this->unsureText(array_keys($invoiced), $customerId);
+        $pallets = array_values(array_diff($pallets, array_keys($invoiced)));
+        if ($invoiced && !$pallets) return ['blocked' => self::nothingLeft($invoiced) . $unsure];
+        if ($pallets && $empty = $this->emptyText($pallets)) return ['blocked' => $empty];
+        $warnings = array_filter([
+            $invoiced ? 'Pominiemy palety, które są już na fakturze : ' . self::invoicedText($invoiced) . '. Ich towaru nie będzie na nowych dokumentach.' . $unsure : null,
+            $this->movedText($pallets)]);
+        return $warnings ? ['warning' => implode(' ', $warnings)] : [];
     }
 
     /** @return list<array{id_order:int, status:string, code:?string}> */
@@ -468,15 +573,13 @@ class ShippingService
     }
 
 
-    private function getProductsWithExternalPrices($id_document_wdt, $shipping_date, $id_customer, $id_customer_price)
+    private function getProductsWithExternalPrices($id_document_wdt, $shipping_date, $id_customer, $id_customer_price, array $pallets)
     {
         $priceList = $this->externalPriceListService->getPriceListForClientByDate($id_customer, $shipping_date);
         $shippingProducts = $this->wdtProductRepository->selectForStandardShipping([
             'id_document_wdt'   => $id_document_wdt,
-            'shipping_date'     => $shipping_date,
-            'id_customer'       => $id_customer,
             'id_customer_price' => $id_customer_price,
-        ]);
+        ], $pallets);
 
         // Brak listy cenowej – zwróć produkty z cenami standardowymi
         if (empty($priceList)) {

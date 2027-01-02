@@ -1,6 +1,7 @@
 <?php
 namespace App\Repositories\Document\Wdt;
 
+use App\Repositories\Shipping\PaletDeliveryRepository;
 use App\Core\Helpers\BaseRepository;
 
 /**
@@ -133,7 +134,8 @@ class WDTProductRepository extends BaseRepository
     }
 
 
-    public function insertSelectForStandardShipping($data)
+    /** $palletIds : palety wysyłki (PaletDeliveryRepository::lockReady). */
+    public function insertSelectForStandardShipping($data, array $palletIds)
     {
         $sql = "INSERT INTO `document_wdt_product`(
                                    `id_document_wdt`, 
@@ -177,14 +179,15 @@ class WDTProductRepository extends BaseRepository
                     LEFT JOIN (SELECT * FROM final_product_customer_price WHERE id_customer = :id_customer_price) fpcp
                     ON fp.id = fpcp.id_final_product
                     
-                    WHERE DATE(pd.delivery_date) = DATE(:shipping_date) AND pd.id_customer = :id_customer
+                    WHERE pd.id_palet IN (" . PaletDeliveryRepository::idList($palletIds) . ") AND " . PaletDeliveryRepository::LAST_PALLET . "
                     
                     GROUP BY pd.id_palet, fp.id
                     ORDER BY pd.id_palet, fp.name;";
         return $this->customInsert($sql, $data);
     }
 
-    public function selectForStandardShipping($data)
+    /** $palletIds : palety wysyłki (PaletDeliveryRepository::lockReady). */
+    public function selectForStandardShipping($data, array $palletIds)
     {
         $sql = "SELECT 
                         :id_document_wdt as id_document_wdt,
@@ -211,7 +214,7 @@ class WDTProductRepository extends BaseRepository
                     ON cs.id_product = fp.id
                     LEFT JOIN (SELECT * FROM final_product_customer_price WHERE id_customer = :id_customer_price) fpcp
                     ON fp.id = fpcp.id_final_product
-                    WHERE DATE(pd.delivery_date) = DATE(:shipping_date) AND pd.id_customer = :id_customer
+                    WHERE pd.id_palet IN (" . PaletDeliveryRepository::idList($palletIds) . ") AND " . PaletDeliveryRepository::LAST_PALLET . "
                     GROUP BY pd.id_palet, fp.id
                     ORDER BY pd.id_palet, fp.name;";
         return $this->query($sql, $data);

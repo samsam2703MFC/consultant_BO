@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Request;
  */
 final class ShipmentMailController extends BaseController
 {
-    public function __construct(private ShipmentDispatchControlService $control, private ShipmentMailService $mail)
+    public function __construct(private ShipmentDispatchControlService $control, private ShipmentMailService $mail, private \App\Services\Shipping\ShippingService $shipping)
     {
     }
 
@@ -26,7 +26,11 @@ final class ShipmentMailController extends BaseController
         $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
         if (!$d || $d->format('Y-m-d') !== $date) return $this->json(['message' => 'Nieprawidłowa data.'], 400);
         $ids = array_slice(array_filter(array_map('intval', explode(',', (string) ($_GET['client_ids'] ?? '')))), 0, 200);
-        return $this->json(['data' => (object) $this->control->forDay($date, $ids)]);
+        $out = $this->control->forDay($date, $ids);
+        foreach ($out as $id => $row) {
+            try { $out[$id] = $row + $this->shipping->obstacles((int) $id, $date); } catch (\Throwable $e) { error_log('[dispatch-control] ' . get_class($e)); }
+        }
+        return $this->json(['data' => (object) $out]);
     }
 
     /** POST /ajax/shipments/{id}/shipment-mail (corps JSON : un formulaire d'un autre site ne peut pas l'envoyer). */
