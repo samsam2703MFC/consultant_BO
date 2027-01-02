@@ -187,18 +187,6 @@ export default function AddressesView() {
                   </td>
                 </tr>
               ))}
-              <tr>
-                <td>
-                  <b>Sélecteur des portails</b>
-                  <div className="muted">En haut du menu, pour un compte venu du cockpit</div>
-                </td>
-                <td>
-                  <span className="muted">par l’« aller » du cockpit, donné avec le passage</span>
-                </td>
-                <td>
-                  <code>cockpitUrl</code> <span className="muted">(cockpit)</span>
-                </td>
-              </tr>
             </tbody>
           </table>
         </div>

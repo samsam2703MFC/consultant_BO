@@ -1,13 +1,13 @@
 <?php
 /**
  * Raport roczny palet klienta (PDF do wysłania) : dane roku (palety klienta, faktura każdej palety, duplikaty),
- * PDF, kontekst wiadomości, szablony migracji 285 i zarejestrowanie tras.
+ * PDF, kontekst wiadomości, szablony migracji 285 i 315 i zarejestrowanie tras.
  *
  *   php tests/pallet_report_test.php
  *   PALLET_REPORT_OUT=/tmp/raport.pdf php tests/pallet_report_test.php   (zapisuje PDF do podglądu)
  *
  * Base : TFB_TEST_DSN (défaut mysql:unix_socket=/run/mysqld/mysqld.sock), TFB_TEST_USER (root), TFB_TEST_PASS (vide).
- * La base erp_pallet_report_test est recréée (tables minimales + migrations 284 et 285) puis supprimée.
+ * La base erp_pallet_report_test est recréée (tables minimales + migrations 284, 285 et 315) puis supprimée.
  */
 declare(strict_types=1);
 require_once __DIR__ . '/../public/vendor/autoload.php';
@@ -19,6 +19,7 @@ use App\Services\Audit\PalletReportPdfService;
 use App\Services\Audit\PalletReportService;
 use App\Services\Communication\CommunicationService;
 use App\Services\Communication\PalletReportEmailContextService;
+use App\Services\Utils\DocumentLabels;
 use App\Services\Workshop\Migration\MigrationRunner;
 
 $failures = 0;
@@ -87,6 +88,8 @@ $apply = static function (string $file) use ($pdo): void {
 $apply('284_pallet_invoicing_views.sql');
 $apply('285_pallet_report_email.sql');
 $apply('285_pallet_report_email.sql'); // rejouable
+$apply('315_pallet_report_email.sql');
+$apply('315_pallet_report_email.sql'); // rejouable
 
 $repository = new PalletInvoicingAuditRepository($pdo);
 $clients = new ClientRepository($pdo);
@@ -138,6 +141,12 @@ $check(str_starts_with($empty['file_string'], '%PDF'), 'rok bez palet : PDF z in
 $templates = $pdo->query("SELECT language_code, subject_template FROM communication_template WHERE template_type = 'pallet_report' ORDER BY language_code")->fetchAll();
 $check(array_column($templates, 'language_code') === ['en', 'fr', 'nl', 'pl'],
     'migracja 285 : cztery szablony, po jednym na język, mimo dwóch przebiegów');
+$promise = '/note de crédit|creditnota|credit note|korekt/iu';
+$bodies = $pdo->query("SELECT body_template, version FROM communication_template WHERE template_type = 'pallet_report'")->fetchAll();
+$check(!array_filter($bodies, static fn(array $t) => preg_match($promise, $t['body_template'])) && array_unique(array_map('intval', array_column($bodies, 'version'))) === [2],
+    'migracja 315 : żaden szablon nie obiecuje korekty, zmiana tylko raz');
+$check(!preg_match($promise, implode(' ', array_merge(...array_map(static fn(string $l) => [DocumentLabels::get('duplicate_note', $l), DocumentLabels::get('duplicate_section', $l), DocumentLabels::get('status_duplicate', $l)], ['pl', 'fr', 'nl', 'en'])))),
+    'PDF : paleta na kilku fakturach jest sprawdzana, bez obietnicy korekty');
 $check(str_contains((string) $templates[1]['subject_template'], '{{ report.year }}'), 'temat szablonu z rokiem raportu');
 
 $context = (new PalletReportEmailContextService($reports, $company))->forCustomer(1, 2026);

@@ -5,7 +5,7 @@
 // (src/styles/rail.css, vérifiée par shared/bin/tests_portails.php).
 //
 // COPIE IDENTIQUE dans le Marketing (marketing/app/src/components/Rail.tsx) et le CRM : rien ici n'est propre à une
-// application. Le sélecteur des portails (Portails.tsx, existant) et la navigation arrivent par les props.
+// application. La navigation arrive par les props.
 //
 //   - <Rail def actif onNavigate onQuitter?> : le rail entier, suivi du voile du tiroir. def = { portail, logo?,
 //     portails? (le sélecteur, un élément React), recherche? (un élément React), action? {label, id?, href?},
@@ -42,8 +42,6 @@ export type RailGroupe = { titre: string; items: RailItem[] }
 export type RailDef = {
   portail: string
   logo?: string
-  /** Le sélecteur des portails (Portails.tsx de l'application). */
-  portails?: ReactNode
   recherche?: ReactNode
   action?: { label: string; id?: string; href?: string }
   groupes: RailGroupe[]
@@ -238,7 +236,6 @@ export function Rail({ def, actif, onNavigate, onQuitter }: { def: RailDef; acti
       <nav className="sidebar rail" data-rail={def.portail} aria-label={'Navigation ' + nom}>
         <div className="rail__haut">
           <div className="sidebar__head"><img className="sidebar__logo" src={def.logo || 'img/logo.png'} alt="L’Atelier By" /></div>
-          {def.portails ?? null}
           {def.recherche ?? null}
           {a && a.label ? (
             a.href

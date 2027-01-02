@@ -183,6 +183,8 @@ function accesPortailsDe(?string $cockpit, string $rec, string $mar, string $tro
         ['cle' => 'agents',      'nom' => 'Agents IA',   'role' => 'Le back office de Troop et des agents',    'url' => ($propre($tro) ?? '/trooper/') . 'admin/'],
         // Le portail des commerciaux B2B (12/12/2026, Sam : « sa propre colonne » dans la matrice des accès).
         ['cle' => 'commercial',  'nom' => 'Commercial',  'role' => 'Les commerciaux B2B sur le terrain',       'url' => '/commercial/'],
+        // Les Investisseurs (02/01/2027, Sam : « dans la matrice ») : la page d'appel, les deux espaces et la gestion.
+        ['cle' => 'invest',      'nom' => 'Investisseurs', 'role' => 'Appel, espace investisseur, espace candidat', 'url' => '/invest/'],
     ];
 }
 

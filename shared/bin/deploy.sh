@@ -469,6 +469,14 @@ Alias /trooper/ ${TARGET_DIR}/public/trooper/
 RedirectMatch 301 ^/hr\$ /hr/
 AliasMatch ^/hr/api/v1/erp/dimona(/.*)?\$ ${TARGET_DIR}/public/api/hr/index.php
 Alias /hr/ ${TARGET_DIR}/public/hr/
+# La page d'accueil des portails à la racine du serveur (02/01/2027, Sam : « mettre une page d'accueil avec l'accès à
+# tous les portails ») : la page (public/portails) et son API juste à côté d'elle, par le même contrôleur ; le design
+# system commun par /portails/assets/. Elle remplace le sélecteur de portails en tête du rail, retiré le même jour.
+# API, puis assets, puis page.
+RedirectMatch 301 ^/portails\$ /portails/
+AliasMatch ^/portails/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
+Alias /portails/assets/ ${TARGET_DIR}/public/assets/
+Alias /portails/ ${TARGET_DIR}/public/portails/
 Alias ${ALIAS_PATH} ${TARGET_DIR}/public
 <Directory ${TARGET_DIR}/public>
     # Le site assemblé est fait de liens vers le public/ de chaque domaine (réorganisation du 19/11/2026).
