@@ -1,7 +1,8 @@
 <?php
 /**
  * Palety i faktury (/shipments/pallets) : faktura liczona raz, podwójna (ten sam klient, inny klient), kartony przeniesione na inną
- * paletę i policzone na obu, karton zeskanowany dwa razy, paleta podzielona na dwie faktury (nie podwójna), WDT zastąpiona (także
+ * paletę i policzone na obu, karton zeskanowany dwa razy, ten sam produkt na dwóch fakturach bez nadmiaru (do sprawdzenia), różne produkty na dwóch fakturach (dobrze), numer KSeF innej faktury, KSeF « do sprawdzenia »,
+ * łańcuch zastąpień, karton na trzeciej palecie, WDT zastąpiona (także
  * gdy jest w KSeF), bez faktury, inny klient, inna liczba i inne produkty, paleta usunięta, na fakturze a niewysłana, dzień minął,
  * pusta i przyszła paleta, pozycje bez palety (0) ; kafelki, filtry, szukanie w innych miesiącach, strony, CSV, daty w tekście
  * (cohabitation), migracja 312 dwa razy, strona i CSV przez kontroler.
@@ -26,6 +27,8 @@ $pdo->exec("DROP DATABASE IF EXISTS {$db}"); $pdo->exec("CREATE DATABASE {$db} C
 foreach (['customer', 'palets_delivery', 'carton_pallet_connection', 'carton_stock', 'final_product', 'document_wdt', 'document_wdt_product', 'ksef_submission', 'n_wdt_superseded', 'shipment_log'] as $t) {
     $pdo->exec("CREATE TABLE {$t} LIKE {$source}.{$t}");
 }
+// Stan « uncertain » z migracji 298 (baza źródłowa może jej jeszcze nie mieć).
+$pdo->exec("ALTER TABLE ksef_submission MODIFY status ENUM('ready','submitted','processing','accepted','rejected','failed','uncertain') NOT NULL DEFAULT 'ready'");
 $fail = 0;
 $check = function (bool $ok, string $label) use (&$fail) { echo ($ok ? 'ok   ' : 'FAIL ') . $label . "\n"; if (!$ok) $fail++; };
 
@@ -69,7 +72,7 @@ $pallet(105, '2026-12-28', [1 => 4]);                         // WDT zastąpiona
 $moved = $pallet(106, '2026-12-28', [1 => 5]);                // 2 kartony przeniesione na 107, policzone na obu
 $pallet(107, '2026-12-28', [1 => 1], 2);
 foreach (array_slice($moved, 0, 2) as $c) $link(107, $c);
-$pallet(108, '2026-12-28', [1 => 5, 2 => 1]);                 // 20 + 12 : podzielona, nie podwójna
+$pallet(108, '2026-12-28', [1 => 5, 2 => 1]);                 // ten sam produkt na dwóch WDT, razem tyle co na palecie
 $pallet(109, '2026-12-28', [1 => 10]);                        // na fakturze mniej
 $pallet(110, '2026-12-28', [1 => 4]);                         // inny produkt, ta sama liczba
 $pallet(111, '2026-12-28', []);                               // pusta
@@ -116,14 +119,14 @@ $check(str_contains(implode(' ', $row(102)['notes']), '4 kartony') && str_contai
 $is(103, ['client'], 'Faktura na innego klienta', 'inny klient');
 $check($row(103)['docs'][0]['ksef'] === 'przyjęta (test)' && !$row(103)['docs'][0]['in_ksef'], 'P-103 : KSeF testowy nie jest prawdziwą fakturą');
 $is(104, ['none'], 'Bez faktury', 'wysłana bez faktury');
-$is(105, [], 'Zafakturowana raz', 'WDT zastąpiona nie liczy się');
-$check(count($row(105)['docs']) === 2 && str_contains(implode(' ', $row(105)['notes']), 'zastąpiona') && str_contains(implode(' ', $row(105)['notes']), 'to ona jest w KSeF') && $row(105)['docs'][1]['ksef_bad'], 'P-105 : stara WDT pokazana, uwaga o KSeF, nowa odrzucona na czerwono');
+$is(105, ['check'], 'W KSeF jest stara faktura', 'WDT zastąpiona nie liczy się, ale to ona jest w KSeF');
+$check(count($row(105)['docs']) === 2 && str_contains(implode(' ', $row(105)['notes']), 'zastąpiona') && str_contains(implode(' ', $row(105)['notes']), 'W KSeF jest stara faktura') && $row(105)['docs'][1]['ksef_bad'], 'P-105 : stara WDT pokazana, uwaga o KSeF, nowa odrzucona na czerwono');
 $is(106, ['double'], 'Te same kartony na dwóch paletach', 'kartony policzone też na P-107');
-$check(str_contains(implode(' ', $row(106)['notes']), 'P-107, która ma swoją fakturę : 2 kartony'), 'P-106 : wskazuje P-107 i 2 kartony');
+$check(str_contains(implode(' ', $row(106)['notes']), 'na fakturze palety P-107 : 2 kartony'), 'P-106 : wskazuje P-107 i 2 kartony');
 $is(107, [], 'Zafakturowana raz', 'paleta, na której kartony są teraz');
-$is(108, [], 'Na kilku fakturach, bez powtórzeń', 'podzielona na dwie faktury');
+$is(108, ['check'], 'Ta sama paleta na dwóch fakturach', 'ten sam produkt na dwóch fakturach, bez nadmiaru');
 $is(109, ['count'], 'Inna liczba kartonów', 'na fakturze 4 z 10');
-$check(str_contains(implode(' ', $row(109)['notes']), 'brakuje 6 kartonów'), 'P-109 : brakuje 6 kartonów');
+$check(str_contains(implode(' ', $row(109)['notes']), 'za mało o 6 kartonów'), 'P-109 : za mało o 6 kartonów');
 $is(110, ['count'], 'Inne produkty na fakturze', 'inny produkt');
 $is(111, [], 'Pusta paleta', 'pusta nie jest błędem');
 $is(112, ['check'], 'Na fakturze, a nie oznaczona jako wysłana', 'gotowa, a zafakturowana');
@@ -142,7 +145,7 @@ $insert('ksef_submission', ['id_document_wdt' => 6, 'id_shipment_log' => 6, 'sta
 
 // --- Kafelki, filtry, kolejność
 $c = $d['counts'];
-$check($c['all'] === count($d['rows']) && $c['all'] === 20 && $c['double'] === 4 && $c['none'] === 1 && $c['client'] === 2 && $c['count'] === 3 && $c['check'] === 3, 'kafelki : ' . json_encode($c));
+$check($c['all'] === count($d['rows']) && $c['all'] === 20 && $c['double'] === 4 && $c['none'] === 1 && $c['client'] === 2 && $c['count'] === 3 && $c['check'] === 5, 'kafelki : ' . json_encode($c));
 $check($c['ok'] === count(array_filter($d['rows'], fn($r) => !$r['flags'])), 'kafelek « Bez uwag »');
 $check(array_slice(array_column($d['rows'], 'rank'), 0, 4) === [0, 0, 0, 0] && array_column($d['rows'], 'rank') === (function ($x) { sort($x); return $x; })(array_column($d['rows'], 'rank')), 'najpierw podwójne');
 foreach (['double' => 4, 'client' => 2, 'ok' => $c['ok']] as $k => $n) {
@@ -183,6 +186,59 @@ $pdo->exec('RENAME TABLE ksef_submission TO ksef_x');
 try { $service->overview([], $today); $thrown = false; } catch (\PDOException) { $thrown = true; }
 $check($thrown, 'błąd bazy jest błędem strony');
 $pdo->exec('RENAME TABLE ksef_x TO ksef_submission');
+
+// --- Uwagi z relecture : KSeF, łańcuchy, trzecia paleta, filtry
+foreach (['document_wdt', 'document_wdt_product', 'ksef_submission', 'n_wdt_superseded', 'shipment_log', 'palets_delivery', 'carton_pallet_connection', 'carton_stock'] as $t) $pdo->exec("DELETE FROM {$t}");
+$day = '2026-12-10';
+$number = fn(int $id, string $n) => $pdo->exec("UPDATE ksef_submission SET ksef_number = '{$n}' WHERE id_document_wdt = {$id}");
+// Ten sam numer KSeF : zastąpiona para (301) i dwa wyjazdy tygodnia (302, 303)
+$pallet(301, $day, [1 => 4]); $pallet(302, $day, [1 => 4]); $pallet(303, $day, [1 => 4]);
+$wdt(31, $day, [301 => [1 => 4]], 1, $ok); $wdt(32, $day, [301 => [1 => 4]], 1, $ok); $number(31, 'N-1'); $number(32, 'N-1');
+$insert('n_wdt_superseded', ['id_document_wdt' => 31, 'superseded_by' => 32, 'reason' => 'test']);
+$wdt(33, $day, [302 => [1 => 4]], 1, $ok); $wdt(34, $day, [303 => [1 => 4]], 1, $ok); $number(33, 'N-2'); $number(34, 'N-2');
+// « Do sprawdzenia » w KSeF : zastąpiona (304), nowa bez palety (305), zwykła podwójna (306)
+$unsure = ['uncertain', 'production'];
+foreach ([304, 305, 306, 307, 308] as $p) $pallet($p, $day, [1 => 4]);
+$wdt(35, $day, [304 => [1 => 4], 305 => [1 => 4]], 1, $unsure); $wdt(36, $day, [304 => [1 => 4]], 1, $ok);
+$insert('n_wdt_superseded', ['id_document_wdt' => 35, 'superseded_by' => 36, 'reason' => 'test']);
+$wdt(37, $day, [306 => [1 => 4]], 1, $unsure); $wdt(38, $day, [306 => [1 => 4]], 1, $ok);
+// Łańcuch A → B → C : A i C w KSeF (307) ; jedna w KSeF, druga nie wysłana (308)
+$wdt(39, $day, [307 => [1 => 4]], 1, $ok); $wdt(40, $day, [307 => [1 => 4]], 1, ['rejected', 'production']); $wdt(41, $day, [307 => [1 => 4]], 1, $ok);
+foreach ([[39, 40], [40, 41]] as [$old, $new]) $insert('n_wdt_superseded', ['id_document_wdt' => $old, 'superseded_by' => $new, 'reason' => 'test']);
+$wdt(42, $day, [308 => [1 => 4]], 1, $ok); $wdt(43, $day, [308 => [1 => 4]]);
+// Kartony na trzeciej palecie (309, 310, 311) ; dwa produkty, każdy na swojej fakturze (312)
+$two = array_slice($pallet(309, $day, [1 => 5]), 0, 2);
+$pallet(310, $day, [1 => 5]); $pallet(311, '2027-01-20', [1 => 1], 1, 1);
+foreach ([310, 311] as $p) foreach ($two as $x) $link($p, $x);
+$wdt(44, $day, [309 => [1 => 5]], 1, $ok); $wdt(45, $day, [310 => [1 => 7]], 1, $ok);
+$pallet(312, $day, [1 => 2, 2 => 3]); $wdt(46, $day, [312 => [1 => 2]], 1, $ok); $wdt(47, $day, [312 => [2 => 3]], 1, $ok);
+$service = new PalletInvoiceService(new PalletInvoiceRepository($pdo));
+$d = $service->overview(['period' => '2026-12'], $today);
+$note = fn(int $id): string => implode(' ', $row($id)['notes'] ?? []);
+$is(301, ['check'], 'W KSeF jest stara faktura', 'zastąpiona para z tym samym numerem KSeF : jedna faktura, nie dwie');
+$check(!str_contains($note(301), 'korygująca') && str_contains($note(301), 'nosi numer KSeF innej faktury (WDT 202631 z 10.12.2026)'), 'P-301 : bez faktury korygującej, wskazuje właściciela numeru');
+$is(302, [], 'Zafakturowana raz', 'pierwsza z tym numerem KSeF');
+$is(303, ['check'], 'Faktury nie ma w KSeF', 'druga z tym samym numerem KSeF');
+$check($row(303)['docs'][0]['ksef'] === 'nie ma jej w KSeF' && $row(303)['docs'][0]['ksef_bad'], 'P-303 : KSeF na czerwono');
+$is(304, ['double'], 'Zafakturowana podwójnie', 'zastąpiona « do sprawdzenia » i nowa przyjęta');
+$is(305, [], 'Zafakturowana raz', 'tylko na WDT « do sprawdzenia » : nie « bez faktury »');
+$check(str_contains($note(305), 'Nie wiadomo, czy KSeF przyjął'), 'P-305 : uwaga « nie wiadomo »');
+$check($row(306)['flags'] === ['double'] && str_contains($note(306), 'sprawdź w KSeF : WDT 202637') && !str_contains($note(306), 'Nie wysyłaj'), 'P-306 : najpierw sprawdzić w KSeF');
+$is(307, ['double'], 'Zafakturowana podwójnie', 'łańcuch zastąpień, pierwsza i ostatnia w KSeF');
+$check(str_contains($note(308), 'W KSeF jest już WDT 202642') && str_contains($note(308), 'Nie wysyłaj do KSeF : WDT 202643'), 'P-308 : która zostaje, której nie wysyłać');
+foreach ([309 => 310, 310 => 309] as $a => $b) $check($row($a)['flags'] === ['double'] && str_contains($note($a), "palety P-{$b} : 2 kartony"), "P-{$a} : te same kartony na fakturze P-{$b}, choć są już na trzeciej palecie");
+$is(312, [], 'Na kilku fakturach, bez powtórzeń', 'każdy produkt na swojej fakturze');
+$f = $service->overview(['q' => 'P-302', 'show' => 'double', 'period' => '2026-12'], $today);
+$check($f['rows'] === [] && $f['hidden'] === 1, 'szukana paleta ukryta filtrem : strona to mówi');
+$pallet(2638, $day, [1 => 1]);
+$check(array_column($service->overview(['q' => 'P-2638'], $today)['rows'], 'id') === [2638] && array_column($service->overview(['q' => '2638'], $today)['rows'], 'id') === [2638, 306], '« P-2638 » tylko paleta ; « 2638 » paleta na początku, potem faktura');
+$check($service->overview(['q' => 'P-311', 'period' => '2027-01'], $today)['elsewhere'] === 0 && $service->overview(['q' => 'P-302', 'period' => '2027-01'], $today)['elsewhere'] === 1, '« z innych miesięcy » tylko dla innych miesięcy');
+$insert('customer', ['id' => 4, 'company' => 'Łódź Przykład']); $insert('customer', ['id' => 5, 'company' => 'Zebra Przykład']); $insert('customer', ['id' => 6, 'company' => 'lis Przykład']);
+foreach ([5, 4, 6] as $x) $pallet(320 + $x, '2026-08-03', [1 => 1], $x);
+$f = $service->overview(['period' => '2026-08'], $today);
+$check(array_values($f['customers']) === ['lis Przykład', 'Łódź Przykład', 'Zebra Przykład'], 'klienci po polsku : ' . implode(', ', $f['customers']));
+$f = $service->overview(['period' => '2026-12', 'customer' => '4'], $today);
+$check($f['customer'] === 4 && $f['customers'][4] === 'Łódź Przykład' && $f['rows'] === [] && $f['hidden'] === 0 && $service->overview(['customer' => '999'], $today)['customer'] === 0, 'wybrany klient zostaje na liście bez palet w miesiącu ; nieznany klient pominięty');
 
 // --- Reguła sama
 $v = Check::verdict(['status' => 3, 'date' => '2026-12-01', 'customer_id' => 1], [], [1 => 2], [], [], $today);

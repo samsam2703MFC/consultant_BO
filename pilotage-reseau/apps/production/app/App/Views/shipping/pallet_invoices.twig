@@ -84,19 +84,21 @@
                     <td>{% for d in docs %}<span class="pf-l text-nowrap {{ d.ksef_bad ? 'pf-bad' }}">{{ d.ksef }}</span>{% else %}<span class="pf-mu">—</span>{% endfor %}</td>
                     <td>{% for l in r.labels %}<span class="at-pill at-pill-{{ l.tone }}">{{ l.text }}</span> {% endfor %}</td>
                 </tr>
-                <tr class="pf-det" id="pf-{{ r.id }}" hidden><td colspan="9"><div class="pf-cmp">
+                {% if not print %}<tr class="pf-det" id="pf-{{ r.id }}" hidden><td colspan="9"><div class="pf-cmp">
                     <div class="pf-box"><h6>Na palecie {{ r.code }}</h6><p>{{ r.state }}{{ r.date ? ', ' ~ r.date|date('d.m.Y') }}{{ r.customer ? ' · ' ~ r.customer }}</p>
                         <table>{% for p in r.products %}<tr><td>{{ p.name }}</td><td class="n">{{ p.cartons }}</td></tr>{% endfor %}<tr><td>Razem kartony</td><td class="n">{{ r.cartons }}</td></tr></table></div>
                     {% for d in r.docs %}
                         <div class="pf-box"><h6 class="{{ d.active ? '' : 'pf-old' }}">WDT {{ d.number }}</h6>
-                            <p>{{ d.created_at ? d.created_at|date('d.m.Y, H:i') : (d.date ? d.date|date('d.m.Y') : 'bez daty') }} · <span class="{{ d.other_customer ? 'pf-bad' }}">{{ d.customer }}</span> · KSeF : {{ d.ksef }}{% if not d.active %} · zastąpiona nową{% endif %}</p>
+                            <p>{{ d.created_at ? d.created_at|date('d.m.Y, H:i') : (d.date ? d.date|date('d.m.Y') : 'bez daty') }} · <span class="{{ d.other_customer ? 'pf-bad' }}">{{ d.customer }}</span> · KSeF : {{ d.ksef }}{% if d.newer %} · zastąpiona nową{% endif %}</p>
                             <table>{% for p in d.products %}<tr><td>{{ p.name }}</td><td class="n">{{ p.cartons }}</td></tr>{% endfor %}<tr><td>Z tej palety</td><td class="n">{{ d.cartons }}</td></tr></table>
                             <button type="button" class="btn btn-light btn-sm" data-wdt="{{ d.id }}"><i class="bi bi-file-earmark-pdf"></i> Otwórz fakturę</button></div>
                     {% endfor %}
                     {% if r.notes %}<div class="pf-note {{ danger ? 'bad' }}">{% for n in r.notes %}<div>{{ n }}</div>{% endfor %}</div>{% endif %}
-                </div></td></tr>
+                </div></td></tr>{% endif %}
             {% else %}
-                <tr><td colspan="9"><p class="at-empty text-center">{{ q ? 'Nie ma palety, klienta ani faktury pasującej do « ' ~ q ~ ' ».' : (show == 'all' ? 'Brak palet w tym okresie.' : 'Brak takich palet w tym okresie.') }}</p></td></tr>
+                <tr><td colspan="9"><p class="at-empty text-center">{% if hidden %}Pasujące palety : {{ hidden }}, ale ukrywa je wybrany filtr{{ customer ? ' (' ~ customers[customer] ~ ')' : '' }}. <a href="{{ href }}?{{ link|merge({'show': null, 'customer': null})|url_encode }}">Pokaż je</a>
+                    {%- elseif q %}Nie ma palety ani faktury o numerze « {{ q }} », a w okresie {{ period_label }} nie ma też klienta o tej nazwie. Klienta szukamy tylko w wybranym okresie.
+                    {%- else %}{{ show == 'all' ? 'Brak palet' : 'Brak takich palet' }}{{ customer ? ' klienta ' ~ customers[customer] }} w okresie {{ period_label }}.{% endif %}</p></td></tr>
             {% endfor %}
             </tbody>
         </table></div>
@@ -112,10 +114,18 @@
 {% block scripts %}
 <script>
 (() => {
-    document.querySelectorAll('[data-auto]').forEach((s) => s.addEventListener('change', () => s.form.submit()));
+    // Myszą : od razu. Strzałkami można przejść listę ; zatwierdza Enter.
+    document.querySelectorAll('[data-auto]').forEach((s) => {
+        let keys = false;
+        s.addEventListener('pointerdown', () => { keys = false; });
+        s.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); s.form.submit(); } else keys = true; });
+        s.addEventListener('change', () => { if (!keys) s.form.submit(); });
+    });
     const toggle = (row) => {
+        const detail = document.getElementById('pf-' + row.dataset.pallet);
+        if (!detail) return;
         const open = row.classList.toggle('open');
-        row.nextElementSibling.hidden = !open;
+        detail.hidden = !open;
         row.querySelector('.pf-open').setAttribute('aria-expanded', open);
     };
     document.querySelector('.pf-table').addEventListener('click', (e) => {
@@ -124,9 +134,9 @@
         const row = e.target.closest('.pf-row');
         if (row && !String(getSelection())) toggle(row);
     });
-    const rows = document.querySelectorAll('.pf-row');
-    if (rows.length === 1) toggle(rows[0]);
-    {% if print %}window.addEventListener('load', () => window.print());{% endif %}
+    {% if not print %}const rows = document.querySelectorAll('.pf-row'), exact = document.querySelector('[data-pallet="{{ exact ?? 0 }}"]');
+    if (exact || rows.length === 1) toggle(exact || rows[0]);
+    {% else %}window.addEventListener('load', () => window.print());{% endif %}
 })();
 </script>
 {% endblock %}

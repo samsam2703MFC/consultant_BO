@@ -63,29 +63,60 @@ final class PalletInvoiceRepository extends WorkshopRepository
     {
         return $this->chunks($ids, "SELECT p.id_palette AS id_palet, w.id AS id_wdt, w.doc_num, w.id_customer, COALESCE(NULLIF(TRIM(MAX(w.consignee_name)), ''), MAX(" . self::CUSTOMER . ")) AS customer,
                 LEFT(CAST(w.established_date AS CHAR), 10) AS established_date, (SELECT MIN(sl.insert_timestamp) FROM shipment_log sl WHERE sl.id_wdt = w.id) AS created_at,
-                MAX(ks.status) AS ksef_status, MAX(ks.environment) AS ksef_environment, MAX(sup.superseded_by) AS superseded_by,
-                MAX(rks.status) AS new_ksef_status, MAX(rks.environment) AS new_ksef_environment,
+                MAX(ks.status) AS ksef_status, MAX(ks.environment) AS ksef_environment,
                 p.id_product, MAX(CAST(p.name AS CHAR(255))) AS product, SUM(p.quantity) AS cartons
             FROM document_wdt_product p JOIN document_wdt w ON w.id = p.id_document_wdt
             LEFT JOIN customer cu ON cu.id = w.id_customer
             LEFT JOIN ksef_submission ks ON ks.id_document_wdt = w.id
-            LEFT JOIN n_wdt_superseded sup ON sup.id_document_wdt = w.id
-            LEFT JOIN ksef_submission rks ON rks.id_document_wdt = sup.superseded_by
             WHERE p.id_palette IN (%s)
             GROUP BY p.id_palette, w.id, w.doc_num, w.id_customer, w.established_date, p.id_product
             ORDER BY p.id_palette, w.id, product");
     }
 
-    /** Kartony zeskanowane na te palety : produkt, liczba i paleta, na której są teraz. @return list<array> */
+    /** Kartony, które są teraz na tych paletach. @return list<array> */
     public function cartons(array $ids): array
     {
-        return $this->chunks($ids, "SELECT c.id_palet, last.id_palet AS now_on, cs.id_product, MAX(fp.name) AS product, COUNT(DISTINCT c.id_carton) AS cartons
+        return $this->chunks($ids, "SELECT c.id_palet, cs.id_product, MAX(fp.name) AS product, COUNT(DISTINCT c.id_carton) AS cartons
             FROM carton_pallet_connection c
             JOIN carton_stock cs ON cs.id_carton = c.id_carton
-            JOIN carton_pallet_connection last ON last.id_key = (SELECT MAX(x.id_key) FROM carton_pallet_connection x WHERE x.id_carton = c.id_carton)
             LEFT JOIN final_product fp ON fp.id = cs.id_product
+            WHERE c.id_palet IN (%s) AND c.id_key = (SELECT MAX(x.id_key) FROM carton_pallet_connection x WHERE x.id_carton = c.id_carton)
+            GROUP BY c.id_palet, cs.id_product ORDER BY c.id_palet, product");
+    }
+
+    /** Te same kartony zeskanowane też na innej palecie (wcześniej albo później). @return list<array> */
+    public function rescanned(array $ids): array
+    {
+        return $this->chunks($ids, 'SELECT c.id_palet, o.id_palet AS other, cs.id_product, COUNT(DISTINCT c.id_carton) AS cartons
+            FROM carton_pallet_connection c
+            JOIN carton_pallet_connection o ON o.id_carton = c.id_carton AND o.id_palet <> c.id_palet
+            JOIN carton_stock cs ON cs.id_carton = c.id_carton
             WHERE c.id_palet IN (%s)
-            GROUP BY c.id_palet, last.id_palet, cs.id_product ORDER BY c.id_palet, product");
+            GROUP BY c.id_palet, o.id_palet, cs.id_product');
+    }
+
+    /** Zastąpione WDT i stan KSeF nowej. @return list<array> */
+    public function replacements(): array
+    {
+        return $this->all('SELECT sup.id_document_wdt AS id, sup.superseded_by, ks.status, ks.environment FROM n_wdt_superseded sup LEFT JOIN ksef_submission ks ON ks.id_document_wdt = sup.superseded_by');
+    }
+
+    /**
+     * WDT z numerem KSeF innej faktury (przed kontrolą duplikatów druga faktura dostawała numer pierwszej) : w KSeF jej nie ma.
+     * @return list<array{id:int, holder:string, holder_date:?string}>
+     */
+    public function borrowedKsefNumbers(): array
+    {
+        return $this->all("SELECT k.id_document_wdt AS id, w.doc_num AS holder, LEFT(CAST(w.established_date AS CHAR), 10) AS holder_date
+            FROM (SELECT ksef_number, MIN(id) AS first_id FROM ksef_submission WHERE status = 'accepted' AND environment = 'production' AND ksef_number <> '' GROUP BY ksef_number HAVING COUNT(*) > 1) f
+            JOIN ksef_submission k ON k.ksef_number = f.ksef_number AND k.id <> f.first_id AND k.status = 'accepted' AND k.environment = 'production'
+            JOIN ksef_submission h ON h.id = f.first_id
+            JOIN document_wdt w ON w.id = h.id_document_wdt");
+    }
+
+    public function customerName(int $id): ?string
+    {
+        return $this->all('SELECT ' . self::CUSTOMER . ' AS name FROM customer cu WHERE cu.id = ?', [$id])[0]['name'] ?? null;
     }
 
     /** @return list<int> */
