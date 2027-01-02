@@ -9,6 +9,7 @@
 - Invendus déclarés chaque jour, moins de 5 % jetés.
 - Comptoir selon le planogramme, prix conseillés en caisse.
 - Quiches et tartes entières à 24,90 €, gâteau à la part au 2e trimestre.
+- Deux livraisons par semaine en 2027 (date annoncée à chaque magasin).
 - Réseaux sociaux gérés par la marque, aucun post publié en dehors ; demandes par le helpdesk.
 
 >> [Le client vient pour lui] Ce n'est pas un investisseur. Personne n'achète son pain chaque jour pour que le boulanger reste ouvert. La question à se poser : qu'est-ce que le client gagne à venir chez vous ? La carte de fidélité, les promotions.
@@ -218,6 +219,7 @@
 ### Dour
 
 - Une place réservée au retrait en voiture, pour charger vite les commandes du webshop.
+- Dour garde les conditions de son contrat (droit d'entrée, royalties).
 - Franchisé et date exacte : à compléter.
 
 ### Thuin
