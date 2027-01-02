@@ -120,11 +120,16 @@ Deux conséquences que cela tire, écrites à l’écran plutôt que découverte
    et la régie rend par Chromium (`server/story-render.js`, `playwright-core`). À 150 dpi, cela tombe à **2,77 m**.
    Une bâche plus large sort à l’échelle 1:2 en 300 dpi — même nombre de pixels, même rendu chez l’imprimeur — ou
    se coupe en lés. La maquette le dit dès que le format dépasse.
-2. **La médiathèque juge une bâche à 50 dpi**, pas à 150 : `printSizes` de `src/views/media/MediaLibraryView.tsx`
-   propose « Bâche (50 dpi) », et `printClass` tague une photo « banner » à partir de 5 906 px de long
-   (« 300 cm à 50 dpi »). À 150 dpi il en faut **17 717**. Les deux règles ne disent pas la même chose : ou la
-   médiathèque passe à 150, ou le 50 dpi reste pour la lecture de la rue et le 150 vaut pour le fichier livré.
-   **À trancher** — la maquette n’en décide pas.
+2. **La médiathèque jugeait une bâche à 50 dpi.** Sam a tranché le 02/01/2027 : « la médiathèque passe à 150 dpi
+   pour les bâches ». C’est fait, dans l’application et non dans la maquette — `printSizes` de
+   `marketing/app/src/views/media/MediaLibraryView.tsx` dit « Bâche (150 dpi) », et `printClass` ne tague une photo
+   « Bâche » qu’à partir de **17 717 px** de long, au lieu de 5 906.
+
+   **Ce que cela change, mesuré** : plus aucune photo d’appareil n’est bâche-compatible. Un reflex 24 Mpx
+   (6 000 × 4 000) donnait « 304 × 203 cm · bâche 3 m ✓ » ; il donne maintenant « 101 × 67 cm · trop petite pour
+   une bâche ». Un iPhone 48 Mpx tombe à 136 cm. Seul un fichier **rendu** à cette taille passe — c’est-à-dire
+   celui de la régie. La médiathèque dit donc la vérité sur la chaîne qu’on vient de poser : une bâche se fait du
+   rendu de la régie, pas d’une photo.
 
 **Le format n’est pas unique** : une bâche se décrit par magasin, en centimètres, dans sa fiche
 (`shop-supports` : `widthCm`, `heightCm`, PVC ou mesh, œillets — `api/src/Service/ShopSupportService.php`). Le champ
