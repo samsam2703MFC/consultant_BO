@@ -528,6 +528,14 @@ if [[ -f "$IMPORT_OK" ]]; then
   # de la sauvegarde importée (table customer seule, base temporaire, rien n'est écrit dans les journaux), une fois par
   # décision et par import ; ensuite récupération des commandes et réclamations toutes les 5 minutes (Bin/poller.php).
   # Les e-mails (log_only) et KSeF (test, sans jeton) restent coupés.
+  # Décision du propriétaire (02/01/2027, deploy/boutiques.atelier) : les commandes des boutiques sont prises par le serveur
+  # de l'atelier (cohabitation). La copie en ligne passe donc une fois à « nie » ; un choix fait ensuite dans l'ERP est gardé.
+  # Rien de tel à l'atelier : « tak » s'y met à la main, après l'arrêt de la récupération dans l'ERP d'origine.
+  if [[ "$COHAB" != "1" && -f "$SRC/deploy/boutiques.atelier" ]]; then
+    "${ADMIN[@]}" "$ERP_DB_NAME" -e "UPDATE n_prod_param SET value = 'nie', updated_by = 0 WHERE code = 'shops.collector' AND updated_by IS NULL;" \
+      || warn "Boutiques : shops.collector non réglé sur « nie » — à faire dans Ustawienia › Parametry."
+    log "Boutiques : shops.collector = $("${ADMIN[@]}" -N "$ERP_DB_NAME" -e "SELECT value FROM n_prod_param WHERE code = 'shops.collector'" 2>/dev/null || echo inconnu) sur cette copie."
+  fi
   RECONNECT_FLAG="$SRC/deploy/boutiques.reconnect"
   poller_line=""
   # Cohabitation : les adresses et clés sont déjà dans la base de l'ERP d'origine, rien n'est repris.

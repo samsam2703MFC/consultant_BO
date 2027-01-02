@@ -77,6 +77,14 @@ Ce qui change par rapport à une installation normale (`COHABITATION=1` dans le 
 | Boutiques | L'ERP d'origine les garde. Les tâches des boutiques (commandes, réclamations, proformas, statuts des livraisons) sont posées dans le cron mais ne font rien tant que le paramètre `shops.collector` (Ustawienia › Parametry) vaut `auto` : ici, `auto` = non. `tak` = cette version s'en occupe — seulement après avoir arrêté l'ERP d'origine : une boutique donne chaque commande une seule fois. L'état est écrit sur « Zamówienia » et « Stan wysyłek ». |
 | KSeF | Rien n'est repris ni modifié : l'ERP d'origine le garde. |
 
+**Commandes des boutiques à l'atelier** (décision du 02/01/2027, `deploy/boutiques.atelier`) : le nouvel ERP de ce serveur les
+prend, la copie en ligne ne les prend plus (`shops.collector` = `nie`, posé à sa prochaine livraison). Dans cet ordre, ici :
+
+1. arrêter la récupération dans l'ERP d'origine (ses tâches `Bin/poller.php` et `Bin/monitored_poller.php`) ;
+2. Ustawienia › Parametry : `shops.collector` = `tak` ; cette récupération demande aussi `system.auto_send` = `1`, qui rallume
+   **tous** les envois automatiques de ce serveur (relances, rapports) : relire ces réglages avant ;
+3. vérifier la phrase affichée sur « Zamówienia » après 5 minutes.
+
 **Bascule** (quand l'ERP d'origine est arrêté) : mettre `COHABITATION=0` dans `/var/www/production/app/.env`,
 puis `cd /var/www/production/app && sudo php Bin/tfb_migrate.php apply` (les 14 migrations mises de côté passent,
 après sauvegarde) et rallumer les envois dans Ustawienia › Parametry. Hors cohabitation, `shops.collector` = `auto` veut dire oui :
