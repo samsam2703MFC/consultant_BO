@@ -360,8 +360,31 @@ const dit = (p) => p.locator('.vue.is-on .js-dit').textContent()
     (await p.locator('.chaine__e').last().textContent()).includes('Imprimeur') &&
     (await p.locator('.chaine__e').nth(1).textContent()).includes('Régie signage'),
     (await p.locator('.chaine').textContent()).replace(/\s+/g, ' ').trim())
-  verifier('et la maquette dit ce qui reste à décider pour l’impression',
-    (await p.locator('.chaine + .note').textContent()).includes('résolution'),
+  verifier('un lot d’une seule pièce se dit au singulier',
+    (await p.locator('.card:has(.pas) .lab').first().textContent()).trim() === 'La bâche' &&
+    !(await p.locator('#vue-lot').textContent()).includes('1 bâches') &&
+    !(await p.locator('#vue-lot').textContent()).includes('Les 1'),
+    (await p.locator('.card:has(.pas) .lab').first().textContent()).trim())
+  verifier('la bâche sort en 150 dpi',
+    (await p.locator('.chaine').textContent()).includes('150 dpi') &&
+    (await p.locator('#vue-lot .lab').last().textContent()).includes('150 dpi'))
+  verifier('300 × 100 cm à 150 dpi font 17 717 × 5 906 px',
+    (await p.locator('.dpi__px b').textContent()).replace(/\u202f|\u00a0/g, ' ') === '17 717 × 5 906 px',
+    await p.locator('.dpi__px b').textContent())
+  verifier('et la maquette avertit qu’une image si large ne se rend pas d’un coup',
+    (await p.locator('.dpi__px').getAttribute('class')).includes('--no') &&
+    (await p.locator('.dpi__px + .note').textContent()).includes('1:2 en 300 dpi'))
+  await p.locator('[data-bache="l"]').fill('200'); await p.waitForTimeout(200)
+  verifier('une bâche de 2 m passe en une seule image',
+    (await p.locator('.dpi__px b').textContent()).replace(/\u202f|\u00a0/g, ' ') === '11 811 × 5 906 px' &&
+    (await p.locator('.dpi__px + .note').textContent()).includes('une seule image'),
+    await p.locator('.dpi__px b').textContent())
+  verifier('et taper le format ne refait pas l’écran sous les doigts',
+    await p.locator('[data-bache="l"]').evaluate((el) => el === document.activeElement))
+  await p.locator('[data-bache="l"]').fill('300'); await p.waitForTimeout(200)
+  await p.screenshot({ path: D + '14-bache-150dpi.png', fullPage: true })
+  verifier('le format d’une bâche vient de la fiche du magasin',
+    (await p.locator('.chaine + .note').textContent()).includes('shop-supports'),
     (await p.locator('.chaine + .note').textContent()).replace(/\s+/g, ' ').trim().slice(0, 95))
 
   await p.locator('.fil__pas').nth(3).click(); await p.waitForTimeout(160)

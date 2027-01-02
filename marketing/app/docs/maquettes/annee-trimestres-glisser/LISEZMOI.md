@@ -99,7 +99,7 @@ montre : une colonne « Par où ça passe » nomme chaque main et ce qu’elle f
 
 | Lot | Combien | Par où ça passe |
 |---|---|---|
-| Bâche vitrine | 1 | MET‑26 dessine → **régie signage** rend le fichier → imprimeur imprime |
+| Bâche vitrine | 1 | MET‑26 dessine → **régie signage** rend le fichier à 150 dpi → imprimeur imprime |
 | Boucles des écrans | 3 | MET‑26 fournit les visuels → **régie signage** monte et diffuse |
 | Films au trait | 9 | MET‑26 dessine le SVG animé → **régie signage** rend le MP4 1080 × 1350 |
 | Stories Instagram | 9 | MET‑26 compose → **régie signage** rend le film 1080 × 1920 → Social verse à TF Buddy |
@@ -107,9 +107,28 @@ montre : une colonne « Par où ça passe » nomme chaque main et ce qu’elle f
 | Leaflet A5 | 2 (FR, NL) | MET‑26 met en page → imprimeur |
 | Décor, bandeau webshop, newsletter, promo caisse | 1 | MET‑26 · MET‑22 |
 
-**Une question reste** : la régie sait rendre un film et une image (le poster JPG d’une story, en 1080). Pour un
-**fichier d’impression** de bâche, la résolution et le format de sortie restent à décider avec l’imprimeur. La
-maquette le dit à l’écran plutôt que de faire comme si c’était réglé.
+#### La bâche sort en 150 dpi
+
+Tranché par Sam le 02/01/2027 : « la bâche doit sortir en 150 dpi pour l’imprimeur ». L’atelier de la bâche porte
+donc le calcul, vivant : tapez le format en cm, il donne le fichier en pixels.
+
+**1 cm = 59 px à 150 dpi.** Une bâche de façade de 300 × 100 cm sort donc à **17 717 × 5 906 px**.
+
+Deux conséquences que cela tire, écrites à l’écran plutôt que découvertes à l’impression :
+
+1. **Au-delà de 16 384 px de côté, la régie ne rend pas l’image d’un seul tenant** — c’est la limite de Chromium,
+   et la régie rend par Chromium (`server/story-render.js`, `playwright-core`). À 150 dpi, cela tombe à **2,77 m**.
+   Une bâche plus large sort à l’échelle 1:2 en 300 dpi — même nombre de pixels, même rendu chez l’imprimeur — ou
+   se coupe en lés. La maquette le dit dès que le format dépasse.
+2. **La médiathèque juge une bâche à 50 dpi**, pas à 150 : `printSizes` de `src/views/media/MediaLibraryView.tsx`
+   propose « Bâche (50 dpi) », et `printClass` tague une photo « banner » à partir de 5 906 px de long
+   (« 300 cm à 50 dpi »). À 150 dpi il en faut **17 717**. Les deux règles ne disent pas la même chose : ou la
+   médiathèque passe à 150, ou le 50 dpi reste pour la lecture de la rue et le 150 vaut pour le fichier livré.
+   **À trancher** — la maquette n’en décide pas.
+
+**Le format n’est pas unique** : une bâche se décrit par magasin, en centimètres, dans sa fiche
+(`shop-supports` : `widthCm`, `heightCm`, PVC ou mesh, œillets — `api/src/Service/ShopSupportService.php`). Le champ
+de l’atelier est là pour essayer un format, pas pour en fixer un.
 
 ### L’étape 5 : valider, puis lancer
 
@@ -267,6 +286,7 @@ surtout sont à confirmer : ils décident de tout le reste.
 - **Chaque pièce mène à l’agent qui la fait** : MET‑26 produit les posts, les stories, les films et les boucles
   l’un après l’autre, et chacun se valide à part (02/01/2027).
 - **Les bâches et les boucles d’écran passent par la régie signage** (02/01/2027).
+- **La bâche sort en 150 dpi** pour l’imprimeur (02/01/2027).
 - **MET‑22 propose, Sam valide.** MET‑26, le community manager, rédige et dessine.
 - Les **bâches** font partie des surfaces ; le **calendrier éditorial** disparaît, absorbé par « Réseaux sociaux ».
 - **Happy Promotion** est le module promotions de TF Buddy : on relie, on ne ressaisit pas.
@@ -297,7 +317,7 @@ surtout sont à confirmer : ils décident de tout le reste.
 ## Refaire les captures
 
 ```bash
-node essai.cjs   # 81 vérifications  : le fil d’Ariane, les dépôts, le formulaire, la période,
+node essai.cjs   # 87 vérifications  : le fil d’Ariane, les dépôts, le formulaire, la période,
                  #  la gamme, la mise en avant, la promotion,
                  #  l’atelier de MET‑26, la régie, la validation, puis les captures
 ```

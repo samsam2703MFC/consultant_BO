@@ -89,6 +89,14 @@ b,strong{font-weight:400}
 .lot__txt{min-width:0}
 .lot__phrase{margin:6px 0 0;font-size:14px;line-height:1.5;color:var(--ink);border-left:2px solid var(--chip);padding-left:11px}
 .lot__act{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.dpi{display:flex;gap:8px;margin-top:8px}
+.dpi label{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted-2)}
+.dpi input{width:58px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:12px;
+  color:var(--ink);background:#fff}
+.dpi input:focus{outline:none;border-color:var(--accent)}
+.dpi__px{margin:8px 0 0;font-size:12px;color:var(--muted-2)}
+.dpi__px b{color:var(--ink)}
+.dpi__px--no b{color:var(--danger)}
 .chaine{display:flex;flex-direction:column;margin-top:8px}
 .chaine__e{display:flex;flex-direction:column;padding:6px 9px;border:1px solid var(--line);border-radius:8px;
   font-size:12px;color:var(--muted-2);background:var(--paper)}
@@ -451,6 +459,7 @@ const DEPART = {
       ] },
   ],
   categorie: 'Galettes',   // la catégorie ouverte dans le panneau « à ajouter »
+  bache: { l:300, h:100 },   // le format qu’on essaie dans l’atelier, pas celui d’un magasin
   lots: {},            // l’état des pièces de chaque lot
   lot: 'c5',           // le lot ouvert dans l’atelier de MET‑26
   porte: 'periode',        // l’écran des produits montre une période ou une gamme
@@ -1444,10 +1453,10 @@ function creer() {
    (POST /api/v1/rendus-svg, route interne au serveur ; stories en 1080 × 1920,
    posts animés en 1080 × 1350). Les bâches et les boucles passent donc par elle. */
 const LOTS = {
-  c1: { g:'f', n:1, quoi:'bâche', pl:'bâches', sur:'La vitrine',
-    chaine:[['MET‑26','dessine le visuel'],['Régie signage','rend le fichier'],['Imprimeur','imprime et livre']],
-    note:'La régie rend le SVG en film et en image (le poster JPG d’une story). Pour un fichier d’impression, la ' +
-      'résolution et le format de sortie restent à décider avec l’imprimeur — la route actuelle sort du 1080.' },
+  c1: { g:'f', n:1, quoi:'bâche', pl:'bâches', sur:'La vitrine', dpi:150,
+    chaine:[['MET‑26','dessine le visuel'],['Régie signage','rend le fichier, 150 dpi'],['Imprimeur','imprime et livre']],
+    note:'Le format vient de la fiche du magasin (shop-supports : largeur et hauteur en cm, PVC ou mesh, œillets) — ' +
+      'chaque magasin a les siens, il n’y a pas un format unique.' },
   c2: { g:'m', n:1, quoi:'décor', pl:'décors', sur:'Le décor de la période',
     chaine:[['MET‑26','dessine']],
     note:'Un seul décor, payé une fois, réutilisé par toutes les surfaces : c’est lui qui tient la période ensemble.' },
@@ -1484,6 +1493,8 @@ const maj = (t) => t[0].toUpperCase() + t.slice(1)
 const ce = (L) => (L.g === 'f' ? 'cette' : 'ce')        // « valider cette boucle », « valider ce post »
 const ee = (L) => (L.g === 'f' ? 'e' : '')              // validé / validée
 const unParUn = (L) => (L.g === 'f' ? 'une par une' : 'un par un')
+const le = (L) => (L.g === 'f' ? 'La' : 'Le')
+const combien = (L, n) => (n > 1 ? `Les ${n} ${L.pl}` : `${le(L)} ${L.quoi}`)   // « Les 9 posts », « La bâche »
 
 /* Les pièces d’un lot tombent sur les jours de la période, étalées du premier au dernier. */
 function piecesDuLot(c, p) {
@@ -1514,6 +1525,30 @@ const PHRASES = [
 const etatsLot = (c) => (E.lots[c.id] = E.lots[c.id] || [])
 const curseurLot = (c, n) => { const e = etatsLot(c); for (let i = 0; i < n; i++) if (e[i] !== 'validé') return i; return n }
 
+/* Ce que « 150 dpi » fait au fichier. 1 cm = 150 / 2,54 = 59,06 px, donc une bâche
+   de 3 m sort à 17 717 px de long. Chromium ne rend pas une image de plus de
+   16 384 px de côté : passé 2,77 m, il faut sortir à l’échelle. */
+const PXCM = 150 / 2.54
+const enPx = (cm) => Math.round(cm * PXCM)
+const LIMITE = 16384
+
+function sortieHtml(L) {
+  const l = E.bache.l, h = E.bache.h, pl = enPx(l), ph = enPx(h)
+  const trop = Math.max(pl, ph) > LIMITE
+  return `<p class="lab" style="padding:14px 0 0">La sortie · ${L.dpi} dpi</p>
+    <div class="dpi">
+      <label>Largeur <input type="number" min="10" max="2000" value="${l}" data-bache="l"> cm</label>
+      <label>Hauteur <input type="number" min="10" max="2000" value="${h}" data-bache="h"> cm</label>
+    </div>
+    <p class="dpi__px${trop ? ' dpi__px--no' : ''}">${l} × ${h} cm à ${L.dpi} dpi =
+      <b>${pl.toLocaleString('fr-BE')} × ${ph.toLocaleString('fr-BE')} px</b></p>
+    <p class="note" style="margin:6px 0 0">${trop
+      ? `Au-delà de ${LIMITE.toLocaleString('fr-BE')} px de côté, la régie ne rend pas l’image d’un seul tenant ` +
+        '(c’est la limite de Chromium). Il faut sortir à l’échelle 1:2 en 300 dpi — même nombre de pixels, même ' +
+        'rendu chez l’imprimeur — ou couper la bâche en lés.'
+      : 'Ça passe en une seule image. 1 cm = 59 px à 150 dpi.'}</p>`
+}
+
 function ouvrirLot(id) {
   const c = E.pieces.find((x) => x.id === id)
   if (!c) return
@@ -1521,9 +1556,12 @@ function ouvrirLot(id) {
   const L = lotDe(id), n = piecesDuLot(c, periode(E.periode)).length
   const reste = n - etatsLot(c).filter((x) => x === 'validé').length
   E.dit = reste
-    ? `« ${c.nom} » : ${n} ${n > 1 ? L.pl : L.quoi} à faire, ${reste} qui attend${reste > 1 ? 'ent' : ''} votre oui. ` +
-      `Je les propose ${unParUn(L)} — ni prix, ni nom de magasin, la photo vient de la médiathèque.`
-    : `« ${c.nom} » est complet : les ${n} ${L.pl} sont validé${ee(L)}s.`
+    ? (n > 1
+        ? `« ${c.nom} » : ${n} ${L.pl} à faire, ${reste} qui attend${reste > 1 ? 'ent' : ''} votre oui. ` +
+          `Je les propose ${unParUn(L)} — ni prix, ni nom de magasin, la photo vient de la médiathèque.`
+        : `« ${c.nom} » : une pièce, et elle attend votre oui. Ni prix, ni nom de magasin, la photo vient de la ` +
+          'médiathèque.')
+    : `« ${c.nom} » est complet : ${combien(L, n).toLowerCase()} ${n > 1 ? 'sont' : 'est'} validé${ee(L)}${n > 1 ? 's' : ''}.`
   aller('lot', true)
 }
 
@@ -1543,7 +1581,9 @@ function avancerLot(quoi) {
   c.valide = apres >= n
   dit(quoi === 'validé'
     ? (apres >= n
-        ? `${maj(L.quoi)} ${cur + 1} validé${ee(L)}. Le lot est complet : ${n} ${L.pl}, ${n} oui.`
+        ? (n > 1
+            ? `${maj(L.quoi)} ${cur + 1} validé${ee(L)}. Le lot est complet : ${n} ${L.pl}, ${n} oui.`
+            : `${combien(L, 1)} est validé${ee(L)}. Je la passe à la suite.`.replace('la passe', L.g === 'f' ? 'la passe' : 'le passe'))
         : `${maj(L.quoi)} ${cur + 1} validé${ee(L)}. Je passe ${L.g === 'f' ? 'à la' : 'au'} ${apres + 1}${
             apres + 1 === n ? (L.g === 'f' ? ', la dernière' : ', le dernier') : ''}.`)
     : `${maj(L.quoi)} ${cur + 1} passé${ee(L)} — ${L.g === 'f' ? 'elle' : 'il'} reste à valider, le lot n’est pas complet.`)
@@ -1562,7 +1602,7 @@ function vueLot() {
   const sem = semaineDe(liste[k].jour)
 
   const mot = fini
-    ? `Les ${liste.length} ${L.pl} sont validé${ee(L)}s. Je passe le lot à la programmation ; vous pouvez revenir sur n’importe lequel.`
+    ? `${combien(L, liste.length)} ${liste.length > 1 ? 'sont' : 'est'} validé${ee(L)}${liste.length > 1 ? 's' : ''}. Je passe le lot à la programmation ; vous pouvez revenir sur n’importe lequel.`
     : `${maj(L.quoi)} ${cur + 1} sur ${liste.length} — le ${enJour(liste[k].jour)}${
         sem ? ', ' + sem : ''}. Voici ce que je propose. Ni prix ni nom de magasin, la photo vient de la médiathèque.`
 
@@ -1578,7 +1618,8 @@ function vueLot() {
     <div class="deux" style="grid-template-columns:1fr 340px">
       <div>
         <div class="card card--plat">
-          <p class="lab">${fini ? 'Le lot est complet' : maj(L.quoi) + ' ' + (cur + 1) + ' sur ' + liste.length} · ${L.sur}</p>
+          <p class="lab">${fini ? (liste.length > 1 ? 'Le lot est complet' : 'Validé' + ee(L))
+            : liste.length > 1 ? maj(L.quoi) + ' ' + (cur + 1) + ' sur ' + liste.length : maj(L.quoi)} · ${L.sur}</p>
           <div class="lot">
             <div class="apercu">
               ${pr.img ? `<img src="${pr.img}" alt="${pr.nom}">` : '<div class="apercu__non">pas de photo</div>'}
@@ -1604,7 +1645,7 @@ function vueLot() {
 
       <div>
         <div class="card">
-          <p class="lab" style="padding:0">Les ${liste.length} ${L.pl} du lot</p>
+          <p class="lab" style="padding:0">${combien(L, liste.length)}${liste.length > 1 ? ' du lot' : ''}</p>
           <div class="pas">
             ${liste.map((x, i) => `<button class="pas__l${e[i] === 'validé' ? ' est-fait' : ''}${
               i === cur && !fini ? ' est-ici' : ''}" data-lot-voir="${i}">
@@ -1622,13 +1663,15 @@ function vueLot() {
               <span class="chaine__n">${qui}</span><i>${fait}</i></div>`).join('<div class="chaine__f"></div>')}
           </div>
           ${L.note ? `<p class="note" style="margin:9px 0 0">${L.note}</p>` : ''}
+          ${L.dpi ? sortieHtml(L) : ''}
 
           <div style="display:flex;gap:8px;margin-top:12px">
             <button class="btn btn--sm" data-vue="retro">Retour aux pièces</button>
             <button class="btn btn--sm" data-vue="valider">Valider le lot</button>
           </div>
-          <p class="note" style="margin:11px 0 0">${maj(unParUn(L))}, c’est la règle : ${liste.length} ${L.pl},
-            ${liste.length} oui. MET‑26 propose, il ne publie rien.</p>
+          <p class="note" style="margin:11px 0 0">${liste.length > 1
+            ? `${maj(unParUn(L))}, c’est la règle : ${liste.length} ${L.pl}, ${liste.length} oui.`
+            : `${le(L)} ${L.quoi}, un seul oui.`} MET‑26 propose, il ne publie rien.</p>
         </div>
       </div>
     </div>`
@@ -1923,6 +1966,8 @@ addEventListener('click', (ev) => {
   if (ev.target.closest('[data-lot-ok]')) return avancerLot('validé')
   if (ev.target.closest('[data-lot-refaire]')) return avancerLot('refait')
   if (ev.target.closest('[data-lot-passer]')) return avancerLot('passé')
+  const bc = ev.target.closest('[data-bache]')
+  if (bc) return
   const lv = ev.target.closest('[data-lot-voir]')
   if (lv) {
     const c = E.pieces.find((x) => x.id === E.lot), n = piecesDuLot(c, periode(E.periode)).length
@@ -2075,6 +2120,20 @@ addEventListener('drop', (ev) => {
 })
 
 /* Les dates se recalculent en direct ; l’image choisie s’affiche recadrée. */
+/* Le format de la bâche se recalcule en tapant, sans refaire l’écran :
+   un rendu complet reprendrait le champ sous les doigts. */
+addEventListener('input', (ev) => {
+  const b = ev.target.closest && ev.target.closest('[data-bache]')
+  if (!b) return
+  const v = Math.max(10, Math.min(2000, +b.value || 10))
+  E.bache[b.dataset.bache] = v
+  const neuf = document.createElement('div')
+  neuf.innerHTML = sortieHtml(lotDe(E.lot))
+  const px = $('.dpi__px'), note = px.nextElementSibling
+  px.replaceWith(neuf.querySelector('.dpi__px'))
+  note.replaceWith(neuf.querySelector('.note'))
+})
+
 addEventListener('change', (ev) => {
   if (ev.target.id === 'ajDu' || ev.target.id === 'ajAu') return direQuand()
   if (ev.target.dataset && ev.target.dataset.date) {
