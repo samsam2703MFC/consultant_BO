@@ -560,5 +560,15 @@ try {
                         WHERE $IMM GROUP BY lieu ORDER BY n DESC LIMIT 10");
     foreach ($st as $r) printf("    %-34s %3d\n", mb_substr((string) $r['lieu'], 0, 34), (int) $r['n']);
 
+    // A-t-elle tourné ? (la passe ne part qu'au cron ou sur « ↻ Rafraîchir », une fois par jour)
+    echo "\n  La passe d'archivage a-t-elle tourné ?\n";
+    foreach (['passes_last_run' => 'dernier passage des tâches de fond',
+              'archivage_immobiles_last' => 'dernier archivage (date)',
+              'archivage_immobiles_jours' => 'seuil réglé (jours)',
+              'archivage_immobiles_bilan' => 'bilan du dernier archivage'] as $k => $lib) {
+        $v = $pdo->query('SELECT svalue FROM crm_settings WHERE skey = ' . $pdo->quote($k))->fetchColumn();
+        printf("    %-34s : %s\n", $lib, ($v === false || $v === null || $v === '') ? '— (jamais écrit)' : mb_substr((string) $v, 0, 120));
+    }
+
     echo "\n  Pour mémoire : « Leads sans réponse » (relance J+7, clôture J+14) a été retiré le 11/11/2026 à la demande du client.\n";
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
