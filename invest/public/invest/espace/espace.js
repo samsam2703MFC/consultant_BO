@@ -168,6 +168,12 @@ ${car('Les investisseurs', `<div class="tb"><table class="qui" style="margin-top
     $$('[data-annuler]', z).forEach(x => { x.onclick = () => agir(x, async () => { await api('DELETE', 'espace/creneaux/' + x.dataset.annuler); await maj(); }); });
   }
 
+  /* Le calcul d'un prêt et qui paie un magasin : sortis de la page publique, ils se lisent ici même sans magasin à financer. */
+  function calcul(z) {
+    z.innerHTML = '<div class="car"><h3>Combien ça rapporte</h3><div class="calc" id="ccal"></div></div><div class="car"><h3>Qui paie un magasin</h3><div id="cpain"></div></div>';
+    INVEST.calc($('#ccal'), R); INVEST.pain($('#cpain'), R);
+  }
+
   /* ---- Documents et compte ---- */
   const listeDocs = L => `<dl>${L.map(d => LI(`<span style="color:var(--t)">${es(d.titre)}</span>${d.description ? `<br><span class="s">${es(d.description)}</span>` : ''}`, lienDoc(d))).join('')}</dl>`;
   function mesDocs(z) { const C = D.placements.filter(p => p.nature === 'pret'); z.innerHTML = car('', D.documents.compte.length || C.length ? `${D.documents.compte.length ? listeDocs(D.documents.compte) : ''}<dl>${C.map(p => LI(`<span style="color:var(--t)">Contrat de prêt, ${es(p.libelle)}</span><br><span class="s">Le texte, avec vos montants</span>`, `<button class="lien" style="padding:0" data-contrat="${p.id}">Lire</button>`)).join('')}</dl>` : vide('Vos contrats, certificats et relevés arriveront ici.')); }
@@ -185,7 +191,7 @@ ${D.placements.length ? car('Rester incognito', `<dl>${D.placements.map(p => `<d
     tb: () => [['', 'Vue d’ensemble', ensemble], ...suivis().map(p => [String(p.id), p.nature === 'actions' ? 'Mes actions' : p.libelle, z => placement(z, p)]), ...(prepa().length ? [['prepa', 'En préparation', preparation]] : [])],
     magasins: () => [['', 'Objectifs', objectifs], ...prets().map(m => ['rap-' + m.id, 'Rapport ' + INVEST.de(m.nom), z => rapport(z, m)]), ['res', 'Compte de résultat', resultats], ...prets().map(m => ['res-' + m.id, 'Résultat ' + INVEST.de(m.nom), z => resultat(z, m)]), ['val', 'Valeur', valeurs], ['sco', 'Scoring', scoring]],
     marque: () => [['', 'Valeur et actions', actions], ['ca', 'Chiffre d’affaires', chiffres], ['met', 'Méthode de calcul', methode], ['prop', 'Propriétaires', proprietaires], ['dev', 'Développement', developpement], ['ctr', 'Contrat du magasin', contratMagasin]],
-    financer: () => [['', 'Magasins à financer', liste]],
+    financer: () => [['', 'Magasins à financer', liste], ['calcul', 'Le calcul', calcul]],
     documents: () => [['', 'Mes documents', mesDocs], ['types', 'Documents types', types], ['compte', 'Mon compte', compte]]
   };
   const aller = h => { if (location.hash === '#' + h) rendre(); else location.hash = h; };

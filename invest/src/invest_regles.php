@@ -233,7 +233,7 @@ function investTexteSms(string $code): string
 const INVEST_QUESTIONS = [
     'vie' => [true, ['salarie', 'indep', 'retraite', 'autre']], 'exp' => [true, ['non', 'bourse', 'immo', 'ent']],
     'type' => [false, ['regulier', 'batisseur', 'deux', 'sais']], 'perte' => [false, ['ok', 'dur', 'non']], 'temps' => [false, ['avant', 'apres']],
-    'gout' => [true, ['pres', 'cand', 'chif', 'marque', 'pain', 'disc']], 'montant' => [false, ['m25', 'm50', 'plus', 'nsp']],
+    'gout' => [true, ['pres', 'cand', 'chif', 'marque', 'pain', 'disc']], 
     'appel' => [true, ['matin', 'midi', 'aprem', 'soir']],
 ];
 

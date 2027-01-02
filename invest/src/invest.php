@@ -540,9 +540,8 @@ function investDemander(array $b): array
     [$nom, $tel, $email] = [$t('nom', 120), $t('telephone', 40), mb_strtolower($t('email', 160))];
     if (mb_strlen($nom) < 2 || !preg_match('/\d{6,}/', (string) preg_replace('/\D/', '', $tel)) || filter_var($email, FILTER_VALIDATE_EMAIL) === false) { return investErreur(422, 'Vérifiez le nom, le téléphone et l’e-mail.'); }
     if (empty($b['risque'])) { return investErreur(422, 'Cochez la phrase sur le risque.'); }
-    // Avec le questionnaire, le montant vient de ses réponses : rien d'inventé ici s'il s'arrête avant.
     $q = investReglages()['questionnaire'];
-    $montant = in_array($b['montant'] ?? '', ['moins', 'un', 'plusieurs', 'marque'], true) ? $b['montant'] : ($q ? '' : 'un');
+    $montant = in_array($b['montant'] ?? '', ['moins', 'un', 'plusieurs', 'marque'], true) ? $b['montant'] : '';   // plus demandé sur la page
     $region = in_array($b['region'] ?? '', ['toute', 'wallonie', 'bruxelles', 'flandre'], true) ? $b['region'] : ($q ? '' : 'toute');
     $ip = substr(hash_hmac('sha256', 'ip|' . ($_SERVER['REMOTE_ADDR'] ?? ''), investSecret()), 0, 32);
     if ((int) Db::row('SELECT COUNT(*) AS n FROM inv_demande WHERE ip_hash = ? AND cree_le > NOW() - INTERVAL 1 HOUR', [$ip])['n'] >= 5) { return investErreur(429, 'Trop de demandes. Réessayez dans une heure.'); }
@@ -662,9 +661,9 @@ function investRoutePublique(string $method, string $path): ?array
     investTables();
     header('Cache-Control: private, no-store');
     if ($path === '/invest/public' && $method === 'GET') {
-        $R = investReglages(); $pub = [];
-        foreach (investPublies() as [$e, $P, $pl]) { $pub[] = investProjetPublic($e, $P, $R, $pl); }
-        return ['reglages' => array_diff_key($R, ['histoPrix' => 1, 'objMatieres' => 1, 'objPersonnel' => 1, 'objGoogle' => 1, 'objTaches' => 1, 'objVisite' => 1]), 'projets' => $pub, 'actionsReste' => investActionsReste($R), 'cms' => investCms(isset($_GET['frais']))];
+        // Rien d'un montant ni d'un taux, et pas la liste des magasins : tout cela se lit après la connexion (Sam, 02/01/2027).
+        $R = investReglages();
+        return ['questionnaire' => $R['questionnaire'], 'actions' => (bool) investActionsReste($R), 'projets' => investPublies() !== [], 'cms' => investCms(isset($_GET['frais']))];
     }
     if ($path === '/invest/demandes' && $method === 'POST') { return investDemander(body()); }
     if ($path === '/invest/questionnaire' && $method === 'POST') { return investQuestionnaire(body()); }
