@@ -838,3 +838,4 @@
 2027-01-02T08:24:12Z Investisseurs : l'adresse https://invest.atelierby.be (hôte Apache et certificat, shared/bin/invest_adresse.sh), seules les pages des investisseurs y répondent
 2027-01-02T09:15:56Z Investisseurs : page d'appel au style de la landing avec photos, code par SMS à la connexion, textes et photos depuis le CMS de la landing, questionnaire (fermé)
 2027-01-02T10:12:04Z Investisseurs : page publique sans aucun montant (« On mangera toujours du bon pain »), calcul des gains dans l'espace connecté
+2027-01-02T10:20:25Z Investisseurs : « La marque › Le magasin » dans l'espace connecté, images déposées dans Gestion › Documents
