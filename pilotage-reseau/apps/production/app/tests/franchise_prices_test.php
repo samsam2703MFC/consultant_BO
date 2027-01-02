@@ -99,7 +99,7 @@ try {
 
     $channel = new FranchisePriceChannel($pdo);
     $check($channel->customers() === [], 'przed migracją : ceny wysyła Asystent cen, jak dotąd');
-    foreach (['284_synchronization_history', '287_franchise_connection', '288_final_product_soft_delete', '292_franchise_prices', '292_franchise_prices'] as $m)
+    foreach (['313_synchronization_history', '287_franchise_connection', '288_final_product_soft_delete', '292_franchise_prices', '292_franchise_prices'] as $m)
         foreach (MigrationRunner::splitStatements($file("migrations/tfb/{$m}.sql")) as $st) $pdo->exec($st);
     $pdo->exec('UPDATE final_product SET soft_delete = 1 WHERE id = 44');
 

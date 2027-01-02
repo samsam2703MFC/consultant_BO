@@ -13,7 +13,7 @@ $c = static fn(int $id, ?string $status, ?string $received, ?string $reported, ?
 $rows = ($argv[1] ?? '') === 'empty' ? [] : [
     $c(106, 'NEW', '2026-11-10 09:00:00', '2026-11-03 08:00:00', null, null),
     $c(105, 'ACCEPTED', '2026-11-09 09:00:00', '2026-11-01 23:59:59', '2026-11-20 16:45:00', null),
-    $c(104, 'ACCEPTED', '2026-11-08 09:00:00', '2026-11-05 00:00:00', null, null),              // przyjęta przed migracją 285
+    $c(104, 'ACCEPTED', '2026-11-08 09:00:00', '2026-11-05 00:00:00', null, null),              // przyjęta przed migracją 314
     $c(103, 'REJECTED', '2026-11-07 09:00:00', null, null, '2026-11-15 10:00:00'),
     $c(102, 'ACCEPTED', null, '2026-11-04 09:00:00', '2026-11-12 00:00:00', null),
     $c(101, 'IN_REVIEW', '0000-00-00 00:00:00', '2026-11-02 09:00:00', null, null),

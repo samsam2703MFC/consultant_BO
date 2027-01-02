@@ -33,7 +33,7 @@ final class ComplaintsReviewRepository extends WorkshopRepository
 
     /**
      * Réclamations utiles à la semaine examinée : toutes les ouvertes (NEW / IN_REVIEW, statut vide = NEW), les acceptées
-     * depuis $acceptedFrom (accepted_at ; acceptées avant la migration 285, date inconnue : arrivées depuis), les signalées depuis $reportedFrom (semaine et récurrences sur 8 semaines) et celles qui ont
+     * depuis $acceptedFrom (accepted_at ; acceptées avant la migration 314, date inconnue : arrivées depuis), les signalées depuis $reportedFrom (semaine et récurrences sur 8 semaines) et celles qui ont
      * une décision pour la semaine $weekStart. $values : colonnes de valeur (sinon absentes de la requête).
      */
     public function complaints(string $acceptedFrom, string $reportedFrom, string $weekStart, bool $values): array

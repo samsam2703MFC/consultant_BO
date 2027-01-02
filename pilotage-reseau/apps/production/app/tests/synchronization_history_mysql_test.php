@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /*
- * Historia synchronizacji na prawdziwym MariaDB : migracja 284 (dwa razy, i po migracji oryginału), blokada między dwoma
+ * Historia synchronizacji na prawdziwym MariaDB : migracja 313 (dwa razy, i po migracji oryginału), blokada między dwoma
  * połączeniami, przebieg przerwany, odczyt stanu. Baza jednorazowa erp_sync_history_test.
  *
  *   php tests/synchronization_history_mysql_test.php        (TFB_TEST_DSN / _USER / _PASS jak w innych testach)
@@ -23,9 +23,9 @@ try {
     [$a, $b] = [$connect($db), $connect($db)];
     $a->exec((string) preg_replace('/;.*$/s', '', strstr((string) file_get_contents(__DIR__ . '/../migrations/029_cron_monitoring.sql'), 'CREATE TABLE')));
     $a->exec("INSERT INTO cron_runs (job_name, status, started_at) VALUES ('stary', 'success', NOW())");
-    $sql = preg_replace('/^--.*$/m', '', (string) file_get_contents(__DIR__ . '/../migrations/tfb/284_synchronization_history.sql'));
+    $sql = preg_replace('/^--.*$/m', '', (string) file_get_contents(__DIR__ . '/../migrations/tfb/313_synchronization_history.sql'));
     for ($i = 0; $i < 2; $i++) foreach (array_filter(array_map('trim', explode(';', $sql))) as $st) $a->exec($st);
-    $check($a->query("SELECT CONCAT(status, scope_key) FROM cron_runs WHERE job_name = 'stary'")->fetchColumn() === 'successglobal', 'migracja 284 : stary wpis zachowany');
+    $check($a->query("SELECT CONCAT(status, scope_key) FROM cron_runs WHERE job_name = 'stary'")->fetchColumn() === 'successglobal', 'migracja 313 : stary wpis zachowany');
     [$one, $two] = [new CronRunService($a), new CronRunService($b)];
     $called = false; $nested = null;
     $first = $one->track('catalog_sync', function () use ($two, &$called, &$nested): array {

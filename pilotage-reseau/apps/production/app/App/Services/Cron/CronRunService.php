@@ -24,7 +24,7 @@ final class CronRunService
     /**
      * Tracks one business operation. The callback may open its own transactions.
      * Only counters are persisted: never payloads, credentials or exception messages.
-     * Columns: migrations/tfb/284. When they are missing the operation still runs, without history (run_id 0):
+     * Columns: migrations/tfb/313. When they are missing the operation still runs, without history (run_id 0):
      * a missing migration must not stop orders from coming in.
      *
      * @return array{run_id:int,status:string,ok:bool,result:mixed}
@@ -116,7 +116,7 @@ final class CronRunService
             $this->pdo->query('SELECT scope_key, result_json FROM cron_runs WHERE 1 = 0');
             return true;
         } catch (\PDOException) {
-            error_log('cron_runs: brak migracji 284, synchronizacja bez historii');
+            error_log('cron_runs: brak migracji 313, synchronizacja bez historii');
             return false;
         }
     }

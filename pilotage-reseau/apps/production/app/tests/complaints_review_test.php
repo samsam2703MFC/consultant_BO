@@ -107,7 +107,7 @@ foreach ([
     [9, 'PRODUCT', null, 3, null, 2, null, 1, null, 14, null, '2026-11-01 09:00:00', null, null],                                   // statut vide, sans reported_at
     [10, 'PRODUCT', 'incorrect_information', 2, null, 1, null, 6, 6, 30, 'ACCEPTED', '2026-11-23 09:00:00', 'Etykiety poprawione', '2026-11-21 09:00:00'],
 ] as $row) $cpl->execute($row);
-// Date réelle de l'acceptation (migration 285) ; la n° 5, acceptée avant, n'en a pas.
+// Date réelle de l'acceptation (migration 314) ; la n° 5, acceptée avant, n'en a pas.
 $pdo->exec("UPDATE complaint SET accepted_at = acceptance_timestamp WHERE acceptance_status = 'ACCEPTED' AND id <> 5");
 // « Widziane » : CUKIERNIA a vu la n° 4 ; PIEKARNIA (pas le groupe du croissant) a vu la n° 3 — ne compte pas.
 $pdo->exec("INSERT INTO n_complaint_seen (id_complaint, id_group, id_employee, seen_at) VALUES (4, 11, 70, '2026-11-20 14:05:00'), (3, 10, 70, '2026-11-18 07:00:00')");

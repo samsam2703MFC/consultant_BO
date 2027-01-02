@@ -22,7 +22,7 @@ use App\Repositories\Workshop\ParamRepository;
  *          que le graphique des réclamations) ;
  *        - no_response : ACCEPTED sans réponse au magasin (production_response vide) ;
  *        - not_seen : ACCEPTED, réclamation produit, pas de « Widziane » du groupe du produit depuis plus de
- *          complaints_review.open_days jours après l'acceptation (accepted_at, migration 285 ; acceptée avant, la date est
+ *          complaints_review.open_days jours après l'acceptation (accepted_at, migration 314 ; acceptée avant, la date est
  *          inconnue : le signal compte depuis l'arrivée dans l'ERP, sans afficher ni date ni nombre de jours) ;
  *        - no_group : ACCEPTED, produit sans groupe de production — aucun tablet ne la montre ;
  *      (les trois derniers sur les réclamations acceptées depuis complaints_review.lookback_days jours) ; puis les
@@ -160,7 +160,7 @@ final class ComplaintsReviewService
         $status = (string) $r['status'];
         $reported = self::date($r['reported_at'] ?? null) ?? self::date($r['acceptance_timestamp'] ?? null);
         $acceptedOn = $status === 'ACCEPTED' ? self::date($r['accepted_at'] ?? null) : null;
-        // Acceptée avant la migration 285 : date inconnue. Elle reste contrôlée d'après sa date d'arrivée, jamais affichée comme décision.
+        // Acceptée avant la migration 314 : date inconnue. Elle reste contrôlée d'après sa date d'arrivée, jamais affichée comme décision.
         $acceptedBasis = $status === 'ACCEPTED' ? $acceptedOn ?? self::date($r['acceptance_timestamp'] ?? null) : null;
         $acceptedText = 'przyjęta ' . ($acceptedOn !== null ? self::label($acceptedOn) : '(data nieznana)');
         $product = $r['id_product'] !== null && $type === 'PRODUCT' ? ['id' => (int) $r['id_product'], 'name' => (string) ($r['product'] ?? ('produkt #' . (int) $r['id_product']))] : null;

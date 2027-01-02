@@ -76,5 +76,5 @@ $db->exec('ALTER TABLE cron_runs RENAME TO cron_runs_old');
 historyCheck(!$statuses->latest('orders_import')['available'],'Missing migration/storage is shown as unavailable, never as no runs or success.');
 $executed=false;
 $bare=$runs->track('orders_import',function () use (&$executed) {$executed=true;return ['ok'=>true,'clients_total'=>1];});
-historyCheck($executed && $bare['run_id']===0 && $bare['status']==='success' && $db->locks===[],'Bez migracji 284 import działa, tylko bez historii.');
+historyCheck($executed && $bare['run_id']===0 && $bare['status']==='success' && $db->locks===[],'Bez migracji 313 import działa, tylko bez historii.');
 echo "PASS: synchronization history, separate outcomes, manual/cron, counters, locks, interruption and safe read model ($checks checks; SQLite lock ownership model)\n";

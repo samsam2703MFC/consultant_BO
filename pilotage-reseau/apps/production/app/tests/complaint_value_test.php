@@ -50,7 +50,7 @@ $check($val('Inconnu') === 40.0, 'no ppc anywhere → treated as 1 piece per car
 $check($val('Tarte') === 24.0, '7 pieces, 6 per carton → 2 started cartons × 12 € = 24 €');
 $m = new MonthlyReportRepository($pdo);
 $check(round((float) $m->complaintTotals('2026-11-01', '2026-11-30')['value'], 2) === 212.0, 'monthly report total uses the same rule (120 + 28 + 40 + 24)');
-$check($m->complaintTotals('2026-11-01', '2026-11-30')['days_to_decision'] === null && $m->complaintTotals('2026-11-01', '2026-11-30')['undated'] === 4, 'accepted before migration 285: no decision delay, 4 undated');
+$check($m->complaintTotals('2026-11-01', '2026-11-30')['days_to_decision'] === null && $m->complaintTotals('2026-11-01', '2026-11-30')['undated'] === 4, 'accepted before migration 314: no decision delay, 4 undated');
 $pdo->exec("UPDATE complaint SET accepted_at = '2026-11-12 10:00:00', acceptance_timestamp = '2026-11-10 11:00:00' WHERE id_product = 1");
 $check($m->complaintTotals('2026-11-01', '2026-11-30')['days_to_decision'] === 2.0 && $m->complaintTotals('2026-11-01', '2026-11-30')['undated'] === 3, 'delay from the real acceptance date (2 days), not from the arrival');
 $dd = array_column((new ComplaintRepository($pdo))->chartRows(), 'decision_days', 'product');

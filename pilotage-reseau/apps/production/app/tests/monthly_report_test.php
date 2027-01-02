@@ -125,7 +125,7 @@ try {
     expectRep(abs($k['complaint_rate']['values']['cur'] - 5) < 0.01, 'complaints / revenue = 5 %');
     expectRep(abs($k['complaint_days']['values']['cur'] - 1.5) < 0.01, 'days to decision (accepted 2 d, rejected 1 d)');
     expectRep($d['complaints']['totals']['cur']['undated'] === 0 && $d['complaints']['totals']['prev']['undated'] === 1 && $k['complaint_days']['values']['prev'] === null,
-        'accepted before migration 285 : no average, counted as undated');
+        'accepted before migration 314 : no average, counted as undated');
     expectRep($k['nc']['values']['cur'] === 1 && $k['nc']['values']['prev'] === 0, 'non-conformities');
     $c = $d['complaints'];
     expectRep($c['totals']['cur']['accepted'] === 1 && $c['totals']['cur']['rejected'] === 1 && $c['totals']['cur']['open'] === 1, 'complaints by status');

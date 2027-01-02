@@ -31,7 +31,7 @@ class ComplaintRepository extends BaseRepository
         'acceptance_status',
         'production_response',
         'closed_on',
-        'accepted_at', // date réelle de l'acceptation (migration 285)
+        'accepted_at', // date réelle de l'acceptation (migration 314)
         'notified_at',
         'reported_at',
         // Réclamation de livraison par palette (migration 282).
@@ -213,8 +213,8 @@ class ComplaintRepository extends BaseRepository
     }
 
     /**
-     * Date de la décision (SQL) : accepted_at pour une réclamation acceptée (migration 285), closed_on pour un refus, sinon
-     * NULL. Acceptée avant la migration 285 : NULL, date inconnue — acceptance_timestamp est la date d'arrivée dans l'ERP.
+     * Date de la décision (SQL) : accepted_at pour une réclamation acceptée (migration 314), closed_on pour un refus, sinon
+     * NULL. Acceptée avant la migration 314 : NULL, date inconnue — acceptance_timestamp est la date d'arrivée dans l'ERP.
      */
     public static function decidedAtSql(string $a): string
     {

@@ -56,7 +56,7 @@ class ShipmentSyncRuns
     }
 
     /**
-     * Dernier passage de chaque sens, en clair pour l'archive ; vide sans historique (migration 284 absente, aucun passage).
+     * Dernier passage de chaque sens, en clair pour l'archive ; vide sans historique (migration 313 absente, aucun passage).
      * @return list<array{label:string, at:string, result:string, counters:string, ok:bool, last_success:?string}>
      */
     public function summary(): array

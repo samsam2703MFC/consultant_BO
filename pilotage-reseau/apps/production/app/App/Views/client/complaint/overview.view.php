@@ -214,7 +214,7 @@ $dateKinds = ['received' => 'wpłynięcia do ERP', 'reported' => 'zgłoszenia w 
                             $shopReason = $shopRefused ? (string) ($shopSync['message'] ?? '') : 'wysyłka przerwana, szczegóły w « Stan wysyłek »';
                             $shopWaitingText = ($delivery_waiting_text ?? '') . ($shopWaiting && $shopRefused ? ' Ostatnia próba (' . $shopWhen . ') : ' . $shopReason : '');
                             $isDecided = in_array($accStatus, ['ACCEPTED', 'REJECTED'], true);
-                            // Date de la décision (migration 285) : inconnue pour une réclamation acceptée avant.
+                            // Date de la décision (migration 314) : inconnue pour une réclamation acceptée avant.
                             $dates = [
                                 'received' => $complaintDate($complaint['acceptance_timestamp'] ?? null),
                                 'reported' => $complaintDate($complaint['reported_at'] ?? null),

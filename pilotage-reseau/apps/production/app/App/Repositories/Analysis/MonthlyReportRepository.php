@@ -32,7 +32,7 @@ final class MonthlyReportRepository extends WorkshopRepository
             'count' => (int) ($row['n'] ?? 0), 'accepted' => (int) ($row['accepted'] ?? 0), 'rejected' => (int) ($row['rejected'] ?? 0),
             'open' => (int) ($row['open'] ?? 0), 'product' => (int) ($row['product'] ?? 0), 'non_product' => (int) ($row['non_product'] ?? 0),
             'value' => round((float) ($row['value'] ?? 0), 2),
-            // Decyzje bez znanej daty (przyjęte przed migracją 285) : nie wchodzą do średniej, raport to mówi.
+            // Decyzje bez znanej daty (przyjęte przed migracją 314) : nie wchodzą do średniej, raport to mówi.
             'undated' => max(0, (int) ($row['accepted'] ?? 0) + (int) ($row['rejected'] ?? 0) - (int) ($row['dated'] ?? 0)),
             'days_to_decision' => isset($row['days_to_decision']) ? round((float) $row['days_to_decision'], 1) : null,
         ];

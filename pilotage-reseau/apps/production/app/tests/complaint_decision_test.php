@@ -5,7 +5,7 @@
  *
  *   php tests/complaint_decision_test.php
  *
- * Vraies transactions sur une base jetable (erp_reclamations_decision_test) ; la migration 285 y passe deux fois.
+ * Vraies transactions sur une base jetable (erp_reclamations_decision_test) ; la migration 314 y passe deux fois.
  */
 declare(strict_types=1);
 require __DIR__ . '/../public/vendor/autoload.php';
@@ -45,11 +45,11 @@ $pdo->exec("INSERT INTO complaint (id, id_customer, id_product, complaint_type, 
     (9, 9, 43, 'PRODUCT', NULL, NULL, 10, NULL, NOW(), NULL), (10, 9, NULL, 'NON_PRODUCT', 'ACCEPTED', NULL, NULL, '2026-10-01 08:00:00', '2026-10-02 08:00:00', NULL),
     (11, 9, 44, 'PRODUCT', 'IN_REVIEW', NULL, 4, NULL, NOW(), NULL), (12, 9, NULL, 'NON_PRODUCT', 'IN_REVIEW', NULL, NULL, NULL, NOW(), '2026-11-05 08:00:00')");
 
-$migration = MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . '/../migrations/tfb/285_complaint_decision_date.sql'));
+$migration = MigrationRunner::splitStatements((string) file_get_contents(__DIR__ . '/../migrations/tfb/314_complaint_decision_date.sql'));
 for ($k = 0; $k < 2; $k++) foreach ($migration as $sql) $pdo->exec($sql);
 $row = fn(int $id) => $pdo->query("SELECT * FROM complaint WHERE id = {$id}")->fetch();
 $pending = fn(int $product = 42) => (int) $pdo->query("SELECT SUM(pending_product_qty) FROM complaint_product_pending WHERE id_final_product = {$product}")->fetchColumn();
-$check($row(10)['accepted_at'] === null, 'migration 285, two passes : an older acceptance keeps an unknown date');
+$check($row(10)['accepted_at'] === null, 'migration 314, two passes : an older acceptance keeps an unknown date');
 $sync = new ComplaintShopSyncRepository($pdo);
 $check($sync->strictContract() === false && (int) $pdo->query("SELECT COUNT(*) FROM n_prod_param WHERE code = 'complaints.shop_strict'")->fetchColumn() === 1, 'new shop message off by default');
 $pdo->exec("UPDATE n_prod_param SET value = '1' WHERE code = 'complaints.shop_strict'");
