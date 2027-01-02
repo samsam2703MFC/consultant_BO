@@ -842,3 +842,4 @@
 2027-01-02T10:30:03Z Investisseurs : La marque › Le magasin, légende et format des images
 2027-01-02T10:39:58Z Kontrola fakturowania palet (Sprzedaż › Faktury i płatności) : paleta zafakturowana ? komu ? duplikaty WDT ; roczny raport PDF dla klienta, do wysłania e-mailem (migracje 284 i 285) (#829)
 2027-01-02T11:50:36Z Investisseurs : pages Le suivi, La technologie et Le marketing dans l'espace connecté
+2027-01-02T12:12:05Z ERP : le rapport annuel des palettes ne promet plus de note de crédit, PDF et e-mail (migration 315)
