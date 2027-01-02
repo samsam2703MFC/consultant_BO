@@ -529,6 +529,9 @@ fi
 https_code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 "https://127.0.0.1${ALIAS_PATH}/dashboard/" 2>/dev/null || echo 000)
 log "HTTPS : https://185.180.206.46${ALIAS_PATH}/dashboard/ → HTTP ${https_code} (depuis le serveur) — caméra en direct possible."
 
+# --- 5a bis. L'adresse des investisseurs, https://invest.atelierby.be (02/01/2027) ---
+bash "$TARGET_DIR/shared/bin/invest_adresse.sh" || warn "invest.atelierby.be : à revoir (la livraison continue)."
+
 # --- 5b. Opérations base de données (client MySQL) -----------------------
 # Deux modes, mutuellement exclusifs, pilotés par le workflow :
 #   COCKPIT_WIPE=1  → drop des tables ceo_*, recréation du schéma VIDE, aucun

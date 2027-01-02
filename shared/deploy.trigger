@@ -835,3 +835,4 @@
 2027-01-02T08:05:33Z Apache relevé tout seul : Restart=on-failure sur apache2.service et veille toutes les 2 min (shared/bin/apache_veille.sh), alerte aux abonnés admin
 2027-01-02T08:06:45Z Investisseurs : page d'appel /invest/, espaces investisseur et candidat, gestion, branchés sur le CRM (#819)
 2027-01-02T08:20:35Z Films au trait du community manager : le moteur et l'agent MET-26 dans Troop, les quatre surfaces, le film au trait du magasin publié en story, le décor IA de la régie (Higgsfield) et les maquettes ; la régie n'envoie plus ses 12 Mo de docs sur le serveur
+2027-01-02T08:24:12Z Investisseurs : l'adresse https://invest.atelierby.be (hôte Apache et certificat, shared/bin/invest_adresse.sh), seules les pages des investisseurs y répondent
