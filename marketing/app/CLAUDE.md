@@ -116,7 +116,8 @@ ceux de la racine du dépôt.
     `/api/v1/films-trait/…`) : il n'y a pas de second moteur vidéo ici. Registre : `docs/API_REGISTRY.md`.
   - **Déposer un film, le morceler, le taguer, l'envoyer** (01/01/2027, Sam : « Rajoute la possibilité de uploader
     une vidéo, de la morceler, la taguer et l'envoyer vers la médiathèque » ; spec §10, maquette
-    `docs/maquettes/deposer-un-film/`) : un bouton « Déposer un film » dans la médiathèque ouvre un assistant à quatre
+    `docs/maquettes/deposer-un-film/`, qui tient aussi les captures de l'écran LIVRÉ, avant et après, prises le
+    02/01/2027) : un bouton « Déposer un film » dans la médiathèque ouvre un assistant à quatre
     étapes (`src/views/media/DeposerFilm.tsx`, la coquille `.imp__*` de l'assistant d'import) — **Le film · Les
     morceaux · Les étiquettes · L'envoi**. Le film entier est rangé SANS mouvement (il n'est ni mini-film ni
     morceau) et remis à la régie comme source (`POST /siege/films/depots`) ; la frise d'une image par seconde
