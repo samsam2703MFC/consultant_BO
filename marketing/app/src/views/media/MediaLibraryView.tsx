@@ -798,29 +798,33 @@ function MediaSheet({ asset, library, shops, items, onSaved, onRemoved, onDecide
 }
 
 /**
- * La taille d'impression nette selon la distance de lecture. 300 dpi pour un
- * imprimé tenu en main, 150 pour une affiche lue à un ou deux mètres, 50 pour
- * une bâche lue de la rue.
+ * La taille d'impression nette selon l'usage. 300 dpi pour un imprimé tenu en
+ * main, 150 pour une affiche lue à un ou deux mètres — et 150 aussi pour une
+ * bâche depuis le 02/01/2027 (Sam : « la médiathèque passe à 150 dpi pour les
+ * bâches »), là où l'on comptait 50 dpi parce qu'une bâche se lit de la rue.
+ * L'affiche et la bâche partagent donc leurs centimètres et ne diffèrent que
+ * par ce qui compte comme assez grand : d'où `kind`, qui choisit le verdict.
  */
 function printSizes(width: number, height: number) {
   const cm = (px: number, dpi: number) => Math.floor((px / dpi) * 2.54)
-  return [
-    { label: 'En main (300 dpi)', dpi: 300 },
-    { label: 'Affiche (150 dpi)', dpi: 150 },
-    { label: 'Bâche (50 dpi)', dpi: 50 },
-  ].map(({ label, dpi }) => {
+  const rows: { label: string; kind: 'hand' | 'poster' | 'banner'; dpi: number }[] = [
+    { label: 'En main (300 dpi)', kind: 'hand', dpi: 300 },
+    { label: 'Affiche (150 dpi)', kind: 'poster', dpi: 150 },
+    { label: 'Bâche (150 dpi)', kind: 'banner', dpi: 150 },
+  ]
+  return rows.map(({ label, kind, dpi }) => {
     const w = cm(width, dpi)
     const h = cm(height, dpi)
     const long = Math.max(w, h)
     const short = Math.min(w, h)
     const fits =
-      dpi === 300
+      kind === 'hand'
         ? long >= 29.7 && short >= 21
           ? 'A4 ✓'
           : long >= 21 && short >= 14.8
             ? 'A5 ✓'
             : 'flyer, carte'
-        : dpi === 150
+        : kind === 'poster'
           ? long >= 84.1 && short >= 59.4
             ? 'A1 ✓'
             : long >= 59.4 && short >= 42
@@ -842,7 +846,7 @@ function printClass(item: MediaAsset): 'banner' | 'poster' | 'print' | null {
   if (!item.width || !item.height) return null
   const long = Math.max(item.width, item.height)
   const short = Math.min(item.width, item.height)
-  if (long >= 5906) return 'banner' // 300 cm à 50 dpi
+  if (long >= 17717) return 'banner' // 300 cm à 150 dpi (02/01/2027 ; c'était 5 906, soit 300 cm à 50 dpi)
   if (long >= 4967 && short >= 3508) return 'poster' // A1 à 150 dpi
   if (long >= 3508 && short >= 2480) return 'print' // A4 à 300 dpi
   return null
