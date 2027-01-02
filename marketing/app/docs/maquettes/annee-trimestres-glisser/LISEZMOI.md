@@ -47,7 +47,8 @@ Sous la barre du haut, **cinq étapes, toujours dans cet ordre**, quelle que soi
 ```
 ① L’année      ② Le trimestre   ③ La période       ④ Les pièces    ⑤ Valider
   5 trimestres    Hiver 26‑27      Galette des rois    10 lots         10 à valider
-  9 périodes                       (ou la gamme)
+  9 périodes                       (ou la gamme)      ↳ l’atelier
+                                                        de MET‑26
 ```
 
 Chaque étape dit **ce qu’elle porte**, pas seulement son nom : le trimestre ouvert, la période ouverte, le nombre de
@@ -64,12 +65,46 @@ dernière, où c’est « Lancer la production ». Quatre clics mènent de la fr
 Le rail reste la navigation libre ; le fil est le chemin guidé. Les deux coexistent : on peut sauter à « Gammes de
 produits » sans passer par l’année, le fil se replace tout seul.
 
+### L’étape 4 : chaque pièce mène à l’agent qui la fait
+
+Demandé le 02/01/2027, en annotant le rétro-planning (traits rouges sous « rendus », « prêts », « prêtes »,
+« à programmer ») : « là je dois à chaque fois être redirigé vers le community manager agent IA qui crée les posts
+les uns après les autres, ainsi que les posts IG, les boucles… »
+
+Chaque ligne du rétro-planning porte donc un bouton vers **celui qui la fait** — MET‑26, la régie, l’imprimeur,
+MET‑22 — et ouvre **son atelier**. On peut aussi cliquer la pièce dans les colonnes d’échéance, ou son nom dans le
+tableau de l’étape 5.
+
+L’atelier, c’est **MET‑26 qui produit une pièce après l’autre** : son portrait (le vrai, celui de
+`trooper/public/trooper/metiers/`), l’étape en cours (« Post 3 sur 9 — le 24 novembre »), l’aperçu du visuel avec la
+**photo du webshop**, le texte proposé, et trois boutons : **Valider**, **Refaire**, **Passer**. À droite, les neuf
+pièces du lot avec leur date et leur état ; on peut revenir sur n’importe laquelle — et **tout ce qui suit repasse
+à valider**, parce qu’un post qui change déplace les autres.
+
+Les pièces d’un lot tombent **sur les jours de la période** : neuf posts pour les neuf jours de la galette, du
+29 décembre au 6 janvier. Ce n’est pas un hasard si le chiffre est neuf.
+
+Les règles de Sam sont à l’écran, pas dans un coin : ni prix, ni nom de magasin, ni promesse de stock ; le décor est
+celui de la période ; la photo vient de la médiathèque et **le produit n’est jamais redessiné**. La recette le
+vérifie : elle lit l’aperçu et refuse un « € » ou un nom de magasin.
+
+| Lot | Combien | Qui |
+|---|---|---|
+| Bâche vitrine, décor, bandeau webshop, newsletter, promo caisse | 1 | Imprimés · MET‑26 · MET‑22 |
+| Leaflet A5 | 2 (FR, NL) | Imprimés |
+| Films au trait, posts Facebook, stories Instagram | 9 | MET‑26, avec la régie pour les films |
+| Boucles des écrans | 3 | Régie |
+
 ### L’étape 5 : valider, puis lancer
 
 C’est « MET‑22 propose, je valide » rendu littéral. Le tableau liste les pièces avec leur auteur, leur échéance et
-leur état ; chacune a son « Valider ». **Le bouton « Lancer la production » reste hors d’atteinte tant qu’une pièce
-attend votre oui**, et l’agent dit combien il en reste. « Tout valider » existe, mais il rappelle alors que les
-posts et les stories se valident normalement **un par un** — neuf posts, neuf oui ; la maquette ne déplie pas les lots.
+leur état ; chacune a son « Valider », et son nom ouvre l’atelier. **Le bouton « Lancer la production » reste hors
+d’atteinte tant qu’une pièce attend votre oui**, et l’agent dit combien il en reste.
+
+« Tout valider » existe, mais **il ne passe pas par-dessus la règle** : il ne valide que les pièces d’un seul tenant
+et vous dit quels lots restent — « 9 posts Facebook, 9 stories Instagram : ils se valident un par un, chez MET‑26 ».
+Cliquer « Valider » sur un lot incomplet ne le valide pas non plus : il vous y emmène. Un lot n’est validé que
+lorsque ses neuf pièces le sont, et rouvrir l’une d’elles le dévalide.
 
 À droite, « Validé, mais pas encore fait » : dire oui à une proposition ne produit pas la pièce. Une bâche validée
 dont l’échéance est passée reste une bâche que l’imprimeur ne rattrapera pas.
@@ -203,7 +238,9 @@ d’une promotion « X achetés = Y » (`consultant/bin/creer_promotion.php`), l
 quatre magasins et leurs identifiants (tableau plus haut).
 
 **Posé pour la maquette** — les neuf périodes de 2027 et leurs dates, les cinq gammes, les compteurs de pièces et de
-médias, les délais du rétro-planning, et les promotions d’exemple (leur nom, leurs quantités). Aucun chiffre n’a été lu en caisse. Les délais d’imprimeur
+médias, les délais du rétro-planning, les promotions d’exemple (leur nom, leurs quantités), et **les textes que
+MET‑26 propose dans son atelier** : ils montrent la forme et les règles, ils n’ont été ni écrits ni relus pour être
+publiés. Aucun chiffre n’a été lu en caisse. Les délais d’imprimeur
 surtout sont à confirmer : ils décident de tout le reste.
 
 ## Tranché par Sam
@@ -211,6 +248,8 @@ surtout sont à confirmer : ils décident de tout le reste.
 - Le **trimestre** est le chef d’orchestre ; il est relié au bingo (04/01/2027).
 - L’écran se tient **comme un assistant** : cinq étapes, toujours les mêmes, en fil d’Ariane horizontal, avec MET‑22
   dans la même bande à chaque étape (02/01/2027).
+- **Chaque pièce mène à l’agent qui la fait** : MET‑26 produit les posts, les stories, les films et les boucles
+  l’un après l’autre, et chacun se valide à part (02/01/2027).
 - **MET‑22 propose, Sam valide.** MET‑26, le community manager, rédige et dessine.
 - Les **bâches** font partie des surfaces ; le **calendrier éditorial** disparaît, absorbé par « Réseaux sociaux ».
 - **Happy Promotion** est le module promotions de TF Buddy : on relie, on ne ressaisit pas.
@@ -241,8 +280,9 @@ surtout sont à confirmer : ils décident de tout le reste.
 ## Refaire les captures
 
 ```bash
-node essai.cjs   # 62 vérifications  : le fil d’Ariane, les dépôts, le formulaire, la période,
-                 #  la gamme, la mise en avant, la promotion, la validation, puis les captures
+node essai.cjs   # 73 vérifications  : le fil d’Ariane, les dépôts, le formulaire, la période,
+                 #  la gamme, la mise en avant, la promotion,
+                 #  l’atelier de MET‑26, la validation, puis les captures
 ```
 
 La recette ouvre la page dans un vrai navigateur, fait chaque geste au pointeur et vérifie qu’il agit — un geste

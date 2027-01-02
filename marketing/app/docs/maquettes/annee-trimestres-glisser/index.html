@@ -76,6 +76,30 @@ b,strong{font-weight:400}
 .fil__pas.is-ici .fil__txt i{color:var(--accent)}
 .fil__pas.is-apres{color:var(--faint)}
 .fil__trait{flex:1 1 18px;min-width:14px;height:1px;background:var(--line)}
+.lien{border:0;background:none;padding:0;font:inherit;color:var(--ink);cursor:pointer;
+  border-bottom:1px solid var(--line);text-align:left}
+.lien:hover{color:var(--accent);border-bottom-color:var(--accent)}
+.lot{display:grid;grid-template-columns:260px 1fr;gap:18px;padding:0 6px}
+.apercu{position:relative;aspect-ratio:4/5;border:1px solid var(--line);border-radius:10px;background:var(--paper);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px;overflow:hidden}
+.apercu img{width:62%;max-height:52%;object-fit:contain;display:block}
+.apercu__non{color:var(--faint);font-size:11px}
+.apercu__t{margin:0;font-size:15px;color:var(--accent);text-align:center;line-height:1.25}
+.apercu__s{margin:0;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--prize-ink)}
+.lot__txt{min-width:0}
+.lot__phrase{margin:6px 0 0;font-size:14px;line-height:1.5;color:var(--ink);border-left:2px solid var(--chip);padding-left:11px}
+.lot__act{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.pas{display:flex;flex-direction:column;gap:4px;margin-top:9px}
+.pas__l{display:flex;align-items:center;gap:9px;width:100%;padding:6px 8px;border:1px solid transparent;border-radius:8px;
+  background:none;cursor:pointer;font:inherit;font-size:12px;color:var(--muted-2);text-align:left}
+.pas__l:hover{background:var(--paper)}
+.pas__n{display:flex;align-items:center;justify-content:center;width:20px;height:20px;flex:0 0 20px;
+  border:1px solid var(--line);border-radius:6px;font-size:10.5px;color:var(--muted)}
+.pas__txt{display:flex;flex-direction:column;line-height:1.25}
+.pas__txt i{font-style:normal;font-size:10.5px;color:var(--faint)}
+.pas__l.est-fait .pas__n{border-color:var(--green);color:var(--green)}
+.pas__l.est-ici{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.pas__l.est-ici .pas__n{border-color:var(--accent);color:var(--accent)}
 .agent__pas{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:0 0 3px}
 .topbar__actions{display:flex;align-items:center;gap:10px}
 .body{flex:1;overflow-y:auto;padding:22px 24px 48px}
@@ -280,7 +304,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 
 <!-- Le portrait de MET‑22, copié de trooper/public/trooper/metiers/trooper_M04-direction_MET-22_specialiste-marketing_H2-content.svg.
      Seuls les douze agents Troop connus peuvent apparaître sur un écran. -->
-<svg style="display:none" aria-hidden="true"><symbol id="met22" viewBox="0 0 320 280"><defs><radialGradient id="glow-MET-22H2" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#2FCB7A" stop-opacity=".55"></stop><stop offset="55%" stop-color="#2FCB7A" stop-opacity=".18"></stop><stop offset="100%" stop-color="#2FCB7A" stop-opacity="0"></stop></radialGradient></defs><circle cx="160" cy="112" r="108" fill="url(#glow-MET-22H2)"></circle><g transform="translate(60 26)"><rect x="160" y="30" width="92" height="118" rx="6" fill="#FFFFFF" stroke="#1B1F4B" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></rect><path d="M168 136 H244" stroke="#1B1F4B" stroke-width="2.5"></path><rect x="172" y="116" width="12" height="20" rx="2" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></rect><rect x="190" y="108" width="12" height="28" rx="2" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></rect><rect x="208" y="100" width="12" height="36" rx="2" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></rect><rect x="226" y="90" width="12" height="46" rx="2" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></rect><path d="M178 110 L196 102 L214 94 L232 84" fill="none" stroke="#1B1F4B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"></path><path d="M176 52 C168 47 169 40 176 44 C183 40 184 47 176 52 Z" fill="#FF5E6C" stroke="#1B1F4B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path><text x="186" y="51" fill="#1B1F4B" style="font-family:'Baloo 2',sans-serif;font-weight:800;font-size:11px">+18 %</text><ellipse cx="100" cy="216" rx="46" ry="6" fill="#1B1F4B" opacity=".13"></ellipse><rect x="90" y="134" width="20" height="14" rx="3" fill="#1B1F4B"></rect><rect x="66" y="146" width="68" height="56" rx="24" fill="#FFFFFF" stroke="#1B1F4B" stroke-width="5"></rect><circle cx="100" cy="174" r="11" fill="#1B1F4B"></circle><circle cx="100" cy="174" r="5.5" fill="#2FCB7A"></circle><path d="M68 162 Q68 148 84 147 L100 178 L116 147 Q132 148 132 162 V192 Q132 202 122 202 H78 Q68 202 68 192 Z" fill="#FF6FA8" stroke="#1B1F4B" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M86 147 L100 178 L114 147 Z" fill="#FFFFFF" stroke="#1B1F4B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path><path d="M84 147 L92 166 L80 162 M116 147 L108 166 L120 162" fill="none" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round"></path><circle cx="100" cy="188" r="2.6" fill="#1B1F4B"></circle><g><line x1="100" y1="36" x2="100" y2="18" stroke="#1B1F4B" stroke-width="4" stroke-linecap="round"></line><circle cx="100" cy="13" r="7.5" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="3.5"></circle><rect x="25" y="72" width="16" height="32" rx="7" fill="#DCE0FA" stroke="#1B1F4B" stroke-width="4"></rect><rect x="159" y="72" width="16" height="32" rx="7" fill="#DCE0FA" stroke="#1B1F4B" stroke-width="4"></rect><rect x="36" y="34" width="128" height="104" rx="36" fill="#FFFFFF"></rect><path d="M40.8 120 H159.2 A36 36 0 0 1 128 138 H72 A36 36 0 0 1 40.8 120 Z" fill="#DCE0FA"></path><rect x="36" y="34" width="128" height="104" rx="36" fill="none" stroke="#1B1F4B" stroke-width="5"></rect><rect x="50" y="48" width="100" height="66" rx="22" fill="#1B1F4B"></rect><path d="M62 60 Q67 55 76 55" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity=".35"></path><g transform="translate(100 81) scale(0.86) translate(-100 -85)"><path d="M66 86 Q78 70 90 86" fill="none" stroke="#2FCB7A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path><path d="M110 86 Q122 70 134 86" fill="none" stroke="#2FCB7A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path><path d="M86 102 Q100 114 114 102" fill="none" stroke="#2FCB7A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path></g><ellipse cx="60" cy="127" rx="8" ry="4.5" fill="#FF9BB5"></ellipse><ellipse cx="140" cy="127" rx="8" ry="4.5" fill="#FF9BB5"></ellipse><rect x="56" y="62" width="40" height="28" rx="10" fill="#9FE7F5" fill-opacity=".28" stroke="#FFFFFF" stroke-width="3.5"></rect><rect x="104" y="62" width="40" height="28" rx="10" fill="#9FE7F5" fill-opacity=".28" stroke="#FFFFFF" stroke-width="3.5"></rect><path d="M96 74 H104 M56 72 H50 M144 72 H150" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"></path></g><rect x="30" y="142" width="20" height="32" rx="4" fill="#1B1F4B"></rect><rect x="33" y="146" width="14" height="22" rx="2" fill="#FFB6D3"></rect><rect x="164" y="102" width="6" height="14" rx="2" fill="#FF6FA8" stroke="#1B1F4B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></rect><path d="M63 160 Q50.8 167.0 40 158" fill="none" stroke="#1B1F4B" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"></path><path d="M63 160 Q50.8 167.0 40 158" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></path><path d="M137 160 Q159.4 138.1 168 108" fill="none" stroke="#1B1F4B" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"></path><path d="M137 160 Q159.4 138.1 168 108" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></path></g><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo1MmUyNjFkNS1kYzRiLTQ0MmMtODIxZS05ZjY2ZTE1YjdiMWYAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaN9pfYjMA+FwKw7y6Ieo6HoAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo0NzQ4NzAyNC1jOWI0LTQxYTItODI4Yi00OGE0M2U4OTE2NTVscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNo6od20vTEkSI40XBkCwPNxwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgg4cGLoRGu/pRAK3goN0Gw+btFIq/AyXr8v9VCI3B7haSkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaIGKD/t4B2NA+FU/tome96cAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIM+tXzrMjstXVGbPVpkfHSvTdqMn0352GU5POLN+XvnBZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GRZ8Zmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjUyZTI2MWQ1LWRjNGItNDQyYy04MjFlLTlmNjZlMTViN2IxZi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmM2ZjcyNjhmLTgxZmYtNGMzNi04ODdhLWQ1ZGJkNDE5ZTdjM3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDhwYuhEa7+lEAreCg3QbD5u0Uir8DJevy/1UIjcHuFpKJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggMWYtF0lGd4MXaJysoGXcJ2cmZB8ajy4Xie0SW2DfaQOiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg8Bo49wE/PvJy9T+Zo+5ggBGPOVPul/evpLHuXiJgTm90Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQEM1sqrnKJuC9iwY0dQwTdAo2l5V78Cn3qp7mym4m/kTl8Id7wizr037xHwMqZnS5P4cqpnC8gTbN9WlIzGrROU=</c2pa:manifest></metadata></symbol></svg>
+<svg style="display:none" aria-hidden="true"><symbol id="met22" viewBox="0 0 320 280"><defs><radialGradient id="glow-MET-22H2" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#2FCB7A" stop-opacity=".55"></stop><stop offset="55%" stop-color="#2FCB7A" stop-opacity=".18"></stop><stop offset="100%" stop-color="#2FCB7A" stop-opacity="0"></stop></radialGradient></defs><circle cx="160" cy="112" r="108" fill="url(#glow-MET-22H2)"></circle><g transform="translate(60 26)"><rect x="160" y="30" width="92" height="118" rx="6" fill="#FFFFFF" stroke="#1B1F4B" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></rect><path d="M168 136 H244" stroke="#1B1F4B" stroke-width="2.5"></path><rect x="172" y="116" width="12" height="20" rx="2" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></rect><rect x="190" y="108" width="12" height="28" rx="2" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></rect><rect x="208" y="100" width="12" height="36" rx="2" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></rect><rect x="226" y="90" width="12" height="46" rx="2" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></rect><path d="M178 110 L196 102 L214 94 L232 84" fill="none" stroke="#1B1F4B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"></path><path d="M176 52 C168 47 169 40 176 44 C183 40 184 47 176 52 Z" fill="#FF5E6C" stroke="#1B1F4B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path><text x="186" y="51" fill="#1B1F4B" style="font-family:'Baloo 2',sans-serif;font-weight:800;font-size:11px">+18 %</text><ellipse cx="100" cy="216" rx="46" ry="6" fill="#1B1F4B" opacity=".13"></ellipse><rect x="90" y="134" width="20" height="14" rx="3" fill="#1B1F4B"></rect><rect x="66" y="146" width="68" height="56" rx="24" fill="#FFFFFF" stroke="#1B1F4B" stroke-width="5"></rect><circle cx="100" cy="174" r="11" fill="#1B1F4B"></circle><circle cx="100" cy="174" r="5.5" fill="#2FCB7A"></circle><path d="M68 162 Q68 148 84 147 L100 178 L116 147 Q132 148 132 162 V192 Q132 202 122 202 H78 Q68 202 68 192 Z" fill="#FF6FA8" stroke="#1B1F4B" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M86 147 L100 178 L114 147 Z" fill="#FFFFFF" stroke="#1B1F4B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path><path d="M84 147 L92 166 L80 162 M116 147 L108 166 L120 162" fill="none" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round"></path><circle cx="100" cy="188" r="2.6" fill="#1B1F4B"></circle><g><line x1="100" y1="36" x2="100" y2="18" stroke="#1B1F4B" stroke-width="4" stroke-linecap="round"></line><circle cx="100" cy="13" r="7.5" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="3.5"></circle><rect x="25" y="72" width="16" height="32" rx="7" fill="#DCE0FA" stroke="#1B1F4B" stroke-width="4"></rect><rect x="159" y="72" width="16" height="32" rx="7" fill="#DCE0FA" stroke="#1B1F4B" stroke-width="4"></rect><rect x="36" y="34" width="128" height="104" rx="36" fill="#FFFFFF"></rect><path d="M40.8 120 H159.2 A36 36 0 0 1 128 138 H72 A36 36 0 0 1 40.8 120 Z" fill="#DCE0FA"></path><rect x="36" y="34" width="128" height="104" rx="36" fill="none" stroke="#1B1F4B" stroke-width="5"></rect><rect x="50" y="48" width="100" height="66" rx="22" fill="#1B1F4B"></rect><path d="M62 60 Q67 55 76 55" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity=".35"></path><g transform="translate(100 81) scale(0.86) translate(-100 -85)"><path d="M66 86 Q78 70 90 86" fill="none" stroke="#2FCB7A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path><path d="M110 86 Q122 70 134 86" fill="none" stroke="#2FCB7A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path><path d="M86 102 Q100 114 114 102" fill="none" stroke="#2FCB7A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path></g><ellipse cx="60" cy="127" rx="8" ry="4.5" fill="#FF9BB5"></ellipse><ellipse cx="140" cy="127" rx="8" ry="4.5" fill="#FF9BB5"></ellipse><rect x="56" y="62" width="40" height="28" rx="10" fill="#9FE7F5" fill-opacity=".28" stroke="#FFFFFF" stroke-width="3.5"></rect><rect x="104" y="62" width="40" height="28" rx="10" fill="#9FE7F5" fill-opacity=".28" stroke="#FFFFFF" stroke-width="3.5"></rect><path d="M96 74 H104 M56 72 H50 M144 72 H150" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"></path></g><rect x="30" y="142" width="20" height="32" rx="4" fill="#1B1F4B"></rect><rect x="33" y="146" width="14" height="22" rx="2" fill="#FFB6D3"></rect><rect x="164" y="102" width="6" height="14" rx="2" fill="#FF6FA8" stroke="#1B1F4B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></rect><path d="M63 160 Q50.8 167.0 40 158" fill="none" stroke="#1B1F4B" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"></path><path d="M63 160 Q50.8 167.0 40 158" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></path><path d="M137 160 Q159.4 138.1 168 108" fill="none" stroke="#1B1F4B" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"></path><path d="M137 160 Q159.4 138.1 168 108" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></path></g><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo1MmUyNjFkNS1kYzRiLTQ0MmMtODIxZS05ZjY2ZTE1YjdiMWYAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaN9pfYjMA+FwKw7y6Ieo6HoAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo0NzQ4NzAyNC1jOWI0LTQxYTItODI4Yi00OGE0M2U4OTE2NTVscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNo6od20vTEkSI40XBkCwPNxwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgg4cGLoRGu/pRAK3goN0Gw+btFIq/AyXr8v9VCI3B7haSkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaIGKD/t4B2NA+FU/tome96cAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIM+tXzrMjstXVGbPVpkfHSvTdqMn0352GU5POLN+XvnBZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GRZ8Zmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjUyZTI2MWQ1LWRjNGItNDQyYy04MjFlLTlmNjZlMTViN2IxZi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmM2ZjcyNjhmLTgxZmYtNGMzNi04ODdhLWQ1ZGJkNDE5ZTdjM3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDhwYuhEa7+lEAreCg3QbD5u0Uir8DJevy/1UIjcHuFpKJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggMWYtF0lGd4MXaJysoGXcJ2cmZB8ajy4Xie0SW2DfaQOiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg8Bo49wE/PvJy9T+Zo+5ggBGPOVPul/evpLHuXiJgTm90Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQEM1sqrnKJuC9iwY0dQwTdAo2l5V78Cn3qp7mym4m/kTl8Id7wizr037xHwMqZnS5P4cqpnC8gTbN9WlIzGrROU=</c2pa:manifest></metadata></symbol><symbol id="met26" viewBox="0 0 320 280"><defs><radialGradient id="glow-MET-26H2" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#2FCB7A" stop-opacity=".55"></stop><stop offset="55%" stop-color="#2FCB7A" stop-opacity=".18"></stop><stop offset="100%" stop-color="#2FCB7A" stop-opacity="0"></stop></radialGradient></defs><circle cx="160" cy="112" r="108" fill="url(#glow-MET-26H2)"></circle><g transform="translate(60 26)"><rect x="168" y="30" width="64" height="26" rx="10" fill="#FFFFFF" stroke="#1B1F4B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></rect><path d="M178 56 l-4 9 l12 -9" fill="#FFFFFF" stroke="#1B1F4B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path><path d="M182 48.4 C174.2 43 175.4 36.4 182 40.6 C188.6 36.4 189.8 43 182 48.4 Z" fill="#FF5E6C" stroke="#1B1F4B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path><text x="192" y="48" fill="#1B1F4B" style="font-family:'Baloo 2',sans-serif;font-weight:800;font-size:12px">1,2k</text><rect x="192" y="78" width="56" height="26" rx="10" fill="#FFFFFF" stroke="#1B1F4B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></rect><path d="M202 104 l-4 9 l12 -9" fill="#FFFFFF" stroke="#1B1F4B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path><path d="M200 91 V98 H197 V91 Z M201 91 L205 83 Q208 83 207 88 H213 Q215 90 213 98 H201 Z" fill="#FFC933" stroke="#1B1F4B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path><text x="216" y="96" fill="#1B1F4B" style="font-family:'Baloo 2',sans-serif;font-weight:800;font-size:12px">+84</text><ellipse cx="100" cy="216" rx="46" ry="6" fill="#1B1F4B" opacity=".13"></ellipse><rect x="90" y="134" width="20" height="14" rx="3" fill="#1B1F4B"></rect><rect x="66" y="146" width="68" height="56" rx="24" fill="#FFFFFF" stroke="#1B1F4B" stroke-width="5"></rect><circle cx="100" cy="174" r="11" fill="#1B1F4B"></circle><circle cx="100" cy="174" r="5.5" fill="#2FCB7A"></circle><defs><pattern id="cm-flan" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#E8574A"></rect><rect width="14" height="5" fill="#B3261E" opacity=".7"></rect><rect width="5" height="14" fill="#B3261E" opacity=".7"></rect><path d="M0 10 H14 M10 0 V14" stroke="#1B1F4B" stroke-width="1" opacity=".4"></path></pattern></defs><rect x="66" y="146" width="68" height="56" rx="24" fill="url(#cm-flan)" stroke="#1B1F4B" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"></rect><path d="M100 160 V202" stroke="#1B1F4B" stroke-width="2"></path><circle cx="100" cy="172" r="2.2" fill="#FFFFFF"></circle><circle cx="100" cy="184" r="2.2" fill="#FFFFFF"></circle><path d="M74 148 Q100 162 126 148 Q128 158 100 166 Q72 158 74 148 Z" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"></path><path d="M110 160 L118 192 L106 194 L102 164 Z" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path><path d="M108 186 l-2 8 M112 186 l1 8 M116 185 l3 7" stroke="#1B1F4B" stroke-width="2" stroke-linecap="round"></path><g><line x1="100" y1="36" x2="100" y2="18" stroke="#1B1F4B" stroke-width="4" stroke-linecap="round"></line><circle cx="100" cy="13" r="7.5" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="3.5"></circle><rect x="25" y="72" width="16" height="32" rx="7" fill="#DCE0FA" stroke="#1B1F4B" stroke-width="4"></rect><rect x="159" y="72" width="16" height="32" rx="7" fill="#DCE0FA" stroke="#1B1F4B" stroke-width="4"></rect><rect x="36" y="34" width="128" height="104" rx="36" fill="#FFFFFF"></rect><path d="M40.8 120 H159.2 A36 36 0 0 1 128 138 H72 A36 36 0 0 1 40.8 120 Z" fill="#DCE0FA"></path><rect x="36" y="34" width="128" height="104" rx="36" fill="none" stroke="#1B1F4B" stroke-width="5"></rect><rect x="50" y="48" width="100" height="66" rx="22" fill="#1B1F4B"></rect><path d="M62 60 Q67 55 76 55" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity=".35"></path><g transform="translate(100 81) scale(0.86) translate(-100 -85)"><path d="M66 86 Q78 70 90 86" fill="none" stroke="#2FCB7A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path><path d="M110 86 Q122 70 134 86" fill="none" stroke="#2FCB7A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path><path d="M86 102 Q100 114 114 102" fill="none" stroke="#2FCB7A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path></g><ellipse cx="60" cy="127" rx="8" ry="4.5" fill="#FF9BB5"></ellipse><ellipse cx="140" cy="127" rx="8" ry="4.5" fill="#FF9BB5"></ellipse><circle cx="78" cy="76" r="17" fill="#9FE7F5" fill-opacity=".22" stroke="#C98B5A" stroke-width="4"></circle><circle cx="122" cy="76" r="17" fill="#9FE7F5" fill-opacity=".22" stroke="#C98B5A" stroke-width="4"></circle><path d="M95 74 Q100 69 105 74 M61 72 H52 M139 72 H148" fill="none" stroke="#C98B5A" stroke-width="4" stroke-linecap="round"></path><path d="M40 52 Q38 4 100 2 Q162 4 160 52 Z" fill="#FF9940" stroke="#1B1F4B" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M56 40 Q60 22 64 10" fill="none" stroke="#1B1F4B" stroke-width="2" opacity=".35"></path><path d="M72 40 Q76 22 80 10" fill="none" stroke="#1B1F4B" stroke-width="2" opacity=".35"></path><path d="M88 40 Q92 22 96 10" fill="none" stroke="#1B1F4B" stroke-width="2" opacity=".35"></path><path d="M104 40 Q108 22 112 10" fill="none" stroke="#1B1F4B" stroke-width="2" opacity=".35"></path><path d="M120 40 Q124 22 128 10" fill="none" stroke="#1B1F4B" stroke-width="2" opacity=".35"></path><path d="M136 40 Q140 22 144 10" fill="none" stroke="#1B1F4B" stroke-width="2" opacity=".35"></path><rect x="36" y="38" width="128" height="16" rx="7" fill="#FF9940" stroke="#1B1F4B" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></rect><path d="M48 41 V51" stroke="#1B1F4B" stroke-width="2" opacity=".4"></path><path d="M60 41 V51" stroke="#1B1F4B" stroke-width="2" opacity=".4"></path><path d="M72 41 V51" stroke="#1B1F4B" stroke-width="2" opacity=".4"></path><path d="M84 41 V51" stroke="#1B1F4B" stroke-width="2" opacity=".4"></path><path d="M96 41 V51" stroke="#1B1F4B" stroke-width="2" opacity=".4"></path><path d="M108 41 V51" stroke="#1B1F4B" stroke-width="2" opacity=".4"></path><path d="M120 41 V51" stroke="#1B1F4B" stroke-width="2" opacity=".4"></path><path d="M132 41 V51" stroke="#1B1F4B" stroke-width="2" opacity=".4"></path><path d="M144 41 V51" stroke="#1B1F4B" stroke-width="2" opacity=".4"></path><circle cx="100" cy="0" r="10" fill="#FFC933" stroke="#1B1F4B" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"></circle></g><rect x="134" y="118" width="22" height="38" rx="5" fill="#1B1F4B"></rect><rect x="137" y="123" width="16" height="26" rx="2" fill="#C8F0DA"></rect><circle cx="145" cy="152" r="1.6" fill="#FFFFFF"></circle><rect x="141" y="127" width="8" height="8" rx="2" fill="#2FCB7A"></rect><rect x="139" y="138" width="12" height="2.5" rx="1" fill="#1B1F4B" opacity=".5"></rect><rect x="139" y="142" width="9" height="2.5" rx="1" fill="#1B1F4B" opacity=".5"></rect><path d="M42 140 H66 L62 172 H46 Z" fill="#FFFFFF" stroke="#1B1F4B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path><rect x="40" y="134" width="28" height="8" rx="3" fill="#5B6077" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></rect><rect x="44" y="150" width="20" height="11" fill="#E2A766" stroke="#1B1F4B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></rect><path d="M50 128 q-3 -5 0 -10 M58 128 q-3 -5 0 -10" fill="none" stroke="#1B1F4B" stroke-width="2.5" stroke-linecap="round" opacity=".5"></path><path d="M63 160 Q56.8 166.8 54 158" fill="none" stroke="#1B1F4B" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"></path><path d="M63 160 Q56.8 166.8 54 158" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></path><path d="M137 160 Q150.8 149.4 150 132" fill="none" stroke="#1B1F4B" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"></path><path d="M137 160 Q150.8 149.4 150 132" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></path></g><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTpiZWQ1ZDRiZi1hNTUwLTRjZWEtYjZiNi05NWFlZjFmYzAzMjIAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaFjSCWlFQ2KWQQaZPG9mBawAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpkMjE1NjRiOC0wMWU3LTRhZjgtYTkxMS1iNWUyY2MxZWEzNDRscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoWwuk/f0vafwxSyiT2rvvywAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgggzCe0mc4DDEEIcWgkcboqxMdxWKxI2VfPZdsz3NEoymkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaBK7qcHKMRkmuNuy7Tb6A4QAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIAFYCDxSxBQNwuoMC9nZkOB7ky9T/p3HelJ6cn3RiUSJZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GSG3Zmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmJlZDVkNGJmLWE1NTAtNGNlYS1iNmI2LTk1YWVmMWZjMDMyMi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmJjYmM0NGExLTk2NDMtNGFlMC04MWRlLTlmYmUyNWY4ZGY2MHJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCDMJ7SZzgMMQQhxaCRxuirEx3FYrEjZV89l2zPc0SjKaJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggVaZtU6KzPKDo4rSrIShuuuQHmlNUhstjw8c9lFZ7daGiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggk6jFeUdKXQXuGuP0QS4v3aPgG6EjWgw5m9PdVvivWJJ0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQMeCsSKTrnDy5CBf11RMz6TM2WXY/Sd5IKS1eaIGuCGN6yjgULcOuNdGgkfA2YNTGUUKICv+bD1TJ0JNLpcXgho=</c2pa:manifest></metadata></symbol></svg>
 
 <div class="app">
   <nav class="sidebar">
@@ -304,6 +328,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       <section class="vue" id="vue-trimestre"></section>
       <section class="vue" id="vue-porteur"></section>
       <section class="vue" id="vue-retro"></section>
+      <section class="vue" id="vue-lot"></section>
       <section class="vue" id="vue-valider"></section>
     </main>
   </div>
@@ -418,6 +443,8 @@ const DEPART = {
       ] },
   ],
   categorie: 'Galettes',   // la catégorie ouverte dans le panneau « à ajouter »
+  lots: {},            // l’état des pièces de chaque lot
+  lot: 'c5',           // le lot ouvert dans l’atelier de MET‑26
   porte: 'periode',        // l’écran des produits montre une période ou une gamme
   gamme: 'g-fetes',        // la gamme ouverte
   promosLibres: [
@@ -1188,7 +1215,7 @@ function vueRetro() {
             <p class="col__tete">${e.nom}</p>
             <p class="col__date">${e.quoi}</p>
             ${dedans.map((c) => `<div class="piece${retards.includes(c) ? ' est-tard' : ''}"
-              data-glisse='${JSON.stringify({ type: 'piece', id: c.id })}' data-titre="${c.nom}">
+              data-glisse='${JSON.stringify({ type: 'piece', id: c.id })}' data-titre="${c.nom}" data-ouvre="lot" data-id="${c.id}">
               ${c.nom}<div class="piece__qui">${c.qui} · ${c.etat}</div></div>`).join('') || '<p class="note" style="margin:0">—</p>'}
           </div>`
         }).join('')}
@@ -1201,14 +1228,16 @@ function vueRetro() {
       <div class="card card--plat">
         <p class="lab">Chaque pièce, sa surface et son échéance</p>
         <table>
-          <thead><tr><th>Pièce</th><th>Qui la fait</th><th>Échéance</th><th class="num">Jours avant</th><th>État</th></tr></thead>
+          <thead><tr><th>Pièce</th><th>Qui la fait</th><th>Échéance</th><th class="num">Jours avant</th><th>État</th><th class="num">Ouvrir</th></tr></thead>
           <tbody>${[...E.pieces].sort((a, b) => b.delai - a.delai).map((c) => `<tr>
             <td>${c.nom}</td><td class="gris">${c.qui}</td><td class="gris">${echeance(c.delai).nom}</td>
             <td class="num">${c.delai}</td>
             <td class="${retards.includes(c) ? 'no' : /faite|rendus|prêt|en ligne/.test(c.etat) ? 'ok' : 'att'}">
-              <span class="pt ${retards.includes(c) ? 'no' : /faite|rendus|prêt|en ligne/.test(c.etat) ? '' : 'att'}"></span>${c.etat}</td></tr>`).join('')}
+              <span class="pt ${retards.includes(c) ? 'no' : /faite|rendus|prêt|en ligne/.test(c.etat) ? '' : 'att'}"></span>${c.etat}</td>
+            <td class="num"><button class="btn btn--sm" data-lot="${c.id}">${lotDe(c.id).par.split(' · ')[0]}</button></td></tr>`).join('')}
           </tbody>
-          <tfoot><tr><td colspan="4">Un seul décor payé, réutilisé sur toutes les surfaces</td><td>${p.pieces} pièces</td></tr></tfoot>
+          <tfoot><tr><td colspan="4">Chaque pièce s’ouvre chez celui qui la fait : MET‑26 les produit une par une</td>
+            <td colspan="2">${p.pieces} pièces</td></tr></tfoot>
         </table>
       </div>
 
@@ -1398,6 +1427,164 @@ function creer() {
   rendre()
 }
 
+/* ── l’atelier de MET‑26 · les pièces d’un lot, l’une après l’autre ─────────
+   Règles de Sam, tenues à l’écran : un visuel ne porte ni prix ni nom de magasin,
+   pas de noir (crème, abricot, bordeaux, brun), la photo vient de la médiathèque
+   et le produit n’est jamais redessiné — et chaque pièce se valide séparément. */
+const LOTS = {
+  c1: { n:1, quoi:'bâche',      pl:'bâches',      par:'Imprimés',      sur:'La vitrine' },
+  c2: { n:1, quoi:'décor',      pl:'décors',      par:'MET‑26',        sur:'Le décor de la période' },
+  c3: { n:2, quoi:'leaflet',    pl:'leaflets',    par:'Imprimés',      sur:'A5 · FR et NL' },
+  c4: { n:9, quoi:'film',       pl:'films',       par:'MET‑26 · régie',sur:'Films au trait' },
+  c5: { n:9, quoi:'post',       pl:'posts',       par:'MET‑26',        sur:'Facebook' },
+  c6: { n:9, quoi:'story',      pl:'stories',     par:'MET‑26',        sur:'Instagram' },
+  c7: { n:3, quoi:'boucle',     pl:'boucles',     par:'Régie',         sur:'Les écrans du magasin' },
+  c8: { n:1, quoi:'newsletter', pl:'newsletters', par:'MET‑22',        sur:'Newsletter & SMS' },
+  c9: { n:1, quoi:'bandeau',    pl:'bandeaux',    par:'MET‑22',        sur:'Le webshop' },
+  c10:{ n:1, quoi:'promo',      pl:'promos',      par:'MET‑22',        sur:'La caisse TF Buddy' },
+}
+const lotDe = (id) => LOTS[id] || { n:1, quoi:'pièce', pl:'pièces', par:'MET‑26', sur:'' }
+const maj = (t) => t[0].toUpperCase() + t.slice(1)
+
+/* Les pièces d’un lot tombent sur les jours de la période, étalées du premier au dernier. */
+function piecesDuLot(c, p) {
+  const B = bornes(p), n = lotDe(c.id).n, total = jours(B.du, B.au)
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(B.du)
+    d.setDate(d.getDate() + (n > 1 ? Math.round((i * (total - 1)) / (n - 1)) : 0))
+    return { i, jour: d.toISOString().slice(0, 10) }
+  })
+}
+
+/* Le produit d’une pièce : ceux de la période, puis ceux que les gammes tiennent déjà. */
+function produitsEnJeu(p) {
+  const ids = p.produits.filter((l) => l.id).map((l) => l.id)
+    .concat(misEnAvant(p).filter((x) => x.l.id).map((x) => x.l.id))
+  return ids.length ? ids.map(produit) : [PRODUITS[0]]
+}
+
+/* Textes proposés : courts, sans prix ni nom de magasin — à relire, pas à publier. */
+const PHRASES = [
+  (n) => `${n} — sortie du four ce matin. À partager tant qu’il y en a.`,
+  (n) => `On a remis ${n.toLowerCase()} à la carte. Le temps des fêtes, le temps de se faire plaisir.`,
+  (n) => `${n}. Le feuilletage, la patience, rien d’autre.`,
+  (n) => `Qui coupe ? ${n}, à partager aujourd’hui.`,
+  (n) => `${n} vous attend. Passez avant qu’il n’en reste plus.`,
+]
+
+const etatsLot = (c) => (E.lots[c.id] = E.lots[c.id] || [])
+const curseurLot = (c, n) => { const e = etatsLot(c); for (let i = 0; i < n; i++) if (e[i] !== 'validé') return i; return n }
+
+function ouvrirLot(id) {
+  const c = E.pieces.find((x) => x.id === id)
+  if (!c) return
+  E.lot = id
+  const L = lotDe(id), n = piecesDuLot(c, periode(E.periode)).length
+  const reste = n - etatsLot(c).filter((x) => x === 'validé').length
+  E.dit = reste
+    ? `« ${c.nom} » : ${n} ${n > 1 ? L.pl : L.quoi} à faire, ${reste} qui attend${reste > 1 ? 'ent' : ''} votre oui. ` +
+      'Je les propose un par un — ni prix, ni nom de magasin, la photo vient de la médiathèque.'
+    : `« ${c.nom} » est complet : les ${n} ${L.pl} sont validés.`
+  aller('lot', true)
+}
+
+function avancerLot(quoi) {
+  const c = E.pieces.find((x) => x.id === E.lot), p = periode(E.periode)
+  const L = lotDe(c.id), n = piecesDuLot(c, p).length, e = etatsLot(c)
+  const cur = curseurLot(c, n)
+  if (cur >= n) return
+  if (quoi === 'refait') {
+    e[cur] = 'refait'
+    dit(`Je reprends ${L.quoi} ${cur + 1} : autre photo, autre accroche. Dites-moi ce qui n’allait pas et je recommence.`)
+    return rendre()
+  }
+  e[cur] = quoi
+  const apres = curseurLot(c, n)
+  c.valide = apres >= n
+  dit(quoi === 'validé'
+    ? (apres >= n
+        ? `${maj(L.quoi)} ${cur + 1} validé. Le lot est complet : ${n} ${L.pl}, ${n} oui.`
+        : `${maj(L.quoi)} ${cur + 1} validé. Je passe au ${apres + 1}${apres + 1 === n ? ', le dernier' : ''}.`)
+    : `${maj(L.quoi)} ${cur + 1} passé — il reste à valider, le lot n’est pas complet.`)
+  rendre()
+}
+
+function vueLot() {
+  const c = E.pieces.find((x) => x.id === E.lot) || E.pieces[0]
+  const p = periode(E.periode), L = lotDe(c.id), liste = piecesDuLot(c, p)
+  const e = etatsLot(c), cur = curseurLot(c, liste.length)
+  const faits = liste.filter((_, i) => e[i] === 'validé').length
+  const fini = cur >= liste.length
+  const k = fini ? liste.length - 1 : cur
+  const pr = produitsEnJeu(p)[k % produitsEnJeu(p).length]
+  const texte = PHRASES[k % PHRASES.length](pr.nom)
+  const sem = semaineDe(liste[k].jour)
+
+  const mot = fini
+    ? `Les ${liste.length} ${L.pl} sont validés. Je passe le lot à la programmation ; vous pouvez revenir sur n’importe lequel.`
+    : `${maj(L.quoi)} ${cur + 1} sur ${liste.length} — le ${enJour(liste[k].jour)}${
+        sem ? ', ' + sem : ''}. Voici ce que je propose. Ni prix ni nom de magasin, la photo vient de la médiathèque.`
+
+  $('#vue-lot').innerHTML = `
+    <div class="card"><div class="agent">
+      <span class="agent__port"><svg viewBox="0 0 320 280" aria-label="Community manager"><use href="#met26"/></svg></span>
+      <div style="flex:1">
+        <p class="agent__pas">Étape 4 sur 5 · les pièces › ${c.nom}</p>
+        <p class="agent__qui">Community manager · MET‑26 — il fabrique, vous validez pièce par pièce</p>
+        <p class="agent__dit js-dit">${E.dit || mot}</p>
+      </div></div></div>
+
+    <div class="deux" style="grid-template-columns:1fr 340px">
+      <div>
+        <div class="card card--plat">
+          <p class="lab">${fini ? 'Le lot est complet' : maj(L.quoi) + ' ' + (cur + 1) + ' sur ' + liste.length} · ${L.sur}</p>
+          <div class="lot">
+            <div class="apercu">
+              ${pr.img ? `<img src="${pr.img}" alt="${pr.nom}">` : '<div class="apercu__non">pas de photo</div>'}
+              <p class="apercu__t">${pr.nom}</p>
+              <p class="apercu__s">${p.nom}</p>
+            </div>
+            <div class="lot__txt">
+              <p class="lab" style="padding:0">Le texte</p>
+              <p class="lot__phrase">${texte}</p>
+              <p class="note">Relisez : ni prix, ni nom de magasin, ni promesse de stock. Le décor est celui de la
+                période (<span class="jeton jeton--tag" style="padding:1px 6px"><b>${p.tag}</b></span>), le produit
+                n’est pas redessiné.</p>
+              <div class="lot__act">
+                <button class="btn btn--sm btn--primary"${fini ? ' disabled' : ''} data-lot-ok>Valider ${
+                  fini ? '' : 'ce ' + L.quoi}</button>
+                <button class="btn btn--sm"${fini ? ' disabled' : ''} data-lot-refaire>Refaire</button>
+                <button class="btn btn--sm"${fini ? ' disabled' : ''} data-lot-passer>Passer</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <p class="lab" style="padding:0">Les ${liste.length} ${L.pl} du lot</p>
+          <div class="pas">
+            ${liste.map((x, i) => `<button class="pas__l${e[i] === 'validé' ? ' est-fait' : ''}${
+              i === cur && !fini ? ' est-ici' : ''}" data-lot-voir="${i}">
+              <span class="pas__n">${e[i] === 'validé' ? '✓' : i + 1}</span>
+              <span class="pas__txt">${L.quoi} ${i + 1}<i>${enJour(x.jour)}${e[i] && e[i] !== 'validé' ? ' · ' + e[i] : ''}</i></span>
+            </button>`).join('')}
+          </div>
+          <div class="fait" style="margin-top:10px"><span>Validés</span><b class="${faits === liste.length ? 'vert' : ''}">${faits} / ${liste.length}</b></div>
+          <div class="fait"><span>Fait par</span><b>${L.par}</b></div>
+          <div class="fait"><span>Échéance</span><b>${echeance(c.delai).nom}</b></div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="btn btn--sm" data-vue="retro">Retour aux pièces</button>
+            <button class="btn btn--sm" data-vue="valider">Valider le lot</button>
+          </div>
+          <p class="note" style="margin:11px 0 0">Un par un, c’est la règle : ${liste.length} ${L.pl},
+            ${liste.length} oui. MET‑26 propose, il ne publie rien.</p>
+        </div>
+      </div>
+    </div>`
+}
+
 /* ── étape 5 · valider, puis lancer ────────────────────────────────────────
    « MET‑22 propose, je valide » : rien ne part sans que Sam ait dit oui, et les
    posts se valident un par un — c’est la règle, pas un détail d’écran. */
@@ -1416,7 +1603,7 @@ function vueValider() {
           <table>
             <thead><tr><th>Pièce</th><th>Par</th><th>Échéance</th><th>État</th><th class="num">Validée</th></tr></thead>
             <tbody>${[...E.pieces].sort((a, b) => b.delai - a.delai).map((c) => `
-              <tr><td class="sec">${c.nom}</td><td class="gris">${c.qui}</td>
+              <tr><td class="sec"><button class="lien" data-lot="${c.id}">${c.nom}</button></td><td class="gris">${c.qui}</td>
                 <td class="gris">${echeance(c.delai).nom}</td>
                 <td class="${/aucune|brouillon|à programmer/.test(c.etat) ? 'att' : 'gris'}">${c.etat}</td>
                 <td class="num"><button class="btn btn--sm${c.valide ? ' btn--vu' : ''}" data-valide="${c.id}">${
@@ -1599,7 +1786,7 @@ const FIL = [
   { id:'valider',   vue:'valider',   nom:() => 'Valider',
     sous:() => { const r = E.pieces.filter((c) => !c.valide).length; return r ? r + ' à valider' : 'tout est validé' } },
 ]
-const ouFil = () => Math.max(0, FIL.findIndex((f) => f.vue === E.vue))
+const ouFil = () => { const v = E.vue === 'lot' ? 'retro' : E.vue; return Math.max(0, FIL.findIndex((f) => f.vue === v)) }
 
 /* Ce que MET‑22 dit en arrivant sur une étape. Une action qui vient d’avoir lieu
    garde la parole : on ne remplace le mot que quand on change d’étape pour rien. */
@@ -1636,6 +1823,7 @@ const TITRES = {
   porteur: ['La période', 'Une action spéciale'],
   retro: ['La production', 'Rétro‑planning'],
   valider: ['La production', 'Valider et lancer'],
+  lot: ['La production', 'L’atelier de MET‑26'],
 }
 
 function rendre() {
@@ -1649,7 +1837,9 @@ function rendre() {
          + ' · ' + periode(E.periode).dates).toUpperCase()
   $('#titre').textContent = E.vue === 'trimestre'
     ? E.trimestres.find((x) => x.id === E.trimestre).nom
-    : E.vue === 'porteur' ? porte().nom : E.vue === 'retro' ? periode(E.periode).nom : t
+    : E.vue === 'porteur' ? porte().nom
+      : E.vue === 'lot' ? (E.pieces.find((x) => x.id === E.lot) || E.pieces[0]).nom
+        : E.vue === 'retro' ? periode(E.periode).nom : t
   /* L’assistant avance toujours dans le même sens : on peut reculer, et l’étape
      suivante est l’action principale — sauf à la dernière, qui lance. */
   const i = ouFil(), apres = FIL[i + 1]
@@ -1658,8 +1848,8 @@ function rendre() {
     (apres
       ? `<button class="btn btn--sm btn--primary" data-fil="${i + 1}">Suivant : ${apres.nom().toLowerCase()}</button>`
       : '<button class="btn btn--sm btn--primary" data-lancer>Lancer la production</button>')
-  vueAnnee(); vueTrimestre(); vuePorteur(); vueRetro(); vueValider()
-  for (const v of ['annee', 'trimestre', 'porteur', 'retro', 'valider']) $('#vue-' + v).classList.toggle('is-on', v === E.vue)
+  vueAnnee(); vueTrimestre(); vuePorteur(); vueRetro(); vueLot(); vueValider()
+  for (const v of ['annee', 'trimestre', 'porteur', 'retro', 'lot', 'valider']) $('#vue-' + v).classList.toggle('is-on', v === E.vue)
   sauver()
 }
 
@@ -1679,9 +1869,30 @@ addEventListener('click', (ev) => {
     if (f.id === 'porteur' && estGamme()) E.porte = 'periode'
     return aller(f.vue)
   }
+  const lt = ev.target.closest('[data-lot]')
+  if (lt) { return ouvrirLot(lt.dataset.lot) }
+  if (ev.target.closest('[data-lot-ok]')) return avancerLot('validé')
+  if (ev.target.closest('[data-lot-refaire]')) return avancerLot('refait')
+  if (ev.target.closest('[data-lot-passer]')) return avancerLot('passé')
+  const lv = ev.target.closest('[data-lot-voir]')
+  if (lv) {
+    const c = E.pieces.find((x) => x.id === E.lot), n = piecesDuLot(c, periode(E.periode)).length
+    const e = etatsLot(c), k = +lv.dataset.lotVoir
+    for (let i = k; i < n; i++) if (e[i] === 'validé') e[i] = null      // on revient dessus
+    c.valide = false
+    dit(`Je reprends ${lotDe(c.id).quoi} ${k + 1}. Ce qui suit repasse à valider : un par un, sans exception.`)
+    return rendre()
+  }
   const vd = ev.target.closest('[data-valide]')
   if (vd) {
     const c = E.pieces.find((x) => x.id === vd.dataset.valide)
+    const n = piecesDuLot(c, periode(E.periode)).length
+    const faits = etatsLot(c).filter((x) => x === 'validé').length
+    if (!c.valide && n > 1 && faits < n) {
+      ouvrirLot(c.id)
+      dit(`« ${c.nom} » : ${faits} sur ${n}. Chaque ${lotDe(c.id).quoi} se valide à part — voici l’atelier.`)
+      return rendre()
+    }
     c.valide = !c.valide
     const reste = E.pieces.filter((x) => !x.valide).length
     dit(c.valide
@@ -1690,11 +1901,19 @@ addEventListener('click', (ev) => {
     return rendre()
   }
   if (ev.target.closest('[data-valide-tout]')) {
-    const posts = E.pieces.filter((c) => /posts|stories/.test(c.nom) && !c.valide)
-    for (const c of E.pieces) c.valide = true
-    dit('Tout est validé.' + (posts.length
-      ? ` Attention : ${posts.length} lots de posts et de stories sont passés d’un coup, alors qu’ils se valident un par un — la maquette ne les déplie pas, l’écran réel le fera.`
-      : ''))
+    /* « Tout valider » ne passe pas par-dessus la règle : un lot de neuf posts se
+       valide chez MET‑26, un par un. Ici on ne valide que ce qui est d’une pièce. */
+    const p = periode(E.periode)
+    const ouverts = E.pieces.filter((c) => {
+      const n = piecesDuLot(c, p).length
+      return n > 1 && etatsLot(c).filter((x) => x === 'validé').length < n
+    })
+    for (const c of E.pieces) if (!ouverts.includes(c)) c.valide = true
+    dit(ouverts.length
+      ? `Les pièces d’un seul tenant sont validées. ${ouverts.length} lot${ouverts.length > 1 ? 's' : ''} ` +
+        `rest${ouverts.length > 1 ? 'ent' : 'e'} : ${ouverts.map((c) => c.nom).join(', ')} — ils se valident ` +
+        'un par un, chez MET‑26.'
+      : 'Tout est validé : la production peut partir.')
     return rendre()
   }
   if (ev.target.closest('[data-lancer]')) {

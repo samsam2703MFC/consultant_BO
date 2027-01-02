@@ -302,9 +302,64 @@ const dit = (p) => p.locator('.vue.is-on .js-dit').textContent()
   verifier('une pièce se valide, et l’agent compte ce qui reste',
     (await dit(p)).includes('Il en reste'), (await dit(p)).slice(0, 80))
   await p.locator('[data-valide-tout]').click(); await p.waitForTimeout(220)
-  verifier('tout valider d’un coup rappelle la règle des posts un par un',
-    (await dit(p)).includes('un par un'), (await dit(p)).slice(0, 120))
+  verifier('« tout valider » ne passe pas par-dessus les lots',
+    (await dit(p)).includes('un par un, chez MET‑26'), (await dit(p)).slice(0, 130))
+  verifier('et le lancement reste hors d’atteinte', await p.locator('.card [data-lancer]').isDisabled())
   await p.screenshot({ path: D + '10-valider.png', fullPage: true })
+
+  console.log('\nL’atelier de MET‑26 : les pièces une par une')
+  await p.locator('.lien[data-lot="c5"]').click(); await p.waitForTimeout(260)
+  verifier('une pièce mène au community manager',
+    (await p.locator('#vue-lot .agent__qui').textContent()).includes('MET‑26'),
+    await p.locator('#titre').textContent())
+  verifier('le fil reste à l’étape 4',
+    (await p.locator('.fil__pas.is-ici').textContent()).includes('Les pièces') &&
+    (await p.locator('#vue-lot .agent__pas').textContent()).includes('9 posts Facebook'))
+  verifier('neuf posts, un par jour de la période', (await p.locator('.pas__l').count()) === 9,
+    (await p.locator('.pas__l').first().textContent()).replace(/\s+/g, ' ').trim() + ' … ' +
+    (await p.locator('.pas__l').last().textContent()).replace(/\s+/g, ' ').trim())
+  verifier('la photo du visuel est celle du webshop',
+    (await p.locator('.apercu img').getAttribute('src')).startsWith('data:image/jpeg'))
+  verifier('le visuel ne porte ni prix ni nom de magasin',
+    !/€|Corbais|Gosselies|Halle|Sombreffe/.test(await p.locator('.apercu').textContent()),
+    (await p.locator('.apercu').textContent()).replace(/\s+/g, ' ').trim().slice(0, 50))
+
+  await p.locator('[data-lot-refaire]').click(); await p.waitForTimeout(200)
+  verifier('« Refaire » ne fait pas avancer le lot',
+    (await dit(p)).includes('Je reprends') && (await p.locator('.pas__l.est-ici .pas__n').textContent()) === '1',
+    (await dit(p)).slice(0, 80))
+  for (let i = 0; i < 9; i++) { await p.locator('[data-lot-ok]').click(); await p.waitForTimeout(90) }
+  verifier('neuf oui ferment le lot',
+    (await dit(p)).includes('9 posts, 9 oui') && (await p.locator('.pas__l.est-fait').count()) === 9,
+    (await dit(p)).slice(0, 90))
+  await p.screenshot({ path: D + '12-atelier-cm.png', fullPage: true })
+
+  await p.locator('[data-lot-voir="3"]').click(); await p.waitForTimeout(200)
+  verifier('revenir sur une pièce rouvre celles qui suivent',
+    (await p.locator('.pas__l.est-fait').count()) === 3, (await dit(p)).slice(0, 80))
+  for (let i = 0; i < 6; i++) { await p.locator('[data-lot-ok]').click(); await p.waitForTimeout(90) }
+
+  await p.locator('.fil__pas').last().click(); await p.waitForTimeout(220)
+  await p.locator('[data-valide="c6"]').click(); await p.waitForTimeout(220)
+  verifier('valider un lot depuis l’étape 5 renvoie à MET‑26',
+    (await p.locator('#vue-lot').isVisible()) && (await dit(p)).includes('se valide à part'),
+    (await dit(p)).slice(0, 95))
+  for (let i = 0; i < 9; i++) { await p.locator('[data-lot-ok]').click(); await p.waitForTimeout(90) }
+  await p.locator('.fil__pas').last().click(); await p.waitForTimeout(220)
+  await p.locator('[data-valide-tout]').click(); await p.waitForTimeout(220)
+  // on ferme chaque lot, quel qu’il soit, puis on revalide le reste
+  for (const id of ['c1','c2','c3','c4','c6','c7','c8','c9','c10']) {
+    await p.locator(`.lien[data-lot="${id}"]`).click(); await p.waitForTimeout(160)
+    const n = await p.locator('.pas__l').count()
+    for (let i = 0; i < n; i++) {
+      if (await p.locator('[data-lot-ok]').isDisabled()) break      // lot déjà complet
+      await p.locator('[data-lot-ok]').click(); await p.waitForTimeout(70)
+    }
+    await p.locator('.fil__pas').last().click(); await p.waitForTimeout(160)
+  }
+  await p.locator('[data-valide-tout]').click(); await p.waitForTimeout(220)
+  verifier('tous les lots faits, le lancement s’ouvre',
+    !(await p.locator('.card [data-lancer]').isDisabled()), (await dit(p)).slice(0, 80))
   await p.locator('.card [data-lancer]').click(); await p.waitForTimeout(220)
   verifier('une fois tout validé, la production part',
     (await dit(p)).includes('part en production'), (await dit(p)).slice(0, 110))
