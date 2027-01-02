@@ -33,7 +33,46 @@ LES PIÈCES                 posts, stories, films, illustrations, bâches, écra
                            leaflets, newsletter, webshop, promo caisse
   ↓ et chacune a une date de « prêt le »
 LE RÉTRO-PLANNING          tout se calcule à rebours du premier jour de la période
+  ↓ et rien ne part sans
+LA VALIDATION              MET‑22 propose, Sam valide — les posts un par un
 ```
+
+## Un assistant, toujours le même chemin
+
+Demandé le 02/01/2027 : « que ce soit comme un assistant — chaque fois le même process du début à la fin, type fil
+d’Ariane, avec l’agent IA horizontal. »
+
+Sous la barre du haut, **cinq étapes, toujours dans cet ordre**, quelle que soit la porte d’entrée :
+
+```
+① L’année      ② Le trimestre   ③ La période       ④ Les pièces    ⑤ Valider
+  5 trimestres    Hiver 26‑27      Galette des rois    10 lots         10 à valider
+  9 périodes                       (ou la gamme)
+```
+
+Chaque étape dit **ce qu’elle porte**, pas seulement son nom : le trimestre ouvert, la période ouverte, le nombre de
+lots, ce qui reste à valider. Les étapes franchies portent un ✓ vert, celle où l’on est est soulignée en bordeaux,
+les suivantes restent pâles. On clique n’importe laquelle pour y aller.
+
+Juste dessous, **la bande de MET‑22**, horizontale et toujours à la même place, qui annonce l’étape (« ÉTAPE 3 SUR 5
+· LA PÉRIODE ») puis dit à quoi elle sert. En arrivant sur une étape il explique ; dès qu’on fait quelque chose, il
+commente ce qu’on vient de faire.
+
+Dans la barre du haut : l’étape précédente à gauche, et **« Suivant : … » en bordeaux** à droite — sauf à la
+dernière, où c’est « Lancer la production ». Quatre clics mènent de la frise de l’année au lancement.
+
+Le rail reste la navigation libre ; le fil est le chemin guidé. Les deux coexistent : on peut sauter à « Gammes de
+produits » sans passer par l’année, le fil se replace tout seul.
+
+### L’étape 5 : valider, puis lancer
+
+C’est « MET‑22 propose, je valide » rendu littéral. Le tableau liste les pièces avec leur auteur, leur échéance et
+leur état ; chacune a son « Valider ». **Le bouton « Lancer la production » reste hors d’atteinte tant qu’une pièce
+attend votre oui**, et l’agent dit combien il en reste. « Tout valider » existe, mais il rappelle alors que les
+posts et les stories se valident normalement **un par un** — neuf posts, neuf oui ; la maquette ne déplie pas les lots.
+
+À droite, « Validé, mais pas encore fait » : dire oui à une proposition ne produit pas la pièce. Une bâche validée
+dont l’échéance est passée reste une bâche que l’imprimeur ne rattrapera pas.
 
 ## Ce qui se glisse
 
@@ -170,6 +209,8 @@ surtout sont à confirmer : ils décident de tout le reste.
 ## Tranché par Sam
 
 - Le **trimestre** est le chef d’orchestre ; il est relié au bingo (04/01/2027).
+- L’écran se tient **comme un assistant** : cinq étapes, toujours les mêmes, en fil d’Ariane horizontal, avec MET‑22
+  dans la même bande à chaque étape (02/01/2027).
 - **MET‑22 propose, Sam valide.** MET‑26, le community manager, rédige et dessine.
 - Les **bâches** font partie des surfaces ; le **calendrier éditorial** disparaît, absorbé par « Réseaux sociaux ».
 - **Happy Promotion** est le module promotions de TF Buddy : on relie, on ne ressaisit pas.
@@ -200,8 +241,8 @@ surtout sont à confirmer : ils décident de tout le reste.
 ## Refaire les captures
 
 ```bash
-node essai.cjs   # 48 vérifications  : les dépôts, le formulaire, la période, la gamme,
-                 #  la mise en avant, la promotion, l’assistant, puis les captures
+node essai.cjs   # 62 vérifications  : le fil d’Ariane, les dépôts, le formulaire, la période,
+                 #  la gamme, la mise en avant, la promotion, la validation, puis les captures
 ```
 
 La recette ouvre la page dans un vrai navigateur, fait chaque geste au pointeur et vérifie qu’il agit — un geste

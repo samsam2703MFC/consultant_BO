@@ -60,6 +60,23 @@ b,strong{font-weight:400}
   border-bottom:1px solid var(--line);background:#fff}
 .topbar__kicker{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
 .topbar h1{font-size:26px;font-weight:400;letter-spacing:-.01em;margin:0}
+.fil{display:flex;align-items:center;gap:0;padding:0 24px;background:#fff;border-bottom:1px solid var(--line);
+  overflow-x:auto;flex:0 0 auto}
+.fil__pas{display:flex;align-items:center;gap:9px;padding:11px 12px;border:0;background:none;cursor:pointer;
+  color:var(--muted-2);font:inherit;font-size:12.5px;text-align:left;white-space:nowrap;
+  border-bottom:2px solid transparent;margin-bottom:-1px}
+.fil__pas:hover{color:var(--ink)}
+.fil__n{display:flex;align-items:center;justify-content:center;width:21px;height:21px;flex:0 0 21px;
+  border:1px solid var(--line);border-radius:6px;font-size:11px;color:var(--muted)}
+.fil__txt{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+.fil__txt i{font-style:normal;font-size:11px;color:var(--faint)}
+.fil__pas.is-fait .fil__n{border-color:var(--green);color:var(--green)}
+.fil__pas.is-ici{color:var(--accent);border-bottom-color:var(--accent)}
+.fil__pas.is-ici .fil__n{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.fil__pas.is-ici .fil__txt i{color:var(--accent)}
+.fil__pas.is-apres{color:var(--faint)}
+.fil__trait{flex:1 1 18px;min-width:14px;height:1px;background:var(--line)}
+.agent__pas{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:0 0 3px}
 .topbar__actions{display:flex;align-items:center;gap:10px}
 .body{flex:1;overflow-y:auto;padding:22px 24px 48px}
 .vue{display:none}
@@ -281,11 +298,13 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       <div><p class="topbar__kicker" id="kicker">Vue réseau</p><h1 id="titre">L’année</h1></div>
       <div class="topbar__actions" id="actions"></div>
     </header>
+    <nav class="fil" id="fil" aria-label="Les étapes"></nav>
     <main class="body">
       <section class="vue" id="vue-annee"></section>
       <section class="vue" id="vue-trimestre"></section>
       <section class="vue" id="vue-porteur"></section>
       <section class="vue" id="vue-retro"></section>
+      <section class="vue" id="vue-valider"></section>
     </main>
   </div>
 </div>
@@ -429,7 +448,7 @@ const DEPART = {
   vue: 'annee',
   trimestre: 'H27',
   periode: 'galette',
-  dit: 'L’année est posée sur les quatre saisons du bingo. Glissez une période ou une gamme pour la déplacer : le rétro‑planning suit.',
+  dit: '',   // rempli au démarrage par le conseil de l’étape
 }
 
 /* Les treize semaines de l’hiver — lues dans shared/src/data/fidelite_bingo.json. */
@@ -741,6 +760,7 @@ function agent(phrase, boutons) {
   return `<div class="card"><div class="agent">
     <span class="agent__port"><svg viewBox="0 0 320 280" aria-label="Spécialiste marketing"><use href="#met22"/></svg></span>
     <div style="flex:1">
+      <p class="agent__pas">Étape ${ouFil() + 1} sur ${FIL.length} · ${FIL[ouFil()].nom().toLowerCase()}</p>
       <p class="agent__qui">Spécialiste marketing · MET‑22 — il propose, vous validez</p>
       <p class="agent__dit js-dit">${phrase}</p>
       ${boutons ? `<div class="agent__rep">${boutons}</div>` : ''}
@@ -1378,6 +1398,63 @@ function creer() {
   rendre()
 }
 
+/* ── étape 5 · valider, puis lancer ────────────────────────────────────────
+   « MET‑22 propose, je valide » : rien ne part sans que Sam ait dit oui, et les
+   posts se valident un par un — c’est la règle, pas un détail d’écran. */
+function vueValider() {
+  const p = periode(E.periode)
+  const faits = E.pieces.filter((c) => c.valide).length
+  const tard = enRetard()
+  const reste = E.pieces.filter((c) => !c.valide)
+
+  $('#vue-valider').innerHTML = `
+    ${agent(E.dit)}
+    <div class="deux" style="grid-template-columns:1fr 320px">
+      <div>
+        <div class="card card--plat">
+          <p class="lab">Ce que MET‑22 propose pour « ${p.nom} »</p>
+          <table>
+            <thead><tr><th>Pièce</th><th>Par</th><th>Échéance</th><th>État</th><th class="num">Validée</th></tr></thead>
+            <tbody>${[...E.pieces].sort((a, b) => b.delai - a.delai).map((c) => `
+              <tr><td class="sec">${c.nom}</td><td class="gris">${c.qui}</td>
+                <td class="gris">${echeance(c.delai).nom}</td>
+                <td class="${/aucune|brouillon|à programmer/.test(c.etat) ? 'att' : 'gris'}">${c.etat}</td>
+                <td class="num"><button class="btn btn--sm${c.valide ? ' btn--vu' : ''}" data-valide="${c.id}">${
+                  c.valide ? 'Validée' : 'Valider'}</button></td></tr>`).join('')}</tbody>
+            <tfoot><tr><td colspan="5">Les posts et les stories se valident <b>un par un</b> : neuf posts, neuf oui.
+              Dix lignes ici pour les ${p.pieces} pièces de la période — une ligne vaut pour le lot, la maquette ne
+              les déplie pas.</td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <p class="lab" style="padding:0">Avant de lancer</p>
+          <div class="fait"><span>Période</span><b>${p.nom}</b></div>
+          <div class="fait"><span>Produits reliés</span><b>${p.produits.length}</b></div>
+          <div class="fait"><span>Mis en avant</span><b>${misEnAvant(p).length}</b></div>
+          <div class="fait"><span>Pièces validées</span><b class="${faits === E.pieces.length ? 'vert' : ''}">${faits} / ${E.pieces.length}</b></div>
+          <div class="fait"><span>Encore à faire, échéance proche</span><b class="${tard.length ? 'att' : ''}">${tard.length || '—'}</b></div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="btn btn--sm" data-valide-tout>Tout valider</button>
+            <button class="btn btn--sm btn--primary"${reste.length ? ' disabled' : ''} data-lancer>Lancer la production</button>
+          </div>
+          <p class="note" style="margin:11px 0 0">${reste.length
+            ? `<b>${reste.length}</b> pièce${reste.length > 1 ? 's' : ''} attend${reste.length > 1 ? 'ent' : ''} votre oui.
+               Rien ne part tant qu’il en reste une.`
+            : 'Tout est validé : la production peut partir.'}</p>
+        </div>
+        ${tard.length ? `<div class="card">
+          <p class="lab" style="padding:0">Validé, mais pas encore fait</p>
+          ${tard.map((c) => `<div class="fait"><span>${c.nom}</span><b class="att">${echeance(c.delai).nom}</b></div>`).join('')}
+          <p class="note" style="margin:11px 0 0">Dire oui à la proposition ne produit pas la pièce : celles-ci sont
+            encore à faire et leur échéance est proche ou passée. L’imprimeur, lui, ne rattrape pas.</p>
+        </div>` : ''}
+      </div>
+    </div>`
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    CRÉER UNE PROMOTION — Happy Promotion, le module promotions de TF Buddy
    Routes : POST /api/v1/admin/promotions/{sorte} et /api/v1/admin/voucher-campaigns.
@@ -1508,15 +1585,62 @@ function validerPromo() {
    RENDU ET NAVIGATION
    ═══════════════════════════════════════════════════════════════════════════ */
 
+/* Le fil d’Ariane : le même chemin du début à la fin, à chaque fois.
+   Une étape dit ce qu’elle porte, pas seulement son nom. */
+const FIL = [
+  { id:'annee',     vue:'annee',     nom:() => 'L’année',
+    sous:() => E.trimestres.length + ' trimestres · ' + E.periodes.length + ' périodes' },
+  { id:'trimestre', vue:'trimestre', nom:() => 'Le trimestre',
+    sous:() => E.trimestres.find((x) => x.id === E.trimestre).nom },
+  { id:'porteur',   vue:'porteur',   nom:() => (estGamme() ? 'La gamme' : 'La période'),
+    sous:() => porte().nom },
+  { id:'retro',     vue:'retro',     nom:() => 'Les pièces',
+    sous:() => E.pieces.length + ' lots' },
+  { id:'valider',   vue:'valider',   nom:() => 'Valider',
+    sous:() => { const r = E.pieces.filter((c) => !c.valide).length; return r ? r + ' à valider' : 'tout est validé' } },
+]
+const ouFil = () => Math.max(0, FIL.findIndex((f) => f.vue === E.vue))
+
+/* Ce que MET‑22 dit en arrivant sur une étape. Une action qui vient d’avoir lieu
+   garde la parole : on ne remplace le mot que quand on change d’étape pour rien. */
+const CONSEIL = {
+  annee: () => 'Une année est toujours la même : quatre trimestres de treize semaines, les saisons du bingo. ' +
+    'Posez vos périodes et vos gammes sur la frise — tout le reste en descend.',
+  trimestre: () => 'Le trimestre est le chef d’orchestre : treize semaines, ses périodes, ses gammes, son bingo. ' +
+    'Choisissez ce qui va porter la campagne commerciale.',
+  porteur: () => estGamme()
+    ? 'Une gamme, c’est ce qui est sur la carte. Donnez-lui ses produits et leurs dates ; une action viendra les ' +
+      'mettre en avant sans les reprendre.'
+    : 'Une action : ses produits, leurs dates, leurs promotions. Ce qu’une gamme tient déjà, mettez-le en avant ' +
+      'plutôt que de le relier une seconde fois.',
+  retro: () => 'Tout se calcule à rebours du premier jour. Glissez une pièce d’une échéance à l’autre : je vous dis ' +
+    'tout de suite ce qui ne suivra pas.',
+  valider: () => 'Je propose, vous validez. Rien ne part tant qu’une pièce attend votre oui, et les posts se valident ' +
+    'un par un.',
+}
+
+function filHtml() {
+  const ici = ouFil()
+  return FIL.map((f, i) => `${i ? '<span class="fil__trait"></span>' : ''}
+    <button class="fil__pas ${i === ici ? 'is-ici' : i < ici ? 'is-fait' : 'is-apres'}"
+      data-vue="${f.vue}"${f.id === 'porteur' ? ` data-porte="${E.porte}"` : ''}
+      ${i === ici ? 'aria-current="step"' : ''}>
+      <span class="fil__n">${i < ici ? '✓' : i + 1}</span>
+      <span class="fil__txt">${f.nom()}<i>${f.sous()}</i></span>
+    </button>`).join('')
+}
+
 const TITRES = {
   annee: ['Vue réseau', 'L’année'],
   trimestre: ['Le trimestre', 'Campagne commerciale'],
   porteur: ['La période', 'Une action spéciale'],
   retro: ['La production', 'Rétro‑planning'],
+  valider: ['La production', 'Valider et lancer'],
 }
 
 function rendre() {
   $('#rail').innerHTML = railHtml()
+  $('#fil').innerHTML = filHtml()
   const [k, t] = TITRES[E.vue]
   $('#kicker').textContent = E.vue !== 'porteur' ? k
     : estGamme()
@@ -1526,28 +1650,60 @@ function rendre() {
   $('#titre').textContent = E.vue === 'trimestre'
     ? E.trimestres.find((x) => x.id === E.trimestre).nom
     : E.vue === 'porteur' ? porte().nom : E.vue === 'retro' ? periode(E.periode).nom : t
-  $('#actions').innerHTML = E.vue === 'trimestre'
-    ? '<button class="btn btn--sm">Modifier</button><button class="btn btn--sm btn--primary">Valider le trimestre</button>'
-    : E.vue === 'retro'
-      ? '<button class="btn btn--sm">Tout remettre à zéro</button><button class="btn btn--sm btn--primary">Lancer la production</button>'
-      : E.vue === 'porteur'
-        ? (estGamme()
-            ? '<button class="btn btn--sm" data-ouvre="annee">La frise de l’année</button>'
-            : '<button class="btn btn--sm" data-ouvre="trimestre" data-id="' + E.trimestre + '">Le trimestre</button>')
-        : ''
-  vueAnnee(); vueTrimestre(); vuePorteur(); vueRetro()
-  for (const v of ['annee', 'trimestre', 'porteur', 'retro']) $('#vue-' + v).classList.toggle('is-on', v === E.vue)
+  /* L’assistant avance toujours dans le même sens : on peut reculer, et l’étape
+     suivante est l’action principale — sauf à la dernière, qui lance. */
+  const i = ouFil(), apres = FIL[i + 1]
+  $('#actions').innerHTML =
+    (i ? `<button class="btn btn--sm" data-fil="${i - 1}">${FIL[i - 1].nom()}</button>` : '') +
+    (apres
+      ? `<button class="btn btn--sm btn--primary" data-fil="${i + 1}">Suivant : ${apres.nom().toLowerCase()}</button>`
+      : '<button class="btn btn--sm btn--primary" data-lancer>Lancer la production</button>')
+  vueAnnee(); vueTrimestre(); vuePorteur(); vueRetro(); vueValider()
+  for (const v of ['annee', 'trimestre', 'porteur', 'retro', 'valider']) $('#vue-' + v).classList.toggle('is-on', v === E.vue)
   sauver()
 }
 
-function aller(vue) {
+function aller(vue, garderLeMot) {
+  const change = vue !== E.vue
   E.vue = vue
+  if (!garderLeMot && change && CONSEIL[vue]) E.dit = CONSEIL[vue]()
   if (location.hash.slice(1) !== vue) location.hash = vue
   rendre()
   $('.body').scrollTop = 0
 }
 
 addEventListener('click', (ev) => {
+  const fl = ev.target.closest('[data-fil]')
+  if (fl) {
+    const f = FIL[+fl.dataset.fil]
+    if (f.id === 'porteur' && estGamme()) E.porte = 'periode'
+    return aller(f.vue)
+  }
+  const vd = ev.target.closest('[data-valide]')
+  if (vd) {
+    const c = E.pieces.find((x) => x.id === vd.dataset.valide)
+    c.valide = !c.valide
+    const reste = E.pieces.filter((x) => !x.valide).length
+    dit(c.valide
+      ? `« ${c.nom} » est validée.` + (reste ? ` Il en reste ${reste}.` : ' Tout est validé : la production peut partir.')
+      : `« ${c.nom} » repasse à valider. Rien ne part tant qu’il en reste une.`)
+    return rendre()
+  }
+  if (ev.target.closest('[data-valide-tout]')) {
+    const posts = E.pieces.filter((c) => /posts|stories/.test(c.nom) && !c.valide)
+    for (const c of E.pieces) c.valide = true
+    dit('Tout est validé.' + (posts.length
+      ? ` Attention : ${posts.length} lots de posts et de stories sont passés d’un coup, alors qu’ils se valident un par un — la maquette ne les déplie pas, l’écran réel le fera.`
+      : ''))
+    return rendre()
+  }
+  if (ev.target.closest('[data-lancer]')) {
+    const reste = E.pieces.filter((c) => !c.valide).length
+    if (reste) { dit(`${reste} pièce${reste > 1 ? 's' : ''} attend${reste > 1 ? 'ent' : ''} encore votre oui : rien ne part.`); return aller('valider') }
+    dit(`« ${periode(E.periode).nom} » part en production : ${E.pieces.length} pièces, sur toutes les surfaces. ` +
+      'Les posts sont programmés, l’imprimeur reçoit la bâche et le leaflet, la régie prend les écrans.')
+    return aller('valider', true)
+  }
   const r = ev.target.closest('[data-vue]')
   if (r) { if (r.dataset.porte) E.porte = r.dataset.porte; return aller(r.dataset.vue) }
   const plus = ev.target.closest('[data-ajout]')
@@ -1688,6 +1844,7 @@ function demarrer(repris) {
   if (bon) E = repris
   const v = location.hash.slice(1)
   if (TITRES[v]) E.vue = v
+  if (!E.dit) E.dit = (CONSEIL[E.vue] || CONSEIL.annee)()
   rendre()
 }
 

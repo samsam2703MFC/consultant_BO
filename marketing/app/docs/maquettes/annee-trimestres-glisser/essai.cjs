@@ -71,7 +71,29 @@ const dit = (p) => p.locator('.vue.is-on .js-dit').textContent()
   await p.waitForTimeout(300)
 
   console.log('\nLa frise de l’année')
-  verifier('la barre du haut ne répète plus « Créer l’année »', (await p.locator('#actions').innerHTML()) === '')
+  // la barre porte maintenant l’avance de l’assistant, mais jamais « Créer l’année », qui est dans le rail
+  verifier('la barre du haut ne répète plus « Créer l’année »',
+    !(await p.locator('#actions').textContent()).includes('Créer l’année'),
+    await p.locator('#actions').textContent())
+
+  console.log('\nLe fil d’Ariane : le même chemin à chaque fois')
+  verifier('cinq étapes, toujours dans le même ordre', (await p.locator('.fil__pas').count()) === 5,
+    (await p.locator('#fil').textContent()).replace(/\s+/g, ' ').trim().slice(0, 95))
+  verifier('la première est celle où l’on est', (await p.locator('.fil__pas.is-ici').textContent()).includes('L’année'))
+  verifier('l’agent dit à quelle étape on en est',
+    (await p.locator('.vue.is-on .agent__pas').textContent()).includes('Étape 1 sur 5'))
+  verifier('et ce que cette étape attend de vous',
+    (await dit(p)).includes('quatre trimestres de treize semaines'), (await dit(p)).slice(0, 70))
+  await p.locator('#actions [data-fil]').click(); await p.waitForTimeout(220)
+  verifier('en changeant d’étape, il dit à quoi elle sert',
+    (await dit(p)).includes('chef d’orchestre'), (await dit(p)).slice(0, 70))
+  verifier('« Suivant » avance d’une étape',
+    (await p.locator('.fil__pas.is-ici').textContent()).includes('Le trimestre') &&
+    (await p.locator('.fil__pas.is-fait').count()) === 1,
+    await p.locator('#kicker').textContent())
+  await p.locator('.fil__pas').first().click(); await p.waitForTimeout(220)
+  verifier('une étape du fil y ramène', (await p.locator('.fil__pas.is-ici').textContent()).includes('L’année'))
+
   verifier('la ligne « Toujours là » est retirée', !(await p.content()).includes('Toujours là'))
   verifier('un « + » sur les périodes et sur les gammes', (await p.locator('.ajout').count()) === 2)
 
@@ -261,6 +283,31 @@ const dit = (p) => p.locator('.vue.is-on .js-dit').textContent()
   verifier('une pièce change d’échéance, et l’imprimeur est signalé',
     (await dit(p)).includes('imprimeur'), (await dit(p)).slice(0, 100))
   await p.screenshot({ path: D + '3-retro.png', fullPage: true })
+
+  console.log('\nAller au bout du chemin, puis valider')
+  await p.locator('.fil__pas').first().click(); await p.waitForTimeout(200)
+  for (let i = 0; i < 4; i++) { await p.locator('#actions [data-fil]').last().click(); await p.waitForTimeout(200) }
+  verifier('quatre « Suivant » mènent de l’année à la validation',
+    (await p.locator('.fil__pas.is-ici').textContent()).includes('Valider') &&
+    (await p.locator('.fil__pas.is-fait').count()) === 4,
+    await p.locator('#titre').textContent())
+  verifier('la dernière étape n’a plus de « Suivant », mais « Lancer »',
+    (await p.locator('#actions [data-lancer]').count()) === 1 &&
+    (await p.locator('#actions [data-fil]').count()) === 1)
+
+  await p.locator('[data-lancer]').first().click(); await p.waitForTimeout(220)
+  verifier('lancer sans tout valider est refusé', (await dit(p)).includes('rien ne part'), (await dit(p)).slice(0, 80))
+  verifier('le bouton de lancement est hors d’atteinte', await p.locator('.card [data-lancer]').isDisabled())
+  await p.locator('[data-valide="c10"]').click(); await p.waitForTimeout(200)
+  verifier('une pièce se valide, et l’agent compte ce qui reste',
+    (await dit(p)).includes('Il en reste'), (await dit(p)).slice(0, 80))
+  await p.locator('[data-valide-tout]').click(); await p.waitForTimeout(220)
+  verifier('tout valider d’un coup rappelle la règle des posts un par un',
+    (await dit(p)).includes('un par un'), (await dit(p)).slice(0, 120))
+  await p.screenshot({ path: D + '10-valider.png', fullPage: true })
+  await p.locator('.card [data-lancer]').click(); await p.waitForTimeout(220)
+  verifier('une fois tout validé, la production part',
+    (await dit(p)).includes('part en production'), (await dit(p)).slice(0, 110))
 
   console.log('\nL’assistant')
   await p.locator('#btnAssistant').click(); await p.waitForTimeout(160)
