@@ -107,7 +107,8 @@ ceux de la racine du dépôt.
     visuel, versée une fois en photo `image-de-film` — on ne la refabrique pas à chaque aperçu), une ANIMATION (le
     film glisse SOUS le SVG animé, la régie le met dessous au rendu ; le post garde sa photo pour Instagram et sa
     vidéo pour Facebook), un MINI-FILM (2 à 4 morceaux bout à bout, 5 s au plus, rendus par la régie et reversés).
-    La carte du post porte `fondFilm` (`CarteSiege.tsx`, ligne « Le fond »).
+    La carte du post porte `fondFilm` (`CarteSiege.tsx`, ligne « Le fond »). Captures de l'écran LIVRÉ, avant et
+    après, prises le 02/01/2027 : `docs/maquettes/films-mediatheque-social/` (images 12 à 19).
   - **Le produit n'est jamais dans le film** (§9.4) : un montage dont un morceau porte une étiquette `produit` est
     refusé en 422, avec la phrase qui le dit ; le reste est dit à l'écran, parce qu'aucun serveur ne voit ce qu'une
     image montre. Le produit se pose par-dessus, en VRAIE photo (règle du 27/12/2026). **Rien ne part sans le clic** :

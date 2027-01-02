@@ -9,8 +9,13 @@ Maquette du 01/01/2027. Sam, en deux demandes :
 > médiathèque. »
 
 C'est le **lot 3** de la spec `docs/superpowers/specs/2027-01-01-films-au-trait-community-manager-design.md`, §9.
-**Rien n'est codé.** Les écrans de la régie (le tiroir Mini-films, « Créer un mini-film ») sont déjà dessinés et
+Les écrans de la régie (le tiroir Mini-films, « Créer un mini-film ») sont déjà dessinés et
 validés dans `signage/docs/maquettes/films-au-trait/` : ils ne sont pas redessinés ici.
+
+Ce dossier tient **deux séries** : la maquette du 01/01/2027, faite avant d'écrire une ligne (images 1 à 11), et
+les captures du 02/01/2027, prises une fois le lot 3 livré (images 12 à 19, demande de Sam : « Fais la même chose
+pour le panneau Créer un post »). La maquette a été validée, puis codée — commits `1c3320a5`, `efe63f71`,
+`b6503123`, `dcf0bb3b` et `a3c4ccde`.
 
 ## Les images
 
@@ -55,8 +60,10 @@ que la maquette montre exactement ce que le CSS de l'écran en fera. Aucun fichi
 
 **Montage, et dit comme tel :** l'image 9. Elle compose un instant du film (fond, fondu à 40 % sur le crème),
 le dessin au trait du produit recoloré en rubis, le logo officiel et les textes dans les polices de la marque
-(GC Vank, Gotham). Le moteur de visuels du Social **n'accepte pas encore** une image de film en fond : c'est
-précisément ce que §9.5 liste comme manquant. Le visuel des cartes 6 à 8 reste donc celui d'aujourd'hui.
+(GC Vank, Gotham). Au 01/01/2027, le moteur de visuels du Social n'acceptait pas encore une image de film en
+fond — c'était ce que §9.5 listait comme manquant, et le visuel des cartes 6 à 8 était donc celui d'alors.
+**Ce n'est plus vrai depuis le lot 3** : l'image 15 montre le vrai moteur posant l'instant du film sous le
+voile de crème, le titre, le prix et le produit par-dessus.
 
 ## Zéro mini-film dans la bibliothèque aujourd'hui
 
@@ -120,3 +127,47 @@ ne les contient pas. Rien n'est ajouté au dépôt pour autant, pas même un lie
 
 La maquette attend la validation de Sam. Le code ne commence qu'après — sa règle
 (spec §8, point 4 : « Les maquettes avant / après de chaque écran touché, avant tout code »).
+
+
+---
+
+# Ce qui est livré · le panneau « Créer un post » (02/01/2027)
+
+Le lot 3 est codé. Ces images-ci ne proposent plus rien : ce sont **des captures du vrai panneau**, avant et
+après, prises en conduisant l'écran. Aucun élément n'est posé dans le DOM — pas de liseré vert dans cette série.
+
+| # | Image | Ce que c'est |
+|---|---|---|
+| 19 | `19-livre-avant-apres-annote.png` | **La planche** : l'avant et l'après, annotés. C'est celle à regarder d'abord. |
+| 12 | `12-livre-avant-carte-post.png` | AVANT (commit `342350fe`) : « Le post » passe directement à « Mise en page ». |
+| 13 | `13-livre-apres-carte-post.png` | APRÈS : la ligne « Le fond », sur « Aplat de la charte » — l'état par défaut. |
+| 14 | `14-livre-apres-le-fond-photo.png` | La liste en PHOTO : des images de film déjà versées. |
+| 15 | `15-livre-apres-fond-pose.png` | **L'instant du film devenu le fond**, voilé de crème, le produit par-dessus. |
+| 16 | `16-livre-apres-le-fond-animation.png` | La liste en ANIMATION : des films (19 sur le banc). |
+| 17 | `17-livre-apres-carte-animation.png` | La carte en animation : le film est glissé dessous PAR LA RÉGIE, au rendu. |
+| 18 | `18-livre-apres-en-faire.png` | D'où vient ce qu'on choisit : « En faire… », sur la fiche d'une vidéo. |
+
+## Ce que ces captures ne montrent pas
+
+1. **Troop ne répond pas depuis une session cloud** : les propositions de post viennent du banc de capture du
+   dépôt (`docs/maquettes/trooper-siege-tous-magasins/banc/router.php`, qui refuse toute base dont le nom ne
+   finit pas par `_test`). Tout le reste est le vrai code : l'API Social, la médiathèque, la liste des films, le
+   moteur de visuels.
+2. **La photo détourée du produit n'arrive pas** : elle est servie par un hôte que cette session ne peut pas
+   joindre. Le visuel retombe sur l'illustration au trait — exactement ce qu'il fait en ligne quand la photo
+   manque. Ce n'est donc pas un trucage, c'est un chemin de repli.
+3. Les fonds proposés sont de vrais médias de la base du banc : les quatre illustrations animées rendues par la
+   régie, les morceaux coupés par l'écran « Déposer un film » (voir `docs/maquettes/deposer-un-film/`), et
+   l'image d'instant « Vitrine de midi — instant ».
+
+## Refaire ces images
+
+Les quatre services ci-dessus, plus l'API du module et le « public » du banc sur le même hôte (c'est lui qui
+sert les fichiers des médias à la régie, par `url_publique`). Puis, dans ce dossier :
+
+```bash
+node capturer-livre-post.cjs    . 5173 apres   # 13 à 17
+node capturer-livre-post.cjs    . 5174 avant   # 12, depuis un worktree au commit 342350fe
+node capturer-livre-enfaire.cjs . 5173 apres   # 18
+PW_DIR=… node annoter-livre-post.mjs           # 19
+```
