@@ -1,4 +1,4 @@
-name: Sonde — le disque du serveur (lecture seule)
+name: Sonde — le disque et Apache du serveur
 
 # Le 02/01/2027, « Deploy — Cockpit CEO » s'est arrêté avant de copier : le disque de 25 Go est plein à 100 %
 # (0 Mo libres après le ménage). Le site ne répond plus (MySQL n'écrit plus : docs/DEPLOIEMENT.md › « Disque plein »).
@@ -77,4 +77,34 @@ jobs:
             printf '    %-55s → HTTP %s\n' "$u" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$u" 2>/dev/null || echo 000)"
           done
           systemctl is-active apache2 mysql 2>/dev/null | sed 's/^/    service : /' || true
+          SH
+
+      - name: Apache — pourquoi il est tombé, puis le relancer
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" 'bash -s' <<'SH'
+          set -u
+          echo "=== A. État et cause ==="
+          systemctl status apache2 --no-pager -l 2>&1 | head -25
+          echo; echo "--- journal d apache2 (50 dernières lignes) ---"
+          journalctl -u apache2 --no-pager -n 50 2>&1 | tail -50
+          echo; echo "--- /var/log/apache2/error.log (30 dernières) ---"
+          tail -n 30 /var/log/apache2/error.log 2>/dev/null
+          echo; echo "=== B. La configuration tient-elle ? ==="
+          apache2ctl configtest 2>&1 | tail -10
+          echo; echo "=== C. Place libre avant relance ==="; df -hP /
+          echo; echo "=== D. Relance ==="
+          if apache2ctl configtest >/dev/null 2>&1; then
+            systemctl reset-failed apache2 2>/dev/null || true
+            systemctl restart apache2 2>&1 | tail -5
+            sleep 3
+            echo "    apache2 : $(systemctl is-active apache2)"
+          else
+            echo "    configuration invalide — rien relancé, à corriger d abord."
+          fi
+          echo; echo "=== E. Le site répond-il ? ==="
+          for u in http://127.0.0.1/consulant_bo/ http://127.0.0.1/consulant_bo/api/cockpit/meta http://127.0.0.1/marketing/ ; do
+            printf '    %-52s → HTTP %s\n' "$u" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$u" 2>/dev/null || echo 000)"
+          done
           SH
