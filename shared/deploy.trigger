@@ -841,3 +841,4 @@
 2027-01-02T10:20:25Z Investisseurs : « La marque › Le magasin » dans l'espace connecté, images déposées dans Gestion › Documents
 2027-01-02T10:30:03Z Investisseurs : La marque › Le magasin, légende et format des images
 2027-01-02T10:39:58Z Kontrola fakturowania palet (Sprzedaż › Faktury i płatności) : paleta zafakturowana ? komu ? duplikaty WDT ; roczny raport PDF dla klienta, do wysłania e-mailem (migracje 284 i 285) (#829)
+2027-01-02T11:50:36Z Investisseurs : pages Le suivi, La technologie et Le marketing dans l'espace connecté

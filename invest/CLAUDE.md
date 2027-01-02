@@ -54,6 +54,10 @@ JavaScript et CSS à la main, sans construction : `invest.js` (`window.INVEST` :
   besoin avant la fin du prêt, reçoit « ce n'est pas le bon moment » ; les actions ne se proposent que si la marque en vend.
 - **« La marque › Le magasin »** (d'après le dossier de Dour) : cinq images déposées par l'équipe (Gestion › Documents,
   `inv_document` cible `vue`, `INVEST_VUES`). **Jamais dans le dépôt, qui est public.** Une place vide garde son texte.
+- **« La marque › Le suivi, La technologie, Le marketing »** (02/01/2027) : textes fixes dans `espace.js`. Le rythme des contrôles
+  vient de l'annexe 18 du DIP (écrit « prévu » : Sam n'a pas confirmé qu'il est tenu partout), la visio de chaque semaine du
+  cockpit. Les écrans (`photos/sy-*.webp`) sont ceux du « Magasin démo » de `panel/tools/videos` (données inventées, dit sous
+  l'image) : jamais l'écran d'un vrai magasin.
 - Fichiers (CV, contrats, comptes) : en base, 8 Mo au plus, servis après vérification des droits
   (`investDocumentPermis`). Vidéo : un lien https.
 
