@@ -218,6 +218,43 @@ const dit = (p) => p.locator('.vue.is-on .js-dit').textContent()
     (await p.locator('.sidebar__item.is-active').count()) === 1 &&
     (await p.locator('.sidebar__item.is-active').textContent()).includes('Périodes'))
 
+  console.log('\nMettre en avant un produit déjà sur la carte')
+  await p.locator('.sidebar__item[data-vue="annee"]').click(); await p.waitForTimeout(220)
+  await p.locator('.case[data-titre="L’Avent, le cougnou"]').click(); await p.waitForTimeout(260)
+  verifier('un produit n’est jamais à la fois relié et mis en avant',
+    (await p.locator('.prods .prod:not(.prod--gamme)').count()) === 0 &&
+    (await p.locator('.prod--gamme').count()) === 1, 'aucun doublon')
+  verifier('une période montre ce qu’une gamme tient déjà',
+    (await p.locator('.prod--gamme').count()) === 1 &&
+    (await p.locator('.prod__source').first().textContent()).includes('Gamme des fêtes'),
+    (await p.locator('.prod__source').first().textContent()).replace(/\s+/g, ' ').trim().slice(0, 70))
+  verifier('ses dates ne se modifient pas depuis la période',
+    (await p.locator('.prod--gamme .prod__dates').count()) === 0)
+  // ce cougnou a reçu une promotion dans la gamme, plus haut : elle s’affiche comme telle
+  verifier('sa promotion est marquée comme celle de la gamme',
+    (await p.locator('.prod--gamme .prod__promo i').textContent()) === 'de la gamme')
+  const propose = await p.locator('[data-avant-oui]').count()
+  verifier('les autres produits des gammes en cours sont proposés', propose >= 2, propose + ' proposés')
+
+  await p.locator('[data-avant-oui]').first().click(); await p.waitForTimeout(220)
+  verifier('mettre en avant ne relie pas le produit',
+    (await dit(p)).includes('elle ne le reprend pas') &&
+    (await p.locator('.prod--gamme').count()) === 2, (await dit(p)).slice(0, 100))
+  const fait = await p.locator('#vue-porteur .fait').filter({ hasText: 'Mis en avant' }).textContent()
+  verifier('le compteur les distingue des produits reliés', fait.includes('2'), fait.trim())
+  await p.screenshot({ path: D + '9-mise-en-avant.png', fullPage: true })
+
+  await glisser(p, '.mini__prise[data-titre="Cougnou - Sucre & Chocolat"]', '.prods')
+  verifier('on peut aussi l’y glisser', (await p.locator('.prod--gamme').count()) === 3)
+  await p.locator('.cat', { hasText: 'Cougnou' }).click(); await p.waitForTimeout(200)
+  await glisser(p, '.bacprod .mini[data-titre="Cougnou - Sucre"]', '.prods')
+  verifier('relier un produit déjà mis en avant est refusé, et expliqué',
+    (await dit(p)).includes('en ferait deux lignes'), (await dit(p)).slice(0, 95))
+  await p.locator('.prod--gamme [data-avant-non]').first().click(); await p.waitForTimeout(220)
+  verifier('le retirer le laisse sur la carte',
+    (await dit(p)).includes('Il reste sur la carte') && (await p.locator('.prod--gamme').count()) === 2,
+    (await dit(p)).slice(0, 95))
+
   console.log('\nLe rétro-planning')
   await p.locator('.sidebar__item[data-vue="retro"]').click(); await p.waitForTimeout(220)
   await glisser(p, '.piece[data-titre="Bâche vitrine"]', '.col[data-delai="2"]')

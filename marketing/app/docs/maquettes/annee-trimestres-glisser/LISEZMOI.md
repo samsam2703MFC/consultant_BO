@@ -44,6 +44,7 @@ LE RÉTRO-PLANNING          tout se calcule à rebours du premier jour de la pé
 | Le trimestre | une **promotion**, un **tag** | la zone d’une période | il s’y relie ; l’agent rappelle la règle (la promotion n’est jamais recopiée) |
 | La période **ou la gamme** | un **produit** du webshop | la grille des produits | il s’y relie avec les bornes de ce qui le porte, que l’on change ensuite ligne par ligne |
 | La période **ou la gamme** | **toute une catégorie** | la grille des produits | elle s’y relie ; la promotion portera sur `category_ids` et suivra les produits qui y entrent |
+| La période | un **produit d’une gamme en cours** | la grille des produits | l’action le met en avant ; il reste dans sa gamme, avec ses dates et sa promotion |
 | Le rétro-planning | une **pièce** | une échéance (J − 15 … jour J) | son délai change ; l’agent alerte si l’imprimeur ne suivra pas |
 
 Un dépôt qui chevauche n’efface jamais ce qui était là : la ligne se dédouble. Cliquer sur un trimestre l’ouvre,
@@ -83,6 +84,23 @@ produit » se lit des deux façons, et TF Buddy accepte les deux (`product_ids` 
 Pourquoi des dates par produit : la galette court du 29 décembre au 6 janvier, mais une pâtisserie de Saint‑Valentin
 ne sort que sur les cinq derniers jours de sa période. Dans une gamme, même chose : les cougnous s’arrêtent le
 26 décembre quand la gamme des fêtes tient jusqu’au 31. Une seule plage pour tout ne suffit pas.
+
+### Mettre en avant un produit déjà sur la carte
+
+Demandé le 02/01/2027 : « rajouter les produits de gamme standard mis en avant pour cette action ou période. »
+
+Une période n’a pas à relier un produit que la gamme tient déjà. À droite, **« Déjà sur la carte — les gammes en
+cours »** liste les produits des gammes dont les dates croisent la période ; un bouton « En avant » (ou un glisser)
+les met en vitrine de l’action. Ils apparaissent alors dans la grille, sur fond crème, avec leur origine :
+« Déjà sur la carte par Gamme des fêtes · du 22 nov. au 26 déc. ».
+
+**Mettre en avant, ce n’est pas relier.** Le produit reste dans sa gamme : ses dates ne se modifient pas depuis la
+période (un bouton ouvre la gamme), et sa promotion est celle de la gamme, marquée comme telle. Le compteur les
+sépare : « Produits reliés » d’un côté, « Mis en avant, déjà sur la carte » de l’autre.
+
+Un produit n’est **jamais les deux à la fois** : un produit déjà relié ne se propose plus à la mise en avant, et
+glisser depuis le catalogue un produit déjà mis en avant est refusé avec la raison — sinon la même chose existerait
+deux fois, avec deux jeux de dates.
 
 **Ce qui distingue les deux écrans** : une période affiche ses pièces, son tag et le bouton du rétro‑planning ; une
 gamme affiche ses mois et les trimestres qu’elle traverse, et dit qu’elle n’a ni tag ni illustration — ce n’est pas
@@ -158,6 +176,8 @@ surtout sont à confirmer : ils décident de tout le reste.
 - Dans une période : les **produits par catégorie**, avec leur propre plage de dates, la **photo du webshop**, et la
   promotion reliée ou un « + » pour la créer (02/01/2027).
 - **Les gammes portent des produits elles aussi** (02/01/2027) — même écran, mêmes dates par produit, mêmes promotions.
+- Une période **met en avant** les produits de gamme standard qui tournent pendant elle, au lieu de les relier une
+  seconde fois (02/01/2027).
 
 ## Ce qui reste à décider
 
@@ -180,7 +200,8 @@ surtout sont à confirmer : ils décident de tout le reste.
 ## Refaire les captures
 
 ```bash
-node essai.cjs   # 38 vérifications  : les dépôts, le formulaire, la période, la gamme, la promotion, l’assistant, les captures
+node essai.cjs   # 48 vérifications  : les dépôts, le formulaire, la période, la gamme,
+                 #  la mise en avant, la promotion, l’assistant, puis les captures
 ```
 
 La recette ouvre la page dans un vrai navigateur, fait chaque geste au pointeur et vérifie qu’il agit — un geste

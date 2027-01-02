@@ -152,6 +152,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .prod__dates input{height:30px;padding:0 7px;border:1px solid var(--line);border-radius:7px;background:#fff;
   font:inherit;font-size:12px;color:var(--ink);min-width:0}
 .prod--hors{border-color:var(--prize)}
+.prod--gamme{background:var(--total-line)}
+.prod__source{margin:2px 0 0;font-size:11.5px;color:var(--muted-2)}
 .prod__hors{margin:7px 0 0;font-size:11px;line-height:1.35;color:var(--prize-ink);background:var(--prize-soft);
   border-radius:6px;padding:5px 8px}
 .prod__promo{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;margin-top:9px}
@@ -168,6 +170,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .cat.is-on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .bacprod{display:flex;flex-direction:column;gap:6px}
 .mini{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:6px}
+.mini__prise{display:flex;align-items:center;gap:9px;flex:1;min-width:0;cursor:grab}
+.mini__txt{min-width:0}
 .mini img{width:38px;height:38px;flex:0 0 38px;border-radius:6px;object-fit:cover;display:block}
 .mini__non{width:38px;height:38px;flex:0 0 38px;border-radius:6px;background:var(--chip)}
 .mini span{display:block;font-size:12px;line-height:1.25}
@@ -351,14 +355,14 @@ const DEPART = {
   ],
   periodes: [
     { id:'galette',  nom:'Galette des rois',  mois:1,  duree:1, dates:'29 déc → 6 janv', sem:'S6 → S7',
-      tag:'galette-des-rois', illu:'faite', du:'2026-12-29', au:'2027-01-06',
+      tag:'galette-des-rois', illu:'faite', du:'2026-12-29', au:'2027-01-06', avant:[],
       produits:[
         { id:4100013, du:'2026-12-29', au:'2027-01-06',
           promo:{ nom:'« 2 galettes achetées, la 3ᵉ offerte »', sorte:'buy-x-get-y' } },
       ],
       promos:['Bon des Rois — 2 €'], pieces:27, etat:'en cours' },
     { id:'valentin', nom:'Saint‑Valentin, Carnaval', mois:2, duree:1, dates:'3 → 14 févr', sem:'S12',
-      tag:'saint-valentin', illu:'à faire', du:'2027-02-03', au:'2027-02-14',
+      tag:'saint-valentin', illu:'à faire', du:'2027-02-03', au:'2027-02-14', avant:[],
       produits:[{ id:6700263, du:'2027-02-10', au:'2027-02-14', promo:null }],
       promos:[], pieces:18, etat:'à produire' },
     { id:'paques',   nom:'Pâques',            mois:3,  duree:1, dates:'20 → 28 mars', sem:'S5 → S6',
@@ -373,11 +377,8 @@ const DEPART = {
       tag:'halloween', illu:'à faire', produits:[], promos:[], pieces:16, etat:'posée' },
     { id:'avent',    nom:'L’Avent, le cougnou',mois:11,duree:1, dates:'22 → 30 nov.', sem:'S1',
       tag:'avent-cougnou', illu:'à faire', du:'2027-11-22', au:'2027-11-30',
-      produits:[
-        { id:4100001, du:'2027-11-22', au:'2027-11-30', promo:null },
-        { id:6700139, du:'2027-11-22', au:'2027-11-30', promo:null },
-      ],
-      promos:[], pieces:17, etat:'posée' },
+      avant:[{ g:'g-fetes', id:4100001, cat:null }],
+      produits:[], promos:[], pieces:17, etat:'posée' },
     { id:'fetes',    nom:'Saint‑Nicolas, Noël',mois:12,duree:1, dates:'1er → 31 déc.', sem:'S2 → S6',
       tag:'fetes-fin-annee', illu:'à faire', produits:[], promos:[], pieces:34, etat:'posée' },
   ],
@@ -667,12 +668,21 @@ function deposer(charge, cible) {
     rendre()
   }
 
+  else if (charge.type === 'avant' && d.pour === 'porteur') {
+    mettreEnAvant({ g: charge.g, id: charge.id, cat: charge.cat })
+  }
   else if (['produit', 'categorie', 'promo', 'tag'].includes(charge.type) && (d.periode || d.pour === 'porteur')) {
     const p = d.pour === 'porteur' ? porte() : periode(d.periode)
     const quoi = d.pour === 'porteur' && estGamme() ? 'la gamme' : 'la période'
     const b = bornes(p)
     if (charge.type === 'produit') {
       if (p.produits.some((l) => l.id === charge.id)) return
+      const enAvant = !estGamme() && misEnAvant(p).find((x) => x.l.id === charge.id)
+      if (enAvant) {
+        dit(`« ${produit(charge.id).nom} » est déjà sur la carte par « ${enAvant.g.nom} », et « ${p.nom} » le met ` +
+          'en avant. Le relier une seconde fois en ferait deux lignes : ouvrez la gamme pour changer ses dates.')
+        return rendre()
+      }
       const pr = produit(charge.id)
       p.produits.push({ id: charge.id, du: b.du, au: b.au, promo: null })
       dit(`« ${pr.nom} » est relié à « ${p.nom} », du ${enJour(b.du)} au ${enJour(b.au)} — ` +
@@ -978,6 +988,24 @@ function corpsPromo(f, l) {
   }
 }
 
+/* Ce que les gammes posent déjà sur la carte pendant cette période : une action met
+   un produit en avant sans le relier une seconde fois — il vit dans sa gamme. */
+function deGamme(p) {
+  const B = bornes(p), out = []
+  for (const g of E.gammes) {
+    const bg = bornes(g)
+    for (const l of g.produits) {
+      const du = l.du || bg.du, au = l.au || bg.au
+      const dejaRelie = p.produits.some((y) => (l.id ? y.id === l.id : y.cat === l.cat))
+      if (du <= B.au && au >= B.du && !dejaRelie) out.push({ g, l, du, au })
+    }
+  }
+  return out
+}
+const memeLigne = (a, x) => a.g === x.g.id && (x.l.id ? a.id === x.l.id : a.cat === x.l.cat)
+const estAvant = (p, x) => (p.avant || []).some((a) => memeLigne(a, x))
+const misEnAvant = (p) => deGamme(p).filter((x) => estAvant(p, x))
+
 function vuePorteur() {
   const p = porte()
   const t = estGamme() ? trimestreDuMois(p.de) : ((p.du && trimestreDeDate(p.du)) || trimestreDuMois(p.mois))
@@ -1015,14 +1043,39 @@ function vuePorteur() {
     </div>`
   }
 
+  /* Une ligne mise en avant garde les dates et la promotion de sa gamme : on ne
+     modifie pas une gamme depuis une période, on l’ouvre. */
+  const carteAvant = (x, j) => {
+    const pr = x.l.id ? produit(x.l.id) : null
+    return `<div class="prod prod--gamme">
+      ${pr && pr.img ? `<img class="prod__img" src="${pr.img}" alt="${pr.nom}">`
+        : `<div class="prod__img prod__img--non">${x.l.id ? 'pas de photo<br>au webshop' : nbCat(x.l.cat) + '<br>produits'}</div>`}
+      <div class="prod__corps">
+        <div class="prod__tete">
+          <span class="prod__nom">${nomLigne(x.l)}</span>
+          <button class="prod__x" data-avant-non="${j}" title="Ne plus mettre en avant" aria-label="Ne plus mettre en avant">×</button>
+        </div>
+        <p class="prod__cat">${pr ? pr.cat + ' · ' + pr.prix + ' € TVAC' : 'catégorie entière'}</p>
+        <p class="prod__source">Déjà sur la carte par <b>${x.g.nom}</b> · du ${enJour(x.du)} au ${point(enJour(x.au))}</p>
+        ${x.l.promo
+          ? `<div class="prod__promo"><span class="pt"></span>${x.l.promo.nom}<i>de la gamme</i></div>`
+          : `<p class="note" style="margin:8px 0 0">Sa promotion se règle dans la gamme.</p>`}
+        <button class="btn btn--sm" style="margin-top:8px" data-ouvre="gamme" data-id="${x.g.id}">Ouvrir ${x.g.nom}</button>
+      </div>
+    </div>`
+  }
+  const avants = estGamme() ? [] : misEnAvant(p)
+  const candidats = estGamme() ? [] : deGamme(p).filter((x) => !estAvant(p, x))
+
   $('#vue-porteur').innerHTML = `
     ${agent(E.dit)}
     <div class="deux" style="grid-template-columns:1fr 300px">
       <div>
         <div class="card card--plat">
           <p class="lab">Les produits de ${estGamme() ? 'la gamme' : 'la période'} — glissez-en un, ou toute une catégorie</p>
-          <div class="prods" data-recoit="produit categorie" data-pour="porteur">
-            ${p.produits.map(carte).join('') || '<p class="note" style="padding:0 6px">Aucun produit. Glissez-en un depuis la droite.</p>'}
+          <div class="prods" data-recoit="produit categorie avant" data-pour="porteur">
+            ${p.produits.map(carte).join('')}${avants.map(carteAvant).join('')}
+            ${p.produits.length || avants.length ? '' : '<p class="note" style="padding:0 6px">Aucun produit. Glissez-en un depuis la droite.</p>'}
           </div>
           <p class="note" style="padding:0 6px">${estGamme()
             ? `Chaque produit porte <b>ses propres dates</b> dans la gamme : la gamme ouvre et ferme la carte, mais un
@@ -1042,6 +1095,7 @@ function vuePorteur() {
                    : trimestreDuMois(p.de).nom + ' → ' + trimestreDuMois(p.a).nom}</b></div>`
             : `<div class="fait"><span>Pièces à produire</span><b>${p.pieces}</b></div>`}
           <div class="fait"><span>Produits reliés</span><b>${p.produits.length}</b></div>
+          ${estGamme() ? '' : `<div class="fait"><span>Mis en avant, déjà sur la carte</span><b>${avants.length}</b></div>`}
           <div class="fait"><span>Promotions reliées</span><b>${nbPromos}</b></div>
           ${estGamme() ? '' : `<div class="fait"><span>Tag de la médiathèque</span><b><span class="jeton jeton--tag" style="padding:2px 7px"><b>${p.tag}</b></span></b></div>`}
           <div style="display:flex;gap:8px;margin-top:12px">
@@ -1056,6 +1110,23 @@ function vuePorteur() {
       </div>
 
       <div>
+        ${estGamme() ? '' : `<div class="card">
+          <p class="lab" style="padding:0">Déjà sur la carte — les gammes en cours</p>
+          ${candidats.length ? `<div class="bacprod" style="margin-top:9px">
+            ${candidats.map((x) => { const pr = x.l.id ? produit(x.l.id) : null
+              return `<div class="mini">
+                <span class="mini__prise" data-glisse='${JSON.stringify({ type: 'avant', g: x.g.id, id: x.l.id || null, cat: x.l.cat || null })}'
+                  data-titre="${nomLigne(x.l)}">
+                  ${pr && pr.img ? `<img src="${pr.img}" alt="">` : '<div class="mini__non"></div>'}
+                  <span class="mini__txt"><span>${nomLigne(x.l)}</span><i>${x.g.nom}</i></span>
+                </span>
+                <button class="btn btn--sm" data-avant-oui="${x.g.id}|${x.l.id || ''}|${x.l.cat || ''}">En avant</button>
+              </div>` }).join('')}
+          </div>` : '<p class="note" style="margin:9px 0 0">Aucune gamme ne tourne pendant cette période, ou tout est déjà mis en avant.</p>'}
+          <p class="note" style="margin:10px 0 0">Mettre en avant, ce n’est pas relier : le produit reste dans sa gamme,
+            avec ses dates et sa promotion. L’action le met en vitrine, elle ne le reprend pas.</p>
+        </div>`}
+
         <div class="card">
           <p class="lab" style="padding:0">À ajouter, par catégorie</p>
           <div class="cats">
@@ -1283,7 +1354,7 @@ function creer() {
     const m1 = +du.slice(5, 7), m2 = +au.slice(5, 7)
     const mois = Math.min(m1, 12), duree = Math.max(1, Math.min(m2 - m1 + 1, 13 - mois))
     const t = trimestreDeDate(du), s1 = semaineDe(du), s2 = semaineDe(au)
-    E.periodes.push({ id: 'p' + Date.now(), nom, mois, duree,
+    E.periodes.push({ id: 'p' + Date.now(), nom, avant: [], mois, duree,
       dates: enJour(du) + ' → ' + enJour(au), du, au,
       sem: t ? (s1 === s2 ? 'S' + s1 : 'S' + s1 + ' → S' + s2) : '—',
       tag: enTag(nom), illu: ajImage ? 'faite' : 'à faire', illuSrc: ajImage, crop: ajCrop,
@@ -1318,6 +1389,21 @@ function creer() {
 let promoI = null
 let promoF = { sorte: 'buy-x-get-y', nom: '', description: '', du: null, au: null,
                achat: 2, offert: 1, remise: 20, prix: '9.90', tous: true, magasins: [2, 3] }
+
+/* Mettre en avant : l’action montre un produit que la gamme tient déjà. */
+function mettreEnAvant(a) {
+  const p = porte()
+  if (estGamme()) return
+  if (!p.avant) p.avant = []
+  if (p.avant.some((b) => b.g === a.g && b.id === a.id && b.cat === a.cat)) return
+  const x = deGamme(p).find((y) => memeLigne(a, y))
+  if (!x) return
+  p.avant.push(a)
+  dit(`« ${nomLigne(x.l)} » est mis en avant par « ${p.nom} » — il est déjà sur la carte par « ${x.g.nom} », ` +
+    `du ${enJour(x.du)} au ${point(enJour(x.au))} Ses dates et sa promotion restent celles de la gamme : ` +
+    'l’action lui donne une vitrine, elle ne le reprend pas.')
+  rendre()
+}
 
 function ouvrirPromo(i) {
   const p = porte(), l = p.produits[i]
@@ -1486,6 +1572,19 @@ addEventListener('click', (ev) => {
   if (ret) {
     const p = porte(), l = p.produits.splice(+ret.dataset.retirer, 1)[0]
     dit(`« ${nomLigne(l)} » est retiré de « ${p.nom} »` + (l.promo ? ', sa promotion avec.' : '.'))
+    return rendre()
+  }
+  const aOui = ev.target.closest('[data-avant-oui]')
+  if (aOui) {
+    const [g, id, cat] = aOui.dataset.avantOui.split('|')
+    return mettreEnAvant({ g, id: id ? +id : null, cat: cat || null })
+  }
+  const aNon = ev.target.closest('[data-avant-non]')
+  if (aNon) {
+    const p = porte(), x = misEnAvant(p)[+aNon.dataset.avantNon]
+    p.avant = p.avant.filter((a) => !memeLigne(a, x))
+    dit(`« ${nomLigne(x.l)} » n’est plus mis en avant par « ${p.nom} ». Il reste sur la carte : ` +
+      `« ${x.g.nom} » le tient du ${enJour(x.du)} au ${point(enJour(x.au))}`)
     return rendre()
   }
   const pm = ev.target.closest('[data-promo]')
