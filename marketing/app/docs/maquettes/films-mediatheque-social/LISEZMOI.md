@@ -13,8 +13,9 @@ Les écrans de la régie (le tiroir Mini-films, « Créer un mini-film ») sont 
 validés dans `signage/docs/maquettes/films-au-trait/` : ils ne sont pas redessinés ici.
 
 Ce dossier tient **deux séries** : la maquette du 01/01/2027, faite avant d'écrire une ligne (images 1 à 11), et
-les captures du 02/01/2027, prises une fois le lot 3 livré (images 12 à 19, demande de Sam : « Fais la même chose
-pour le panneau Créer un post »). La maquette a été validée, puis codée — commits `1c3320a5`, `efe63f71`,
+les captures du 02/01/2027, prises une fois le lot 3 livré — le panneau « Créer un post » (images 12 à 19) et le
+panneau « Monter un mini-film » (images 20 à 29), sur deux demandes de Sam : « Fais la même chose pour le panneau
+Créer un post », puis « Fais la même chose pour le panneau Monter un mini-film ». La maquette a été validée, puis codée — commits `1c3320a5`, `efe63f71`,
 `b6503123`, `dcf0bb3b` et `a3c4ccde`.
 
 ## Les images
@@ -65,13 +66,16 @@ fond — c'était ce que §9.5 listait comme manquant, et le visuel des cartes 6
 **Ce n'est plus vrai depuis le lot 3** : l'image 15 montre le vrai moteur posant l'instant du film sous le
 voile de crème, le titre, le prix et le produit par-dessus.
 
-## Zéro mini-film dans la bibliothèque aujourd'hui
+## Zéro mini-film dans la bibliothèque au 01/01/2027
 
 Le filtre de l'image 3 dit « Mini-films · 0 », et c'est la vérité : un mini-film est un décor généré
 (§9.1), et le compte Higgsfield a **0,08 crédit** au 01/01/2027, sans clé durable dans `erp_cles`. Rien ne peut
 être généré. C'est la démonstration de ce que §9.1 affirme : **la bibliothèque se remplit dès aujourd'hui sans
 Higgsfield**, avec les illustrations animées (la régie les dessine) et les morceaux (ffmpeg les coupe). Le lot 4
 — le décor IA — reste en attente d'une clé et de crédits.
+
+Et c'est maintenant fait : l'image 28 montre un mini-film rangé dans la médiathèque, monté le 02/01/2027 par la
+régie à partir de deux morceaux. **Zéro crédit, zéro euro, aucun appel à Higgsfield.**
 
 ## Les règles qui tiennent la maquette
 
@@ -171,3 +175,47 @@ node capturer-livre-post.cjs    . 5174 avant   # 12, depuis un worktree au commi
 node capturer-livre-enfaire.cjs . 5173 apres   # 18
 PW_DIR=… node annoter-livre-post.mjs           # 19
 ```
+
+
+---
+
+# Ce qui est livré · le panneau « Monter un mini-film » (02/01/2027)
+
+Il vit dans « En faire… », sous le film, sur la fiche d'une vidéo de la médiathèque. Ces images sont **des
+captures du vrai panneau**, et le mini-film de l'image 28 a vraiment été monté par la régie pendant la prise.
+
+| # | Image | Ce que c'est |
+|---|---|---|
+| 29 | `29-livre-avant-apres-annote.png` | **La planche** : l'avant, l'après, les deux gardes et le résultat, annotés. |
+| 20 | `20-livre-avant-fiche-video.png` | AVANT (commit `342350fe`) : la fiche s'arrête au film, au nom, aux étiquettes. |
+| 21 | `21-livre-apres-en-faire.png` | APRÈS : « En faire… » sous le film, et la règle écrite sous les boutons. |
+| 22 | `22-livre-apres-un-morceau.png` | « Un morceau » : les bornes, à la demi-seconde. |
+| 23 | `23-livre-apres-un-seul-morceau.png` | Un seul morceau de côté : « Il en faut deux au moins. » |
+| 24 | `24-livre-apres-deux-morceaux.png` | Deux : « Bout à bout, dans cet ordre », le bouton s'ouvre. |
+| 25 | `25-livre-apres-garde-cinq-secondes.png` | La garde des 5 s — et « Mettre de côté » éteint au quatrième morceau. |
+| 26 | `26-livre-apres-garde-produit.png` | **§9.4** : un morceau qui montre un produit fait refuser le montage (422). |
+| 27 | `27-livre-apres-la-regie-monte.png` | « La régie monte… » : c'est elle qui coupe et colle, pas le Marketing. |
+| 28 | `28-livre-apres-dans-la-mediatheque.png` | Le mini-film rangé, étiqueté « Mini-film », 3 s. |
+
+## Une chose posée à la main, et seulement une
+
+Pour l'image 26 — la garde du §9.4 — il fallait un morceau qui **montre** un produit. J'ai posé l'étiquette
+« Il montre : Bûche Chocolat - 4/6 personnes » par la vraie route (`PATCH …/media-assets/{id}`, champ
+`products`), pris la capture, puis **retiré l'étiquette**. En ligne, c'est le community manager qui pose
+« Il montre » depuis la liste du webshop, que cette session ne peut pas joindre. Tout le reste de la série est le
+chemin normal : la fiche, le panneau, la régie, le mini-film rangé.
+
+## Refaire ces images
+
+Les services de la section précédente. Puis, dans ce dossier :
+
+```bash
+node capturer-livre-fiche.cjs          . 5174 avant "morceau 0,0 s"   # 20
+node capturer-livre-fiche.cjs          . 5173 apres "morceau 0,0 s"   # 21
+node capturer-livre-minifilm.cjs       . 5173 apres "Lunch au bureau" # 22 à 27, et le montage
+node capturer-livre-grille-minifilm.cjs .                             # 28
+PW_DIR=… node annoter-livre-minifilm.mjs                              # 29
+```
+
+`capturer-livre-minifilm.cjs` monte un vrai mini-film : il ajoute un média à la base du banc. Le dernier
+argument choisit le film par son nom — utile pour viser celui qui porte « Il montre ».
