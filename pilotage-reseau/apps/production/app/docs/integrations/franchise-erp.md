@@ -34,7 +34,7 @@ Ne pas passer l'ancienne `2026_10_30_erp_price_schedule`. Puis déployer API, Ad
 1. Couper les envois : Ustawienia › Parametry, `system.auto_send` = 0. Boutiques, prix et e-mails
    automatiques s'arrêtent ; seuls partent encore les e-mails qu'une personne met en file elle-même.
 2. Sauvegarder la base, puis `php Bin/tfb_migrate.php plan` et `apply` (la livraison le fait seule). Pour la franchise : 280
-   (livraisons versionnées et groupées), 281 (e-mail WZ), 282 (réclamations par palette), 284 (historique), 290 (langue des clients).
+   (livraisons versionnées et groupées), 281 (e-mail WZ), 282 (réclamations par palette), 313 (historique), 290 (langue des clients).
 3. Le statut 6 doit être libre ou déjà « Przyjęte przez sklep » : `SELECT id, name FROM customer_order_status_type WHERE id = 6;`
 4. Lire les files avant de rallumer : `php Bin/shipments_retry.php --inspect`, Stan wysyłek (`/communication/outbox`) et
 

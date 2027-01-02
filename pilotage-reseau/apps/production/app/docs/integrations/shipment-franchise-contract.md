@@ -2,7 +2,7 @@
 
 Jak ten ERP przekazuje dostawy systemowi sklepów (franczyza) i odczytuje przyjęcia. Dokument opisuje obecny kod ;
 powstał na podstawie dokumentów ProductionApp (`shipment-wdt-sync.md`, `shipment-pallets.md`), dopasowany do naszego obiegu.
-Schemat : migracje 280 (wersje i dostawy zbiorcze) oraz 284 (historia synchronizacji).
+Schemat : migracje 280 (wersje i dostawy zbiorcze) oraz 313 (historia synchronizacji).
 
 ## Skąd wychodzi dostawa
 

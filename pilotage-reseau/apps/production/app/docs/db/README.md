@@ -251,7 +251,7 @@ Avant d'appliquer des migrations en attente, `deploy/server.sh` sauvegarde toute
   Otwarte = NEW + IN_REVIEW). Info-bulle : produit, date, client, quantité, valeur, valeur acceptée (quantité acceptée ×
   prix, comme le rapport mensuel), motif, décision. Clic ou Entrée → retour à la liste, réclamation dépliée.
 - Deux onglets dans « Wykres » : **Przegląd** (maquette 15, par défaut) — 4 tuiles (réclamations, valeur acceptée, % acceptées
-  sur les décidées, temps moyen de décision = `reported_at` → date de décision, voir migration 285), réclamations par mois empilées par
+  sur les décidées, temps moyen de décision = `reported_at` → date de décision, voir migration 314), réclamations par mois empilées par
   décision (info-bulle), valeur acceptée par mois, motifs, groupes de production (clic = filtre du groupe), 6 produits les
   plus réclamés ; **Oś czasu** (maquette 16, ci-dessous).
 - Filtres : période (3 mois, 12 mois, cette année, tout), client, groupe, décision ; sous la frise, nombre de réclamations
@@ -1976,7 +1976,7 @@ tâches de poste `n_position_task.title_pl`, descriptions des paramètres `n_pro
   (rechargées à l'ouverture), `payload` = photo des chiffres. Rien d'autre n'est modifié (ni min./maks., ni achats).
 - Paramètres : `stock_plan.buffer_days` (2), `build_weeks` (4), `shelf_pct` (50), `new_shop_share` (80).
 
-## Historique des synchronisations (migration 284)
+## Historique des synchronisations (migration 313)
 
 `cron_runs` (ERP d'origine) reçoit deux issues (`partial_success`, `interrupted`), `scope_key` (`global` ou `connection:<id>`) et
 `result_json` (compteurs et codes d'erreur ; jamais de contenu, d'adresse ni de secret). Écrit par `CronRunService::track()`, qui
@@ -1990,7 +1990,7 @@ calculée par la 060) : une autre langue choisie chez nous est gardée. La colon
 Une migration ne passe qu'une fois : la rejouer à la bascule (`deploy/SERVEUR_LOCAL.md`). Une langue inconnue est refusée à
 chaque enregistrement du client (`ClientService::assertLanguage`, 422).
 
-## Décisions des réclamations (migration 285)
+## Décisions des réclamations (migration 314)
 
 - `complaint.accepted_at` (DATETIME NULL, même colonne que l'ERP d'origine) : date réelle de l'acceptation, écrite dans la
   transaction de la décision (`ComplaintService::update`). `acceptance_timestamp` n'est que la date d'arrivée dans l'ERP. Date de
