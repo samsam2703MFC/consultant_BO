@@ -48,6 +48,12 @@ Un dépôt qui chevauche n’efface jamais ce qui était là : la ligne se dédo
 cliquer sur une période ouvre son rétro-planning. Le bouton « Créer une année » ouvre l’assistant (cinq étapes,
 une question à la fois). Au pointeur, donc à la souris comme au doigt.
 
+Le **« + »** posé sur « Périodes » et sur « Gammes de produits » en crée une : un nom, un mois (et une durée, ou un
+mois de fin pour une gamme). Le tag de la médiathèque se tire du nom — `Fête des pères` donne `fete-des-peres` —
+et le reste se relie ensuite, en glissant. C’est la correction demandée par Sam le 02/01/2027, avec deux autres :
+la ligne « Toujours là » est retirée, et « Créer l’année » ne se répète plus dans la barre du haut (il reste dans le
+rail et dans la fiche de droite).
+
 ## Le design system, et rien d’autre
 
 Jetons repris tels quels de `docs/DESIGN_SYSTEM.md` ; le rail suit `marketing/app/src/styles/rail.css` (246 px,

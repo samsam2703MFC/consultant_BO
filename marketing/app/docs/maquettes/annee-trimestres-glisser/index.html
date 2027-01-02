@@ -111,6 +111,16 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .frise__mois{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:center;
   padding:4px 0 8px;border-radius:6px}
 .frise__ligne{font-size:12px;color:var(--muted);display:flex;align-items:center;padding:0 10px 0 4px}
+.ajout{flex:0 0 20px;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;
+  margin-left:7px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--muted);
+  font-size:14px;line-height:1;cursor:pointer}
+.ajout:hover{border-color:var(--accent);color:var(--accent)}
+.champs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.champ{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--muted);margin-top:12px;min-width:0}
+.champ input,.champ select{height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#fff;
+  font:inherit;font-size:13px;color:var(--ink);min-width:0}
+.champ input:focus,.champ select:focus{outline:2px solid var(--accent);outline-offset:1px}
+.erreur{color:var(--danger);font-size:12px;margin:10px 0 0}
 .frise__sep{grid-column:1/-1;height:1px;background:var(--row-line);margin:7px 0}
 .case{border:1px solid var(--line);border-radius:7px;background:#fff;padding:7px 6px;font-size:11.5px;
   text-align:center;line-height:1.25;display:flex;align-items:center;justify-content:center;min-height:38px}
@@ -415,6 +425,12 @@ const periodesDuTrimestre = (id) => {
   const t = E.trimestres.find((x) => x.id === id)
   return E.periodes.filter((p) => p.mois >= t.de && p.mois <= t.a)
 }
+/* Les mois qu'au moins une période occupe — deux périodes le même mois n'en font qu'un. */
+function moisPris() {
+  const pris = new Set()
+  for (const p of E.periodes) for (let m = p.mois; m < p.mois + p.duree; m++) if (m <= 12) pris.add(m)
+  return pris
+}
 const echeance = (delai) => ECHEANCES.reduce((a, b) => (Math.abs(b.delai - delai) < Math.abs(a.delai - delai) ? b : a))
 /* Une pièce est en retard quand rien n’est produit alors que son échéance est passée.
    La maquette prend le 2 janvier comme « aujourd’hui » : la galette a commencé le 29 décembre. */
@@ -591,7 +607,9 @@ function vueAnnee() {
     title="Glissez sur un mois">${o.g.nom} <i style="font-style:normal;color:var(--muted)">· ${o.g.produits}</i></div>`
 
   const lignes = (tab, faire, recoit, titre) => tab.map((l, i) =>
-    `<div class="frise__ligne">${i ? '' : titre}</div>${bande(l, faire, recoit)}`).join('')
+    `<div class="frise__ligne">${i ? '' : titre +
+      `<button class="ajout" data-ajout="${recoit}" title="Ajouter ${recoit === 'periode' ? 'une période' : 'une gamme'}"
+        aria-label="Ajouter ${recoit === 'periode' ? 'une période' : 'une gamme'}">+</button>`}</div>${bande(l, faire, recoit)}`).join('')
 
   let mois = ''
   for (let m = 1; m <= 12; m++) mois += `<div class="frise__mois" data-recoit="periode gamme" data-mois="${m}">${MOIS[m - 1]}</div>`
@@ -610,9 +628,6 @@ function vueAnnee() {
         ${lignes(lignesP, caseP, 'periode', 'Périodes')}
         <div class="frise__sep"></div>
         ${lignes(lignesG, caseG, 'gamme', 'Gammes de produits')}
-        <div class="frise__sep"></div>
-        <div class="frise__ligne">Toujours là</div>
-        <div class="case case--fil" style="grid-column:span 12">Pain, viennoiserie, traiteur · les posts du quotidien, les écrans, le webshop — un lot par mois</div>
       </div>
       <p class="note" style="padding:0 6px">Les quatre <b>campagnes commerciales</b> sont les quatre saisons de treize semaines
         de la carte de bingo — le découpage existe déjà. Une <b>gamme</b>, elle, ne suit pas le trimestre : elle commence et
@@ -642,7 +657,7 @@ function vueAnnee() {
         <div class="fait"><span>Trimestres</span><b>4 de 13 semaines</b></div>
         <div class="fait"><span>Périodes</span><b>${E.periodes.length}</b></div>
         <div class="fait"><span>Gammes de produits</span><b>${E.gammes.length}</b></div>
-        <div class="fait"><span>Mois sans période</span><b class="att">${12 - E.periodes.reduce((s, p) => s + p.duree, 0)}</b></div>
+        <div class="fait"><span>Mois sans période</span><b class="att">${12 - moisPris().size}</b></div>
         <div class="fait"><span>Pièces en retard</span><b class="${retards ? 'no' : 'ok'}">${retards || 'aucune'}</b></div>
         <p class="note">C’est ce qui permet à l’assistant de poser 2028 d’un coup : les trimestres, les fêtes qui reviennent
           et les gammes se recopient ; seuls les produits, les promotions et les illustrations se décident.</p>
@@ -837,6 +852,80 @@ function dessinerPas() {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
+   CRÉER UNE PÉRIODE OU UNE GAMME — le « + » de la frise
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+let ajout = null
+
+/* Le tag de la médiathèque se tire du nom : c’est par lui qu’on retrouve les médias. */
+function enTag(nom) {
+  return nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'a-nommer'
+}
+
+function moisLibre() {
+  const pris = moisPris()
+  for (let m = 1; m <= 12; m++) if (!pris.has(m)) return m
+  return 1
+}
+
+const optionsMois = (choisi) => MOIS.map((n, i) =>
+  `<option value="${i + 1}"${i + 1 === choisi ? ' selected' : ''}>${n}</option>`).join('')
+
+function ouvrirAjout(type) {
+  ajout = type
+  const m = type === 'periode' ? moisLibre() : 1
+  $('#modale').innerHTML = `
+    <p class="modale__pas">${type === 'periode' ? 'Le trimestre' : 'L’année'} · nouvelle ${type === 'periode' ? 'période' : 'gamme'}</p>
+    <h2>${type === 'periode' ? 'Une action spéciale' : 'Une gamme de produits'}</h2>
+    <p class="note" style="margin:8px 0 0">${type === 'periode'
+      ? 'Une période porte un tag de la médiathèque, une illustration, des produits et des promotions. Le tag se tire du nom ; tout le reste se relie ensuite, en glissant.'
+      : 'Une gamme ne suit pas le trimestre : donnez-lui son premier et son dernier mois, même à cheval sur deux trimestres. Ses produits se relient ensuite.'}</p>
+    <div class="champs">
+      <label class="champ" style="grid-column:1/-1">Nom
+        <input id="ajNom" type="text" placeholder="${type === 'periode' ? 'Fête des pères' : 'Gamme de la rentrée'}" autocomplete="off"></label>
+      ${type === 'periode'
+        ? `<label class="champ">Mois<select id="ajDe">${optionsMois(m)}</select></label>
+           <label class="champ">Durée<select id="ajDuree"><option value="1">1 mois</option><option value="2">2 mois</option><option value="3">3 mois</option></select></label>`
+        : `<label class="champ">Du<select id="ajDe">${optionsMois(1)}</select></label>
+           <label class="champ">Au<select id="ajA">${optionsMois(2)}</select></label>`}
+    </div>
+    <p class="erreur" id="ajErreur" hidden></p>
+    <div class="modale__pied">
+      <button class="btn btn--sm" data-fermer>Annuler</button>
+      <button class="btn btn--sm btn--primary" data-creer>Ajouter</button>
+    </div>`
+  $('#voile').classList.add('is-on'); $('#modale').hidden = false
+  $('#ajNom').focus()
+}
+
+function creer() {
+  const nom = $('#ajNom').value.trim()
+  const dire = (t) => { const e = $('#ajErreur'); e.textContent = t; e.hidden = false }
+  if (!nom) return dire('Donnez-lui un nom : c’est lui qui fait le tag de la médiathèque.')
+
+  if (ajout === 'periode') {
+    const duree = +$('#ajDuree').value
+    const de = Math.min(+$('#ajDe').value, 13 - duree)
+    E.periodes.push({ id: 'p' + Date.now(), nom, mois: de, duree, dates: 'à dater · ' + MOIS[de - 1],
+      sem: '—', tag: enTag(nom), illu: 'à faire', produits: [], promos: [], pieces: 0, etat: 'à poser' })
+    dit(`« ${nom} » est posée en ${MOIS[de - 1]}, dans ${trimestreDuMois(de).nom}. Son tag est « ${enTag(nom)} » ; ` +
+      'il lui manque ses dates, son illustration, ses produits et ses promotions — glissez‑les depuis le trimestre.')
+  } else {
+    const de = +$('#ajDe').value, a = +$('#ajA').value
+    if (a < de) return dire('Le dernier mois vient après le premier.')
+    E.gammes.push({ id: 'g' + Date.now(), nom, de, a, produits: 0 })
+    const t1 = trimestreDuMois(de), t2 = trimestreDuMois(a)
+    dit(`« ${nom} » court de ${MOIS[de - 1]} à ${MOIS[a - 1]}` +
+      (t1.id === t2.id ? `, dans le seul ${t1.nom}.` : ` — à cheval sur ${t1.nom} et ${t2.nom}.`) +
+      ' Reliez‑lui ses produits : une gamme suit le produit, pas le calendrier.')
+  }
+  ajout = null
+  fermerAssistant()
+  rendre()
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
    RENDU ET NAVIGATION
    ═══════════════════════════════════════════════════════════════════════════ */
 
@@ -857,7 +946,7 @@ function rendre() {
     ? '<button class="btn btn--sm">Modifier</button><button class="btn btn--sm btn--primary">Valider le trimestre</button>'
     : E.vue === 'retro'
       ? '<button class="btn btn--sm">Tout remettre à zéro</button><button class="btn btn--sm btn--primary">Lancer la production</button>'
-      : '<button class="btn btn--sm btn--primary" data-assistant>Créer l’année 2028</button>'
+      : ''
   vueAnnee(); vueTrimestre(); vueRetro()
   for (const v of ['annee', 'trimestre', 'retro']) $('#vue-' + v).classList.toggle('is-on', v === E.vue)
   sauver()
@@ -873,6 +962,10 @@ function aller(vue) {
 addEventListener('click', (ev) => {
   const r = ev.target.closest('[data-vue]')
   if (r) return aller(r.dataset.vue)
+  const plus = ev.target.closest('[data-ajout]')
+  if (plus) return ouvrirAjout(plus.dataset.ajout)
+  if (ev.target.closest('#modale [data-creer]')) return creer()
+  if (ev.target.closest('#modale [data-fermer]')) { ajout = null; return fermerAssistant() }
   if (ev.target.closest('[data-assistant]')) return ouvrirAssistant()
   if (ev.target.closest('#btnAssistant')) return ouvrirAssistant()
   if (ev.target === $('#voile')) return fermerAssistant()
@@ -893,7 +986,10 @@ addEventListener('click', (ev) => {
   }
 })
 
-addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fermerAssistant() })
+addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') { ajout = null; fermerAssistant() }
+  if (ev.key === 'Enter' && ajout && !$('#modale').hidden) { ev.preventDefault(); creer() }
+})
 addEventListener('hashchange', () => {
   const v = location.hash.slice(1)
   if (TITRES[v] && v !== E.vue) { E.vue = v; rendre() }
