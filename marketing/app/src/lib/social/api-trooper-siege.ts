@@ -137,6 +137,10 @@ export interface PropositionSiege {
   textes?: Record<string, TextesVisuel>
   position?: PositionTexte
   anime?: string | null
+  /** Le fond du visuel (01/01/2027, spec §9.2) : un mouvement de la médiathèque, par son numéro.
+   * Une photo prend l'IMAGE d'un instant déjà versé ; une animation glisse le FILM dessous, à la
+   * régie. Null : l'aplat de la charte. Le produit reste par-dessus, en vraie photo. */
+  fondFilm?: number | null
   [cle: string]: unknown
 }
 export interface ReponseSiege {

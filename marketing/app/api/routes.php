@@ -153,6 +153,7 @@ return static function (Router $router): void {
     $router->patch('/api/v1/marketing/media-assets/{id}',            [$media, 'update']);
     $router->put('/api/v1/marketing/media-assets/{id}/thumbnail',    [$media, 'thumbnail']);
     $router->delete('/api/v1/marketing/media-assets/{id}',           [$media, 'destroy']);
+    $router->post('/api/v1/marketing/media-assets/{id}/tfbuddy',     [$media, 'tfbuddy']);
     $router->get('/api/v1/marketing/media-tag-proposals',            [$media, 'proposals']);
     $router->post('/api/v1/marketing/media-tag-proposals',           [$media, 'propose']);
     $router->patch('/api/v1/marketing/media-tag-proposals',          [$media, 'decideMany']);

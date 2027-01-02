@@ -25,11 +25,34 @@ final class MediaStore
     /** Une photo de reflex en pleine définition tient dans 20 Mio. */
     public const IMAGE_MAX_BYTES = 20 * 1024 * 1024;
 
-    /** La limite que la médiathèque de Social appliquait déjà aux vidéos. */
+    /** La limite que la médiathèque de Social appliquait déjà aux vidéos : le plancher. */
     public const VIDEO_MAX_BYTES = 45 * 1024 * 1024;
+
+    /** La marge laissée aux autres champs du corps quand on déduit la limite de `post_max_size`. */
+    private const POST_MARGIN = 4 * 1024 * 1024;
 
     /** Côté long des vignettes. */
     public const THUMB_LONG = 480;
+
+    /**
+     * Ce qu'une vidéo a le droit de peser, ici et maintenant (01/01/2027, §10 de la spec des films).
+     *
+     * Ce n'est PAS une constante : la vraie borne est celle de PHP (`post_max_size`), parce qu'un
+     * corps plus gros est refusé par le serveur avant que le code ne le voie — l'écran afficherait
+     * alors « Aucun fichier reçu » sans savoir pourquoi. On prend donc le plus GRAND des deux
+     * (45 Mio, le plancher historique) et le plus PETIT face à ce que le serveur accepte vraiment.
+     * Pour déposer des films plus lourds, c'est `post_max_size` et `memory_limit` qu'on relève dans
+     * la configuration PHP du serveur : cette méthode suit toute seule.
+     */
+    public static function videoMaxBytes(): int
+    {
+        $post = self::iniBytes((string) ini_get('post_max_size'));
+        if ($post === null) {
+            return self::VIDEO_MAX_BYTES;
+        }
+
+        return max(self::VIDEO_MAX_BYTES, $post - self::POST_MARGIN);
+    }
 
     /**
      * Version web : 2 048 px de côté long, ce que Meta garde d'une photo. Tirée quand
@@ -57,7 +80,7 @@ final class MediaStore
      * Ce que sont les octets reçus, sans rien écrire.
      *
      * @return array{kind:'image'|'video', extension:string, mime:string, bytes:int,
-     *               width:?int, height:?int, sha256:string}
+     *               width:?int, height:?int, duration_ms:?int, sha256:string}
      */
     public static function inspect(string $binary): array
     {
@@ -68,7 +91,7 @@ final class MediaStore
         $extension = self::sniff($binary);
         [$kind, $mime] = self::FORMATS[$extension];
 
-        $limit = $kind === 'video' ? self::VIDEO_MAX_BYTES : self::IMAGE_MAX_BYTES;
+        $limit = $kind === 'video' ? self::videoMaxBytes() : self::IMAGE_MAX_BYTES;
         if (strlen($binary) > $limit) {
             throw new RuntimeException(sprintf(
                 '%s trop lourde : %s, maximum %s.',
@@ -78,16 +101,18 @@ final class MediaStore
             ));
         }
 
-        [$width, $height] = $kind === 'image' ? self::dimensions($binary) : [null, null];
+        $video = $kind === 'video' ? self::videoInfo($binary) : ['width' => null, 'height' => null, 'duration_ms' => null];
+        [$width, $height] = $kind === 'image' ? self::dimensions($binary) : [$video['width'], $video['height']];
 
         return [
-            'kind'      => $kind,
-            'extension' => $extension,
-            'mime'      => $mime,
-            'bytes'     => strlen($binary),
-            'width'     => $width,
-            'height'    => $height,
-            'sha256'    => hash('sha256', $binary),
+            'kind'        => $kind,
+            'extension'   => $extension,
+            'mime'        => $mime,
+            'bytes'       => strlen($binary),
+            'width'       => $width,
+            'height'      => $height,
+            'duration_ms' => $video['duration_ms'],
+            'sha256'      => hash('sha256', $binary),
         ];
     }
 
@@ -174,6 +199,137 @@ final class MediaStore
                 'Format non reconnu. Photos : PNG, JPEG, GIF, WebP, AVIF ; vidéos : MP4, MOV, WebM.'
             ),
         };
+    }
+
+    /**
+     * La taille et la durée d'une vidéo, lues dans le fichier lui-même.
+     *
+     * Le serveur n'a ni ffmpeg ni extension vidéo : il lit les BOÎTES du conteneur ISO
+     * (MP4, MOV), qui portent ces trois nombres en clair — `mvhd` la durée du film et son
+     * échelle de temps, `tkhd` la taille de chaque piste et sa matrice de rotation (une
+     * vidéo tournée au téléphone porte un quart de tour dans sa matrice : ses côtés
+     * s'échangent à l'affichage). La piste vidéo est celle dont la taille n'est pas nulle :
+     * une piste son porte 0 × 0.
+     *
+     * Le WebM (Matroska) n'est pas lu : ses nombres restent nuls, et la fiche le dit. Rien
+     * n'est deviné — une valeur absente vaut mieux qu'une valeur inventée.
+     *
+     * @return array{width:?int, height:?int, duration_ms:?int}
+     */
+    public static function videoInfo(string $binary): array
+    {
+        $vide = ['width' => null, 'height' => null, 'duration_ms' => null];
+        $moov = self::isoBox($binary, 0, strlen($binary), 'moov');
+        if ($moov === null) {
+            return $vide;
+        }
+
+        $duree = null;
+        $mvhd  = self::isoBox($binary, $moov[0], $moov[1], 'mvhd');
+        if ($mvhd !== null && $mvhd[1] >= 24) {
+            $v = ord($binary[$mvhd[0]]);
+            [$echelle, $ticks] = $v === 1
+                ? [self::u32($binary, $mvhd[0] + 20), self::u64($binary, $mvhd[0] + 24)]
+                : [self::u32($binary, $mvhd[0] + 12), self::u32($binary, $mvhd[0] + 16)];
+            // 0xFFFFFFFF : le conteneur dit lui-même qu'il ne sait pas.
+            if ($echelle > 0 && $ticks > 0 && $ticks !== 0xFFFFFFFF) {
+                $duree = (int) round($ticks / $echelle * 1000);
+            }
+        }
+
+        $largeur = $hauteur = null;
+        foreach (self::isoBoxes($binary, $moov[0], $moov[1], 'trak') as [$debut, $taille]) {
+            $tkhd = self::isoBox($binary, $debut, $taille, 'tkhd');
+            if ($tkhd === null) {
+                continue;
+            }
+            $base = ord($binary[$tkhd[0]]) === 1 ? 52 : 40;   // la matrice, après l'en-tête à taille variable
+            if ($tkhd[1] < $base + 44) {
+                continue;
+            }
+            $l = self::u32($binary, $tkhd[0] + $base + 36) >> 16;   // 16.16 : la partie entière suffit
+            $h = self::u32($binary, $tkhd[0] + $base + 40) >> 16;
+            if ($l <= 0 || $h <= 0 || $l * $h <= (int) $largeur * (int) $hauteur) {
+                continue;
+            }
+            // a et b de la matrice disent le quart de tour ; à 90° et 270°, les côtés s'échangent.
+            $a = self::f1616($binary, $tkhd[0] + $base);
+            $b = self::f1616($binary, $tkhd[0] + $base + 4);
+            [$largeur, $hauteur] = abs($b) > abs($a) ? [$h, $l] : [$l, $h];
+        }
+
+        return ['width' => $largeur, 'height' => $hauteur, 'duration_ms' => $duree];
+    }
+
+    /**
+     * La première boîte `$type` de cette tranche, à n'importe quelle profondeur utile :
+     * rend [début de son contenu, longueur de son contenu], ou `null`.
+     *
+     * @return array{0:int,1:int}|null
+     */
+    private static function isoBox(string $s, int $de, int $long, string $type): ?array
+    {
+        foreach (self::isoBoxes($s, $de, $long, $type) as $boite) {
+            return $boite;
+        }
+
+        return null;
+    }
+
+    /**
+     * Les boîtes `$type` d'une tranche. Une boîte ISO est `[taille:4][type:4]` ; une taille
+     * de 1 annonce une taille sur 64 bits juste après, une taille de 0 va jusqu'au bout.
+     * Les boîtes `moov` et `trak` sont des conteneurs : on descend dedans.
+     *
+     * @return list<array{0:int,1:int}>
+     */
+    private static function isoBoxes(string $s, int $de, int $long, string $type): array
+    {
+        $trouvees = [];
+        $fin = min($de + $long, strlen($s));
+        $p   = $de;
+        $tours = 0;
+        while ($p + 8 <= $fin && ++$tours < 4096) {
+            $taille = self::u32($s, $p);
+            $nom    = substr($s, $p + 4, 4);
+            $corps  = $p + 8;
+            if ($taille === 1) {
+                if ($p + 16 > $fin) {
+                    break;
+                }
+                $taille = self::u64($s, $p + 8);
+                $corps  = $p + 16;
+            } elseif ($taille === 0) {
+                $taille = $fin - $p;
+            }
+            if ($taille < $corps - $p || $p + $taille > $fin) {
+                break;
+            }
+            if ($nom === $type) {
+                $trouvees[] = [$corps, $p + $taille - $corps];
+            }
+            $p += $taille;
+        }
+
+        return $trouvees;
+    }
+
+    private static function u32(string $s, int $at): int
+    {
+        return $at + 4 <= strlen($s) ? (int) unpack('N', substr($s, $at, 4))[1] : 0;
+    }
+
+    private static function u64(string $s, int $at): int
+    {
+        return $at + 8 <= strlen($s) ? (int) unpack('J', substr($s, $at, 8))[1] : 0;
+    }
+
+    /** Un nombre 16.16 signé de la matrice. */
+    private static function f1616(string $s, int $at): float
+    {
+        $u = self::u32($s, $at);
+
+        return ($u >= 0x80000000 ? $u - 0x100000000 : $u) / 65536;
     }
 
     /** Une boîte `ftyp` ouvre l'AVIF comme le MP4 et le MOV : la marque les sépare. */

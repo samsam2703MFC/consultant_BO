@@ -23,6 +23,7 @@ function tr_outils_envoyes(string $role): array {
     if ($role === TR_BTQA_POST_ROLE) return tr_btqa_post_outils();   // le post d'une affiche (même fichier) : ses cinq outils
     if ($role === TR_BTQN_ROLE) return tr_btqn_outils();     // le message d'un magasin (src/annonces_boutique.php) : son seul outil
     if ($role === TR_BTQN_LIBRE_ROLE) return tr_btqn_textes_outils();   // le texte du gérant, corrigé en trois versions (même fichier)
+    if ($role === TR_BTQF_TYPE) return tr_btqf_outils();      // ses films au trait (src/films_boutique.php) : ses trois outils, rien d'autre
     return tr_outils_permis($role === 'formateur' ? tr_outils('formateur') : array_merge(tr_outils($role), tr_outils_serveur()));
 }
 
@@ -548,6 +549,10 @@ function tr_question(int $id): ?array {
             'programme' => !empty($p['programme']) ? ['date' => $p['programme']['date'], 'heure' => $p['programme']['heure'], 'texte' => tr_fb_quand($p['programme'])] : null];
         if ($a['genre'] === 'affiche') $a['affiche'] = ['titre' => (string) ($p['titre'] ?? ''), 'ko' => (int) ($p['ko'] ?? 0)];
         if ($a['genre'] === 'graphique') $a['graphique'] = $p;
+        // Un film au trait (01/01/2027, src/film.php) : les adresses que la régie sert.
+        // La scène elle-même ne part pas à l'écran : elle ne lui sert à rien.
+        if ($a['genre'] === 'film') $a['film'] = ['url' => (string) ($p['url'] ?? ''), 'url_leger' => (string) ($p['url_leger'] ?? ''),
+            'apercu' => (string) ($p['apercu'] ?? ''), 'duree' => (float) ($p['duree'] ?? 0), 'phrase' => (string) ($p['phrase'] ?? '')];
         unset($a['params']);
     }
     return $q;

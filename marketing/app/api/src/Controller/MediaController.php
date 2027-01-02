@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Marketing\Controller;
 
 use Marketing\Repository\MediaRepository;
+use Marketing\Service\MediaTfbService;
 use Marketing\Service\MediaService;
 use Marketing\Support\AuthContext;
 use Marketing\Support\Envelope;
@@ -44,6 +45,8 @@ final class MediaController
         // Les étiquettes (17/11/2026) : ce que la régie d'affichage demande.
         'moment'      => ['eq'],
         'usage'       => ['eq'],
+        // Ce qu'une vidéo est (01/01/2027) : mini-film, illustration animée, morceau.
+        'movement'    => ['eq', 'in'],
         'product'     => ['eq'],
         'tag'         => ['eq'],
         'format'      => ['eq'],
@@ -59,7 +62,9 @@ final class MediaController
     private const FILTER_SOURCES = ['marketing', 'social', 'tfbuddy'];
 
     /** Champs d'une fiche que l'appelant peut poser (dépôt et modification). */
-    private const FIELDS = ['name', 'category', 'subcategory', 'season', 'offerItemId', 'shopId', 'cutout'];
+    private const FIELDS = ['name', 'category', 'subcategory', 'season', 'offerItemId', 'shopId', 'cutout',
+        // D'où sort un morceau, ou l'image d'un instant (01/01/2027, lot 3 des films au trait).
+        'originMediaId', 'clipFromMs', 'clipToMs'];
 
     public function __construct(private readonly MediaService $service = new MediaService())
     {
@@ -147,7 +152,10 @@ final class MediaController
         }
 
         $input = $request->raw !== '' ? $request->query : $request->body;
-        $allowed = array_merge(self::FIELDS, ['source'], $request->raw !== '' ? [] : ['content', 'poster']);
+        // Les étiquettes au dépôt (01/01/2027) : un mouvement déposé par le Social sait
+        // déjà ce qu'il est ; il n'a pas à revenir les poser en deux temps.
+        $champs  = array_merge(self::FIELDS, MediaService::TAG_FIELDS);
+        $allowed = array_merge($champs, ['source'], $request->raw !== '' ? [] : ['content', 'poster']);
         $errors = [];
         foreach (array_keys($input) as $key) {
             if (!in_array($key, $allowed, true)) {
@@ -160,7 +168,7 @@ final class MediaController
             $errors[] = ['field' => 'source', 'message' => 'Valeur acceptée : ' . implode(', ', self::SOURCES) . '.'];
         }
 
-        $checked = $this->service->validateFields(array_intersect_key($input, array_flip(self::FIELDS)));
+        $checked = $this->service->validateFields(array_intersect_key($input, array_flip($champs)));
         $errors  = array_merge($errors, $checked['errors']);
 
         try {
@@ -187,6 +195,12 @@ final class MediaController
             $result = $this->service->create($binary, $checked['fields'] + ['source' => $source], $poster, AuthContext::current()?->userId ?? 0);
         } catch (RuntimeException $failure) {
             return Envelope::error('VALIDATION_FAILED', $failure->getMessage(), 422, [['field' => 'content', 'message' => $failure->getMessage()]]);
+        }
+
+        // Les étiquettes données au dépôt se posent tout de suite ; un fichier déjà là
+        // (même empreinte) garde les siennes : on ne réécrit pas le classement d'autrui.
+        if ($checked['tags'] !== [] && !$result['duplicate']) {
+            $result['media'] = $this->service->update((int) $result['media']['id'], [], $checked['tags'], AuthContext::current()?->userId ?? 0);
         }
 
         return Envelope::ok($result['media'], ['duplicate' => $result['duplicate']], $result['duplicate'] ? 200 : 201);
@@ -281,6 +295,43 @@ final class MediaController
         }
 
         return Envelope::ok($this->service->setArchived((int) $row['id'], true));
+    }
+
+    /**
+     * `POST …/media-assets/{id}/tfbuddy` : envoie CE média dans la médiathèque de TF Buddy
+     * (01/01/2027, §10 de la spec des films : « l'envoyer vers la médiathèque » depuis l'écran
+     * « Déposer un film », au lieu du workflow GitHub ou d'un plan JSON écrit à la main).
+     *
+     * Le chemin est celui qui marche depuis le 12/12/2026 et rien d'autre : multipart par cURL,
+     * le fichier seul au premier POST, le classement au second — **jamais le champ `cutout`**.
+     *
+     * 200 `{ok, tfbId, duplicate, message}` : envoyé, ou déjà là. 200 `{ok: false, …}` : TF Buddy
+     * l'a refusé, et `message` dit sa raison — ce n'est pas une panne de ce serveur, l'écran la
+     * montre. 409 : aucun compte TF Buddy ici. 404 : média inconnu.
+     */
+    public function tfbuddy(Request $request): array
+    {
+        if (($denied = self::deny()) !== null) {
+            return $denied;
+        }
+        $row = $this->found($request);
+        if (!isset($row['id'])) {
+            return $row;
+        }
+        if (($row['source'] ?? '') === 'tfbuddy') {
+            // Il EST la médiathèque de TF Buddy : l'y renvoyer n'aurait aucun sens.
+            return Envelope::ok(['ok' => true, 'tfbId' => $row['tfb_id'] ?? null, 'duplicate' => true,
+                'message' => 'ce fichier vient de la médiathèque de TF Buddy']);
+        }
+
+        try {
+            $r = (new MediaTfbService())->pushOne((int) $row['id']);
+        } catch (RuntimeException $e) {
+            return Envelope::error('TFBUDDY_UNAVAILABLE', $e->getMessage(), 409);
+        }
+
+        return Envelope::ok(['ok' => $r['ok'], 'tfbId' => $r['tfbId'], 'duplicate' => $r['duplicate'],
+            'message' => $r['message']]);
     }
 
     // --- Étiquettes proposées, à valider ---------------------------------------------
@@ -542,6 +593,19 @@ final class MediaController
                     case 'usage:eq':
                         $ok = isset(MediaService::USAGES[$value]);
                         $filters['usage'] = $value;
+                        break;
+                    // Ce qu'une vidéo est (01/01/2027) : mini-film, illustration animée, morceau.
+                    case 'movement:eq':
+                        $ok = isset(MediaService::MOVEMENTS[$value]);
+                        $filters['movement'] = $value;
+                        break;
+                    // Plusieurs mouvements d'un coup : « mini-film,illustration-animee,morceau »,
+                    // ce que le tiroir de la régie demande pour sa source « Mini-films ».
+                    case 'movement:in':
+                        $liste = array_values(array_unique(array_filter(array_map('trim', explode(',', $value)), static fn ($x) => $x !== '')));
+                        $ok = $liste !== [] && count($liste) <= count(MediaService::MOVEMENTS)
+                            && array_filter($liste, static fn ($x) => !isset(MediaService::MOVEMENTS[$x])) === [];
+                        $filters['movement'] = $liste;
                         break;
                     case 'product:eq':
                         $ok = preg_match('/^[1-9][0-9]{0,18}$/', $value) === 1;

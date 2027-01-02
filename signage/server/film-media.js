@@ -31,6 +31,7 @@ import { mk, marketingApiBase } from './campaign-video.js';
 import { forwardedCookies } from './marketing-sso.js';
 import { storeMediaFile, freeMediaName } from './media-store.js';
 import { s3Config, s3Configured, objectKey, s3Request } from './s3.js';
+import { storyRender, STORIES_DIR } from './story-render.js';
 
 export function socialApiBase() {
   if (process.env.SIG_MARKETING_SOCIAL_URL) return process.env.SIG_MARKETING_SOCIAL_URL.replace(/\/+$/, '');
@@ -109,6 +110,13 @@ function assetRow(a) {
     season: a.season ? { code: a.season.code, label: a.season.label } : null,
     offerItem: a.offerItem ? { id: String(a.offerItem.id), name: String(a.offerItem.name || '') } : null,
     cutout: !!a.cutout, mime: String(a.mimeType || ''),
+    // Ce qu'une vidéo est et combien elle dure (01/01/2027) : le tiroir s'en sert pour
+    // sa source « Mini-films », et pour dire la durée sur la vignette.
+    mouvement: (a.tags && Array.isArray(a.tags.movements) && a.tags.movements[0]) || '',
+    durationMs: a.durationMs ?? null,
+    moments: (a.tags && Array.isArray(a.tags.moments) ? a.tags.moments : []).map(String),
+    etiquettes: (a.tags && Array.isArray(a.tags.freeTags) ? a.tags.freeTags : []).map(String),
+    video: a.kind === 'video' ? proxied(a.webUrl || a.url) : '',
   };
 }
 export async function marketingLibrary(req, q) {
@@ -118,6 +126,10 @@ export async function marketingLibrary(req, q) {
   if (['image', 'video'].includes(q.get('kind'))) params.set('filter[kind][eq]', q.get('kind'));
   if (/^[a-z0-9-]{1,40}$/.test(q.get('category') || '')) params.set('filter[category][eq]', q.get('category'));
   if (/^[a-z0-9-]{1,40}$/.test(q.get('season') || '')) params.set('filter[season][eq]', q.get('season'));
+  // La cinquième source du tiroir (01/01/2027) : les MOUVEMENTS de la médiathèque —
+  // mini-films, illustrations animées, morceaux. Un décor qui bouge, jamais un produit.
+  const mvt = String(q.get('mouvement') || '').trim();
+  if (/^[a-z-]{1,24}(,[a-z-]{1,24}){0,3}$/.test(mvt)) params.set('filter[movement][in]', mvt);
   const [lib, list] = await Promise.all([mk(req, 'GET', '/media-library'), mk(req, 'GET', `/media-assets?${params}`)]);
   if (!list.ok) return { ok: false, error: list.error, items: [] };
   const pg = (list.meta && list.meta.pagination) || {};
@@ -127,6 +139,7 @@ export async function marketingLibrary(req, q) {
     total: Number(pg.total) || 0, page: Number(pg.page) || 1,
     categories: lib.ok && Array.isArray(lib.data && lib.data.categories) ? lib.data.categories.map((c) => ({ code: c.code, label: c.label })) : [],
     seasons: lib.ok && Array.isArray(lib.data && lib.data.seasons) ? lib.data.seasons : [],
+    mouvements: lib.ok && Array.isArray(lib.data && lib.data.movements) ? lib.data.movements : [],
   };
 }
 
@@ -233,7 +246,25 @@ export async function importFilmMedia(req, mediaDir, body) {
     const media = await keep(mediaDir, { source: 'webshop', extId: url, buf, name: body.name || 'webshop', productId: loadCatalog().products.some((p) => p.id === pid) ? pid : '' });
     return { status: 200, json: { ok: true, media } };
   }
-  return { status: 400, json: { error: 'source inconnue (marketing | webshop)' } };
+  // Le décor que la régie vient de faire générer (01/01/2027, lot 4) : il entre
+  // dans la médiathèque de la régie comme un média à elle, pour SERVIR PLUSIEURS
+  // FOIS — « on ne paie pas un décor par film, on constitue un fonds de
+  // mini-films » (spec §6). Le fichier est déjà sur ce serveur : on le lit, on ne
+  // le retélécharge pas.
+  if (source === 'decor') {
+    const id = String(body.id || '');
+    if (!/^[a-f0-9]{24}$/.test(id)) return { status: 400, json: { error: 'identifiant de rendu invalide' } };
+    const prev = already('decor', id);
+    if (prev) return { status: 200, json: { ok: true, media: prev, reused: true } };
+    const r = storyRender(id);
+    if (!r || r.filmId !== 'decor') return { status: 404, json: { error: 'décor inconnu' } };
+    if (r.status !== 'pret') return { status: 409, json: { error: 'ce décor n’est pas encore prêt' } };
+    const f = join(STORIES_DIR, `${id}.mp4`);
+    if (!existsSync(f)) return { status: 404, json: { error: 'le fichier du décor n’est plus sur le serveur' } };
+    const media = await keep(mediaDir, { source: 'decor', extId: id, buf: readFileSync(f), name: body.nom || `decor-${id.slice(0, 6)}` });
+    return { status: 200, json: { ok: true, media } };
+  }
+  return { status: 400, json: { error: 'source inconnue (marketing | webshop | decor)' } };
 }
 
 async function mediaBytes(mediaDir, row) {

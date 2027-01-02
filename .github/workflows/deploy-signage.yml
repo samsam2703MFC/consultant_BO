@@ -159,9 +159,15 @@ jobs:
         run: |
           # --no-owner/--no-group : le code arrive à root, pas à l'utilisateur
           # du runner GitHub (uid 1001), qui pourrait exister sur le serveur.
+          # docs/ (02/01/2027) : 12 Mo de maquettes et de captures, dont 9,6 Mo d'images. Rien ne les lit à
+          # l'exécution — la régie sert public/, pas docs/ — et le disque du serveur (25 Go) s'est rempli à 100 %
+          # le 02/01 au matin, tuant Apache. Même raison que l'exclusion du cockpit (PR #818) : elles restent dans
+          # Git, pas sur la machine. Ce rsync n'a pas de --delete : celles déjà livrées sont à retirer une fois
+          # à la main (rm -rf /var/www/signage/docs).
           rsync -az --no-owner --no-group \
             --exclude '.git' --exclude '.github' --exclude 'data' --exclude '/node_modules/' \
             --exclude '/public/media/' --exclude '/public/surprise/' --exclude '/public/anim/' \
+            --exclude '/docs/' \
             -e "$SSH" \
             ./ "$SRV_USER@$SRV_HOST:${DEPLOY_PATH}/"
           # node_modules : copie EXACTE (--delete limité à ce dossier, qui ne

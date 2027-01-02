@@ -83,6 +83,18 @@ tr_api(function () {
                     }
                     break;
                 }
+                case 'budget_decors': {
+                    // Les décors IA des films (01/01/2027, src/film.php) : des CRÉDITS Higgsfield par mois, et la durée d'un décor.
+                    foreach (TR_FILM_DECOR_DEFAUT as $k => $d) {
+                        if (!array_key_exists($k, $in)) continue;
+                        $v = trim(str_replace(',', '.', (string) $in[$k]));
+                        if (!preg_match('/^\d{1,5}(\.\d{1,2})?$/', $v)) throw new InvalidArgumentException("$k : un nombre");
+                        if ($k === 'duree' && ((float) $v < TR_FILM_DECOR_DUREE_MIN || (float) $v > TR_FILM_DECOR_DUREE_MAX))
+                            throw new InvalidArgumentException('durée d\'un décor : de ' . TR_FILM_DECOR_DUREE_MIN . ' à ' . TR_FILM_DECOR_DUREE_MAX . ' secondes');
+                        tr_reglage_ecrire("films.decor_$k", $v);
+                    }
+                    break;
+                }
                 case 'budget_pub': {
                     // La pub des posts des boutiques, en euros payés à Meta (12/12/2026, src/boutiques.php) : plafonds, montants, durées.
                     $nb = '/^\d{1,4}(\.\d{1,2})?$/';

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Film au trait — la galette des rois</title>
+<style>
+  @font-face { font-family: 'Vank'; src: url('a/GC_Vank.ttf'); }
+  @font-face { font-family: 'Gotham'; src: url('a/Gotham_Medium.otf'); font-weight: 500; }
+  @font-face { font-family: 'Gotham'; src: url('a/Gotham_Light.otf'); font-weight: 300; }
+  @font-face { font-family: 'PlaywriteNZ'; src: url('a/PlaywriteNZ-400.woff2'); font-weight: 400; }
+
+  /* Palette du design system — jamais de noir (règle du 24/12/2026) */
+  :root {
+    --creme:  #F5EFE4;
+    --ruby:   #8D1D2C;
+    --abricot:#F2C9A0;
+    --ambre:  #6B4420;
+    --popup:  #78554B;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { background: #1a1a1a; }
+  #scene {
+    position: relative; width: 1080px; height: 1920px; overflow: hidden;
+    background: var(--creme);
+    font-kerning: normal; -webkit-font-smoothing: antialiased;
+  }
+  .c { position: absolute; transform-origin: 50% 50%; will-change: transform, opacity; }
+
+  /* ── Une illustration au trait : le PNG sert de masque, la couleur vient du fond ───────── */
+  .reveal { position: absolute; overflow: hidden; }
+  .trait  { position: absolute; inset: 0; background: var(--ruby);
+            -webkit-mask-size: contain; mask-size: contain;
+            -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+            -webkit-mask-position: center; mask-position: center; }
+
+  /* ── Textes ───────────────────────────────────────────────────────────────────────────── */
+  .titre   { font-family: 'Vank'; color: var(--ruby); text-transform: uppercase; line-height: .95; }
+  .gras    { font-family: 'Gotham'; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; }
+  .texte   { font-family: 'Gotham'; font-weight: 300; color: var(--ambre); }
+  .manus   { font-family: 'PlaywriteNZ'; font-weight: 400; color: var(--ruby); }
+
+  /* Rectangle aux coins arrondis — jamais de pastille (règle du 04/12/2026) */
+  .etiquette { background: var(--abricot); color: var(--ambre); border-radius: 26px;
+               padding: 26px 52px 30px; display: inline-block; }
+
+  #logo { position: absolute; left: 50%; top: 0; width: 360px; }
+</style>
+</head>
+<body>
+<div id="scene">
+
+  <!-- Les bandes d'une story cachées par l'interface : 250 px en haut, 300 px en bas -->
+  <div class="c" id="garde-haut" style="left:0; top:0; width:1080px; height:250px"></div>
+  <div class="c" id="garde-bas"  style="left:0; top:1620px; width:1080px; height:300px"></div>
+
+  <!-- La couronne : elle se dessine, puis monte -->
+  <div class="c" id="couronne-h" style="left:50%; top:0">
+    <div class="reveal" id="couronne-r" style="width:660px; height:660px; left:-330px; top:-330px">
+      <div class="trait" id="couronne-t" style="-webkit-mask-image:url(a/couronne.png); mask-image:url(a/couronne.png)"></div>
+    </div>
+  </div>
+
+  <!-- Le titre -->
+  <div class="c titre" id="t1" style="left:50%; top:0; width:1080px; text-align:center; font-size:132px">La galette</div>
+  <div class="c titre" id="t2" style="left:50%; top:0; width:1080px; text-align:center; font-size:132px">des rois</div>
+
+  <!-- Le produit : ici l'illustration au trait ; en production, la vraie photo détourée se pose ici -->
+  <div class="c" id="produit-h" style="left:50%; top:0">
+    <div class="reveal" id="produit-r" style="width:880px; height:880px; left:-440px; top:-440px">
+      <div class="trait" id="produit-t" style="-webkit-mask-image:url(a/galette.png); mask-image:url(a/galette.png)"></div>
+    </div>
+  </div>
+
+  <!-- Le mot manuscrit -->
+  <div class="c manus" id="manus" style="left:50%; top:0; width:1080px; text-align:center; font-size:66px">qui sera le roi ?</div>
+
+  <!-- L'appel -->
+  <div class="c" id="appel" style="left:50%; top:0; width:1080px; text-align:center">
+    <span class="gras etiquette" style="font-size:44px">En magasin</span>
+  </div>
+
+  <img id="logo" src="a/logo.png" alt="">
+</div>
+
+<script>
+window.DUREE = 8.0;
+window.FPS = 30;
+
+/* ── Le vocabulaire du film au trait ──────────────────────────────────────────────────────
+   Chaque fonction rend une valeur à l'instant t : la scène est rejouable, jamais jouée.    */
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+/* avancement de 0 à 1 entre deux instants */
+const av = (t, d, f) => clamp((t - d) / (f - d), 0, 1);
+/* courbes */
+const doux   = p => p < .5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3) / 2;  // easeInOutCubic
+const sortie = p => 1 - Math.pow(1 - p, 3);                            // easeOutCubic
+const ressort = p => p >= 1 ? 1 : 1 - Math.pow(2, -9*p) * Math.cos(p * 18);
+
+/* TRACER — le trait apparaît comme sous un crayon : un dégradé balaye l'illustration. */
+function tracer(el, p, angle = 105) {
+  const b = 16;                                    // largeur du biseau, en %
+  const x = -b + p * (100 + 2*b);
+  const m = `linear-gradient(${angle}deg, #000 0 ${x}%, rgba(0,0,0,.35) ${x + b*0.45}%, transparent ${x + b}%)`;
+  el.style.webkitMaskImage = m; el.style.maskImage = m;
+}
+
+/* BOUILLON — la main qui tremble : le trait saute entre trois dessins, 10 fois par seconde. */
+const BOUILLON = [[0, 0, 0, 1], [-1.6, .9, -.22, 1.004], [1.3, -1.1, .2, .997]];
+function bouillon(el, t, force = 1) {
+  const [dx, dy, r, s] = BOUILLON[Math.floor(t * 10) % 3];
+  el.style.transform = `translate(${dx*force}px, ${dy*force}px) rotate(${r*force}deg) scale(${1 + (s-1)*force})`;
+}
+
+/* ÉCRIRE — le manuscrit se découvre de gauche à droite, comme un stylo. */
+function ecrire(el, p) {
+  const x = p * 112 - 6;
+  const m = `linear-gradient(90deg, #000 0 ${x}%, transparent ${x + 6}%)`;
+  el.style.webkitMaskImage = m; el.style.maskImage = m;
+}
+
+/* mélange deux positions */
+const entre = (a, b, p) => a + (b - a) * p;
+
+const $ = id => document.getElementById(id);
+/* pose un calque à la verticale y (son centre pour un bloc, son haut pour un texte) */
+function poser(el, y, echelle = 1, centre = false) {
+  el.style.transform = `translateX(-50%) translateY(${y}px)` + (centre ? ' translateY(-50%)' : '')
+    + (echelle !== 1 ? ` scale(${echelle})` : '');
+}
+
+window.seek = function (t) {
+  /* Mise en page : tout entre 250 px et 1620 px — les bandes qu'une story masque. */
+
+  /* ── 1. La couronne se dessine (0 → 2,1 s), puis monte et respire ─────────────────── */
+  const pCour = av(t, 0.15, 2.10);
+  tracer($('couronne-r'), pCour, 102);
+  bouillon($('couronne-t'), t, pCour > .98 ? 1 : 0.35);
+  const montee = doux(av(t, 2.45, 3.45));
+  const respire = 1 + Math.sin(t * 1.9) * 0.012;
+  poser($('couronne-h'), entre(620, 430, montee), entre(1, 0.74, montee) * respire, true);
+
+  /* ── 2. Le titre, ligne après ligne (1,5 s), puis il se serre sous la couronne ─────── */
+  const p1 = av(t, 1.50, 2.15), p2 = av(t, 1.72, 2.37);
+  $('t1').style.opacity = p1; $('t2').style.opacity = p2;
+  poser($('t1'), entre(900, 620, montee) + (1 - sortie(p1)) * 54);
+  poser($('t2'), entre(1022, 742, montee) + (1 - sortie(p2)) * 54);
+
+  /* ── 3. Le produit se dessine (2,9 → 5,0 s) et respire ────────────────────────────── */
+  const pProd = av(t, 2.90, 5.00);
+  tracer($('produit-r'), pProd, 96);
+  bouillon($('produit-t'), t, pProd > .98 ? 1 : 0.3);
+  const pose = sortie(av(t, 2.90, 3.90));
+  poser($('produit-h'), entre(1120, 1080, pose),
+        entre(0.93, 1, pose) * (1 + Math.sin(t * 2.3 + 1) * 0.008), true);
+
+  /* ── 4. Le manuscrit s'écrit (5,0 → 6,1 s) ────────────────────────────────────────── */
+  const pMan = av(t, 5.00, 6.10);
+  $('manus').style.opacity = pMan > 0 ? 1 : 0;
+  poser($('manus'), 1296);
+  ecrire($('manus'), pMan);
+
+  /* ── 5. L'appel (6,2 s) : rectangle aux coins arrondis, jamais une pastille ───────── */
+  const pAp = av(t, 6.20, 6.80);
+  $('appel').style.opacity = pAp;
+  poser($('appel'), 1396, 0.86 + 0.14 * ressort(pAp));
+
+  /* ── 6. Le logo (6,6 s) : officiel, jamais déformé ────────────────────────────────── */
+  const pLogo = av(t, 6.60, 7.20);
+  $('logo').style.opacity = pLogo;
+  poser($('logo'), 1540 + (1 - sortie(pLogo)) * 22);
+
+  document.documentElement.dataset.pret = '1';
+  return t;
+};
+
+window.seek(0);
+</script>
+</body>
+</html>

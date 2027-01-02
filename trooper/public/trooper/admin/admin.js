@@ -119,6 +119,17 @@
           <label class="champ">Par tablette de magasin (€/jour, 0 = fermé)<input type="number" min="0" step="0.1" id="b-fo-tablette" value="${esc((b.formateur || {}).tablette)}"></label>
           <label class="champ">Tout le réseau ensemble, tablettes comprises (€/jour, 0 = fermé)<input type="number" min="0" step="0.5" id="b-fo-reseau" value="${esc((b.formateur || {}).reseau)}"></label>
           <button class="btn fonce" id="b-fo-ok">Enregistrer</button></div></div>
+        <h2 style="margin-top:22px">Les décors IA des films</h2>
+        <p class="aide">Le film au trait ne coûte rien : l'illustration, le texte et le rendu MP4 sont faits par la régie. Seul le décor IA est payant, en crédits Higgsfield. Un décor généré se range dans la bibliothèque de mini-films et se réutilise sans repayer : le fonds se constitue une fois. Par magasin et par mois, les décors se comptent au budget du community manager de la boutique, comme le reste.</p>
+        <div class="tuiles" style="margin-bottom:14px">
+          <div class="tuile"><small class="aide">Les décors ce mois</small><div class="chiffre">${esc((b.decors || {}).mois ?? 0)} <small>crédit sur ${esc((b.decors || {}).reseau ?? 0)}</small></div></div>
+          <div class="tuile"><small class="aide">Solde chez Higgsfield</small><div class="chiffre">${(b.decors || {}).solde ? esc(String((b.decors || {}).solde).replace('.', ',')) : '—'} <small>crédit${(b.decors || {}).solde_le ? ' · relevé le ' + esc((b.decors || {}).solde_le) : ''}</small></div></div></div>
+        <div class="carte"><div class="ligne">
+          <label class="champ">Tout le réseau (crédits/mois, 0 = fermé)<input type="number" min="0" step="1" id="b-dec-reseau" value="${esc((b.decors || {}).reseau)}"></label>
+          <label class="champ">Par magasin (crédits/mois, 0 = fermé)<input type="number" min="0" step="1" id="b-dec-magasin" value="${esc((b.decors || {}).magasin)}"></label>
+          <label class="champ">Durée d'un décor (s, 2 à 10)<input type="number" min="2" max="10" step="1" id="b-dec-duree" value="${esc((b.decors || {}).duree)}"></label>
+          <button class="btn fonce" id="b-dec-ok">Enregistrer</button></div></div>
+        <p class="aide" style="margin:10px 0 0">Sans crédit et sans clé, le décor IA est simplement absent : le film au trait sort quand même, le calque décor reste vide et la régie rend le MP4 comme d'habitude.</p>
         <h2 style="margin-top:22px">Community manager des boutiques</h2>
         <p class="aide">Dans « Créer un post » de chaque boutique. Par boutique et par mois, ses conversations, les textes de « Avec Trooper », la voix et les affiches : la boutique voit le montant montré ; le coût réel est ce montant divisé par le coefficient (500 € montrés, coefficient 5 : 100 € au plus). La pub des posts a son budget, plus bas.</p>
         <div class="carte"><div class="ligne">
@@ -1126,6 +1137,7 @@
     if (section === 'budget') {
       $('#b-ok').onclick = () => enregistrer({ op: 'budget', pdg: $('#b-pdg').value, audit: $('#b-audit').value, reseau: $('#b-reseau').value });
       $('#b-fo-ok').onclick = () => enregistrer({ op: 'budget', formateur_personne: $('#b-fo-personne').value, formateur_tablette: $('#b-fo-tablette').value, formateur_reseau: $('#b-fo-reseau').value });
+      $('#b-dec-ok').onclick = () => enregistrer({ op: 'budget_decors', reseau: $('#b-dec-reseau').value, magasin: $('#b-dec-magasin').value, duree: $('#b-dec-duree').value });
       $('#b-ok2').onclick = () => enregistrer({ op: 'budget', boutique_mois: $('#b-btq').value, boutique_coef: $('#b-coef').value, boutique_prix_voix: $('#b-prix-voix').value, boutique_prix_ecoute: $('#b-prix-ecoute').value });
       $('#p-ok').onclick = () => enregistrer({ op: 'budget_pub', jour_max: $('#p-jour').value, mois_max: $('#p-mois').value, montants: $('#p-montants').value, durees: $('#p-durees').value,
         rayon: $('#p-rayon').value, conseil_jour: $('#p-cj').value, conseil_jours: $('#p-cn').value });

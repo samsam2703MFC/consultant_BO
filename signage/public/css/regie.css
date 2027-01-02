@@ -444,4 +444,28 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .fe-th__cap { display: block; padding: 6px 8px; font-size: 11.5px; overflow: hidden; }
 .fe-th__cap span { display: block; color: var(--muted); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fe-dr__f { border-top: 1px solid var(--line); padding: 12px 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: auto; }
+/* Créer un mini-film (01/01/2027, maquette 8 des films au trait). Rectangles
+   arrondis, pas de pastille ; le refus est dit en toutes lettres, pas en rouge seul. */
+.fe-dr__mv { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.fe-mf { overflow: auto; padding-right: 2px; }
+.fe-mf h3 { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; font-weight: 600; }
+.fe-mf h3:first-child { margin-top: 4px; }
+.fe-mf .cw-note { margin-top: 6px; }
+.fe-mf .cw-input { margin-top: 8px; width: 100%; }
+.fe-mf__co { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--table-head); }
+.fe-mf__co p { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.55; color: var(--ink); white-space: pre-wrap; min-height: 1.55em; }
+.fe-mf__co .cw-note { margin-top: 10px; }
+.fe-mf__mo { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; gap: 16px; justify-content: space-between; flex-wrap: wrap; }
+.fe-mf__mo > div { min-width: 0; }
+.fe-mf__mo b { font-size: 13px; }
+.fe-mf__pr { text-align: right; display: flex; flex-direction: column; gap: 2px; }
+.fe-mf__pr .cw-muted { font-size: 11.5px; }
+.fe-mf__no { color: var(--danger); font-size: 11.5px; }
+/* Le décor rendu (01/01/2027, lot 4) : encadré comme les autres blocs, et BORNÉ
+   en hauteur — une story fait 1080 × 1920, et sans cette borne elle poussait les
+   étiquettes hors de l'écran (vu en pilotant le panneau). */
+.fe-mf__rd { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.fe-mf__rd video { max-height: 260px; max-width: 100%; border-radius: 10px; background: var(--table-head); display: block; }
+.fe-mf__rd .cw-note { margin: 0; text-align: center; }
+.fe-dr__f--mf .cw-muted { max-width: 60%; }
 @media (max-width: 1180px) { .cw--film .cw-body { grid-template-columns: minmax(0, 1fr); } .fe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

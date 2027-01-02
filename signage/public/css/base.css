@@ -27,8 +27,26 @@
   font-weight: 400; font-style: normal; font-display: swap;
   unicode-range: U+0020-007E;
 }
-/* Manuscrite des scènes de film (éditeur du film) : Playwrite DEVA (Google
-   Fonts, licence OFL), reprise des polices du module Marketing. */
+/* Manuscrite des scènes de film (éditeur du film) : Playwrite NZ (Google Fonts,
+   licence OFL, fichier de @fontsource/playwrite-nz 6.0.1), choisie par Sam le
+   28/12/2026 à la place de Playwrite DE VA, dont le « t » se lit comme un « A ».
+   Son « 1 », lui, ressemble à une barre oblique : on garde celui de DE VA.
+   L'ORDRE DES DEUX RÈGLES DÉCIDE DU RÉSULTAT — à famille égale, la dernière
+   déclarée l'emporte sur les points de code communs. La règle étroite (DE VA,
+   U+0031) vient donc APRÈS celle de NZ ; placée avant, NZ la recouvre et le
+   « 1 » reste celui de NZ, sans que rien ne signale l'erreur. */
+@font-face {
+  font-family: 'Playwrite';
+  src: url('../fonts/PlaywriteNZ-400.woff2') format('woff2');
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'Playwrite';
+  src: url('../fonts/PlaywriteDEVA-Regular.ttf') format('truetype');
+  font-weight: 400; font-style: normal; font-display: swap;
+  unicode-range: U+0031;
+}
+/* Gardée : des films enregistrés avant le 01/01/2027 peuvent la citer. */
 @font-face {
   font-family: 'Playwrite DEVA';
   src: url('../fonts/PlaywriteDEVA-Regular.ttf') format('truetype');

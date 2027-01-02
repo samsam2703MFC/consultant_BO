@@ -24,6 +24,7 @@ const TR_FONCTIONS = [
     'reseau_kpi'     => ['KPI de tout le réseau', "Toute l'API du cockpit en lecture : ventes, exploitation, production, réseau, visites, marketing, fidélité ; son reporting", ['cockpit_lire', 'rapport_cockpit', 'photos_taches'], true],
     'formation_ecrire' => ['Formation (écriture)', 'Créer et modifier le Manuel, les SOP, les formations', ['formation_ecrire'], true],
     'facebook'       => ['Posts Facebook et affiches', 'Préparer des posts (brouillons), les publier ou les programmer sur demande expresse ; composer des affiches A4 ; lire un lien Instagram ou Facebook partagé, pour s\'en inspirer', ['preparer_post_facebook', 'publier_post_facebook', 'preparer_affiche', 'mediatheque_erp', 'modele_visuel', 'essayer_visuel', 'modeles_post', 'lire_lien_social'], true],
+    'films'          => ['Films au trait', "Composer un film au trait du design system (les illustrations de la marque animées comme sous un crayon), le faire rendre en MP4 par la régie des écrans ; le produit n'est jamais redessiné, rien n'est publié", ['modele_film', 'essayer_film', 'preparer_film'], true],
     'sms'            => ['SMS', 'Préparer des SMS, envoyés après confirmation à l\'écran', ['envoyer_sms'], true],
     'memoire_lire'   => ['Mémoire du PDG (lecture)', 'Les idées, décisions, faits, procédures, personnes et risques du PDG', ['chercher_memoire'], true],
     'memoire_ecrire' => ['Mémoire du PDG (écriture)', 'Noter et corriger la mémoire', ['noter', 'modifier_memoire'], true],
@@ -241,6 +242,8 @@ function tr_acces_etat(): array {
             'boutique_mois' => (string) tr_reglage('boutique.budget_mois'), 'boutique_coef' => (string) tr_reglage('boutique.coef'), 'boutiques' => tr_btq_budgets_du_mois(),
             // la voix et l'écoute des boutiques, payées au budget (09/12/2026) : € réels par 1 000 caractères et par minute
             'boutique_prix_voix' => (string) tr_reglage('boutique.prix_voix', TR_BTQ_PRIX_VOIX), 'boutique_prix_ecoute' => (string) tr_reglage('boutique.prix_ecoute', TR_BTQ_PRIX_ECOUTE),
+            // les décors IA des films (01/01/2027, src/film.php) : en crédits Higgsfield, fermés par défaut
+            'decors' => tr_film_decor_etat(),
             // la pub des posts, en euros payés à Meta (12/12/2026) : ses réglages et la pub du mois de chaque boutique
             'pub' => array_combine(array_keys(TR_BTQ_PUB_DEFAUT), array_map(static fn($k) => (string) tr_reglage("pub.$k", TR_BTQ_PUB_DEFAUT[$k]), array_keys(TR_BTQ_PUB_DEFAUT))),
             'pub_boutiques' => tr_btq_pub_du_mois()],

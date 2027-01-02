@@ -235,6 +235,7 @@ require __DIR__ . '/../../../panel/src/assistance_tfb.php';            // Se for
 require __DIR__ . '/../../../panel/src/assistant_bureau.php';          // L'Assistant IA : une question sans réponse part au bureau (05/12/2026)
 require __DIR__ . '/../../../panel/src/assistant_voix.php';            // L'Assistant IA : la voix de l'agent et l'écoute, relayées à Troop (09/12/2026)
 require __DIR__ . '/../../../panel/src/assistant_affiche.php';         // L'Assistant IA : le community manager compose des affiches A4, A3, A1, par Troop (10/12/2026)
+require __DIR__ . '/../../../panel/src/assistant_film.php';            // L'Assistant IA : le community manager fait un film au trait, par Troop et la régie (01/01/2027)
 require_once __DIR__ . '/../../../panel/src/assistant_annonce.php';         // L'Assistant IA : le message du magasin, écrit par Trooper dans le cadre, relu par la charte du réseau (16/12/2026)
 require __DIR__ . '/../../../panel/src/redevances_tfb.php';            // Trésorerie › Redevances : les factures de redevances du franchiseur, dans TF Buddy (03/12/2026)
 require __DIR__ . '/../../../panel/src/reglages_tfb.php';              // La roue › Réglages TF Buddy : appareils, étiquettes, vente, modèles, profil, abonnement (03/12/2026)
@@ -340,6 +341,11 @@ try {
     if ($method === 'GET' && $path === '/assistant/magasin/affiche/fichier') {
         if (($r = accesRefus($method, $path)) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
         ep_assistant_affiche_fichier();   // sort le fichier, puis exit
+    }
+    // Un film au trait du community manager (01/01/2027, panel/src/assistant_film.php) : le MP4, sa version légère pour Facebook ou son image, relayé de Troop.
+    if ($method === 'GET' && $path === '/assistant/magasin/film/fichier') {
+        if (($r = accesRefus($method, $path)) !== null) { http_response_code($r[0]); echo json_encode($r[1], JSON_UNESCAPED_UNICODE); exit; }
+        ep_assistant_film_fichier();   // sort le fichier, puis exit
     }
     // Le PDF d'une offre client (15/11/2026) : celui que TF Buddy rend, tel quel (src/offres_client.php).
     if ($method === 'GET' && $path === '/exploitation/offres-client/pdf') {
@@ -1125,6 +1131,8 @@ function route(string $method, string $path): mixed
             $path === '/assistant/magasin/posts/produits' => ep_assistant_posts_produits(),
             $path === '/assistant/magasin/posts/pub'      => ep_assistant_posts_pub(),
             $path === '/assistant/magasin/posts/illustrations' => ep_assistant_posts_illustrations(),
+            // Le film au trait du magasin (01/01/2027) : ce que le gérant peut choisir, ses produits, ses derniers films.
+            $path === '/assistant/magasin/film/choix'   => ep_assistant_film_choix(),
             // « Mes modèles » de brief du magasin (10/12/2026) : le but, les produits, le prix, la promotion, le rythme, le style.
             $path === '/assistant/magasin/posts/briefs'   => ep_assistant_posts_briefs(),
             $path === '/assistant/coachs'               => ep_assistant_coachs(),
@@ -1478,6 +1486,8 @@ function route(string $method, string $path): mixed
     if ($method === 'POST' && $path === '/assistant/magasin/affiche') { return wr_assistant_affiche(); }   // le community manager compose une affiche, par Troop (10/12/2026)
     if ($method === 'POST' && $path === '/assistant/magasin/affiche/post') { return wr_assistant_affiche_post(); }   // « En faire un post » : Troop décline l'affiche en 4:5 et écrit trois textes (10/12/2026)
     if ($method === 'POST' && $path === '/assistant/magasin/affiche/programmer') { return wr_assistant_affiche_programmer(); }   // … et le clic du franchisé la programme, par le Marketing
+    if ($method === 'POST' && $path === '/assistant/magasin/film') { return wr_assistant_film(); }   // le film au trait du magasin : composé par Troop, rendu par la régie (01/01/2027)
+    if ($method === 'POST' && $path === '/assistant/magasin/film/story') { return wr_assistant_film_story(); }   // … et le clic du franchisé l'envoie au réseau, qui valide chaque post
     if ($method === 'POST' && $path === '/assistant/magasin/annonce') { return wr_assistant_annonce(); }   // le message du magasin : cadre lu au Marketing, écrit par Troop, relu par la charte du réseau (16/12/2026)
     if ($method === 'POST' && $path === '/assistant/magasin/annonce/programmer') { return wr_assistant_annonce_programmer(); }   // … et le clic du franchisé le programme, par le Marketing
     if ($method === 'POST' && $path === '/assistant/magasin/annonce/texte') { return wr_assistant_annonce_texte(); }   // Mon texte : le texte du gérant, corrigé par Trooper en trois versions (17/12/2026)

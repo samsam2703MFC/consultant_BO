@@ -52,6 +52,13 @@ const SOC_VA_FONDS = [
         'bandeau' => '#8D1D2C', 'bandeauTexte' => '#F5EFE4', 'pied' => '#CFC3B5', 'logoBlanc' => true, 'teinte' => '#F2C9A0'],
 ];
 
+/**
+ * Le voile posé sur une image de film qui sert de fond (01/01/2027, §9.2 de la spec des films au
+ * trait). Sans lui, les textes de la marque ne se lisent pas sur une photo. C'est la couleur du
+ * fond de la charte qui voile — jamais du noir (règle de Sam du 27/12/2026).
+ */
+const SOC_VA_VOILE = 0.58;
+
 /** Le fond demandé, s'il est de la liste ; sinon le Crème. */
 function socVaFond(mixed $fond): string
 {
@@ -392,6 +399,36 @@ function socVaSaison(string $jour): ?array
 
 /* --- le dessin ------------------------------------------------------------------------------------------------------ */
 
+/**
+ * Le fond du visuel : l'aplat de la charte, ou l'image d'un instant de film voilée par cet aplat.
+ *
+ * « On choisit un instant du film ; l'image de cet instant devient le FOND du visuel. Par-dessus :
+ * la vraie photo du produit, le trait, le logo, les textes » (§9.2). Le produit n'est jamais
+ * redessiné : il reste la photo du webshop, posée par-dessus comme d'habitude.
+ */
+function socVaFondSvg(array $d, array $p, float $W, float $H): string
+{
+    $rect = static fn (string $classe, string $fin): string => '<rect class="' . $classe . '" width="' . socVisN($W) . '" height="' . socVisN($H) . '" fill="' . $p['fond'] . '"' . $fin . '/>';
+    $aplat = $rect('va-fond', '');
+    $voile = $rect('va-voile', ' opacity="' . SOC_VA_VOILE . '"');
+    $film = is_array($d['fondFilm'] ?? null) && isset($d['fondFilm']['data']) ? $d['fondFilm'] : null;
+
+    // Une VIDÉO ne peut pas entrer dans un SVG : le film passe sous le dessin, à la régie, et
+    // l'image fixe garde son aplat. Le voile est dessiné mais caché : le modèle d'animation
+    // (src/anime.php) échange les deux, et lui seul — « sa photo pour Instagram, sa vidéo pour
+    // Facebook, exactement comme aujourd'hui » (§9.2).
+    if (!empty($d['fondFilmVideo'])) {
+        return $aplat . $rect('va-voile', ' opacity="' . SOC_VA_VOILE . '" style="display:none"');
+    }
+    if ($film === null) { return $aplat; }
+
+    // L'aplat d'abord (si l'image ne couvrait pas tout), l'image en « slice » (elle remplit le
+    // cadre sans se déformer), puis le voile de la même couleur : le décor se voit, les textes se lisent.
+    return $aplat
+        . '<image class="va-fond-film" x="0" y="0" width="' . socVisN($W) . '" height="' . socVisN($H) . '" preserveAspectRatio="xMidYMid slice" xlink:href="' . $film['data'] . '"/>'
+        . $voile;
+}
+
 /** Un texte centré (SVG), à la police nommée (les familles de public/fonts, lues par fontconfig au rendu). */
 function socVaTexte(string $famille, float $taille, string $couleur, float $y, string $texte, float $espacement = 0.0, float $x = 540): string
 {
@@ -484,7 +521,7 @@ function socVaSvg(array $d, ?array $logo, string $fond = 'creme', string $mise =
     $ville = mb_strtoupper(socNomDePage((string) ($d['shop']['name'] ?? '')));
     if ($ville !== '') { $tete .= socVaTexte('Gotham Medium', socVaTaille('sans', $ville, 17, 12, 800, 5.4) ?? 12, $p['accent'], 172, $ville, 5.4); }
     $tete .= '<rect x="512" y="198" width="56" height="2" fill="' . $p['accent'] . '"/>';
-    $o[] = '<rect width="' . $W . '" height="' . $H . '" fill="' . $p['fond'] . '"/>';
+    $o[] = socVaFondSvg($d, $p, $W, $H);
     $o[] = $g('tete', $tete);
     // La place du texte (18/12/2026) : en haut (d'office), à gauche ou en bas ; un événement garde la sienne.
     $pos = (string) ($d['position'] ?? 'haut');
@@ -636,7 +673,7 @@ function socVaFin(array $defs, array $o): string
 function socVaTete(array &$o, array $d, ?array $logo, array $p, bool $cadre = true): void
 {
     [$W, $H] = SOC_VA_DIM;
-    $o[] = '<rect width="' . $W . '" height="' . $H . '" fill="' . $p['fond'] . '"/>';
+    $o[] = socVaFondSvg($d, $p, $W, $H);
     if ($cadre) { $o[] = '<rect x="30" y="30" width="1020" height="1290" rx="12" fill="none" stroke="' . $p['accent'] . '" stroke-width="2"/>'; }
     if ($logo) { $o[] = '<image x="375" y="76" width="330" height="56" preserveAspectRatio="xMidYMid meet" xlink:href="' . $logo['data'] . '"/>'; }
     $ville = mb_strtoupper(socNomDePage((string) ($d['shop']['name'] ?? '')));
@@ -988,7 +1025,7 @@ function socVaLigne(string $texte, float $x, float $y, string $couleur, float $l
 function socVaSvgMise(array $d, ?array $logo, array $p, string $mise): string
 {
     $defs = []; $o = [];
-    $o[] = '<rect width="1080" height="1350" fill="' . $p['fond'] . '"/>';
+    $o[] = socVaFondSvg($d, $p, 1080, 1350);
     $ville = mb_strtoupper(socNomDePage((string) ($d['shop']['name'] ?? '')));
     $acc = trim((string) ($d['accroche'] ?? ''));
     $img = $d['produit'] ?? null;
@@ -1279,6 +1316,14 @@ function socVaPost(array $shop, array $tpl, ?array $prod, array $n, string $L, ?
     SocVaTrace::$textes = socVaTextesDe($d);
     $d = socVaTextesAppliquer($d, is_array($n['textes'] ?? null) ? $n['textes'] : null);
     $d['position'] = is_string($n['position'] ?? null) ? (string) $n['position'] : 'haut';
+    // Le fond de film (01/01/2027, §9.2) : l'instant choisi dans un film de la médiathèque, versé
+    // une fois comme photo. Le produit reste sa vraie photo, posée par-dessus — jamais redessiné.
+    if (!empty($n['fondFilm'])) {
+        require_once __DIR__ . '/films.php';
+        $f = socFilmFond($n['fondFilm']);
+        $d['fondFilm'] = $f['image'] ?? null;
+        $d['fondFilmVideo'] = ($f['kind'] ?? '') === 'video';
+    }
     // La photo du cadeau d'une promotion (12/12/2026, maquette promo-cadeau-produit), détourée, à côté du produit.
     if ($prod !== null && $cadeau !== null && !empty($d['produit'])) {
         $im = socVaImageDe($cadeau);

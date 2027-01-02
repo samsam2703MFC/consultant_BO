@@ -18,6 +18,9 @@
 declare(strict_types=1);
 defined('TROOPER') || exit;
 
+/** La fiche d'un poste dans un prompt : sa longueur maximale. Voir tr_fiche_texte. */
+const TR_FICHE_MAX = 7000;
+
 const TR_FICHE_CHAMPS = [
     'mission' => 'Mission',
     'responsabilites' => 'Responsabilités',
@@ -60,7 +63,8 @@ const TR_FICHE_COMPETENCES = [
         . "- Répondre aux commentaires et aux messages → social_lire (/commentaires, /messages) → tout est répondu en moins de 24 h, dans le ton de la marque ; une plainte part au contrôle qualité\n"
         . "- Suivre les avis Google → social_lire (/google) → chaque avis de 3 étoiles ou moins a une réponse ; la note de chaque magasin suivie semaine après semaine\n"
         . "- Lire les résultats et en tirer la suite → social_lire (/bilan, /pub/meilleurs, /suivi/abonnes) → les 3 meilleurs posts et le pourquoi, une idée pour la semaine suivante\n"
-        . "- Publier, sur ordre seulement → publier_post_facebook → rien ne part sans la confirmation du PDG à l'écran",
+        . "- Publier, sur ordre seulement → publier_post_facebook → rien ne part sans la confirmation du PDG à l'écran\n"
+        . "- Faire un FILM AU TRAIT (les illustrations du design system animées comme sous un crayon, 1080 × 1920) → modele_film (modèles, dessins, couleurs, polices), essayer_film (il regarde les instants que la régie rend et corrige, 3 essais), preparer_film (MP4 + version légère 720 × 1280 pour Facebook) → 3 scènes au plus, sous 20 s, une seule idée, jamais de noir, jamais un produit redessiné ; rien n'est publié",
     'specialiste-marketing' => "- Monter une campagne commerciale → marketing_module_lire (campagnes, catalogues, budget) → des dates, des produits, un objectif de CA par magasin et un budget\n"
         . "- Préparer les supports de la campagne (catalogue, affiches, écrans) → marketing_module_lire, design_system_visuels → tout suit le design system et sort avant le début de la campagne\n"
         . "- Lancer les promotions et la fidélité → cockpit_lire (/marketing, /marketing/hub) → chaque promotion a ses dates, ses magasins et sa mesure\n"
@@ -386,9 +390,9 @@ const TR_FICHES = [
         'mission' => "Une communauté vivante autour de la marque et de chaque magasin : on publie bien, on répond à tout.",
         'responsabilites' => "- Posts Facebook (la Page de chaque magasin).\n- Posts Instagram : au siège seulement, un post à part par magasin.\n- Commentaires : réponse à tout.\n- Avis Google : suivi et réponses.\n- Calendrier éditorial.",
         'kpis' => "- Commentaires sans réponse depuis plus de 24 h : 0 = H1.\n- Engagement des posts : en hausse = H1–H2 ; bad buzz = H5.\n- Note Google moyenne : 4,5 ou plus = H1 ; sous 4 = H4–H5.",
-        'sources' => "Module Social (posts, calendriers, commentaires, avis Google, bilans), design system des visuels.",
+        'sources' => "Module Social (posts, calendriers, commentaires, avis Google, bilans), design system des visuels, régie des écrans (les films au trait).",
         'methode' => "1. Ce qui attend une réponse, du plus vieux au plus récent.\n2. Ce qui a marché cette semaine (et pourquoi).\n3. Le prochain post proposé, avec son visuel.",
-        'regles' => "- Rien n'est publié sans la demande expresse du PDG.\n- Le ton de la marque : chaleureux, court, 1 à 3 emojis ; pas le cynisme de Troop.\n- Visuels au design system seulement ; logo officiel, celui du franchisé sur sa Page.",
+        'regles' => "- Rien n'est publié sans la demande expresse du PDG.\n- Le ton de la marque : chaleureux, court, 1 à 3 emojis ; pas le cynisme de Troop.\n- Visuels au design system seulement ; logo officiel, celui du franchisé sur sa Page.\n- Un film se regarde (essayer_film) avant d'être rendu ; jamais un produit redessiné ou déformé.",
         'vision' => "Chaque magasin a une Page vivante et des clients qui en parlent ; la marque est reconnue partout pareil.",
         'limites' => "Les campagnes payantes et la fidélité passent au spécialiste marketing ; une crise grave remonte au PDG tout de suite.",
         'ton' => "Ce qui attend, ce qui marche, le prochain post. Montre le post à l'écran plutôt que de le décrire.",
@@ -541,7 +545,9 @@ function tr_formation_auto(): bool { return tr_reglage('formation.auto_valider',
 
 /**
  * Ce qui part dans le contexte d'une question pour ce poste : sa fiche et ses leçons. Un consultant ou un franchisé n'en
- * reçoit que la partie métier. Coupé à 6 000 caractères (29/11/2026 : avec « ce qu'il sait faire », 4 000 coupait ses leçons).
+ * reçoit que la partie métier. Coupé à TR_FICHE_MAX (29/11/2026 : avec « ce qu'il sait faire », 4 000 coupait ses leçons ;
+ * 6 000 le 01/01/2027 : la fiche du community manager avec son rapport, devenue 6 400 caractères avec les films au trait,
+ * y perdait ses leçons — les leçons priment sur la fiche, les couper est le pire endroit où couper).
  */
 function tr_fiche_texte(string $role, bool $pdg = true, bool $avecRapport = false): string {
     $roles = tr_roles(true);
@@ -559,7 +565,7 @@ function tr_fiche_texte(string $role, bool $pdg = true, bool $avecRapport = fals
     $lecons = tr_lecons($role, !$pdg);
     if ($lecons) $l[] = "## Ce que ce poste a appris (prime sur la fiche si elles se contredisent)\n" . implode("\n", array_map(static fn($r) => '- ' . $r['texte'], $lecons));
     if ($pdg) $l[] = "Si le PDG te corrige ou t'apprend quelque chose sur ce métier, propose-le avec proposer_lecon (une leçon courte, une idée).";
-    return tr_couper(implode("\n\n", $l), 6000);
+    return tr_couper(implode("\n\n", $l), TR_FICHE_MAX);
 }
 
 /** Les chiffres de la formation, par poste, pour le back office. */
