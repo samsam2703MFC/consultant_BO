@@ -52,6 +52,8 @@ JavaScript et CSS à la main, sans construction : `invest.js` (`window.INVEST` :
   CMS muet : la page garde les siens. Les risques sont fixes dans la page.
 - **Le questionnaire** : `investReponses` / `investProposition` (le serveur choisit). Qui ne peut pas perdre l'argent, ou en a
   besoin avant la fin du prêt, reçoit « ce n'est pas le bon moment » ; les actions ne se proposent que si la marque en vend.
+- **« La marque › Le magasin »** (d'après le dossier de Dour) : cinq images déposées par l'équipe (Gestion › Documents,
+  `inv_document` cible `vue`, `INVEST_VUES`). **Jamais dans le dépôt, qui est public.** Une place vide garde son texte.
 - Fichiers (CV, contrats, comptes) : en base, 8 Mo au plus, servis après vérification des droits
   (`investDocumentPermis`). Vidéo : un lien https.
 

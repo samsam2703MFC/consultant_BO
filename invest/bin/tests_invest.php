@@ -194,6 +194,14 @@ $D = array_column(Db::rows('SELECT * FROM inv_document'), null, 'cible'); $moi =
 foreach (['magasin' => [true, false], 'compte' => [true, false], 'type' => [true, true]] as $c => [$x, $y]) { verif("document $c", [investDocumentPermis($D[$c], $moi($a)), investDocumentPermis($D[$c], $moi($b))], [$x, $y]); }
 verif('un candidat n’ouvre pas les documents des investisseurs', [investDocumentPermis($D['magasin'], $moi($cand)), investDocumentPermis($D['compte'], $moi($cand))], [false, false]);
 
+// --- les vues du magasin
+foreach (INVEST_VUES as $v) { investDocumentEcrire('vue', $v, 'Vue', '', 'x', 'image/jpeg', 'test'); }
+$vue = (array) Db::row("SELECT * FROM inv_document WHERE cible = 'vue' LIMIT 1");
+verif('une vue : les investisseurs, jamais un candidat', [investDocumentPermis($vue, $moi($b)), investDocumentPermis($vue, $moi($cand))], [true, false]);
+verif('une vue fermée sans session', $code(null, 'GET', '/documents/' . $vue['id']), 401);
+verif('l’espace donne les cinq places', array_keys((array) appel($b, 'GET', '/espace')[1]['vues']), INVEST_VUES);
+$_POST = ['cible' => 'vue', 'ref' => 'ailleurs']; verif('une place inconnue est refusée', $code('siege', 'POST', '/gestion/documents'), 422); $_POST = [];
+
 // --- la connexion par SMS
 $entrer = ['email' => 'b@exemple.test', 'motDePasse' => 'motdepasse-essai']; $nbSms = count($GLOBALS['SMS']);
 [$c, $k] = appel(null, 'POST', '/connexion', $entrer); verif('mot de passe juste : un code, pas de session', [$c, $k['etape'] ?? null, isset($k['vers'])], [200, 'code', false]);
