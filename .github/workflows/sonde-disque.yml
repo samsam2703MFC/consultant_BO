@@ -1,4 +1,4 @@
-name: Sonde — le disque et Apache du serveur
+name: Sonde — le disque et la veille d'Apache
 
 # Le 02/01/2027, « Deploy — Cockpit CEO » s'est arrêté avant de copier : le disque de 25 Go est plein à 100 %
 # (0 Mo libres après le ménage). Le site ne répond plus (MySQL n'écrit plus : docs/DEPLOIEMENT.md › « Disque plein »).
@@ -109,4 +109,29 @@ jobs:
           for u in http://127.0.0.1/consulant_bo/ http://127.0.0.1/consulant_bo/api/cockpit/meta http://127.0.0.1/marketing/ ; do
             printf '    %-52s → HTTP %s\n' "$u" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$u" 2>/dev/null || echo 000)"
           done
+          SH
+
+      - name: La veille d'Apache est-elle en place ?
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" 'bash -s' <<'SH'
+          set -u
+          echo "=== F. Filet 1 : systemd ==="
+          echo "--- /etc/systemd/system/apache2.service.d/cockpit.conf ---"
+          cat /etc/systemd/system/apache2.service.d/cockpit.conf 2>&1 | sed 's/^/    /'
+          systemctl show apache2 -p Restart -p RestartUSec -p StartLimitBurst -p StartLimitIntervalUSec 2>&1 | sed 's/^/    /'
+          echo; echo "=== G. Filet 2 : la veille toutes les 2 minutes ==="
+          echo "--- /etc/cron.d/cockpit-apache ---"
+          cat /etc/cron.d/cockpit-apache 2>&1 | sed 's/^/    /'
+          ls -l /var/www/consulant_bo/shared/bin/apache_veille.sh /var/www/consulant_bo/shared/bin/apache_alerte.php 2>&1 | sed 's/^/    /'
+          echo; echo "--- le script, en lecture seule (--etat) ---"
+          ALIAS_PATH=/consulant_bo bash /var/www/consulant_bo/shared/bin/apache_veille.sh --etat 2>&1 | sed 's/^/    /'
+          echo; echo "--- son journal ---"
+          tail -n 15 /var/log/cockpit-apache.log 2>/dev/null | sed 's/^/    /' || echo "    (vide : Apache va bien, le script ne dit rien)"
+          echo; echo "=== H. Le dépôt livré a-t-il maigri ? ==="
+          df -hP / | sed 's/^/    /'
+          du -sh /var/www/consulant_bo /opt/consulant_bo_src 2>/dev/null | sed 's/^/    /'
+          echo "    captures encore livrées : $(find /var/www/consulant_bo -path '*/docs/*' \( -iname '*.png' -o -iname '*.jpg' \) 2>/dev/null | wc -l) (0 attendu)"
+          echo "    bancs PHP des maquettes : $(find /var/www/consulant_bo/panel/docs/maquettes -name '*.php' 2>/dev/null | wc -l) (82 attendus)"
           SH
