@@ -52,7 +52,7 @@ $check(EmailAccountService::purposeOf('shipment_shortage') === 'logistics', 'env
 $svc = (string) file_get_contents($root . '/App/Services/Communication/CommunicationService.php');
 $check(str_contains($svc, "'shipment_shortage' =>") && str_contains($svc, "SOURCES_WITHOUT_PDF = ['shortage']"), 'type de modèle déclaré, message sans pièce jointe');
 $ctl = (string) file_get_contents($root . '/App/Controllers/Web/Communication/CommunicationController.php');
-$check(str_contains($ctl, "'sales_goal', 'shipment_shortage'], true)"), 'type accepté à l\'enregistrement');
+$check(str_contains($ctl, "'sales_goal', 'shipment_shortage'"), 'type accepté à l\'enregistrement');
 $routes = (string) file_get_contents($root . '/App/Core/Routes/Communication/CommunicationRoutes.php');
 $check(str_contains($routes, "'/shipping/shortage-email/{id:\\\\d+}'") && str_contains($routes, "'/ajax/communication/compose/shortage/{id:\\\\d+}'"), 'routes formulaire et enregistrement');
 $check(PageAccess::keyFor('/shipping/shortage-email/12') === 'shipping', 'formulaire sous le droit « shipping » (Wyślij dzień)');

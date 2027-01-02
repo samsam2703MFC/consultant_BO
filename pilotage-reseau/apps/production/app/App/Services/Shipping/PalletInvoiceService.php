@@ -88,6 +88,12 @@ final class PalletInvoiceService
             'exact' => $exact, 'exact_hidden' => $exactHidden, 'hidden' => $q === '' || $total ? 0 : $hits, 'total' => $total, 'page' => $page, 'pages' => $pages];
     }
 
+    /** Palety jednego klienta z całego roku, z tym samym wynikiem co na liście (raport roczny). @return array<int, array> */
+    public function ofCustomer(int $customer, int $year, ?string $today = null): array
+    {
+        return $this->check($this->repo->idsOfCustomer($customer, $year . '-01-01', $year . '-12-31'), $today ?? date('Y-m-d'));
+    }
+
     /** @return array{name:string, content:string} średnik i BOM : Excel otwiera plik od razu z polskimi znakami */
     public function csv(array $query, ?string $today = null): array
     {
@@ -173,10 +179,12 @@ final class PalletInvoiceService
                 'in_ksef' => $borrowed === null && PalletInvoiceCheck::inKsef($l['ksef_status'], $l['ksef_environment']), 'borrowed' => $borrowed !== null, 'holder' => $borrowed,
                 'accepted' => $borrowed === null && $l['ksef_status'] === 'accepted' && $l['ksef_environment'] === 'production', 'uncertain' => $l['ksef_status'] === 'uncertain' && $l['ksef_environment'] === 'production',
                 'ksef' => $borrowed !== null ? 'nie ma jej w KSeF' : ($l['ksef_status'] === null ? 'nie wysłana' : (InvoicesKsefDayService::KSEF_LABELS[$l['ksef_status']] ?? $l['ksef_status']) . ($l['ksef_environment'] === 'test' ? ' (test)' : '')),
-                'ksef_bad' => $borrowed !== null || in_array($l['ksef_status'], ['rejected', 'failed', 'uncertain'], true), 'items' => [], 'products' => [], 'cartons' => 0];
+                'ksef_bad' => $borrowed !== null || in_array($l['ksef_status'], ['rejected', 'failed', 'uncertain'], true), 'items' => [], 'products' => [], 'cartons' => 0,
+                'net' => 0.0, 'currency' => strtoupper(trim((string) $l['currency'])) ?: 'EUR', 'ksef_number' => $borrowed === null && $l['ksef_status'] === 'accepted' && $l['ksef_environment'] === 'production' ? (string) $l['ksef_number'] : ''];
             $d['items'][(int) $l['id_product']] = (int) $l['cartons'];
             $d['products'][] = ['id' => (int) $l['id_product'], 'name' => (string) $l['product'], 'cartons' => (int) $l['cartons']];
             $d['cartons'] += (int) $l['cartons'];
+            $d['net'] += (float) $l['net'];
             unset($d);
         }
         return array_map(static function (array $docs): array {
@@ -232,7 +240,7 @@ final class PalletInvoiceService
         }
         unset($d);
         $rank = array_search($v['flags'][0] ?? 'ok', [...PalletInvoiceCheck::FLAGS, 'ok'], true);
-        return ['id' => $id, 'code' => 'P-' . $id, 'date' => $pallet ? $pallet['delivery_date'] : ($docs[0]['date'] ?? null), 'exists' => $pallet !== null,
+        return ['id' => $id, 'code' => 'P-' . $id, 'date' => $pallet ? $pallet['delivery_date'] : ($docs[0]['date'] ?? null), 'exists' => $pallet !== null, 'shipped' => $pallet && (int) $pallet['status'] === PalletInvoiceCheck::SHIPPED,
             'state' => $pallet ? (self::STATES[(int) $pallet['status']] ?? 'nieznany') : 'nie ma jej w ERP', 'customer_id' => $pallet ? (int) $pallet['id_customer'] : 0,
             'customer' => $pallet ? ((string) $pallet['customer'] ?: 'Klient #' . (int) $pallet['id_customer']) : '', 'cartons' => array_sum($content),
             'products' => array_map(static fn(int $p, int $n) => ['id' => $p, 'name' => $names[$p], 'cartons' => $n], array_keys($content), $content),

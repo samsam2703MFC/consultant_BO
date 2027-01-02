@@ -19,6 +19,7 @@
 <style>
 .pf-bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
 .pf-bar .pf-q{flex:1 1 280px}.pf-bar .form-select{flex:0 1 210px;width:auto}
+.pf-report{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 .pf-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
 .pf-tile{background:#fff;border:1px solid var(--at-line);border-radius:10px;padding:11px 14px;color:var(--at-text);text-decoration:none}
 .pf-tile:hover{border-color:var(--at-line-2);color:var(--at-text)}
@@ -56,6 +57,11 @@
         <a class="btn btn-light" href="{{ href }}?{{ link|merge({'print': 1})|url_encode }}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Drukuj</a>
         <a class="btn btn-light" href="{{ href }}/csv?{{ link|url_encode }}"><i class="bi bi-download"></i> CSV</a>
     </form>
+
+    {% if customer and not print %}{% set year = period[:4] %}<p class="pf-report"><b>Raport dla klienta, cały rok {{ year }}</b>
+        <a class="btn btn-light btn-sm" href="{{ href }}/report/{{ customer }}?year={{ year }}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> Otwórz PDF</a>
+        <a class="btn btn-light btn-sm" href="{{ href }}/report-email/{{ customer }}?year={{ year }}"><i class="bi bi-envelope"></i> Wyślij e-mailem</a></p>
+    {% elseif not print %}<p class="pf-mu">Wybierz klienta, żeby przygotować dla niego roczny raport palet (PDF).</p>{% endif %}
 
     <div class="pf-tiles" role="navigation" aria-label="Wynik">
         {% for k, label in tiles %}{% if k != 'check' or counts[k] or show == k %}

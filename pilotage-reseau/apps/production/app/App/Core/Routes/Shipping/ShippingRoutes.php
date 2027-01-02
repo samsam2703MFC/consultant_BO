@@ -68,6 +68,7 @@ return function(RouteCollector $r) {
     $pallets = App\Controllers\Web\Shipping\PalletInvoiceController::class;
     $r->addRoute('GET', '/shipments/pallets', ['controller' => $pallets, 'method' => 'index']);
     $r->addRoute('GET', '/shipments/pallets/csv', ['controller' => $pallets, 'method' => 'csv']);
+    $r->addRoute('GET', '/shipments/pallets/report/{id:\\d+}', ['controller' => $pallets, 'method' => 'report']);
 
     // Różnice i problemy dostaw : kolejka spraw do rozliczenia z klientem (odpowiedzialny, decyzja, termin)
     $issues = App\Controllers\Web\Shipping\ShippingIssueController::class;

@@ -71,6 +71,7 @@ final class AjaxAccess
         '/ajax/communication/email-settings' => ['/communication/email-settings'],
         '/ajax/communication/compose/reminder' => ['/communication/compose/reminder'],
         '/ajax/communication/compose/shortage' => ['/communication', '/shipping'],
+        '/ajax/communication/compose/pallet-report' => ['/communication', '/shipments/pallets'],
         '/ajax/communication/payment-reminders' => ['/communication/payment-reminders'],
 
         // Wysyłka i logistyka

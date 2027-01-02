@@ -42,6 +42,7 @@ class CommunicationService
         'delivery_details_sms' => 'SMS : informacja o dostawie (Logistyka)',
         'accounting_document' => 'Kopia dokumentu dla księgowości (automatyczne)',
         'sales_goal' => 'Cel obrotu franczyzobiorcy (zakupy × współczynnik, PDF)',
+        'pallet_report' => 'Raport roczny palet klienta (Palety i faktury, PDF)',
         'price_list' => 'Nowy cennik klienta (automatyczne, po zmianie cen)',
         'price_change_notice' => 'Nowe ceny od daty : cennik od dnia zmiany (Asystent cen, X dni przed)',
         'monthly_report' => 'Raport miesięczny : podsumowanie sprzedaży i cel obrotu (automatyczne)',
@@ -71,7 +72,8 @@ class CommunicationService
         private CommunicationIncomingMessageRepository $incoming,
         private SalesGoalEmailContextService $salesGoalContexts,
         private \App\Services\Client\SalesGoalPdfService $salesGoalPdf,
-        private ShipmentShortageEmailContextService $shortageContexts
+        private ShipmentShortageEmailContextService $shortageContexts,
+        private \App\Services\Shipping\PalletReportService $palletReport
     ) {}
 
     public function templates(): array { return $this->templates->getAllForManagement(); }
@@ -167,6 +169,7 @@ class CommunicationService
             'proforma_reminder_4' => 'Przypomnienie proformy 4/5', 'proforma_reminder_5' => 'Przypomnienie proformy 5/5',
             'sales_goal' => 'Cel obrotu (franczyza)',
             'shipment_shortage' => 'Przeprosiny za braki w dostawie',
+            'pallet_report' => 'Raport roczny palet',
         ];
         return array_merge($context, ['templates' => $templates, 'message_type' => $messageType, 'message_type_label' => $labels[$messageType] ?? 'Wiadomość']);
     }
@@ -296,6 +299,7 @@ class CommunicationService
     {
         return match ($source) {
             'sales_goal' => $this->salesGoalContexts->forCustomer($sourceId, (string) ($params['month'] ?? ''), (string) ($params['source'] ?? 'wdt')),
+            'pallet_report' => $this->palletReport->email($sourceId, (int) ($params['year'] ?? 0)),
             'proforma' => $this->proformaContexts->forProforma($sourceId, str_starts_with($messageType, 'proforma_reminder_') || str_starts_with($messageType, 'proforma_payment_reminder')),
             'invoice' => $this->documentContexts->forInvoice($sourceId),
             'wdt' => $this->documentContexts->forWdt($sourceId),
@@ -308,6 +312,7 @@ class CommunicationService
     private function generateSourcePdf(string $source, int $sourceId, array $params = []): array
     {
         return match ($source) {
+            'pallet_report' => $this->palletReport->pdf($sourceId, (int) ($params['year'] ?? 0)),
             'sales_goal' => $this->salesGoalPdf->generate($sourceId, (string) ($params['month'] ?? ''), (string) ($params['source'] ?? 'wdt')),
             'proforma' => $this->proformas->generateDocumentPDF($sourceId),
             'invoice' => $this->invoices->generateDocumentPDF($sourceId),
