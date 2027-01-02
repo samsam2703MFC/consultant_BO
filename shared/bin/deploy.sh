@@ -795,6 +795,7 @@ done
 # ligne se pose même si l'API est indisponible au moment de la livraison
 # (le jeton cuit dans le fichier avait ces deux faiblesses).
 chmod +x "$TARGET_DIR/consultant/bin/rapports_cron.sh"
+chmod +x "$TARGET_DIR/shared/bin/apache_veille.sh"
 chmod +x "$TARGET_DIR/marketing/bin/newsletter_cron.sh"
 chmod +x "$TARGET_DIR/marketing/bin/social_cron.sh"
 chmod +x "$TARGET_DIR/consultant/bin/visites_cron.sh"
@@ -927,6 +928,36 @@ log "Notifications de stock : /etc/cron.d/cockpit-push — toutes les 15 min de 
 } > /etc/cron.d/cockpit-disque
 chown root:root /etc/cron.d/cockpit-disque
 chmod 600 /etc/cron.d/cockpit-disque
+
+# Apache relevé tout seul (02/01/2027). Le 02/01, le disque plein a tué apache2 à 04:52 : MySQL tournait
+# encore, le site ne répondait plus du tout et RIEN ne l'a relancé — le ménage ne relance que MySQL, et
+# apache2.service n'avait aucun Restart=. Deux filets, du plus rapide au plus sûr :
+#   1. systemd relève le service en 10 s, au plus 5 fois par 5 minutes (au-delà, il renonce : une
+#      configuration cassée ne doit pas tourner en boucle) ;
+#   2. bin/apache_veille.sh toutes les 2 minutes reprend la main quand systemd a renoncé, fait le ménage
+#      du disque s'il reste moins de 50 Mo, et prévient les abonnés « admin » (au plus une fois par heure).
+mkdir -p /etc/systemd/system/apache2.service.d
+cat > /etc/systemd/system/apache2.service.d/cockpit.conf <<'APACHEUNIT'
+# Posé par shared/bin/deploy.sh (cockpit CEO) — voir shared/bin/apache_veille.sh.
+[Unit]
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Restart=on-failure
+RestartSec=10s
+APACHEUNIT
+chown root:root /etc/systemd/system/apache2.service.d/cockpit.conf
+chmod 644 /etc/systemd/system/apache2.service.d/cockpit.conf
+systemctl daemon-reload 2>/dev/null || true
+{
+  echo "# Cockpit CEO — la veille d'Apache (bin/deploy.sh)"
+  echo "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  echo "*/2 * * * * root ALIAS_PATH=${ALIAS_PATH} bash ${TARGET_DIR}/shared/bin/apache_veille.sh --alerte >>/var/log/cockpit-apache.log 2>&1"
+} > /etc/cron.d/cockpit-apache
+chown root:root /etc/cron.d/cockpit-apache
+chmod 600 /etc/cron.d/cockpit-apache
+log "Apache : Restart=on-failure (10 s, 5 essais / 5 min) et /etc/cron.d/cockpit-apache — veille toutes les 2 min, alerte à l'admin (journal : /var/log/cockpit-apache.log)."
 # Les journaux des tâches du cockpit tournent chaque semaine (4 semaines gardées, compressées, 50 Mo au
 # plus) : sans cela, ils grossissaient sans fin.
 cat > /etc/logrotate.d/cockpit <<'LOGROTATE'
