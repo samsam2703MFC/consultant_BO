@@ -86,3 +86,12 @@ test('ecranDe : Nouveaux et Questionnaires sont des écrans à part du Parcours'
   assert.equal(ecranDe('parcours', 'questionnaires'), 'questionnaires')
   assert.equal(ecranDe('retours', 'nouveaux'), 'retours')
 })
+
+test('la teinte du rail s’accroche à la place de l’entrée : Nouveaux 2e, Questionnaires 3e du 1er groupe', () => {
+  // styles.css colore `.sidebar__group:first-child .sidebar__item:nth-of-type(2|3)` (or, vert) : Rail.tsx ne pose pas
+  // d'identifiant sur ses entrées. Déplacer l'une des deux ici = déplacer la couleur dans le rail.
+  const g = railRecrutement({})
+  assert.equal(g[0].titre, 'Candidats')
+  assert.equal(g[0].items[1].id, 'nouveaux')
+  assert.equal(g[0].items[2].id, 'questionnaires')
+})

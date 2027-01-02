@@ -61,6 +61,15 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   mènent). Compteurs d'usage : `POST /usage/ecran` et `/usage/rail` (`api/lib/usage_relais.php`, consultant du siège
   seul, relayés au Cockpit avec le jeton de service ; Cockpit injoignable = `{ok:true}`, rien à l'écran). Sous 1024 px
   le rail devient un tiroir (`.crm-tete-tiroir`) ; au téléphone la barre d'onglets du bas reste.
+  **« Nouveaux » en or, « Questionnaires » en vert** (client, 02/01/2027 : « je ne vois pas les nouveaux en doré
+  lorsqu'il y a des nouvelles candidatures » ; maquette B validée, `docs/maquettes/rail-nouveaux-or/`) : les deux
+  teintes du rail A avaient disparu avec le rail commun et ne restaient qu'au téléphone (`.crm-ong-or`,
+  `.crm-ong-vert`). Remises dans `styles.css` (pas dans `Rail.tsx` ni `rail.css`, qui sont des copies) : fond or pâle
+  `--prize-soft` / encre `--prize-ink`, fond vert `rgba(63,122,82,.13)` / encre `--green`, plus soutenus au survol et
+  quand l'écran est ouvert. `:has(.sidebar__count)` : la teinte ne s'allume qu'avec le compteur (rendu à partir de 1),
+  donc seulement s'il y a des nouveaux ou des questionnaires à lire. Rail.tsx ne pose pas d'identifiant sur ses
+  entrées : la règle les désigne par leur place dans le premier groupe (`:nth-of-type(2)` et `(3)`), ordre tenu par
+  `tests/railCrm.test.ts` — déplacer une entrée de « Candidats » déplace la couleur.
 - **Rail A** (REMPLACÉ le 17/12/2026, voir ci-dessus ; client, 6 nov. 2026 : « réorganiser le rail, les actions les plus utilisées en icônes rondes » —
   trois maquettes, **A « raccourcis en tête » retenue**) : `Navigation.tsx` / `.crm-nav*` — rail BLANC de **280 px** (élargi le 6 nov. 2026, client : « élargir le rail de gauche ») ;
   logo (26 px de haut), « RECRUTEMENT & DÉVELOPPEMENT » en bordeaux, recherche ; puis les écrans les plus ouverts
