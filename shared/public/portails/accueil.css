@@ -1,32 +1,38 @@
-/* La page d'accueil des portails (02/01/2027, Sam : « mettre une page d'accueil avec l'accès à tous
-   les portails »), qui remplace le sélecteur en tête du rail. Les jetons viennent d'assets/ds/global.css :
-   rien n'est redéfini ici, seule la mise en page de cette page est décrite. */
+/* La page d'accueil des portails (02/01/2027, Sam : « mettre une page d'accueil avec l'accès à tous les
+   portails », puis « utilise le design system »), qui remplace le sélecteur en tête du rail.
 
-.ac { max-width: 1000px; margin: 0 auto; padding: 64px 28px 72px; }
+   Tout vient d'assets/ds/global.css et rien n'y est redéfini : la coquille (.workspace, .workspace__main,
+   .app__body), la barre (.topbar, .topbar__kicker), les cartes (.card), la typographie (.screen-subtitle,
+   .section-label, .t-section-title, .t-label, .muted). Cette feuille ne décrit QUE la grille des portes et
+   ce qu'une carte devenue lien doit faire de plus — aux jetons de grille du système (§3). */
 
-.ac__marque { text-align: center; margin-bottom: 54px; }
-.ac__nom { font-size: 30px; letter-spacing: .16em; margin: 0; }
-.ac__sous { font-size: 10.5px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); margin: 9px 0 0; }
+.portes {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols-desktop), 1fr);
+  gap: var(--grid-gap);
+  margin-top: var(--spacing-sm);
+}
 
-.ac__intro { text-align: center; max-width: 540px; margin: 0 auto 42px; }
-.ac__intro h1 { font-size: 21px; margin: 0 0 10px; font-weight: 400; }
-.ac__intro p { margin: 0; font-size: 13.5px; color: var(--muted-2); line-height: 1.6; }
+/* Une porte est une carte du système (.card) : deux colonnes des six, soit trois par rangée. */
+.porte {
+  grid-column: span 2;
+  display: grid;
+  gap: var(--spacing-xs);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color .12s;
+}
+.porte:hover { border-color: var(--accent); }
+.porte:hover .t-section-title { color: var(--accent); }
+.porte:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.ac__grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(296px, 1fr)); gap: 14px; }
+.portes__etat { margin-top: var(--spacing-md); }
+.portes__etat[hidden] { display: none; }
 
-.ac__porte { display: block; text-decoration: none; color: inherit; background: #fff;
-  border: 1px solid var(--line); border-radius: 8px; padding: 19px 20px 17px;
-  transition: border-color .12s, box-shadow .12s; }
-.ac__porte:hover { border-color: var(--accent); box-shadow: var(--shadow-float); }
-.ac__porte:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ac__haut { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.ac__porte-nom { font-size: 17px; color: var(--ink); }
-.ac__porte:hover .ac__porte-nom { color: var(--accent); }
-.ac__fleche { font-size: 15px; color: var(--faint); }
-.ac__porte:hover .ac__fleche { color: var(--accent); }
-.ac__role { margin: 7px 0 0; font-size: 12.5px; color: var(--muted-2); line-height: 1.45; }
-
-.ac__etat { text-align: center; margin: 32px 0 0; font-size: 13px; color: var(--muted); }
-.ac__etat[hidden] { display: none; }
-
-@media (max-width: 620px) { .ac { padding: 42px 18px 56px; } .ac__marque { margin-bottom: 38px; } }
+@media (max-width: 1040px) {
+  .portes { grid-template-columns: repeat(var(--grid-cols-tablet), 1fr); }
+  .porte { grid-column: span 1; }
+}
+@media (max-width: 680px) {
+  .portes { grid-template-columns: repeat(var(--grid-cols-mobile), 1fr); }
+}

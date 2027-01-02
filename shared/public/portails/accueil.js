@@ -1,7 +1,10 @@
 /* La page d'accueil des portails. Elle lit GET acces/portails — son API juste à côté d'elle, en chemin
    relatif (l'alias Apache la sert à la racine) — et n'affiche QUE ce que le serveur rend : aucune liste
    de portails n'est écrite dans la page. Sans session : la page ne sait pas qui la lit, et chaque portail
-   garde sa propre porte. Les textes venus du serveur passent par textContent, jamais par innerHTML. */
+   garde sa propre porte. Les textes venus du serveur passent par textContent, jamais par innerHTML.
+
+   Les classes posées ici sont celles du design system (.card, .t-section-title, .t-label) ; .porte n'ajoute
+   que la grille et le comportement de lien (accueil.css). */
 (function () {
   'use strict'
 
@@ -15,26 +18,18 @@
 
   function porte(p) {
     var a = document.createElement('a')
-    a.className = 'ac__porte'
+    a.className = 'card porte'
     a.href = p.url
 
-    var haut = document.createElement('div')
-    haut.className = 'ac__haut'
     var nom = document.createElement('span')
-    nom.className = 'ac__porte-nom'
+    nom.className = 't-section-title'
     nom.textContent = p.nom || p.cle
-    var fleche = document.createElement('span')
-    fleche.className = 'ac__fleche'
-    fleche.textContent = '→'
-    fleche.setAttribute('aria-hidden', 'true')
-    haut.appendChild(nom)
-    haut.appendChild(fleche)
 
-    var role = document.createElement('p')
-    role.className = 'ac__role'
+    var role = document.createElement('span')
+    role.className = 't-label'
     role.textContent = p.role || ''
 
-    a.appendChild(haut)
+    a.appendChild(nom)
     a.appendChild(role)
     return a
   }
