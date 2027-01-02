@@ -4120,8 +4120,7 @@ function crm_archivage_immobiles(bool $force = false): array
         $st->execute([$jours]);
         $fiches = $st->fetchAll();
         $bilan['passe'] = true;
-        setting_put('archivage_immobiles_last', date('Y-m-d'));
-        if (!$fiches) { setting_put('archivage_immobiles_bilan', json_encode($bilan + ['at' => date('Y-m-d H:i:s')], JSON_UNESCAPED_UNICODE)); return $bilan; }
+        if (!$fiches) { setting_put('archivage_immobiles_last', date('Y-m-d')); setting_put('archivage_immobiles_bilan', json_encode($bilan + ['at' => date('Y-m-d H:i:s')], JSON_UNESCAPED_UNICODE)); return $bilan; }
         $pdo->beginTransaction();
         try {
             // Le même verrou que write_state : un onglet resté ouvert ne doit pas réécrire auto_archived = 0
@@ -4143,6 +4142,9 @@ function crm_archivage_immobiles(bool $force = false): array
             if ($bilan['archives']) $pdo->exec("UPDATE crm_settings SET svalue = CAST(svalue AS UNSIGNED) + 1 WHERE skey = 'state_rev'");
             $pdo->commit();
         } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+        // La journée n'est marquée faite QU'APRÈS le commit : une passe qui échoue est reprise
+        // au chargement suivant au lieu d'être sautée jusqu'au lendemain.
+        setting_put('archivage_immobiles_last', date('Y-m-d'));
         setting_put('archivage_immobiles_bilan', json_encode($bilan + ['mois' => $mois, 'at' => date('Y-m-d H:i:s')], JSON_UNESCAPED_UNICODE));
         if ($bilan['archives']) audit_log('archivage_immobiles', 'candidate', "{$bilan['archives']} dossier(s) archivé(s) — aucun mouvement depuis $jours jours", $bilan);
     } catch (Throwable $e) { error_log('crm_archivage_immobiles: ' . $e->getMessage()); }
@@ -18454,6 +18456,12 @@ function read_state(): array
     crm_delai_signature_31j_2026_10();
     try { require_once __DIR__ . '/lib/countdown.php'; cdn_passe(); } catch (Throwable $e) { error_log('cdn_passe: ' . $e->getMessage()); }
     try { require_once __DIR__ . '/lib/baux.php'; baux_passe(); } catch (Throwable $e) { error_log('baux_passe: ' . $e->getMessage()); }
+    // Dossiers sans mouvement depuis 3 mois : archivés ici AUSSI (1×/jour, la règle du countdown et
+    // des baux). Le rail n'a plus de « ↻ Rafraîchir » depuis le 17/12/2026 (il ne reste que dans ⌘K)
+    // et le cron n'est pas installé chez l'hébergeur : rattaché aux seules passes de fond, rien ne
+    // l'aurait lancée (passes_last_run était resté au 11/12/2026). AVANT la lecture de la révision :
+    // elle l'avance, la réponse doit porter la nouvelle.
+    crm_archivage_immobiles();
     crm_nouveau_raz_2026_10();
     crm_arret_b2b_halle_2026_10();
     crm_opp_noms_2026_10();
