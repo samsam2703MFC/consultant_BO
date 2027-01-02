@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L’année, ses trimestres et ses périodes — maquette</title>
+<meta name="claude:search" content="Maquette manipulable du marketing de L’Atelier By : une année se crée par un assistant, se découpe en quatre trimestres de treize semaines, et chaque trimestre porte des périodes (fête des mères, galette des rois) et des gammes de produits. On déplace les périodes et les gammes sur la frise de l’année en les glissant, on glisse des produits et des promotions sur une période, et on règle le rétro-planning de chaque pièce en la glissant d’une échéance à l’autre. Ressemble à un planificateur de campagnes ou à un tableau de bord de production.">
+<style>
+/* ───────────────────────────────────────────────────────────────────────────
+   Design system de L’Atelier By — docs/DESIGN_SYSTEM.md, jetons repris tels quels.
+   Le rail suit marketing/app/src/styles/rail.css (246 px, Gotham 400, le 700 pour
+   la seule entrée active). Aucune pilule : coins de 4 à 8 px. Aucune ombre, sauf
+   --shadow-float pour ce qui flotte au-dessus de la page (ici, l’objet glissé).
+   Gotham n’est pas servi hors du serveur : repli system-ui, comme le déclare le DS.
+   ─────────────────────────────────────────────────────────────────────────── */
+:root{
+  --ink:#1c1a17; --muted-2:#5c5852; --muted:#7a736a; --faint:#B8B2A8;
+  --paper:#faf7f2; --table-head:#FBF9F5; --total-line:#F8F4EE; --chip:#EDE7DE;
+  --line:#e6e0d8; --row-line:rgba(34,34,34,.06);
+  --accent:#8D1D2C; --accent-hover:#6f1622; --accent-soft:rgba(141,29,44,.05); --accent-soft-2:rgba(141,29,44,.08);
+  --danger:#b3261e; --green:#3f7a52; --green-soft:rgba(63,122,82,.12);
+  --prize:#B0792A; --prize-soft:#F6E7CE; --prize-ink:#7A5207;
+  --shadow-float:0 6px 18px rgba(28,26,23,.12);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font:400 13px/1.45 'Gotham',system-ui,-apple-system,'Segoe UI',sans-serif;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+button{font:inherit;color:inherit}
+b,strong{font-weight:400}
+
+/* ── la coque ─────────────────────────────────────────────────────────────── */
+.app{display:flex;min-height:100%}
+.sidebar{position:sticky;top:0;height:100vh;width:246px;flex:0 0 246px;display:flex;flex-direction:column;
+  background:#fff;border-right:1px solid var(--line);overflow:hidden}
+.sidebar__head{padding:20px 16px 8px}
+.sidebar__logo{font-size:17px;letter-spacing:.14em}
+.sidebar__logo small{display:block;font-size:8.5px;letter-spacing:.2em;color:var(--muted);margin-top:3px}
+.sidebar__action{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 24px);
+  margin:10px 12px 8px;padding:9px 12px;border:0;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
+.sidebar__action:hover{background:var(--accent-hover)}
+.rail__groupes{flex:1 1 auto;min-height:0;overflow-y:auto;padding:2px 12px 14px;scrollbar-width:thin}
+.sidebar__group{margin-top:18px}
+.sidebar__group:first-child{margin-top:8px}
+.sidebar__group-label{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);padding:0 10px 8px}
+.sidebar__item{display:flex;align-items:center;gap:9px;width:100%;margin:0;padding:9px 10px;border:0;border-radius:9px;
+  background:transparent;color:var(--muted-2);text-align:left;cursor:pointer;transition:background-color .15s}
+.sidebar__item:hover{background:var(--paper)}
+.sidebar__item.is-active{background:var(--accent-soft-2);color:var(--accent);font-weight:700}
+.sidebar__item-label{flex:1;min-width:0}
+.sidebar__count{margin-left:auto;font-size:11px;color:var(--accent)}
+.ico{width:16px;height:16px;flex:0 0 16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.rail__bas{flex:0 0 auto;border-top:1px solid var(--line);padding:10px 12px 12px}
+.rail__compte__nom{font-size:13px}
+.rail__compte__role{font-size:11.5px;color:var(--muted)}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:18px 24px;
+  border-bottom:1px solid var(--line);background:#fff}
+.topbar__kicker{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
+.topbar h1{font-size:26px;font-weight:400;letter-spacing:-.01em;margin:0}
+.topbar__actions{display:flex;align-items:center;gap:10px}
+.body{flex:1;overflow-y:auto;padding:22px 24px 48px}
+.vue{display:none}
+.vue.is-on{display:block}
+
+/* ── composants ───────────────────────────────────────────────────────────── */
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 16px}
+.card--plat{padding:14px 8px 8px}
+.lab{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;padding:0 6px}
+.note{font-size:12px;color:var(--muted);margin:10px 0 0;line-height:1.5}
+.note b{font-weight:400;color:var(--muted-2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:7px 16px;
+  border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--muted-2)}
+.btn--primary{border-color:var(--accent);background:var(--accent);color:#fff}
+.btn--primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.btn--sm{min-height:30px;padding:4px 11px;font-size:12.5px}
+.btn:disabled{opacity:.45;cursor:default}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{text-align:left;font-weight:400;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--muted);background:var(--table-head);padding:10px 12px}
+tbody td{padding:11px 12px;border-top:1px solid var(--row-line);vertical-align:middle}
+tfoot td{padding:10px 12px;background:var(--total-line);border-top:1px solid var(--line);color:var(--muted-2);font-size:12px}
+td.gris{color:var(--muted)}
+td.sec{white-space:nowrap}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.ok{color:var(--green)} .att{color:var(--prize-ink)} .no{color:var(--danger)} .faible{color:var(--faint)}
+.pt{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--green);margin-right:7px;vertical-align:1px}
+.pt.att{background:var(--prize)} .pt.no{background:var(--danger)} .pt.off{background:var(--chip)}
+.deux{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;align-items:start}
+.deux>*{min-width:0}
+@media(max-width:1100px){.deux{grid-template-columns:1fr}}
+
+/* ── l’agent ──────────────────────────────────────────────────────────────── */
+.agent{display:flex;gap:14px;align-items:flex-start}
+.agent__port{flex:0 0 52px;width:52px;height:52px;border-radius:10px;background:var(--total-line);
+  border:1px solid var(--line);overflow:hidden;display:flex;align-items:center;justify-content:center}
+.agent__port svg{width:58px;height:auto;display:block}
+.agent__qui{font-size:12px;color:var(--faint);margin:0 0 3px}
+.agent__dit{font-size:14.5px;margin:0;line-height:1.4}
+.agent__rep{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+.agent__rep button{border:1px solid var(--line);border-radius:8px;background:#fff;padding:7px 12px;
+  color:var(--muted-2);cursor:pointer;font-size:12.5px}
+.agent__rep button:hover{border-color:var(--muted-2)}
+.agent__rep button.is-on{border-color:var(--accent);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+
+/* ── la frise de l’année ──────────────────────────────────────────────────── */
+.frise{display:grid;grid-template-columns:146px repeat(12,1fr);gap:0 3px;align-items:stretch}
+.frise__mois{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:center;
+  padding:4px 0 8px;border-radius:6px}
+.frise__ligne{font-size:12px;color:var(--muted);display:flex;align-items:center;padding:0 10px 0 4px}
+.frise__sep{grid-column:1/-1;height:1px;background:var(--row-line);margin:7px 0}
+.case{border:1px solid var(--line);border-radius:7px;background:#fff;padding:7px 6px;font-size:11.5px;
+  text-align:center;line-height:1.25;display:flex;align-items:center;justify-content:center;min-height:38px}
+.case--vide{border-style:dashed;border-color:var(--line);background:transparent}
+.case--tri{color:var(--muted-2)}
+.case--tri.is-on{border-color:var(--accent);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.case--fil{background:var(--total-line);color:var(--muted);border-color:var(--line)}
+.case--trou{border-style:dashed;color:var(--faint);background:transparent}
+.case--gamme{background:var(--chip);border-color:var(--line);color:var(--muted-2)}
+
+/* ── ce qui se glisse ─────────────────────────────────────────────────────── */
+[data-glisse]{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+[data-glisse]:active{cursor:grabbing}
+.case[data-glisse]:hover{border-color:var(--muted-2)}
+.est-pris{opacity:.35}
+.fantome{position:fixed;z-index:60;pointer-events:none;box-shadow:var(--shadow-float);border-radius:7px;
+  background:#fff;border:1px solid var(--accent);color:var(--accent);padding:7px 10px;font-size:12px;max-width:260px}
+.cible{outline:2px dashed var(--accent);outline-offset:2px;background:var(--accent-soft)}
+.cible-non{outline:2px dashed var(--line);outline-offset:2px}
+
+/* ── les bacs (produits, promotions, tags) ────────────────────────────────── */
+.bac{display:flex;flex-wrap:wrap;gap:6px}
+.jeton{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;
+  background:#fff;padding:6px 10px;font-size:12px;color:var(--muted-2)}
+.jeton b{font-weight:400;color:var(--ink)}
+.jeton i{font-style:normal;color:var(--faint);font-size:11px}
+.jeton--promo{background:var(--total-line)}
+.jeton--tag{background:var(--chip);border-color:transparent}
+.jeton--tag b{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;letter-spacing:.02em;white-space:nowrap}
+
+/* ── les périodes d’un trimestre ──────────────────────────────────────────── */
+.periodes{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:12px}
+.per{border:1px solid var(--line);border-radius:10px;background:#fff;padding:12px}
+.per.is-on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.per__tete{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:2px}
+.per__nom{font-size:13.5px}
+.per__date{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.per__sem{font-size:11px;color:var(--faint);margin:0 0 9px}
+.per__l{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:5px 0;border-top:1px solid var(--row-line)}
+.per__l span{color:var(--muted)}
+.per__l b{font-weight:400;text-align:right}
+.per__zone{margin-top:9px;border:1px dashed var(--line);border-radius:8px;padding:8px;min-height:42px;
+  display:flex;flex-wrap:wrap;gap:5px;align-content:flex-start}
+.per__zone:empty::after{content:'Glissez ici un produit, une promotion ou un tag';color:var(--faint);font-size:11.5px}
+.per__zone .jeton{font-size:11.5px;padding:4px 8px}
+
+/* ── le rétro-planning ────────────────────────────────────────────────────── */
+.retro{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;align-items:start}
+@media(max-width:1100px){.retro{grid-template-columns:repeat(2,1fr)}}
+.col{border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px;min-height:150px}
+.col__tete{font-size:12px;margin-bottom:2px}
+.col__date{font-size:11px;color:var(--muted);margin-bottom:9px}
+.col.is-tard .col__date{color:var(--danger)}
+.piece{border:1px solid var(--line);border-radius:7px;padding:7px 9px;margin-bottom:6px;font-size:12px;background:#fff}
+.piece__qui{font-size:11px;color:var(--muted);margin-top:2px}
+.piece.est-tard{border-color:var(--danger)}
+.piece.est-tard .piece__qui{color:var(--danger)}
+
+/* ── l’assistant ──────────────────────────────────────────────────────────── */
+.voile{display:none;position:fixed;inset:0;background:rgba(24,18,20,.42);z-index:70}
+.voile.is-on{display:block}
+.modale{position:fixed;z-index:71;left:50%;top:50%;transform:translate(-50%,-50%);width:min(660px,calc(100vw - 32px));
+  max-height:calc(100vh - 48px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px}
+.modale h2{font-size:18px;font-weight:400;margin:0 0 3px}
+.modale__pas{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:0 0 14px}
+.modale__pied{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.fait{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;padding:7px 0;border-top:1px solid var(--row-line)}
+.fait span{color:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+
+<!-- Le portrait de MET‑22, copié de trooper/public/trooper/metiers/trooper_M04-direction_MET-22_specialiste-marketing_H2-content.svg.
+     Seuls les douze agents Troop connus peuvent apparaître sur un écran. -->
+<svg style="display:none" aria-hidden="true"><symbol id="met22" viewBox="0 0 320 280"><defs><radialGradient id="glow-MET-22H2" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#2FCB7A" stop-opacity=".55"></stop><stop offset="55%" stop-color="#2FCB7A" stop-opacity=".18"></stop><stop offset="100%" stop-color="#2FCB7A" stop-opacity="0"></stop></radialGradient></defs><circle cx="160" cy="112" r="108" fill="url(#glow-MET-22H2)"></circle><g transform="translate(60 26)"><rect x="160" y="30" width="92" height="118" rx="6" fill="#FFFFFF" stroke="#1B1F4B" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></rect><path d="M168 136 H244" stroke="#1B1F4B" stroke-width="2.5"></path><rect x="172" y="116" width="12" height="20" rx="2" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></rect><rect x="190" y="108" width="12" height="28" rx="2" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></rect><rect x="208" y="100" width="12" height="36" rx="2" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></rect><rect x="226" y="90" width="12" height="46" rx="2" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></rect><path d="M178 110 L196 102 L214 94 L232 84" fill="none" stroke="#1B1F4B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"></path><path d="M176 52 C168 47 169 40 176 44 C183 40 184 47 176 52 Z" fill="#FF5E6C" stroke="#1B1F4B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path><text x="186" y="51" fill="#1B1F4B" style="font-family:'Baloo 2',sans-serif;font-weight:800;font-size:11px">+18 %</text><ellipse cx="100" cy="216" rx="46" ry="6" fill="#1B1F4B" opacity=".13"></ellipse><rect x="90" y="134" width="20" height="14" rx="3" fill="#1B1F4B"></rect><rect x="66" y="146" width="68" height="56" rx="24" fill="#FFFFFF" stroke="#1B1F4B" stroke-width="5"></rect><circle cx="100" cy="174" r="11" fill="#1B1F4B"></circle><circle cx="100" cy="174" r="5.5" fill="#2FCB7A"></circle><path d="M68 162 Q68 148 84 147 L100 178 L116 147 Q132 148 132 162 V192 Q132 202 122 202 H78 Q68 202 68 192 Z" fill="#FF6FA8" stroke="#1B1F4B" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></path><path d="M86 147 L100 178 L114 147 Z" fill="#FFFFFF" stroke="#1B1F4B" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path><path d="M84 147 L92 166 L80 162 M116 147 L108 166 L120 162" fill="none" stroke="#1B1F4B" stroke-width="2.5" stroke-linejoin="round"></path><circle cx="100" cy="188" r="2.6" fill="#1B1F4B"></circle><g><line x1="100" y1="36" x2="100" y2="18" stroke="#1B1F4B" stroke-width="4" stroke-linecap="round"></line><circle cx="100" cy="13" r="7.5" fill="#2FCB7A" stroke="#1B1F4B" stroke-width="3.5"></circle><rect x="25" y="72" width="16" height="32" rx="7" fill="#DCE0FA" stroke="#1B1F4B" stroke-width="4"></rect><rect x="159" y="72" width="16" height="32" rx="7" fill="#DCE0FA" stroke="#1B1F4B" stroke-width="4"></rect><rect x="36" y="34" width="128" height="104" rx="36" fill="#FFFFFF"></rect><path d="M40.8 120 H159.2 A36 36 0 0 1 128 138 H72 A36 36 0 0 1 40.8 120 Z" fill="#DCE0FA"></path><rect x="36" y="34" width="128" height="104" rx="36" fill="none" stroke="#1B1F4B" stroke-width="5"></rect><rect x="50" y="48" width="100" height="66" rx="22" fill="#1B1F4B"></rect><path d="M62 60 Q67 55 76 55" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity=".35"></path><g transform="translate(100 81) scale(0.86) translate(-100 -85)"><path d="M66 86 Q78 70 90 86" fill="none" stroke="#2FCB7A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path><path d="M110 86 Q122 70 134 86" fill="none" stroke="#2FCB7A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path><path d="M86 102 Q100 114 114 102" fill="none" stroke="#2FCB7A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"></path></g><ellipse cx="60" cy="127" rx="8" ry="4.5" fill="#FF9BB5"></ellipse><ellipse cx="140" cy="127" rx="8" ry="4.5" fill="#FF9BB5"></ellipse><rect x="56" y="62" width="40" height="28" rx="10" fill="#9FE7F5" fill-opacity=".28" stroke="#FFFFFF" stroke-width="3.5"></rect><rect x="104" y="62" width="40" height="28" rx="10" fill="#9FE7F5" fill-opacity=".28" stroke="#FFFFFF" stroke-width="3.5"></rect><path d="M96 74 H104 M56 72 H50 M144 72 H150" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"></path></g><rect x="30" y="142" width="20" height="32" rx="4" fill="#1B1F4B"></rect><rect x="33" y="146" width="14" height="22" rx="2" fill="#FFB6D3"></rect><rect x="164" y="102" width="6" height="14" rx="2" fill="#FF6FA8" stroke="#1B1F4B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></rect><path d="M63 160 Q50.8 167.0 40 158" fill="none" stroke="#1B1F4B" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"></path><path d="M63 160 Q50.8 167.0 40 158" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></path><path d="M137 160 Q159.4 138.1 168 108" fill="none" stroke="#1B1F4B" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"></path><path d="M137 160 Q159.4 138.1 168 108" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></path></g><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo1MmUyNjFkNS1kYzRiLTQ0MmMtODIxZS05ZjY2ZTE1YjdiMWYAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaN9pfYjMA+FwKw7y6Ieo6HoAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo0NzQ4NzAyNC1jOWI0LTQxYTItODI4Yi00OGE0M2U4OTE2NTVscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNo6od20vTEkSI40XBkCwPNxwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgg4cGLoRGu/pRAK3goN0Gw+btFIq/AyXr8v9VCI3B7haSkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaIGKD/t4B2NA+FU/tome96cAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIM+tXzrMjstXVGbPVpkfHSvTdqMn0352GU5POLN+XvnBZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GRZ8Zmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjUyZTI2MWQ1LWRjNGItNDQyYy04MjFlLTlmNjZlMTViN2IxZi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmM2ZjcyNjhmLTgxZmYtNGMzNi04ODdhLWQ1ZGJkNDE5ZTdjM3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDhwYuhEa7+lEAreCg3QbD5u0Uir8DJevy/1UIjcHuFpKJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggMWYtF0lGd4MXaJysoGXcJ2cmZB8ajy4Xie0SW2DfaQOiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg8Bo49wE/PvJy9T+Zo+5ggBGPOVPul/evpLHuXiJgTm90Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQEM1sqrnKJuC9iwY0dQwTdAo2l5V78Cn3qp7mym4m/kTl8Id7wizr037xHwMqZnS5P4cqpnC8gTbN9WlIzGrROU=</c2pa:manifest></metadata></symbol></svg>
+
+<div class="app">
+  <nav class="sidebar">
+    <div class="sidebar__head"><div class="sidebar__logo">L’ATELIER<small>SUCRÉ · SALÉ · À EMPORTER</small></div></div>
+    <button class="sidebar__action" id="btnAssistant">+ Créer une année</button>
+    <div class="rail__groupes" id="rail"></div>
+    <div class="rail__bas">
+      <div class="rail__compte__nom">Identité de développement</div>
+      <div class="rail__compte__role">Marketing · maquette</div>
+    </div>
+  </nav>
+
+  <div class="main">
+    <header class="topbar">
+      <div><p class="topbar__kicker" id="kicker">Vue réseau</p><h1 id="titre">L’année</h1></div>
+      <div class="topbar__actions" id="actions"></div>
+    </header>
+    <main class="body">
+      <section class="vue" id="vue-annee"></section>
+      <section class="vue" id="vue-trimestre"></section>
+      <section class="vue" id="vue-retro"></section>
+    </main>
+  </div>
+</div>
+
+<div class="voile" id="voile"></div>
+<div class="modale" id="modale" hidden></div>
+<p class="sr" role="status" aria-live="polite" id="crieur"></p>
+
+<script>
+'use strict'
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   LES DONNÉES
+   Vrai, lu dans le dépôt : les quatre saisons de treize semaines et leurs dates
+   (shared/src/data/fidelite_bingo.json), les treize semaines de l’hiver avec leur
+   produit et leur jour de fête, les cinq sortes de Happy Promotion
+   (marketing/src/promos_doc.php), les quatre magasins, les formats des surfaces.
+   Posé pour la maquette : les périodes de l’année et leurs dates, les gammes,
+   tous les chiffres. Aucun n’a été lu en caisse.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+const MOIS = ['janv.','févr.','mars','avril','mai','juin','juil.','août','sept.','oct.','nov.','déc.']
+
+const DEPART = {
+  annee: 2027,
+  trimestres: [
+    { id:'H27', nom:'Hiver 26‑27',  de:1,  a:2,  semaines:13, du:'23 nov.', au:'21 févr.', tirage:'22 févr.' },
+    { id:'P27', nom:'Printemps 27', de:3,  a:5,  semaines:13, du:'22 févr.', au:'23 mai',  tirage:'24 mai' },
+    { id:'E27', nom:'Été 27',       de:6,  a:8,  semaines:13, du:'24 mai',  au:'22 août', tirage:'23 août' },
+    { id:'A27', nom:'Automne 27',   de:9,  a:11, semaines:13, du:'23 août', au:'21 nov.', tirage:'22 nov.' },
+    { id:'H28', nom:'Hiver 27‑28',  de:12, a:12, semaines:13, du:'22 nov.', au:'20 févr.', tirage:'21 févr.' },
+  ],
+  periodes: [
+    { id:'galette',  nom:'Galette des rois',  mois:1,  duree:1, dates:'29 déc → 6 janv', sem:'S6 → S7',
+      tag:'galette-des-rois', illu:'faite', produits:['Galette frangipane','Galette pommes'],
+      promos:['« 2 galettes, la 3ᵉ offerte »'], pieces:27, etat:'en cours' },
+    { id:'valentin', nom:'Saint‑Valentin, Carnaval', mois:2, duree:1, dates:'3 → 14 févr', sem:'S12',
+      tag:'saint-valentin', illu:'à faire', produits:['Beignets de Mardi gras'], promos:[], pieces:18, etat:'à produire' },
+    { id:'paques',   nom:'Pâques',            mois:3,  duree:1, dates:'20 → 28 mars', sem:'S5 → S6',
+      tag:'paques', illu:'à faire', produits:[], promos:[], pieces:24, etat:'posée' },
+    { id:'meres',    nom:'Fête des mères',    mois:5,  duree:1, dates:'2 → 9 mai', sem:'S11',
+      tag:'fete-des-meres', illu:'à faire', produits:[], promos:[], pieces:21, etat:'posée' },
+    { id:'ete',      nom:'L’été à emporter',  mois:6,  duree:2, dates:'1er juin → 31 juil.', sem:'S2 → S10',
+      tag:'ete-a-emporter', illu:'à faire', produits:[], promos:[], pieces:30, etat:'posée' },
+    { id:'rentree',  nom:'La rentrée',        mois:9,  duree:1, dates:'24 août → 12 sept.', sem:'S1 → S3',
+      tag:'rentree', illu:'à faire', produits:[], promos:[], pieces:19, etat:'posée' },
+    { id:'halloween',nom:'Halloween',         mois:10, duree:1, dates:'24 → 31 oct.', sem:'S10',
+      tag:'halloween', illu:'à faire', produits:[], promos:[], pieces:16, etat:'posée' },
+    { id:'avent',    nom:'L’Avent, le cougnou',mois:11,duree:1, dates:'22 → 30 nov.', sem:'S1',
+      tag:'avent-cougnou', illu:'à faire', produits:[], promos:[], pieces:17, etat:'posée' },
+    { id:'fetes',    nom:'Saint‑Nicolas, Noël',mois:12,duree:1, dates:'1er → 31 déc.', sem:'S2 → S6',
+      tag:'fetes-fin-annee', illu:'à faire', produits:[], promos:[], pieces:34, etat:'posée' },
+  ],
+  /* Une gamme ne suit pas le trimestre : elle commence et finit quand le produit
+     entre et sort de la carte — d’où des bornes à cheval sur deux trimestres. */
+  gammes: [
+    { id:'g-hiver',    nom:'Gamme d’hiver',        de:1, a:2,  produits:9 },
+    { id:'g-printemps',nom:'Gamme de printemps',   de:3, a:4,  produits:7 },
+    { id:'g-terrasse', nom:'Terrasse & salades',   de:5, a:8,  produits:11 },
+    { id:'g-gouter',   nom:'Rentrée & goûters',    de:9, a:10, produits:8 },
+    { id:'g-fetes',    nom:'Gamme des fêtes',      de:11,a:12, produits:12 },
+  ],
+  produitsLibres: [
+    { id:'p1', nom:'Galette brioche', det:'4 magasins' },
+    { id:'p2', nom:'Crêpes', det:'Chandeleur' },
+    { id:'p3', nom:'Pâtisseries à partager', det:'Saint‑Valentin' },
+    { id:'p4', nom:'Œufs pralinés', det:'Pâques' },
+    { id:'p5', nom:'Tarte aux fraises', det:'mai → juil.' },
+  ],
+  promosLibres: [
+    { id:'r1', nom:'La crêpe du 2 février', sorte:'Remise programmée', date:true },
+    { id:'r2', nom:'Menu de midi', sorte:'Bundle', date:false },
+    { id:'r3', nom:'Bon des Rois — 2 €', sorte:'Campagne de bons', date:false },
+    { id:'r4', nom:'Cœurs à partager', sorte:'X achetés = Y', date:true },
+  ],
+  tagsLibres: [
+    { id:'t1', nom:'chandeleur', det:'18 médias' },
+    { id:'t2', nom:'carnaval', det:'24 médias' },
+    { id:'t3', nom:'communions', det:'11 médias' },
+  ],
+  /* Le rétro-planning d’une période : chaque pièce part du jour J et remonte.
+     delai = jours avant le début de la période. */
+  pieces: [
+    { id:'c1', nom:'Bâche vitrine', qui:'Imprimés', delai:15, etat:'faite' },
+    { id:'c2', nom:'Illustration (le décor)', qui:'MET‑26', delai:15, etat:'faite' },
+    { id:'c3', nom:'Leaflet A5 FR et NL', qui:'Imprimés', delai:10, etat:'faite' },
+    { id:'c4', nom:'9 films au trait', qui:'MET‑26 · régie', delai:10, etat:'rendus' },
+    { id:'c5', nom:'9 posts Facebook', qui:'MET‑26', delai:5, etat:'prêts' },
+    { id:'c6', nom:'9 stories Instagram', qui:'MET‑26', delai:5, etat:'prêtes' },
+    { id:'c7', nom:'Boucles des écrans', qui:'Régie', delai:2, etat:'à programmer' },
+    { id:'c8', nom:'Newsletter', qui:'MET‑22', delai:2, etat:'brouillon' },
+    { id:'c9', nom:'Bandeau webshop', qui:'MET‑22', delai:0, etat:'en ligne' },
+    { id:'c10',nom:'Promo caisse TF Buddy', qui:'MET‑22', delai:0, etat:'aucune' },
+  ],
+  vue: 'annee',
+  trimestre: 'H27',
+  periode: 'galette',
+  dit: 'L’année est posée sur les quatre saisons du bingo. Glissez une période ou une gamme pour la déplacer : le rétro‑planning suit.',
+}
+
+/* Les treize semaines de l’hiver — lues dans shared/src/data/fidelite_bingo.json. */
+const SEMAINES = [
+  ['Le cougnou est là','1er dimanche de l’Avent','29/11'],
+  ['Saint-Nicolas','spéculoos et massepain','06/12'],
+  ['Le chocolat chaud','produit de la semaine',''],
+  ['Le pain d’épices','produit de la semaine',''],
+  ['Noël','la bûche','25/12'],
+  ['Nouvel An','les petits fours','01/01'],
+  ['Épiphanie','la galette des rois','06/01'],
+  ['Le bon pain','produit de la semaine',''],
+  ['Blue Monday','un éclair pour le moral',''],
+  ['Le croissant','produit de la semaine',''],
+  ['Chandeleur','les crêpes','02/02'],
+  ['Saint-Valentin','beignets de Mardi gras','14/02'],
+  ['La tarte du dimanche','produit de la semaine',''],
+]
+
+const ECHEANCES = [
+  { delai:15, nom:'J − 15', quoi:'l’imprimeur' },
+  { delai:10, nom:'J − 10', quoi:'les films, le leaflet' },
+  { delai:5,  nom:'J − 5',  quoi:'les posts, validés un par un' },
+  { delai:2,  nom:'J − 2',  quoi:'les écrans, la newsletter' },
+  { delai:0,  nom:'Jour J', quoi:'le webshop, la caisse' },
+]
+
+let E = JSON.parse(JSON.stringify(DEPART))
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   LE RAIL
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+const ICONES = {
+  cal:'<rect x="3" y="4.5" width="14" height="13" rx="2"/><path d="M3 8.5h14M7 3v3M13 3v3"/>',
+  camp:'<path d="M3 8v4l11 4V4L3 8z"/><path d="M14 7a3 3 0 0 1 0 6"/>',
+  grille:'<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/>',
+  livre:'<path d="M3 4h5a2 2 0 0 1 2 2v10a2 2 0 0 0-2-2H3V4zM17 4h-5a2 2 0 0 0-2 2v10a2 2 0 0 1 2-2h5V4z"/>',
+  boucle:'<path d="M4 9a6 6 0 0 1 10-4l2 2"/><path d="M16 11a6 6 0 0 1-10 4l-2-2"/><path d="M16 3v4h-4M4 17v-4h4"/>',
+  controle:'<path d="M4 10.5l3.5 3.5L16 5.5"/><rect x="3" y="3" width="14" height="14" rx="3" opacity=".35"/>',
+  offres:'<path d="M4 16L16 4"/><circle cx="6.5" cy="6.5" r="2"/><circle cx="13.5" cy="13.5" r="2"/>',
+  photo:'<rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 13l4-4 3 3 3-3 4 4"/>',
+  board:'<rect x="3" y="3" width="6" height="7" rx="1"/><rect x="11" y="3" width="6" height="4" rx="1"/><rect x="3" y="12" width="6" height="5" rx="1"/><rect x="11" y="9" width="6" height="8" rx="1"/>',
+  ecran:'<rect x="2.5" y="4" width="15" height="10" rx="2"/><path d="M7 17h6"/>',
+  video:'<rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M8 8.5l4 1.5-4 1.5z"/>',
+  form:'<rect x="4" y="2.5" width="12" height="15" rx="2"/><path d="M7 7h6M7 10h6M7 13h3"/>',
+  perf:'<path d="M3 14l4-4 3 3 6-7"/><path d="M16 6h-3m3 0v3"/>',
+  fonds:'<rect x="2.5" y="5" width="15" height="10" rx="2"/><path d="M2.5 9h15"/>',
+  bilan:'<path d="M3 16V9M8 16V4M13 16v-5M18 16V7"/>',
+  gens:'<circle cx="7.5" cy="7" r="2.6"/><path d="M3 16c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4"/><path d="M13.5 12.5c1.8.4 3 1.7 3 3.5"/><circle cx="14" cy="7.5" r="2"/>',
+  liens:'<path d="M8 12l4-4"/><path d="M11 5.5l1.5-1.5a3.2 3.2 0 0 1 4.5 4.5L15.5 10"/><path d="M9 14.5L7.5 16A3.2 3.2 0 0 1 3 11.5L4.5 10"/>',
+}
+
+const RAIL = [
+  ['L’année', [['Calendrier de l’année','cal','annee'],['Tableau de bord','board'],['Médiathèque','photo']]],
+  ['Le trimestre', [['Campagne commerciale','camp','trimestre'],['Gammes de produits','livre'],['Bingo & fidélité','gens']]],
+  ['La production', [['Rétro‑planning','boucle','retro'],['Lots à valider','controle'],['Actions & promos','offres']]],
+  ['Les surfaces', [['Réseaux sociaux','grille'],['Écrans magasin','ecran'],['Imprimés & bâches','livre'],
+    ['Newsletter & SMS','form'],['Publicités Meta','video']]],
+  ['Mesure', [['Retour par période','perf'],['Fonds marketing','fonds'],['Bilan des boutiques','bilan']]],
+  ['Administration', [['Agents IA & droits','gens'],['Paramètres & connexions','liens']]],
+]
+
+function railHtml() {
+  return RAIL.map(([titre, items]) => `
+    <div class="sidebar__group"><div class="sidebar__group-label">${titre}</div>
+      ${items.map(([nom, ico, vue]) => `
+        <button class="sidebar__item${vue === E.vue ? ' is-active' : ''}"${vue ? ` data-vue="${vue}"` : ''}>
+          <svg class="ico" viewBox="0 0 20 20">${ICONES[ico] || ''}</svg>
+          <span class="sidebar__item-label">${nom}</span>
+          ${vue === 'retro' ? `<span class="sidebar__count">${enRetard().length || ''}</span>` : ''}
+        </button>`).join('')}
+    </div>`).join('')
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   OUTILS
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Range des objets {de, a} en lignes sans chevauchement : un dépôt qui chevauche
+   n’efface jamais ce qui était là, il ouvre une ligne de plus. */
+function enLignes(objets) {
+  const out = []
+  for (const o of [...objets].sort((a, b) => a.de - b.de || a.a - b.a)) {
+    let l = out.find((ligne) => ligne.every((p) => o.de > p.a || o.a < p.de))
+    if (!l) { l = []; out.push(l) }
+    l.push(o)
+  }
+  return out.length ? out : [[]]
+}
+
+/* Une ligne de douze mois : les objets à leur place, du vide — qui reçoit — ailleurs. */
+function bande(items, faire, recoit) {
+  let h = '', m = 1
+  for (const o of items) {
+    while (m < o.de) { h += `<div class="case case--vide" data-recoit="${recoit}" data-mois="${m}"></div>`; m++ }
+    h += faire(o); m = o.a + 1
+  }
+  while (m <= 12) { h += `<div class="case case--vide" data-recoit="${recoit}" data-mois="${m}"></div>`; m++ }
+  return h
+}
+
+const $ = (s, r = document) => r.querySelector(s)
+const periode = (id) => E.periodes.find((p) => p.id === id)
+const trimestreDuMois = (m) => E.trimestres.find((t) => m >= t.de && m <= t.a) || E.trimestres[0]
+const periodesDuTrimestre = (id) => {
+  const t = E.trimestres.find((x) => x.id === id)
+  return E.periodes.filter((p) => p.mois >= t.de && p.mois <= t.a)
+}
+const echeance = (delai) => ECHEANCES.reduce((a, b) => (Math.abs(b.delai - delai) < Math.abs(a.delai - delai) ? b : a))
+/* Une pièce est en retard quand rien n’est produit alors que son échéance est passée.
+   La maquette prend le 2 janvier comme « aujourd’hui » : la galette a commencé le 29 décembre. */
+const enRetard = () => E.pieces.filter((c) => /aucune|brouillon|à programmer/.test(c.etat) && c.delai <= 2)
+
+function dit(texte) {
+  E.dit = texte
+  for (const z of document.querySelectorAll('.js-dit')) z.textContent = texte
+  $('#crieur').textContent = texte
+  sauver()
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GLISSER-DÉPOSER — sur Pointer Events, donc à la souris comme au doigt.
+   Un élément [data-glisse] porte une charge ; une [data-recoit] l’accepte.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+let pris = null
+
+function auDepart(ev) {
+  const src = ev.target.closest('[data-glisse]')
+  if (!src || ev.button > 0) return
+  const charge = JSON.parse(src.dataset.glisse)
+  const fantome = document.createElement('div')
+  fantome.className = 'fantome'
+  fantome.textContent = src.dataset.titre || src.textContent.trim().slice(0, 40)
+  document.body.appendChild(fantome)
+  pris = { src, charge, fantome, cible: null, bouge: false }
+  src.setPointerCapture?.(ev.pointerId)
+  placer(ev)
+  ev.preventDefault()
+}
+
+function placer(ev) {
+  pris.fantome.style.left = (ev.clientX + 12) + 'px'
+  pris.fantome.style.top = (ev.clientY + 12) + 'px'
+}
+
+function auMouvement(ev) {
+  if (!pris) return
+  pris.bouge = true
+  pris.src.classList.add('est-pris')
+  placer(ev)
+  pris.fantome.style.visibility = 'hidden'
+  const sous = document.elementFromPoint(ev.clientX, ev.clientY)
+  pris.fantome.style.visibility = ''
+  const cible = sous && sous.closest('[data-recoit]')
+  if (cible === pris.cible) return
+  pris.cible?.classList.remove('cible', 'cible-non')
+  pris.cible = cible
+  if (cible) cible.classList.add(accepte(cible, pris.charge) ? 'cible' : 'cible-non')
+}
+
+function accepte(cible, charge) {
+  const quoi = cible.dataset.recoit.split(' ')
+  return quoi.includes(charge.type)
+}
+
+function auRelachement() {
+  if (!pris) return
+  const { src, charge, cible, fantome, bouge } = pris
+  fantome.remove()
+  src.classList.remove('est-pris')
+  cible?.classList.remove('cible', 'cible-non')
+  pris = null
+  if (bouge && cible && accepte(cible, charge)) deposer(charge, cible)
+  else if (!bouge) clic(src)
+}
+
+addEventListener('pointerdown', auDepart)
+addEventListener('pointermove', auMouvement)
+addEventListener('pointerup', auRelachement)
+addEventListener('pointercancel', auRelachement)
+
+/* Ce qu’un dépôt fait, charge par charge. */
+function deposer(charge, cible) {
+  const d = cible.dataset
+
+  if (charge.type === 'periode' && d.mois) {
+    const p = periode(charge.id), m = +d.mois
+    if (p.mois === m) return
+    const avant = trimestreDuMois(p.mois), apres = trimestreDuMois(m)
+    p.mois = Math.min(m, 13 - p.duree)
+    p.dates = 'à recaler · ' + MOIS[p.mois - 1]
+    p.sem = '—'
+    dit(avant.id === apres.id
+      ? `« ${p.nom} » passe en ${MOIS[p.mois - 1]}, toujours dans ${apres.nom}. Ses ${p.pieces} pièces gardent leur rétro‑planning ; les dates sont à recaler sur une semaine.`
+      : `« ${p.nom} » change de trimestre : ${avant.nom} → ${apres.nom}. Ses ${p.pieces} pièces suivent, et la bâche doit repartir à l’imprimeur 15 jours avant.`)
+    rendre()
+  }
+
+  else if (charge.type === 'gamme' && d.mois) {
+    const g = E.gammes.find((x) => x.id === charge.id)
+    const large = g.a - g.de, m = Math.max(1, Math.min(+d.mois, 12 - large))
+    if (g.de === m) return
+    g.de = m; g.a = m + large
+    const t1 = trimestreDuMois(g.de), t2 = trimestreDuMois(g.a)
+    dit(`« ${g.nom} » court de ${MOIS[g.de - 1]} à ${MOIS[g.a - 1]}` +
+      (t1.id === t2.id ? `, dans le seul ${t1.nom}.` : ` — à cheval sur ${t1.nom} et ${t2.nom}. C’est normal : une gamme ne suit pas le trimestre.`))
+    rendre()
+  }
+
+  else if (['produit', 'promo', 'tag'].includes(charge.type) && d.periode) {
+    const p = periode(d.periode)
+    if (charge.type === 'produit') {
+      if (p.produits.includes(charge.nom)) return
+      p.produits.push(charge.nom)
+      E.produitsLibres = E.produitsLibres.filter((x) => x.id !== charge.id)
+      dit(`« ${charge.nom} » est relié à « ${p.nom} ». Sa photo détourée vient de la médiathèque de TF Buddy ; elle n’est jamais redessinée.`)
+    } else if (charge.type === 'promo') {
+      if (p.promos.includes(charge.nom)) return
+      p.promos.push(charge.nom)
+      const pr = E.promosLibres.find((x) => x.id === charge.id)
+      E.promosLibres = E.promosLibres.filter((x) => x.id !== charge.id)
+      dit(`« ${charge.nom} » (${pr.sorte}) est reliée à « ${p.nom} ». ` + (pr.date
+        ? 'Cette sorte porte des dates : elle se cale sur la période.'
+        : 'Cette sorte n’a pas de dates : elle se règle par jour et par heure chez TF Buddy.') +
+        ' La promotion reste écrite une seule fois, chez TF Buddy — le lien est gardé ici.')
+    } else {
+      p.tag = charge.nom
+      E.tagsLibres = E.tagsLibres.filter((x) => x.id !== charge.id)
+      dit(`« ${p.nom} » prend le tag « ${charge.nom} » : toute la médiathèque de cette période se retrouve par lui.`)
+    }
+    rendre()
+  }
+
+  else if (charge.type === 'piece' && d.delai !== undefined) {
+    const c = E.pieces.find((x) => x.id === charge.id)
+    const avant = c.delai
+    c.delai = +d.delai
+    if (avant === c.delai) return
+    dit(c.delai > avant
+      ? `« ${c.nom} » remonte à ${echeance(c.delai).nom} : ${c.delai} jours avant le début. On se donne de l’air.`
+      : `« ${c.nom} » descend à ${echeance(c.delai).nom} : ${c.delai} jour${c.delai > 1 ? 's' : ''} avant le début.` +
+        (c.delai < 5 && /Bâche|Leaflet/.test(c.nom) ? ' Attention : l’imprimeur ne suivra pas.' : ''))
+    rendre()
+  }
+}
+
+function clic(src) {
+  const p = src.closest('[data-ouvre]')
+  if (!p) return
+  const d = p.dataset
+  if (d.ouvre === 'trimestre') { E.trimestre = d.id; aller('trimestre') }
+  if (d.ouvre === 'retro') { E.periode = d.id; aller('retro') }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   LES VUES
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+function agent(phrase, boutons) {
+  return `<div class="card"><div class="agent">
+    <span class="agent__port"><svg viewBox="0 0 320 280" aria-label="Spécialiste marketing"><use href="#met22"/></svg></span>
+    <div style="flex:1">
+      <p class="agent__qui">Spécialiste marketing · MET‑22 — il propose, vous validez</p>
+      <p class="agent__dit js-dit">${phrase}</p>
+      ${boutons ? `<div class="agent__rep">${boutons}</div>` : ''}
+    </div></div></div>`
+}
+
+/* ── vue 1 · l’année ──────────────────────────────────────────────────────── */
+function vueAnnee() {
+  const retards = enRetard().length
+  const lignesP = enLignes(E.periodes.map((p) => ({ de: p.mois, a: p.mois + p.duree - 1, p })))
+  const lignesG = enLignes(E.gammes.map((g) => ({ de: g.de, a: g.a, g })))
+
+  const caseP = (o) => `<div class="case" style="grid-column:span ${o.a - o.de + 1}"
+    data-glisse='${JSON.stringify({ type: 'periode', id: o.p.id })}' data-titre="${o.p.nom}"
+    data-ouvre="retro" data-id="${o.p.id}" title="Glissez sur un mois · cliquez pour le rétro‑planning">${o.p.nom}</div>`
+
+  const caseG = (o) => `<div class="case case--gamme" style="grid-column:span ${o.a - o.de + 1}"
+    data-glisse='${JSON.stringify({ type: 'gamme', id: o.g.id })}' data-titre="${o.g.nom}"
+    title="Glissez sur un mois">${o.g.nom} <i style="font-style:normal;color:var(--muted)">· ${o.g.produits}</i></div>`
+
+  const lignes = (tab, faire, recoit, titre) => tab.map((l, i) =>
+    `<div class="frise__ligne">${i ? '' : titre}</div>${bande(l, faire, recoit)}`).join('')
+
+  let mois = ''
+  for (let m = 1; m <= 12; m++) mois += `<div class="frise__mois" data-recoit="periode gamme" data-mois="${m}">${MOIS[m - 1]}</div>`
+
+  $('#vue-annee').innerHTML = `
+    ${agent(E.dit)}
+    <div class="card card--plat">
+      <p class="lab">2027 · 4 magasins · FR et NL (Halle) — glissez une période ou une gamme sur un mois</p>
+      <div class="frise" style="padding:0 6px 6px">
+        <div></div>${mois}
+        <div class="frise__ligne">Campagne commerciale</div>
+        ${E.trimestres.map((t) => `<div class="case case--tri${t.id === E.trimestre ? ' is-on' : ''}"
+          style="grid-column:span ${t.a - t.de + 1}" data-ouvre="trimestre" data-id="${t.id}"
+          title="Ouvrir le trimestre">${t.nom} · ${t.semaines} sem.</div>`).join('')}
+        <div class="frise__sep"></div>
+        ${lignes(lignesP, caseP, 'periode', 'Périodes')}
+        <div class="frise__sep"></div>
+        ${lignes(lignesG, caseG, 'gamme', 'Gammes de produits')}
+        <div class="frise__sep"></div>
+        <div class="frise__ligne">Toujours là</div>
+        <div class="case case--fil" style="grid-column:span 12">Pain, viennoiserie, traiteur · les posts du quotidien, les écrans, le webshop — un lot par mois</div>
+      </div>
+      <p class="note" style="padding:0 6px">Les quatre <b>campagnes commerciales</b> sont les quatre saisons de treize semaines
+        de la carte de bingo — le découpage existe déjà. Une <b>gamme</b>, elle, ne suit pas le trimestre : elle commence et
+        finit quand le produit entre et sort de la carte, souvent à cheval sur deux trimestres.</p>
+    </div>
+
+    <div class="deux">
+      <div class="card card--plat">
+        <p class="lab">Les périodes de l’année</p>
+        <table>
+          <thead><tr><th>Période</th><th>Quand</th><th>Trimestre</th><th>Tag médiathèque</th><th class="num">Pièces</th><th>État</th></tr></thead>
+          <tbody>${E.periodes.map((p) => `<tr>
+            <td>${p.nom}</td><td class="gris sec">${p.dates}</td>
+            <td class="gris sec">${trimestreDuMois(p.mois).nom}</td>
+            <td><span class="jeton jeton--tag"><b>${p.tag}</b></span></td>
+            <td class="num">${p.pieces}</td>
+            <td class="sec ${p.etat === 'en cours' ? 'ok' : p.etat === 'à produire' ? 'att' : 'faible'}">
+              <span class="pt ${p.etat === 'en cours' ? '' : p.etat === 'à produire' ? 'att' : 'off'}"></span>${p.etat}</td></tr>`).join('')}
+          </tbody>
+          <tfoot><tr><td colspan="4">Chaque période porte un tag, une illustration, des produits et des promotions</td>
+            <td class="num">${E.periodes.reduce((s, p) => s + p.pieces, 0)}</td><td></td></tr></tfoot>
+        </table>
+      </div>
+
+      <div class="card">
+        <p class="lab" style="padding:0">Une année est toujours la même</p>
+        <div class="fait"><span>Trimestres</span><b>4 de 13 semaines</b></div>
+        <div class="fait"><span>Périodes</span><b>${E.periodes.length}</b></div>
+        <div class="fait"><span>Gammes de produits</span><b>${E.gammes.length}</b></div>
+        <div class="fait"><span>Mois sans période</span><b class="att">${12 - E.periodes.reduce((s, p) => s + p.duree, 0)}</b></div>
+        <div class="fait"><span>Pièces en retard</span><b class="${retards ? 'no' : 'ok'}">${retards || 'aucune'}</b></div>
+        <p class="note">C’est ce qui permet à l’assistant de poser 2028 d’un coup : les trimestres, les fêtes qui reviennent
+          et les gammes se recopient ; seuls les produits, les promotions et les illustrations se décident.</p>
+        <button class="btn btn--primary btn--sm" style="margin-top:12px" data-assistant>Créer l’année 2028</button>
+      </div>
+    </div>`
+}
+
+/* ── vue 2 · le trimestre ─────────────────────────────────────────────────── */
+function vueTrimestre() {
+  const t = E.trimestres.find((x) => x.id === E.trimestre)
+  const liste = periodesDuTrimestre(t.id)
+  const gammes = E.gammes.filter((g) => !(g.a < t.de || g.de > t.a))
+
+  const bande = SEMAINES.map((s, i) => {
+    const [titre, sous, fete] = s
+    return `<div class="case" style="flex-direction:column;align-items:flex-start;gap:2px;min-height:74px;text-align:left">
+      <span style="font-size:9px;letter-spacing:.06em;color:var(--faint)">S${i + 1}</span>
+      <span style="font-size:10.5px">${titre}</span>
+      <span style="font-size:10px;color:var(--muted);line-height:1.2">${sous}</span>
+      <span style="margin-top:auto;font-size:9.5px;padding:0 4px;border-radius:4px;border:1px solid ${fete ? 'var(--accent)' : 'var(--line)'};color:${fete ? 'var(--accent)' : 'var(--faint)'}">${fete || 'sam‑dim'}</span>
+    </div>`
+  }).join('')
+
+  $('#vue-trimestre').innerHTML = `
+    ${agent(E.dit)}
+    <div class="card card--plat">
+      <p class="lab">${t.nom} · ${t.semaines} semaines, du ${t.du} au ${t.au} · tirage du bingo le ${t.tirage}</p>
+      <div style="display:grid;grid-template-columns:repeat(13,1fr);gap:5px;padding:0 6px 4px">${bande}</div>
+      <p class="note" style="padding:0 6px">Le rythme du trimestre : un <b>pic</b> chaque samedi‑dimanche, <b>sept jours de
+        fête</b> datés, et un <b>produit de la semaine</b> pour les six semaines sans fête. Les posts se posent sur ces jours.</p>
+    </div>
+
+    <div class="deux" style="grid-template-columns:1fr 300px">
+      <div>
+        <div class="card">
+          <p class="lab" style="padding:0">Les périodes du trimestre — déposez‑y un produit, une promotion ou un tag</p>
+          <div class="periodes">
+            ${liste.map((p) => `
+              <div class="per${p.id === E.periode ? ' is-on' : ''}">
+                <div class="per__tete"><span class="per__nom">${p.nom}</span><span class="per__date">${p.dates}</span></div>
+                <p class="per__sem">${p.sem} · ${p.pieces} pièces · <span class="${p.illu === 'faite' ? 'ok' : 'att'}">illustration ${p.illu}</span></p>
+                <div class="per__l"><span>Tag médiathèque</span><b><span class="jeton jeton--tag" style="padding:2px 7px"><b>${p.tag}</b></span></b></div>
+                <div class="per__l"><span>Produits reliés</span><b>${p.produits.length}</b></div>
+                <div class="per__l"><span>Promotions reliées</span><b>${p.promos.length}</b></div>
+                <div class="per__zone" data-recoit="produit promo tag" data-periode="${p.id}">
+                  ${p.produits.map((n) => `<span class="jeton"><b>${n}</b></span>`).join('')}
+                  ${p.promos.map((n) => `<span class="jeton jeton--promo"><b>${n}</b></span>`).join('')}
+                </div>
+                <button class="btn btn--sm" style="margin-top:9px;width:100%" data-ouvre="retro" data-id="${p.id}">Voir le rétro‑planning</button>
+              </div>`).join('')}
+          </div>
+        </div>
+
+        <div class="card card--plat">
+          <p class="lab">Les gammes qui traversent le trimestre</p>
+          <table>
+            <thead><tr><th>Gamme</th><th>Du</th><th>Au</th><th>Trimestres</th><th class="num">Produits</th></tr></thead>
+            <tbody>${gammes.map((g) => {
+              const t1 = trimestreDuMois(g.de), t2 = trimestreDuMois(g.a)
+              return `<tr><td>${g.nom}</td><td class="gris">${MOIS[g.de - 1]}</td><td class="gris">${MOIS[g.a - 1]}</td>
+                <td class="${t1.id === t2.id ? 'gris' : 'att'}">${t1.id === t2.id ? t1.nom : t1.nom + ' → ' + t2.nom}</td>
+                <td class="num">${g.produits}</td></tr>`
+            }).join('')}</tbody>
+            <tfoot><tr><td colspan="5">Une gamme à cheval sur deux trimestres est normale : elle suit le produit, pas le calendrier</td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <p class="lab" style="padding:0">À relier — glissez sur une période</p>
+          <p class="note" style="margin:0 0 9px">Produits</p>
+          <div class="bac">${E.produitsLibres.map((p) => `<span class="jeton" data-glisse='${JSON.stringify({ type: 'produit', id: p.id, nom: p.nom })}' data-titre="${p.nom}"><b>${p.nom}</b><i>${p.det}</i></span>`).join('') || '<span class="note">Tous reliés.</span>'}</div>
+          <p class="note" style="margin:14px 0 9px">Promotions · Happy Promotion</p>
+          <div class="bac">${E.promosLibres.map((p) => `<span class="jeton jeton--promo" data-glisse='${JSON.stringify({ type: 'promo', id: p.id, nom: p.nom })}' data-titre="${p.nom}"><b>${p.nom}</b><i>${p.sorte}</i></span>`).join('') || '<span class="note">Toutes reliées.</span>'}</div>
+          <p class="note" style="margin:14px 0 9px">Tags de la médiathèque</p>
+          <div class="bac">${E.tagsLibres.map((p) => `<span class="jeton jeton--tag" data-glisse='${JSON.stringify({ type: 'tag', id: p.id, nom: p.nom })}' data-titre="${p.nom}"><b>${p.nom}</b><i>${p.det}</i></span>`).join('') || '<span class="note">Tous posés.</span>'}</div>
+          <p class="note">Une promotion n’est jamais recopiée : elle reste écrite chez TF Buddy, on garde le lien.</p>
+        </div>
+
+        <div class="card">
+          <p class="lab" style="padding:0">Le bingo de la saison</p>
+          <div class="fait"><span>Une case</span><b>par semaine, dès 10 €</b></div>
+          <div class="fait"><span>Un bon</span><b>toutes les 3 cases — 2 €</b></div>
+          <div class="fait"><span>13 / 13</span><b>le super bon — 10 €</b></div>
+          <p class="note">Valeurs de départ, à valider. Les quatre saisons du bingo <b>sont</b> les quatre trimestres.</p>
+        </div>
+      </div>
+    </div>`
+}
+
+/* ── vue 3 · le rétro-planning ────────────────────────────────────────────── */
+function vueRetro() {
+  const p = periode(E.periode)
+  const retards = enRetard()
+
+  $('#vue-retro').innerHTML = `
+    ${agent(E.dit)}
+    <div class="card card--plat">
+      <p class="lab">« ${p.nom} » · début le ${p.dates.split('→')[0].trim()} — glissez une pièce d’une échéance à l’autre</p>
+      <div class="retro" style="padding:0 6px 6px">
+        ${ECHEANCES.map((e) => {
+          const dedans = E.pieces.filter((c) => echeance(c.delai).delai === e.delai)
+          const tard = dedans.some((c) => retards.includes(c))
+          return `<div class="col${tard ? ' is-tard' : ''}" data-recoit="piece" data-delai="${e.delai}">
+            <p class="col__tete">${e.nom}</p>
+            <p class="col__date">${e.quoi}</p>
+            ${dedans.map((c) => `<div class="piece${retards.includes(c) ? ' est-tard' : ''}"
+              data-glisse='${JSON.stringify({ type: 'piece', id: c.id })}' data-titre="${c.nom}">
+              ${c.nom}<div class="piece__qui">${c.qui} · ${c.etat}</div></div>`).join('') || '<p class="note" style="margin:0">—</p>'}
+          </div>`
+        }).join('')}
+      </div>
+      <p class="note" style="padding:0 6px">Tout se calcule <b>à rebours</b> du premier jour de la période. La bâche et le
+        leaflet passent par l’imprimeur : ils remontent le plus haut. Les posts se valident un par un, cinq jours avant.</p>
+    </div>
+
+    <div class="deux">
+      <div class="card card--plat">
+        <p class="lab">Chaque pièce, sa surface et son échéance</p>
+        <table>
+          <thead><tr><th>Pièce</th><th>Qui la fait</th><th>Échéance</th><th class="num">Jours avant</th><th>État</th></tr></thead>
+          <tbody>${[...E.pieces].sort((a, b) => b.delai - a.delai).map((c) => `<tr>
+            <td>${c.nom}</td><td class="gris">${c.qui}</td><td class="gris">${echeance(c.delai).nom}</td>
+            <td class="num">${c.delai}</td>
+            <td class="${retards.includes(c) ? 'no' : /faite|rendus|prêt|en ligne/.test(c.etat) ? 'ok' : 'att'}">
+              <span class="pt ${retards.includes(c) ? 'no' : /faite|rendus|prêt|en ligne/.test(c.etat) ? '' : 'att'}"></span>${c.etat}</td></tr>`).join('')}
+          </tbody>
+          <tfoot><tr><td colspan="4">Un seul décor payé, réutilisé sur toutes les surfaces</td><td>${p.pieces} pièces</td></tr></tfoot>
+        </table>
+      </div>
+
+      <div class="card">
+        <p class="lab" style="padding:0">Ce que l’échéance commande</p>
+        <div class="fait"><span>Bâche vitrine</span><b>l’imprimeur, 15 jours</b></div>
+        <div class="fait"><span>Leaflet A5</span><b>l’imprimeur, 10 jours</b></div>
+        <div class="fait"><span>Films au trait</span><b>le rendu de la régie</b></div>
+        <div class="fait"><span>Posts et stories</span><b>votre validation, un par un</b></div>
+        <div class="fait"><span>Écrans, webshop, caisse</span><b>se programment en dernier</b></div>
+        <p class="note">${retards.length
+          ? `<b class="no">${retards.length} pièce${retards.length > 1 ? 's' : ''} en retard.</b> Leur échéance est passée et rien n’est produit.`
+          : 'Rien en retard.'}</p>
+      </div>
+    </div>`
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   L’ASSISTANT — créer une année, une question à la fois
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+const PAS = [
+  { t:'On repart de 2027 ?', d:'Une année est toujours la même : quatre trimestres de treize semaines, les fêtes qui reviennent, les gammes qui tournent. Ce qui change, ce sont les produits, les promotions et ce qui a marché.',
+    r:['Tout reprendre','Reprendre, sans ce qui n’a rien donné','Repartir à blanc'], choisi:1 },
+  { t:'Les quatre trimestres', d:'Ils se calent sur les saisons du bingo : treize semaines chacun, les dates sont connues. Rien à décider ici — c’est le squelette de l’année.',
+    r:['D’accord','Je veux d’autres bornes'], choisi:0 },
+  { t:'Les périodes', d:'Les fêtes reviennent chaque année : leur date se recalcule (Pâques, le carnaval, la fête des mères). Je reprends les neuf périodes de 2027 et je signale les mois vides.',
+    r:['Reprends les neuf','Choisir une par une'], choisi:0 },
+  { t:'Les gammes de produits', d:'Elles ne suivent pas le trimestre : elles commencent et finissent quand le produit entre et sort de la carte. Je reprends les cinq gammes avec leurs bornes.',
+    r:['Reprends les cinq','Je les repose moi‑même'], choisi:0 },
+  { t:'2028 est prête à être posée', d:'4 trimestres · 9 périodes · 5 gammes · environ 560 pièces sur l’année. Rien n’est produit tant que vous n’avez pas validé, trimestre par trimestre.',
+    r:[], choisi:-1 },
+]
+let pas = 0
+
+function ouvrirAssistant() {
+  pas = 0; dessinerPas()
+  $('#voile').classList.add('is-on'); $('#modale').hidden = false
+}
+function fermerAssistant() {
+  $('#voile').classList.remove('is-on'); $('#modale').hidden = true
+}
+function dessinerPas() {
+  const p = PAS[pas]
+  $('#modale').innerHTML = `
+    <p class="modale__pas">Créer une année · étape ${pas + 1} sur ${PAS.length}</p>
+    <h2>${p.t}</h2>
+    <p class="note" style="margin:8px 0 0">${p.d}</p>
+    ${p.r.length ? `<div class="agent__rep" style="margin-top:14px">${p.r.map((r, i) =>
+      `<button data-rep="${i}"${i === p.choisi ? ' class="is-on"' : ''}>${r}</button>`).join('')}</div>` : ''}
+    ${pas === PAS.length - 1 ? `
+      <div style="margin-top:14px">
+        <div class="fait"><span>Trimestres</span><b>Hiver, Printemps, Été, Automne — 13 semaines chacun</b></div>
+        <div class="fait"><span>Périodes</span><b>9, dates des fêtes recalculées</b></div>
+        <div class="fait"><span>Gammes</span><b>5, à cheval sur les trimestres</b></div>
+        <div class="fait"><span>Ce qui reste à décider</span><b>produits, promotions, illustrations</b></div>
+      </div>` : ''}
+    <div class="modale__pied">
+      <button class="btn btn--sm" data-pas="-1"${pas ? '' : ' disabled'}>Retour</button>
+      <button class="btn btn--sm btn--primary" data-pas="1">${pas === PAS.length - 1 ? 'Poser l’année 2028' : 'Suivant'}</button>
+    </div>`
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   RENDU ET NAVIGATION
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+const TITRES = {
+  annee: ['Vue réseau', 'L’année'],
+  trimestre: ['Le trimestre', 'Campagne commerciale'],
+  retro: ['La production', 'Rétro‑planning'],
+}
+
+function rendre() {
+  $('#rail').innerHTML = railHtml()
+  const [k, t] = TITRES[E.vue]
+  $('#kicker').textContent = k
+  $('#titre').textContent = E.vue === 'trimestre'
+    ? E.trimestres.find((x) => x.id === E.trimestre).nom
+    : E.vue === 'retro' ? periode(E.periode).nom : t
+  $('#actions').innerHTML = E.vue === 'trimestre'
+    ? '<button class="btn btn--sm">Modifier</button><button class="btn btn--sm btn--primary">Valider le trimestre</button>'
+    : E.vue === 'retro'
+      ? '<button class="btn btn--sm">Tout remettre à zéro</button><button class="btn btn--sm btn--primary">Lancer la production</button>'
+      : '<button class="btn btn--sm btn--primary" data-assistant>Créer l’année 2028</button>'
+  vueAnnee(); vueTrimestre(); vueRetro()
+  for (const v of ['annee', 'trimestre', 'retro']) $('#vue-' + v).classList.toggle('is-on', v === E.vue)
+  sauver()
+}
+
+function aller(vue) {
+  E.vue = vue
+  if (location.hash.slice(1) !== vue) location.hash = vue
+  rendre()
+  $('.body').scrollTop = 0
+}
+
+addEventListener('click', (ev) => {
+  const r = ev.target.closest('[data-vue]')
+  if (r) return aller(r.dataset.vue)
+  if (ev.target.closest('[data-assistant]')) return ouvrirAssistant()
+  if (ev.target.closest('#btnAssistant')) return ouvrirAssistant()
+  if (ev.target === $('#voile')) return fermerAssistant()
+  const o = ev.target.closest('.per button[data-ouvre], .btn[data-ouvre]')
+  if (o) { E.periode = o.dataset.id; return aller('retro') }
+  const rep = ev.target.closest('#modale [data-rep]')
+  if (rep) { PAS[pas].choisi = +rep.dataset.rep; return dessinerPas() }
+  const nav = ev.target.closest('#modale [data-pas]')
+  if (nav) {
+    const suivant = pas + +nav.dataset.pas
+    if (suivant < 0) return
+    if (suivant >= PAS.length) {
+      fermerAssistant()
+      dit('2028 est posée : quatre trimestres, neuf périodes, cinq gammes. Les produits, les promotions et les illustrations restent à décider — et rien n’est produit avant votre validation.')
+      return
+    }
+    pas = suivant; dessinerPas()
+  }
+})
+
+addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fermerAssistant() })
+addEventListener('hashchange', () => {
+  const v = location.hash.slice(1)
+  if (TITRES[v] && v !== E.vue) { E.vue = v; rendre() }
+})
+
+/* ── l’état survit à une republication (voir les règles des pages) ─────────── */
+function sauver() { try { self.claude?.hot?.snapshot(() => E) } catch (_) {} }
+
+function demarrer(repris) {
+  if (repris && repris.periodes) E = repris
+  const v = location.hash.slice(1)
+  if (TITRES[v]) E.vue = v
+  rendre()
+}
+
+if (self.claude?.hot?.ready) self.claude.hot.ready(demarrer)
+else demarrer(null)
+</script>
+</body>
+</html>
