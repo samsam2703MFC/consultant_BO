@@ -48,11 +48,20 @@ Un dépôt qui chevauche n’efface jamais ce qui était là : la ligne se dédo
 cliquer sur une période ouvre son rétro-planning. Le bouton « Créer une année » ouvre l’assistant (cinq étapes,
 une question à la fois). Au pointeur, donc à la souris comme au doigt.
 
-Le **« + »** posé sur « Périodes » et sur « Gammes de produits » en crée une : un nom, un mois (et une durée, ou un
-mois de fin pour une gamme). Le tag de la médiathèque se tire du nom — `Fête des pères` donne `fete-des-peres` —
-et le reste se relie ensuite, en glissant. C’est la correction demandée par Sam le 02/01/2027, avec deux autres :
-la ligne « Toujours là » est retirée, et « Créer l’année » ne se répète plus dans la barre du haut (il reste dans le
-rail et dans la fiche de droite).
+Le **« + »** posé sur « Périodes » et sur « Gammes de produits » en crée une.
+
+Pour une **période** : un nom, **deux dates** (du … au …) et une **illustration**. Sous les dates, la saison, les
+semaines et la durée se calculent en direct — « Été 27 · S3 → S4 · 14 jours » — à partir des bornes réelles des
+quatre saisons du bingo ; des dates à l’envers le disent tout de suite. L’illustration se choisit ou **se dépose**
+sur l’aperçu, et se recadre en **4:3** (le visuel d’un post) ou **1:1** (la vignette, l’écran carré) ; la vignette
+suit la période sur sa carte, dans le trimestre. Le tag de la médiathèque se tire du nom : `Fête des pères` donne
+`fete-des-peres`. Les produits et les promotions se relient après, en glissant.
+
+Pour une **gamme** : un nom, un premier et un dernier mois — le mois suffit, une gamme n’a pas de jour d’ouverture.
+
+C’est ce que Sam a demandé les 02/01/2027, avec trois autres corrections : la ligne « Toujours là » est retirée,
+« Créer l’année » ne se répète plus dans la barre du haut (il reste dans le rail et dans la fiche de droite), et
+cliquer un trimestre de la frise l’ouvre — cela ne marchait que sur les cases que l’on peut glisser.
 
 ## Le design system, et rien d’autre
 
@@ -98,8 +107,11 @@ surtout sont à confirmer : ils décident de tout le reste.
 ## Refaire les captures
 
 ```bash
-node essai.cjs   # Playwright : il fait les dépôts, vérifie qu’ils agissent et recapture
+node essai.cjs   # 18 vérifications : les dépôts, le formulaire, l’assistant, puis les captures
 ```
+
+La recette ouvre la page dans un vrai navigateur, fait chaque geste au pointeur et vérifie qu’il agit — un geste
+qui ne ferait rien se voit là, pas à l’écran. Elle sort en code 1 si une vérification rate.
 
 Les PNG du dossier (`1-annee.png`, `2-trimestre.png`, `3-retro.png`, `4-assistant.png`) sont des états **après**
 manipulation — c’est voulu : ils montrent que les dépôts agissent.

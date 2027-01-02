@@ -1,8 +1,51 @@
+/*
+ * Recette de la maquette — `node essai.cjs`
+ *
+ * Elle ouvre index.html dans un vrai navigateur, fait les dépôts au pointeur, remplit le
+ * formulaire, vérifie que chaque geste agit, puis recapture les PNG du dossier. Un geste qui
+ * ne fait rien doit se voir ici, pas à l’écran de Sam.
+ *
+ * Playwright et Chromium sont déjà installés : `require('playwright')` marche depuis n’importe où.
+ */
 const { chromium } = require('playwright')
-const F = 'file://' + __dirname + '/index.html'
-const D = __dirname + '/'
+const fs = require('fs')
+const path = require('path')
 
-// Glisser-déposer au pointeur : la maquette écoute pointerdown/move/up.
+const D = __dirname + path.sep
+const IMAGE = path.join(require('os').tmpdir(), 'maquette-essai-image.png')
+
+let bon = 0, mauvais = 0
+function verifier(quoi, vrai, detail) {
+  if (vrai) { bon++; console.log('  ok   ' + quoi + (detail ? ' — ' + detail : '')) }
+  else { mauvais++; console.log('  RATÉ ' + quoi + (detail ? ' — ' + detail : '')) }
+}
+
+/* Une image d’essai : un aplat bordeaux, 400 × 300. */
+function poserImage() {
+  const zlib = require('zlib')
+  const [w, h, rgb] = [400, 300, [141, 29, 44]]
+  const brut = Buffer.concat(Array.from({ length: h }, () =>
+    Buffer.concat([Buffer.from([0]), Buffer.from(Array(w).fill(rgb).flat())])))
+  const bloc = (type, data) => {
+    const c = Buffer.concat([Buffer.from(type), data])
+    const n = Buffer.alloc(4); n.writeUInt32BE(data.length)
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32 ? zlib.crc32(c) : crc32(c))
+    return Buffer.concat([n, c, crc])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2
+  fs.writeFileSync(IMAGE, Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    bloc('IHDR', ihdr), bloc('IDAT', zlib.deflateSync(brut)), bloc('IEND', Buffer.alloc(0)),
+  ]))
+}
+function crc32(buf) {
+  let c = ~0
+  for (const o of buf) { c ^= o; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)) }
+  return ~c >>> 0
+}
+
+/* Glisser-déposer au pointeur : la maquette écoute pointerdown / move / up. */
 async function glisser(p, depuis, vers) {
   const a = await p.locator(depuis).first().boundingBox()
   const b = await p.locator(vers).first().boundingBox()
@@ -12,53 +55,103 @@ async function glisser(p, depuis, vers) {
   await p.mouse.move(a.x + a.width / 2 + 8, a.y + a.height / 2 + 8, { steps: 3 })
   await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 })
   await p.mouse.up()
-  await p.waitForTimeout(120)
+  await p.waitForTimeout(140)
 }
 
+const dit = (p) => p.locator('.vue.is-on .js-dit').textContent()
+
 ;(async () => {
+  poserImage()
   const nav = await chromium.launch()
   const p = await nav.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 })
   const erreurs = []
   p.on('pageerror', (e) => erreurs.push('ERREUR ' + e.message))
   p.on('console', (m) => { if (m.type() === 'error') erreurs.push('CONSOLE ' + m.text()) })
-  await p.goto(F); await p.waitForTimeout(250)
+  await p.goto('file://' + D + 'index.html')
+  await p.waitForTimeout(300)
 
-  // 1 · l'année : déplacer une période d'un mois vide
-  const avant = await p.locator('.vue.is-on .js-dit').textContent()
+  console.log('\nLa frise de l’année')
+  verifier('la barre du haut ne répète plus « Créer l’année »', (await p.locator('#actions').innerHTML()) === '')
+  verifier('la ligne « Toujours là » est retirée', !(await p.content()).includes('Toujours là'))
+  verifier('un « + » sur les périodes et sur les gammes', (await p.locator('.ajout').count()) === 2)
+
+  let avant = await dit(p)
   await glisser(p, '.case[data-titre="Halloween"]', '.frise__mois[data-mois="4"]')
-  const apres = await p.locator('.vue.is-on .js-dit').textContent()
-  console.log('1 · période déplacée :', avant !== apres ? 'OUI' : 'NON — rien n’a bougé')
-  console.log('   l’agent dit :', apres.slice(0, 120))
+  verifier('une période se déplace sur un mois', (await dit(p)) !== avant, (await dit(p)).slice(0, 80))
 
-  // 2 · l'année : décaler une gamme
+  avant = await dit(p)
   await glisser(p, '.case--gamme[data-titre="Gamme des fêtes"]', '.frise__mois[data-mois="10"]')
-  console.log('2 · gamme décalée :', (await p.locator('.vue.is-on .js-dit').textContent()).slice(0, 130))
+  verifier('une gamme se décale', (await dit(p)) !== avant, (await dit(p)).slice(0, 80))
+
+  await p.locator('.case--tri', { hasText: 'Été 27' }).click(); await p.waitForTimeout(200)
+  verifier('cliquer un trimestre l’ouvre', (await p.locator('#titre').textContent()) === 'Été 27')
+  await p.locator('.sidebar__item[data-vue="annee"]').click(); await p.waitForTimeout(200)
+
+  console.log('\nCréer une période : dates, semaines, illustration')
+  await p.locator('.ajout[data-ajout="periode"]').click(); await p.waitForTimeout(160)
+  await p.locator('#modale [data-creer]').click(); await p.waitForTimeout(80)
+  verifier('sans nom, c’est refusé', await p.locator('#ajErreur').isVisible())
+
+  await p.locator('#ajNom').fill('Fête des pères')
+  await p.locator('#ajDu').fill('2027-06-07'); await p.locator('#ajAu').fill('2027-06-02')
+  await p.waitForTimeout(90)
+  verifier('dates à l’envers, c’est dit', (await p.locator('#ajQuand').textContent()).includes('après'))
+
+  await p.locator('#ajAu').fill('2027-06-20'); await p.waitForTimeout(90)
+  verifier('la saison et les semaines se calculent',
+    (await p.locator('#ajQuand').textContent()) === 'Été 27 · S3 → S4 · 14 jours',
+    await p.locator('#ajQuand').textContent())
+
+  await p.locator('#ajFichier').setInputFiles(IMAGE); await p.waitForTimeout(260)
+  verifier('l’image choisie s’affiche', (await p.locator('#ajVue img').count()) === 1)
+  const r43 = await p.locator('#ajVue').boundingBox()
+  await p.locator('#ajCrop button[data-crop="1:1"]').click(); await p.waitForTimeout(160)
+  const r11 = await p.locator('#ajVue').boundingBox()
+  verifier('le recadrage 4:3 puis 1:1 change l’aperçu',
+    Math.abs(r43.width / r43.height - 4 / 3) < 0.05 && Math.abs(r11.width / r11.height - 1) < 0.05,
+    Math.round(r43.width) + '×' + Math.round(r43.height) + ' puis ' + Math.round(r11.width) + '×' + Math.round(r11.height))
+  await p.locator('#modale').screenshot({ path: D + '5-nouvelle-periode.png' })
+
+  await p.locator('#modale [data-creer]').click(); await p.waitForTimeout(250)
+  const phrase = await dit(p)
+  verifier('la période est créée avec ses dates et son tag',
+    phrase.includes('7 juin au 20 juin') && phrase.includes('fete-des-peres'), phrase.slice(0, 110))
   await p.screenshot({ path: D + '1-annee.png', fullPage: true })
 
-  // 3 · le trimestre : glisser un produit et une promo sur une période
-  await p.locator('.sidebar__item[data-vue="trimestre"]').click(); await p.waitForTimeout(200)
-  const zones = await p.locator('.per__zone').count()
+  console.log('\nCréer une gamme')
+  await p.locator('.ajout[data-ajout="gamme"]').click(); await p.waitForTimeout(160)
+  await p.locator('#ajNom').fill('Glaces & boissons')
+  await p.locator('#ajDe').selectOption('5'); await p.locator('#ajA').selectOption('9')
+  await p.locator('#modale [data-creer]').click(); await p.waitForTimeout(220)
+  verifier('une gamme à cheval est signalée comme telle', (await dit(p)).includes('à cheval'), (await dit(p)).slice(0, 90))
+
+  console.log('\nLe trimestre : relier un produit, une promotion')
+  await p.locator('.case--tri', { hasText: 'Hiver 26' }).click(); await p.waitForTimeout(220)
+  avant = await dit(p)
   await glisser(p, '.jeton[data-titre="Crêpes"]', '.per__zone[data-periode="valentin"]')
-  console.log('3 · produit déposé :', (await p.locator('.vue.is-on .js-dit').textContent()).slice(0, 120))
+  verifier('un produit se relie à une période', (await dit(p)) !== avant, (await dit(p)).slice(0, 80))
+  avant = await dit(p)
   await glisser(p, '.jeton[data-titre="Menu de midi"]', '.per__zone[data-periode="galette"]')
-  console.log('4 · promo déposée :', (await p.locator('.vue.is-on .js-dit').textContent()).slice(0, 180))
-  console.log('   zones de dépôt :', zones)
+  verifier('une promotion se relie, et sa sorte est rappelée',
+    (await dit(p)).includes('Bundle'), (await dit(p)).slice(0, 90))
   await p.screenshot({ path: D + '2-trimestre.png', fullPage: true })
 
-  // 4 · le rétro-planning : changer l'échéance d'une pièce
-  await p.locator('.sidebar__item[data-vue="retro"]').click(); await p.waitForTimeout(200)
+  console.log('\nLe rétro-planning')
+  await p.locator('.sidebar__item[data-vue="retro"]').click(); await p.waitForTimeout(220)
   await glisser(p, '.piece[data-titre="Bâche vitrine"]', '.col[data-delai="2"]')
-  console.log('5 · pièce déplacée :', (await p.locator('.vue.is-on .js-dit').textContent()).slice(0, 160))
+  verifier('une pièce change d’échéance, et l’imprimeur est signalé',
+    (await dit(p)).includes('imprimeur'), (await dit(p)).slice(0, 100))
   await p.screenshot({ path: D + '3-retro.png', fullPage: true })
 
-  // 5 · l'assistant
-  await p.locator('#btnAssistant').click(); await p.waitForTimeout(150)
-  for (let i = 0; i < 4; i++) { await p.locator('#modale [data-pas="1"]').click(); await p.waitForTimeout(120) }
-  await p.screenshot({ path: D + '4-assistant.png' })
-  await p.locator('#modale [data-pas="1"]').click(); await p.waitForTimeout(150)
-  console.log('6 · assistant :', (await p.locator('.vue.is-on .js-dit').textContent()).slice(0, 110))
-  console.log('   modale refermée :', await p.locator('#modale').isHidden() ? 'OUI' : 'NON')
+  console.log('\nL’assistant')
+  await p.locator('#btnAssistant').click(); await p.waitForTimeout(160)
+  for (let i = 0; i < 4; i++) { await p.locator('#modale [data-pas="1"]').click(); await p.waitForTimeout(110) }
+  await p.locator('#modale').screenshot({ path: D + '4-assistant.png' })
+  await p.locator('#modale [data-pas="1"]').click(); await p.waitForTimeout(180)
+  verifier('les cinq étapes vont jusqu’au bout', await p.locator('#modale').isHidden())
 
-  console.log(erreurs.length ? '\nERREURS :\n' + erreurs.join('\n') : '\nAucune erreur de page.')
+  verifier('aucune erreur de page', erreurs.length === 0, erreurs.join(' | '))
+  console.log(`\n${bon} vérifications passées, ${mauvais} ratées.`)
   await nav.close()
+  process.exit(mauvais ? 1 : 0)
 })()

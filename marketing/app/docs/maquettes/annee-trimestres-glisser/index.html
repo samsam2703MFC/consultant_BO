@@ -20,7 +20,7 @@
   --accent:#8D1D2C; --accent-hover:#6f1622; --accent-soft:rgba(141,29,44,.05); --accent-soft-2:rgba(141,29,44,.08);
   --danger:#b3261e; --green:#3f7a52; --green-soft:rgba(63,122,82,.12);
   --prize:#B0792A; --prize-soft:#F6E7CE; --prize-ink:#7A5207;
-  --shadow-float:0 6px 18px rgba(28,26,23,.12);
+  --shadow-seg:0 1px 2px rgba(0,0,0,.08); --shadow-float:0 6px 18px rgba(28,26,23,.12);
 }
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -121,6 +121,21 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   font:inherit;font-size:13px;color:var(--ink);min-width:0}
 .champ input:focus,.champ select:focus{outline:2px solid var(--accent);outline-offset:1px}
 .erreur{color:var(--danger);font-size:12px;margin:10px 0 0}
+.quand{font-size:12px;color:var(--muted-2);margin:8px 0 0}
+.illu{display:grid;grid-template-columns:168px minmax(0,1fr);gap:12px;align-items:start;margin-top:4px}
+.illu__vue{aspect-ratio:4/3;border:1px dashed var(--line);border-radius:8px;background:var(--total-line);
+  display:flex;align-items:center;justify-content:center;overflow:hidden}
+.illu__vue span{font-size:11.5px;color:var(--faint);text-align:center;padding:0 10px;line-height:1.3}
+.illu__vue.is-plein{border-style:solid;background:#fff}
+.illu__vue.is-survol{border-color:var(--accent);background:var(--accent-soft)}
+.illu__vue img{width:100%;height:100%;object-fit:cover;display:block}
+.illu__cote{min-width:0}
+.seg{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--chip);margin-bottom:8px}
+.seg button{min-width:52px;padding:5px 10px;border:0;border-radius:6px;background:transparent;color:var(--muted-2);
+  font-size:12.5px;cursor:pointer}
+.seg button.is-on{background:#fff;color:var(--ink);box-shadow:var(--shadow-seg)}
+.per__illu{width:100%;object-fit:cover;border:1px solid var(--line);border-radius:8px;margin:0 0 9px;display:block}
+@media(max-width:620px){.illu{grid-template-columns:1fr}}
 .frise__sep{grid-column:1/-1;height:1px;background:var(--row-line);margin:7px 0}
 .case{border:1px solid var(--line);border-radius:7px;background:#fff;padding:7px 6px;font-size:11.5px;
   text-align:center;line-height:1.25;display:flex;align-items:center;justify-content:center;min-height:38px}
@@ -244,11 +259,16 @@ const MOIS = ['janv.','févr.','mars','avril','mai','juin','juil.','août','sept
 const DEPART = {
   annee: 2027,
   trimestres: [
-    { id:'H27', nom:'Hiver 26‑27',  de:1,  a:2,  semaines:13, du:'23 nov.', au:'21 févr.', tirage:'22 févr.' },
-    { id:'P27', nom:'Printemps 27', de:3,  a:5,  semaines:13, du:'22 févr.', au:'23 mai',  tirage:'24 mai' },
-    { id:'E27', nom:'Été 27',       de:6,  a:8,  semaines:13, du:'24 mai',  au:'22 août', tirage:'23 août' },
-    { id:'A27', nom:'Automne 27',   de:9,  a:11, semaines:13, du:'23 août', au:'21 nov.', tirage:'22 nov.' },
-    { id:'H28', nom:'Hiver 27‑28',  de:12, a:12, semaines:13, du:'22 nov.', au:'20 févr.', tirage:'21 févr.' },
+    { id:'H27', nom:'Hiver 26‑27',  de:1,  a:2,  semaines:13, du:'23 nov.', au:'21 févr.', tirage:'22 févr.',
+      debut:'2026-11-23', fin:'2027-02-21' },
+    { id:'P27', nom:'Printemps 27', de:3,  a:5,  semaines:13, du:'22 févr.', au:'23 mai',  tirage:'24 mai',
+      debut:'2027-02-22', fin:'2027-05-23' },
+    { id:'E27', nom:'Été 27',       de:6,  a:8,  semaines:13, du:'24 mai',  au:'22 août', tirage:'23 août',
+      debut:'2027-05-24', fin:'2027-08-22' },
+    { id:'A27', nom:'Automne 27',   de:9,  a:11, semaines:13, du:'23 août', au:'21 nov.', tirage:'22 nov.',
+      debut:'2027-08-23', fin:'2027-11-21' },
+    { id:'H28', nom:'Hiver 27‑28',  de:12, a:12, semaines:13, du:'22 nov.', au:'20 févr.', tirage:'21 févr.',
+      debut:'2027-11-22', fin:'2028-02-20' },
   ],
   periodes: [
     { id:'galette',  nom:'Galette des rois',  mois:1,  duree:1, dates:'29 déc → 6 janv', sem:'S6 → S7',
@@ -425,6 +445,23 @@ const periodesDuTrimestre = (id) => {
   const t = E.trimestres.find((x) => x.id === id)
   return E.periodes.filter((p) => p.mois >= t.de && p.mois <= t.a)
 }
+/* Une date ISO → « 29 déc ». Le 1er garde son ordinal. */
+const JOURMOIS = new Intl.DateTimeFormat('fr-BE', { day: 'numeric', month: 'short' })
+const enJour = (iso) => {
+  const d = new Date(iso + 'T12:00:00'), t = JOURMOIS.format(d).replace('.', '.')
+  return d.getDate() === 1 ? t.replace(/^1(?!er)/, '1er') : t
+}
+const jours = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000) + 1
+
+/* La saison qui contient cette date, et son rang de semaine (S1 à S13). */
+const trimestreDeDate = (iso) => E.trimestres.find((t) => iso >= t.debut && iso <= t.fin)
+function semaineDe(iso) {
+  const t = trimestreDeDate(iso)
+  if (!t) return null
+  const j = Math.floor((new Date(iso + 'T12:00:00') - new Date(t.debut + 'T12:00:00')) / 86400000)
+  return Math.min(13, Math.max(1, Math.floor(j / 7) + 1))
+}
+
 /* Les mois qu'au moins une période occupe — deux périodes le même mois n'en font qu'un. */
 function moisPris() {
   const pris = new Set()
@@ -700,6 +737,8 @@ function vueTrimestre() {
               <div class="per${p.id === E.periode ? ' is-on' : ''}">
                 <div class="per__tete"><span class="per__nom">${p.nom}</span><span class="per__date">${p.dates}</span></div>
                 <p class="per__sem">${p.sem} · ${p.pieces} pièces · <span class="${p.illu === 'faite' ? 'ok' : 'att'}">illustration ${p.illu}</span></p>
+                ${p.illuSrc ? `<img class="per__illu" src="${p.illuSrc}" alt="Illustration de ${p.nom}"
+                  style="aspect-ratio:${p.crop === '1:1' ? '1 / 1' : '4 / 3'}">` : ''}
                 <div class="per__l"><span>Tag médiathèque</span><b><span class="jeton jeton--tag" style="padding:2px 7px"><b>${p.tag}</b></span></b></div>
                 <div class="per__l"><span>Produits reliés</span><b>${p.produits.length}</b></div>
                 <div class="per__l"><span>Promotions reliées</span><b>${p.promos.length}</b></div>
@@ -875,18 +914,37 @@ const optionsMois = (choisi) => MOIS.map((n, i) =>
 function ouvrirAjout(type) {
   ajout = type
   const m = type === 'periode' ? moisLibre() : 1
+  const du = `2027-${String(m).padStart(2, '0')}-01`
+  const au = `2027-${String(m).padStart(2, '0')}-08`
+
   $('#modale').innerHTML = `
     <p class="modale__pas">${type === 'periode' ? 'Le trimestre' : 'L’année'} · nouvelle ${type === 'periode' ? 'période' : 'gamme'}</p>
     <h2>${type === 'periode' ? 'Une action spéciale' : 'Une gamme de produits'}</h2>
     <p class="note" style="margin:8px 0 0">${type === 'periode'
-      ? 'Une période porte un tag de la médiathèque, une illustration, des produits et des promotions. Le tag se tire du nom ; tout le reste se relie ensuite, en glissant.'
+      ? 'Une période porte des dates, un tag de la médiathèque, une illustration, des produits et des promotions. Le tag se tire du nom ; les produits et les promotions se relient ensuite, en glissant.'
       : 'Une gamme ne suit pas le trimestre : donnez-lui son premier et son dernier mois, même à cheval sur deux trimestres. Ses produits se relient ensuite.'}</p>
     <div class="champs">
       <label class="champ" style="grid-column:1/-1">Nom
         <input id="ajNom" type="text" placeholder="${type === 'periode' ? 'Fête des pères' : 'Gamme de la rentrée'}" autocomplete="off"></label>
       ${type === 'periode'
-        ? `<label class="champ">Mois<select id="ajDe">${optionsMois(m)}</select></label>
-           <label class="champ">Durée<select id="ajDuree"><option value="1">1 mois</option><option value="2">2 mois</option><option value="3">3 mois</option></select></label>`
+        ? `<label class="champ">Du<input id="ajDu" type="date" value="${du}" min="2026-11-23" max="2028-02-20"></label>
+           <label class="champ">Au<input id="ajAu" type="date" value="${au}" min="2026-11-23" max="2028-02-20"></label>
+           <p class="quand" id="ajQuand" style="grid-column:1/-1"></p>
+           <div class="champ" style="grid-column:1/-1">Illustration
+             <div class="illu">
+               <div class="illu__vue" id="ajVue"><span>Glissez une image ici</span></div>
+               <div class="illu__cote">
+                 <div class="seg" id="ajCrop">
+                   <button type="button" data-crop="4:3" class="is-on">4:3</button>
+                   <button type="button" data-crop="1:1">1:1</button>
+                 </div>
+                 <label class="btn btn--sm" style="width:100%">Choisir une image
+                   <input id="ajFichier" type="file" accept="image/*" hidden></label>
+                 <p class="note" style="margin:8px 0 0">Le recadrage suit le format : <b>4:3</b> pour le visuel d’un post,
+                   <b>1:1</b> pour la vignette et l’écran carré. L’image se prend dans la médiathèque de TF Buddy.</p>
+               </div>
+             </div>
+           </div>`
         : `<label class="champ">Du<select id="ajDe">${optionsMois(1)}</select></label>
            <label class="champ">Au<select id="ajA">${optionsMois(2)}</select></label>`}
     </div>
@@ -895,8 +953,31 @@ function ouvrirAjout(type) {
       <button class="btn btn--sm" data-fermer>Annuler</button>
       <button class="btn btn--sm btn--primary" data-creer>Ajouter</button>
     </div>`
+
   $('#voile').classList.add('is-on'); $('#modale').hidden = false
+  if (type === 'periode') direQuand()
   $('#ajNom').focus()
+}
+
+/* Sous les deux dates : la saison, les semaines et la durée, en direct. */
+function direQuand() {
+  const z = $('#ajQuand'); if (!z) return
+  const du = $('#ajDu').value, au = $('#ajAu').value
+  if (!du || !au || au < du) { z.textContent = au && du ? 'Le dernier jour vient après le premier.' : ''; return }
+  const t = trimestreDeDate(du), s1 = semaineDe(du), s2 = semaineDe(au)
+  const n = jours(du, au)
+  z.textContent = t
+    ? `${t.nom} · ${s1 === s2 ? 'S' + s1 : 'S' + s1 + ' → S' + s2} · ${n} jour${n > 1 ? 's' : ''}`
+    : `${n} jour${n > 1 ? 's' : ''} — hors des saisons posées`
+}
+
+/* L’image choisie, recadrée au format retenu. */
+let ajImage = null, ajCrop = '4:3'
+function montrerImage() {
+  const v = $('#ajVue'); if (!v) return
+  v.style.aspectRatio = ajCrop === '1:1' ? '1 / 1' : '4 / 3'
+  v.classList.toggle('is-plein', !!ajImage)
+  v.innerHTML = ajImage ? `<img src="${ajImage}" alt="">` : '<span>Glissez une image ici</span>'
 }
 
 function creer() {
@@ -905,12 +986,22 @@ function creer() {
   if (!nom) return dire('Donnez-lui un nom : c’est lui qui fait le tag de la médiathèque.')
 
   if (ajout === 'periode') {
-    const duree = +$('#ajDuree').value
-    const de = Math.min(+$('#ajDe').value, 13 - duree)
-    E.periodes.push({ id: 'p' + Date.now(), nom, mois: de, duree, dates: 'à dater · ' + MOIS[de - 1],
-      sem: '—', tag: enTag(nom), illu: 'à faire', produits: [], promos: [], pieces: 0, etat: 'à poser' })
-    dit(`« ${nom} » est posée en ${MOIS[de - 1]}, dans ${trimestreDuMois(de).nom}. Son tag est « ${enTag(nom)} » ; ` +
-      'il lui manque ses dates, son illustration, ses produits et ses promotions — glissez‑les depuis le trimestre.')
+    const du = $('#ajDu').value, au = $('#ajAu').value
+    if (!du || !au) return dire('Donnez-lui ses deux dates.')
+    if (au < du) return dire('Le dernier jour vient après le premier.')
+    const m1 = +du.slice(5, 7), m2 = +au.slice(5, 7)
+    const mois = Math.min(m1, 12), duree = Math.max(1, Math.min(m2 - m1 + 1, 13 - mois))
+    const t = trimestreDeDate(du), s1 = semaineDe(du), s2 = semaineDe(au)
+    E.periodes.push({ id: 'p' + Date.now(), nom, mois, duree,
+      dates: enJour(du) + ' → ' + enJour(au), du, au,
+      sem: t ? (s1 === s2 ? 'S' + s1 : 'S' + s1 + ' → S' + s2) : '—',
+      tag: enTag(nom), illu: ajImage ? 'faite' : 'à faire', illuSrc: ajImage, crop: ajCrop,
+      produits: [], promos: [], pieces: 0, etat: 'à poser' })
+    dit(`« ${nom} » est posée du ${enJour(du)} au ${enJour(au)}` +
+      (t ? `, dans ${t.nom}, ${s1 === s2 ? 'semaine ' + s1 : 'semaines ' + s1 + ' à ' + s2}.` : '.') +
+      ` Son tag est « ${enTag(nom)} »` +
+      (ajImage ? `, son illustration est recadrée en ${ajCrop}.` : ' ; il lui manque son illustration.') +
+      ' Les produits et les promotions se relient depuis le trimestre.')
   } else {
     const de = +$('#ajDe').value, a = +$('#ajA').value
     if (a < de) return dire('Le dernier mois vient après le premier.')
@@ -920,7 +1011,7 @@ function creer() {
       (t1.id === t2.id ? `, dans le seul ${t1.nom}.` : ` — à cheval sur ${t1.nom} et ${t2.nom}.`) +
       ' Reliez‑lui ses produits : une gamme suit le produit, pas le calendrier.')
   }
-  ajout = null
+  ajout = null; ajImage = null; ajCrop = '4:3'
   fermerAssistant()
   rendre()
 }
@@ -965,12 +1056,21 @@ addEventListener('click', (ev) => {
   const plus = ev.target.closest('[data-ajout]')
   if (plus) return ouvrirAjout(plus.dataset.ajout)
   if (ev.target.closest('#modale [data-creer]')) return creer()
-  if (ev.target.closest('#modale [data-fermer]')) { ajout = null; return fermerAssistant() }
+  if (ev.target.closest('#modale [data-fermer]')) { ajout = null; ajImage = null; ajCrop = '4:3'; return fermerAssistant() }
   if (ev.target.closest('[data-assistant]')) return ouvrirAssistant()
   if (ev.target.closest('#btnAssistant')) return ouvrirAssistant()
   if (ev.target === $('#voile')) return fermerAssistant()
-  const o = ev.target.closest('.per button[data-ouvre], .btn[data-ouvre]')
-  if (o) { E.periode = o.dataset.id; return aller('retro') }
+  const o = ev.target.closest('[data-ouvre]')
+  if (o && !o.closest('[data-glisse]')) {
+    if (o.dataset.ouvre === 'trimestre') { E.trimestre = o.dataset.id; return aller('trimestre') }
+    E.periode = o.dataset.id; return aller('retro')
+  }
+  const crop = ev.target.closest('#ajCrop button')
+  if (crop) {
+    ajCrop = crop.dataset.crop
+    for (const b of $('#ajCrop').children) b.classList.toggle('is-on', b === crop)
+    return montrerImage()
+  }
   const rep = ev.target.closest('#modale [data-rep]')
   if (rep) { PAS[pas].choisi = +rep.dataset.rep; return dessinerPas() }
   const nav = ev.target.closest('#modale [data-pas]')
@@ -986,8 +1086,37 @@ addEventListener('click', (ev) => {
   }
 })
 
+/* Une image déposée sur l’aperçu : événements de fichier du navigateur. */
+function lireImage(fichier) {
+  if (!fichier || !/^image\//.test(fichier.type)) return
+  const lecteur = new FileReader()
+  lecteur.onload = () => { ajImage = lecteur.result; montrerImage() }
+  lecteur.readAsDataURL(fichier)
+}
+for (const nom of ['dragenter', 'dragover']) addEventListener(nom, (ev) => {
+  if (!ev.target.closest || !ev.target.closest('#ajVue')) return
+  ev.preventDefault(); $('#ajVue').classList.add('is-survol')
+})
+addEventListener('dragleave', (ev) => {
+  if (ev.target.closest && ev.target.closest('#ajVue')) $('#ajVue').classList.remove('is-survol')
+})
+addEventListener('drop', (ev) => {
+  const v = ev.target.closest && ev.target.closest('#ajVue')
+  if (!v) return
+  ev.preventDefault(); v.classList.remove('is-survol')
+  lireImage(ev.dataTransfer.files && ev.dataTransfer.files[0])
+})
+
+/* Les dates se recalculent en direct ; l’image choisie s’affiche recadrée. */
+addEventListener('change', (ev) => {
+  if (ev.target.id === 'ajDu' || ev.target.id === 'ajAu') return direQuand()
+  if (ev.target.id === 'ajFichier') {
+    lireImage(ev.target.files && ev.target.files[0])
+  }
+})
+
 addEventListener('keydown', (ev) => {
-  if (ev.key === 'Escape') { ajout = null; fermerAssistant() }
+  if (ev.key === 'Escape') { ajout = null; ajImage = null; ajCrop = '4:3'; fermerAssistant() }
   if (ev.key === 'Enter' && ajout && !$('#modale').hidden) { ev.preventDefault(); creer() }
 })
 addEventListener('hashchange', () => {
