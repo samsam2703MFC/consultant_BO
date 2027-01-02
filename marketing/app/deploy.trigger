@@ -69,3 +69,5 @@
 2026-12-18T18:54:19Z Stories du community manager : la vidéo rendue par la régie est versée dans la médiathèque de TF Buddy (compte admin), plus de stockage S3 ni de réglage regie_s3_base ; Meta la reçoit par un lien signé demandé à la publication (Sam : « ovh n'existe pas, tout est via la médiathèque, api tfbuddy », 18/12/2026)
 2026-12-18T20:05Z carte du post : textes, place du texte, photo ou animation (posts animés)
 2026-12-18T20:58Z l'heure en 24 h partout (Heure24)
+2027-01-01T12:45Z campagnes publicitaires : reprendre ou copier une campagne faite hors du module, le community manager (MET-26) qui la monte et la crée en pause, et l'entrée aux trois chemins en tête de l'assistant (Sam : « Met 26 / créer en pause / siège », 01/01/2027)
+2027-01-02T07:13Z campagnes publicitaires : l'agent qui les monte est le Spécialiste marketing (MET-22), pas le community manager — panneau, libellés, journal, spec.parAgent et manuel (Sam : « l'agent IA responsable marketing, pas le community manager. Le community manager rédige les posts et crée les designs suivant le design system. Le marketing décide quoi, quand et combien. », 01/01/2027)

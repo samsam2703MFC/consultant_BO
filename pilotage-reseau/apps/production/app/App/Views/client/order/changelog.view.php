@@ -66,8 +66,13 @@
                                         <td>
                                             <?php if (!empty($entry['displayed_name'])): ?>
                                                 <?= htmlspecialchars($entry['displayed_name']) ?>
-                                            <?php elseif (!empty($entry['user_name'])): ?>
-                                                <?= htmlspecialchars($entry['user_name'] . ' ' . $entry['user_surname']) ?>
+                                            <?php elseif (trim(($entry['user_name'] ?? '') . ' ' . ($entry['user_surname'] ?? '')) !== ''): ?>
+                                                <?= htmlspecialchars(trim($entry['user_name'] . ' ' . $entry['user_surname'])) ?>
+                                            <?php elseif (!empty($entry['user_login'])): ?>
+                                                <?php /* Compte sans nom affiché (ex. Administrator) : son identifiant de connexion, plus « System / API ». */ ?>
+                                                <?= htmlspecialchars($entry['user_login']) ?>
+                                            <?php elseif (!empty($entry['id_user'])): ?>
+                                                Użytkownik #<?= (int) $entry['id_user'] ?>
                                             <?php else: ?>
                                                 <span class="text-muted fst-italic">System / API</span>
                                             <?php endif; ?>

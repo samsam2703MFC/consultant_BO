@@ -226,6 +226,10 @@ Meta::$transport = static function (string $m, string $url, array $p) use (&$app
     if ($m === 'GET' && preg_match('#^(7\d{3})/adsets$#', $path, $mm)) {
         return [200, ['data' => array_values(array_filter($GLOBALS['META_EXISTANT']['adsets'] ?? [], static fn ($x) => $x['campaign_id'] === $mm[1]))]];
     }
+    if ($m === 'GET' && preg_match('#^(7\d{3})/ads$#', $path, $mm)) {
+        return [200, ['data' => array_values(array_filter($GLOBALS['META_EXISTANT']['ads'] ?? [], static fn ($x) => $x['campaign_id'] === $mm[1]))]];
+    }
+    if ($m === 'POST' && preg_match('#^7\d{3}/copies$#', $path)) { return [200, ['copied_campaign_id' => '9' . $id()]]; }
     if ($m === 'GET' && $path === 'search') { return [200, ['data' => ($p['type'] ?? '') === 'adlocale' ? [['key' => 9, 'name' => 'French (All)'], ['key' => 14, 'name' => 'Dutch']] : [['id' => '6003107902', 'name' => $p['q']]]]]; }
     // Assistant « Nouvelle publicité » : estimation de Meta et publics enregistrés.
     if ($m === 'GET' && preg_match('#^act_\d+/delivery_estimate$#', $path)) {
@@ -1746,6 +1750,184 @@ $r = socCampagnesMetaImporter(false);
 $m1 = socItem('ads', 'meta-7001'); $m2 = socItem('ads', 'meta-7002');
 check('rafraîchissement : mise à jour sans doublon, rattachement conservé', $r['majs'] === 1 && $r['importees'] === 0 && $m1['campaign'] === 'bo-1' && $m1['status'] === 'Active');
 check('campagnes supprimées chez Meta : marquées arrêtées', $r['disparues'] === 2 && $m2['status'] === 'Arrêtée' && $m2['gone'] === true);
+
+echo "Reprendre ou copier une campagne faite hors du module (src/pubreprise.php, 01/01/2027)\n";
+$sauveE = $GLOBALS['META_EXISTANT'];
+$GLOBALS['META_EXISTANT']['adsets'][0]['targeting'] = [
+    'geo_locations' => ['custom_locations' => [['latitude' => 50.7, 'longitude' => 4.2, 'radius' => 8, 'distance_unit' => 'kilometer']]],
+    'age_min' => 25, 'age_max' => 54, 'genders' => [2],
+    'interests' => [['id' => '6003107902', 'name' => 'Boulangerie']],
+    'flexible_spec' => [['interests' => [['id' => '6003', 'name' => 'Pâtisserie']]]],
+    'locales' => [9], 'publisher_platforms' => ['facebook', 'instagram'],
+    'custom_audiences' => [['id' => 'CA999', 'name' => 'Clients de l’agence']],
+    'targeting_automation' => ['advantage_audience' => 1],
+    'brand_safety_content_filter_levels' => ['FACEBOOK_STANDARD'],
+];
+$GLOBALS['META_EXISTANT']['ads'][0]['creative'] = ['id' => '7301', 'actor_id' => '111', 'thumbnail_url' => 'https://cdn.fb/t7201.jpg',
+    'object_story_spec' => ['link_data' => ['message' => 'Nos tartes sont de retour', 'name' => 'Tarte du jour', 'description' => 'À emporter',
+        'link' => 'https://webshop.atelierby.be/halle', 'call_to_action' => ['type' => 'SHOP_NOW']]]];
+[$code, $rep] = socRoute('GET', '/pub/reprise/meta-7001');
+$sp = (array) ($rep['spec'] ?? []);
+check('reprise : le ciblage ENTIER est relu (l’import ne lit que la zone)', $code === 200 && ($sp['ageMin'] ?? 0) === 25 && ($sp['ageMax'] ?? 0) === 54
+    && ($sp['gender'] ?? '') === 'women' && in_array('Boulangerie', (array) ($sp['interests'] ?? []), true)
+    && in_array('Pâtisserie', (array) ($sp['interests'] ?? []), true), json_encode([$sp['ageMin'] ?? null, $sp['gender'] ?? null, $sp['interests'] ?? null], JSON_UNESCAPED_UNICODE));
+check('reprise : langue, plateformes et rayon repris', ($sp['lang'] ?? '') === 'fr' && ($sp['platforms'] ?? []) === ['facebook', 'instagram']
+    && $sp['radius'] && (float) reset($sp['radius']) === 8.0, json_encode([$sp['lang'] ?? null, $sp['platforms'] ?? null, $sp['radius'] ?? null]));
+check('reprise : textes, lien et bouton de la créa repris', ($sp['message'] ?? '') === 'Nos tartes sont de retour' && ($sp['headline'] ?? '') === 'Tarte du jour'
+    && ($sp['cta'] ?? '') === 'SHOP_NOW' && str_contains((string) ($sp['link'] ?? ''), 'webshop'), json_encode([$sp['message'] ?? null, $sp['cta'] ?? null], JSON_UNESCAPED_UNICODE));
+check('reprise : objectif et budget de la campagne', ($sp['objective'] ?? '') === 'OUTCOME_TRAFFIC' && (float) ($sp['amount'] ?? 0) === 15.0
+    && ($sp['budgetType'] ?? '') === 'daily', json_encode([$sp['objective'] ?? null, $sp['amount'] ?? null, $sp['budgetType'] ?? null]));
+check('reprise : en pause (choix de Sam, 01/01/2027)', ($sp['status'] ?? '') === 'PAUSED' && ($sp['adStatus'] ?? '') === 'PAUSED');
+$manque = implode(' | ', (array) ($rep['manque'] ?? []));
+check('reprise : ce qui ne se transpose pas est nommé, jamais deviné', str_contains($manque, 'publics enregistrés')
+    && str_contains($manque, 'brand_safety_content_filter_levels'), $manque);
+check('reprise : ce qui est repris est listé', in_array('âge', (array) ($rep['lu'] ?? []), true)
+    && in_array('textes', (array) ($rep['lu'] ?? []), true) && in_array('centres d’intérêt', (array) ($rep['lu'] ?? []), true), json_encode($rep['lu'] ?? null, JSON_UNESCAPED_UNICODE));
+
+// Le dark post : pas de publication d'origine, donc le visuel est à refaire — et on le dit.
+$GLOBALS['META_EXISTANT']['ads'][0]['creative'] = ['id' => '7301', 'actor_id' => '111',
+    'object_story_spec' => ['link_data' => ['message' => 'Sans publication', 'link' => 'https://atelierby.be']]];
+[, $rep2] = socRoute('GET', '/pub/reprise/meta-7001');
+check('reprise : un dark post de l’agence est signalé, pas recopié', ($rep2['spec']['crea'] ?? '') === 'new'
+    && str_contains(implode(' | ', (array) ($rep2['manque'] ?? [])), 'dark post'), json_encode($rep2['manque'] ?? null, JSON_UNESCAPED_UNICODE));
+
+$appels = [];
+$GLOBALS['SOC_BODY'] = ['id' => 'meta-7001', 'nom' => 'janvier'];
+[$code, $cp] = socRoute('POST', '/pub/copier');
+$copie = array_values(array_filter($appels, static fn ($a) => $a[1] === '7001/copies'));
+check('copie fidèle : duplication native de Meta, profonde et en pause', $code === 200 && ($cp['statut'] ?? '') === 'PAUSED'
+    && ($cp['metaId'] ?? '') !== '' && count($copie) === 1 && ($copie[0][2]['deep_copy'] ?? '') === 'true'
+    && ($copie[0][2]['status_option'] ?? '') === 'PAUSED' && str_contains((string) ($copie[0][2]['rename_options'] ?? ''), 'janvier'), json_encode($copie));
+
+$GLOBALS['SOC_BODY'] = ['id' => 'meta-7001'];
+try { socRoute('GET', '/pub/reprise/pas-la'); $refus = 0; } catch (HttpError $e) { $refus = $e->status; }
+check('reprise : publicité inconnue → 404', $refus === 404, (string) $refus);
+unset($GLOBALS['SOC_BODY']);
+$GLOBALS['META_EXISTANT'] = $sauveE;
+
+echo "Le spécialiste marketing monte une campagne publicitaire (src/pubagent.php, 01/01/2027)\n";
+// Une question à la fois, dans l'ordre, et rien d'accepté hors des choix.
+[$code, $cv] = socRoute('POST', '/pub/agent/conversations');
+$cid = (string) ($cv['id'] ?? '');
+check('agent : la conversation s’ouvre sur « Pour qui ? »', $code === 201 && $cid !== '' && ($cv['question']['cle'] ?? '') === 'pour'
+    && count((array) ($cv['question']['choix'] ?? [])) === 3, json_encode($cv['question'] ?? null, JSON_UNESCAPED_UNICODE));
+
+$rep = static function (string $cle, mixed $v) use ($cid) {
+    $GLOBALS['SOC_BODY'] = ['cle' => $cle, 'valeur' => $v];
+    try { [$c, $b] = socRoute('POST', '/pub/agent/conversations/' . $cid . '/reponses'); return [$c, $b]; }
+    catch (HttpError $e) { return [$e->status, ['error' => $e->getMessage()]]; }
+};
+
+[$st, $e] = $rep('pour', 'la lune');
+check('agent : une réponse hors des choix est refusée', $st === 422, json_encode($e, JSON_UNESCAPED_UNICODE));
+[$st, $e] = $rep('budget', '300');
+check('agent : répondre à une question non posée → 409', $st === 409, json_encode($e, JSON_UNESCAPED_UNICODE));
+
+[, $v] = $rep('pour', 'magasin');
+check('agent : après « Pour qui », il demande le magasin', ($v['question']['cle'] ?? '') === 'magasins'
+    && ($v['question']['multiple'] ?? true) === false, json_encode($v['question'] ?? null, JSON_UNESCAPED_UNICODE));
+$magasins = array_column((array) ($v['question']['choix'] ?? []), 'valeur');
+check('agent : seuls les magasins à compte publicitaire sont proposés', $magasins !== [] && $magasins === array_column(socPubAgentMagasins(), 'id'), json_encode($magasins));
+
+if (count($magasins) > 1) {
+    [$st, $e] = $rep('magasins', [$magasins[0], $magasins[1]]);
+    check('agent : « Un magasin » en refuse deux', $st === 422, json_encode($e, JSON_UNESCAPED_UNICODE));
+}
+[, $v] = $rep('magasins', [$magasins[0]]);
+check('agent : puis ce que la pub doit faire', ($v['question']['cle'] ?? '') === 'but'
+    && count((array) ($v['question']['choix'] ?? [])) === 5, json_encode($v['question']['cle'] ?? null));
+[, $v] = $rep('but', 'site');
+check('agent : puis le visuel, et « le community manager le fait à l’étape 4 » est toujours offert', ($v['question']['cle'] ?? '') === 'visuel'
+    && in_array('etape4', array_column((array) ($v['question']['choix'] ?? []), 'valeur'), true), json_encode($v['question'] ?? null, JSON_UNESCAPED_UNICODE));
+$visuels = array_column((array) ($v['question']['choix'] ?? []), 'valeur');
+
+[, $v] = $rep('visuel', 'etape4');
+[$st, $e] = $rep('sujet', 'ab');
+check('agent : un nom de trois lettres au moins', $st === 422, json_encode($e, JSON_UNESCAPED_UNICODE));
+[, $v] = $rep('sujet', 'Galette des rois · janvier');
+check('agent : puis la durée', ($v['question']['cle'] ?? '') === 'quand', json_encode($v['question']['cle'] ?? null));
+[$st, $e] = $rep('quand', '2020-01-01 → 2020-02-01');
+check('agent : une période passée est refusée', $st === 422, json_encode($e, JSON_UNESCAPED_UNICODE));
+[, $v] = $rep('quand', '14');
+check('agent : « 2 semaines » démarre demain et dure 14 jours', ($v['reponses']->quand['debut'] ?? '') === date('Y-m-d', strtotime('+1 day'))
+    && ($v['reponses']->quand['jours'] ?? 0) === 14 && ($v['question']['cle'] ?? '') === 'budget', json_encode($v['reponses']->quand ?? null));
+check('agent : le minimum de Meta est dit, pas deviné', str_contains((string) ($v['question']['note'] ?? ''), 'Minimum chez Meta'), (string) ($v['question']['note'] ?? ''));
+
+[$st, $e] = $rep('budget', '2');
+check('agent : un budget sous le minimum de Meta est refusé, avec le plancher', $st === 422
+    && str_contains((string) ($e['error'] ?? ''), 'au moins'), json_encode($e, JSON_UNESCAPED_UNICODE));
+[, $v] = $rep('budget', '300');
+check('agent : tout répondu, plus de question', array_key_exists('question', $v) && $v['question'] === null
+    && count((array) ($v['connu'] ?? [])) >= 6, json_encode($v['connu'] ?? null, JSON_UNESCAPED_UNICODE));
+
+// Sans visuel choisi, l'agent ne crée rien : il rend le spec pour l'étape 4.
+unset($GLOBALS['SOC_BODY']);
+[$code, $fin] = socRoute('POST', '/pub/agent/conversations/' . $cid . '/creer');
+check('agent : sans visuel, il ne crée pas — il ouvre l’étape 4', $code === 201 && ($fin['aSuivre'] ?? '') === 'etape4'
+    && ($fin['spec']['status'] ?? '') === 'PAUSED' && ($fin['spec']['crea'] ?? '') === 'new'
+    && ($fin['spec']['objective'] ?? '') === 'OUTCOME_TRAFFIC' && ($fin['spec']['repartition'] ?? '') === 'ventes', json_encode($fin['aSuivre'] ?? $fin, JSON_UNESCAPED_UNICODE));
+
+// La reprise : la conversation en cours revient avec sa dernière question.
+[$code, $enc] = socRoute('GET', '/pub/agent/conversations/en-cours');
+check('agent : la conversation en cours se reprend', $code === 200 && ($enc['conversation']['id'] ?? '') === $cid, json_encode($enc['conversation']['id'] ?? null));
+
+// Avec un visuel déjà paru, il crée — en pause, par le même chemin que l'assistant.
+// « La marque » : c'est le compte réseau qui paie, les magasins ne sont que des ensembles — leur compte à eux
+// n'entre pas en jeu, donc ils sont tous visés, même ceux qui n'en ont pas.
+$GLOBALS['SOC_BODY'] = ['origine' => 'publicites'];
+[, $cvM] = socRoute('POST', '/pub/agent/conversations');
+$cidM = (string) $cvM['id'];
+$GLOBALS['SOC_BODY'] = ['cle' => 'pour', 'valeur' => 'marque'];
+[, $vM] = socRoute('POST', '/pub/agent/conversations/' . $cidM . '/reponses');
+$tousMags = array_map(static fn ($s) => (string) $s['id'], socShops());
+check('agent : « La marque » vise tous les magasins et saute la question', ($vM['question']['cle'] ?? '') === 'but'
+    && count((array) $vM['reponses']->magasins) === count($tousMags), json_encode([$vM['question']['cle'] ?? null, $vM['reponses']->magasins ?? null]));
+check('agent : « La marque » paie sur le compte réseau', ($vM['compte']['act'] ?? '') === socActId((string) (socBrand()['ids']['ad_account_id'] ?? '')),
+    json_encode($vM['compte'] ?? null));
+$GLOBALS['SOC_BODY'] = ['id' => $cidM];
+socRoute('POST', '/pub/agent/conversations/' . $cidM . '/abandon');
+unset($GLOBALS['SOC_BODY']);
+
+// Le bénéficiaire DSA est un réglage du module (Paramètres → API Meta), obligatoire pour diffuser dans l'UE.
+socSettingPut('meta_dsa', ['beneficiary' => "L'Atelier By", 'payor' => "L'Atelier By"]);
+$GLOBALS['SOC_BODY'] = ['origine' => 'publicites', 'pour' => 'magasin', 'magasins' => [$magasins[0]]];
+[, $cv2] = socRoute('POST', '/pub/agent/conversations');
+$cid2 = (string) $cv2['id'];
+check('agent : ce que l’écran sait déjà n’est pas redemandé', ($cv2['question']['cle'] ?? '') === 'but', json_encode($cv2['question']['cle'] ?? null));
+$rep2 = static function (string $cle, mixed $v) use ($cid2) {
+    $GLOBALS['SOC_BODY'] = ['cle' => $cle, 'valeur' => $v];
+    try { return socRoute('POST', '/pub/agent/conversations/' . $cid2 . '/reponses'); }
+    catch (HttpError $e) { return [$e->status, ['error' => $e->getMessage()]]; }
+};
+$rep2('but', 'boutique');
+$vrai = array_values(array_diff($visuels, ['etape4']));
+if ($vrai) {
+    $rep2('visuel', $vrai[0]);
+    $rep2('sujet', 'Galette des rois · janvier');
+    $rep2('quand', '14');
+    $rep2('budget', '300');
+    unset($GLOBALS['SOC_BODY']);
+    $appels = [];
+    [$code, $fait] = socRoute('POST', '/pub/agent/conversations/' . $cid2 . '/creer');
+    $camp = array_values(array_filter($appels, static fn ($a) => $a[0] === 'POST' && str_ends_with($a[1], '/campaigns')));
+    check('agent : il crée la campagne chez Meta, EN PAUSE (choix du 01/01/2027)', $code === 201 && ($fait['statut'] ?? '') === 'PAUSED'
+        && ($fait['adId'] ?? '') !== '' && count($camp) === 1 && ($camp[0][2]['status'] ?? '') === 'PAUSED', json_encode([$fait['aSuivre'] ?? null, $fait['message'] ?? null, $camp[0][2] ?? null], JSON_UNESCAPED_UNICODE));
+    $pub = socItem('ads', (string) ($fait['adId'] ?? ''));
+    check('agent : la pub est posée ici comme celles de l’assistant', $pub !== null && ($pub['status'] ?? '') === 'En pause'
+        && ($pub['spec']['parAgent'] ?? '') === 'MET-22' && ($pub['origin'] ?? '') === 'agent', json_encode([$pub['status'] ?? null, $pub['origin'] ?? null]));
+    [, $apres] = socRoute('GET', '/pub/agent/conversations/' . $cid2);
+    check('agent : la conversation est close une fois créée', ($apres['statut'] ?? '') === 'creee' && ($apres['adId'] ?? '') !== '', json_encode($apres['statut'] ?? null));
+    // Meta fait la pub Page par Page : une publication qui manque à l'une des Pages visées n'est pas proposée.
+    if (count($magasins) > 1) {
+        $tous = socPubAgentPublications($magasins);
+        $seule = socPubAgentPublications([$magasins[0]]);
+        check('agent : une publication absente d’une des Pages n’est pas proposée', count($tous) <= count($seule),
+            json_encode([count($tous), count($seule)]));
+    }
+} else {
+    check('agent : pas de publication parue dans la base d’essai', true, 'création non essayée');
+}
+unset($GLOBALS['SOC_BODY']);
 
 echo "Calendriers Meta : lecture en direct (rien en base)\n";
 $duMod = (string) (Db::row("SELECT meta_id FROM mar_sa_publication WHERE canal = 'fb' AND meta_id LIKE '111\_%' ORDER BY id LIMIT 1")['meta_id'] ?? '111_0');

@@ -66,6 +66,12 @@ produit de l'essai est pris dans `product_ids`, `product_targets` ou `products[]
 - **Relecture** (`pmConditionsEcarts`) : après chaque écriture, la fiche relue doit porter le seuil et le canal demandés ;
   sinon la promotion reste inactive au panel (brouillon) et l'écart se dit.
 - **Création** : `POST` en `INACTIVE`, relecture, écarts, puis `PATCH {status: ACTIVE}`.
+- **Création d'après un plan** (22/12/2026), hors de l'assistant : l'action GitHub « Promotions — créer une promotion dans TF
+  Buddy » lance `consultant/bin/creer_promotion.php`, pour les promotions « X + Y » seulement. Elle crée la promotion
+  directement avec le `status` du plan (`ACTIVE` dans le premier), sans passer par `INACTIVE`, puis la relit ; un écart est
+  signalé, la promotion reste telle que créée. Même nom déjà au panel : rien n'est écrit, sauf avec `REMPLACER` (`PATCH`).
+  Le plan n'a ni seuil de ticket ni canal : la promotion vaut au comptoir et au webshop. Mode d'emploi :
+  `consultant/docs/promotions/LISEZMOI.md`.
 
 ## Ce que dit la documentation publique, sorte par sorte
 

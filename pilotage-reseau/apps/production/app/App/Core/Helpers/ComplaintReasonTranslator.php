@@ -12,6 +12,7 @@ namespace App\Core\Helpers;
  *  - lack_of_conformity
  *  - incorrect_quantity_of_products_in_package
  *  - product_quality
+ *  - DELIVERY_DIFFERENCE, MISSING_PALLET (réclamations de livraison à la réception des palettes, ProductionApp)
  *  - other
  */
 final class ComplaintReasonTranslator
@@ -26,6 +27,8 @@ final class ComplaintReasonTranslator
         'lack_of_conformity'                        => 'Brak zgodności z zamówieniem',
         'incorrect_quantity_of_products_in_package' => 'Nieprawidłowa ilość produktów w opakowaniu',
         'product_quality'                           => 'Jakość produktu',
+        'DELIVERY_DIFFERENCE'                       => 'Rozbieżność przy przyjęciu dostawy',
+        'MISSING_PALLET'                            => 'Brak palety',
         'delivery_issue'                            => 'Problem z dostawą',
         'transport_damage'                          => 'Źle zabezpieczony transport',
         'driver_issue'                              => 'Problem z kierowcą',

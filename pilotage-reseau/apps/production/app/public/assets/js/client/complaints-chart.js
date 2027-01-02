@@ -455,7 +455,11 @@
             d = await r.json();
             if (!r.ok) throw new Error(d && d.message || 'Błąd');
         } catch (e) { box.innerHTML = `<p class="rk-empty">${esc(e.message || 'Błąd komunikacji')}</p>`; return; }
-        modal.querySelector('.rk-modal-hd h5').textContent = d.non_product ? 'Reklamacja bez produktu' : d.product;
+        modal.querySelector('.rk-modal-hd h5').textContent = d.delivery ? 'Reklamacja dostawy' : (d.non_product ? 'Reklamacja bez produktu' : d.product);
+        // Réclamation de livraison (réception des palettes) : document, palette, retrait par la boutique, lien vers l'archive.
+        const delivery = d.delivery ? `<dt>Dostawa</dt><dd>${esc(d.invoice_num || '—')} · ${d.delivery.pallet_id === 'loose' ? 'bez palet (faktura)' : 'paleta ' + esc(d.delivery.pallet_id)}
+                · <a href="${ROOT}/client-orders/archive?shipment=${encodeURIComponent(d.delivery.shipment_key)}#shipment-${encodeURIComponent(d.delivery.shipment_key)}">palety w archiwum</a></dd>
+                ${d.delivery.withdrawn_at ? `<dt>Wycofana</dt><dd>${mDay(d.delivery.withdrawn_at)} — sklep odnalazł paletę</dd>` : ''}` : '';
         const state = d.status === 'ACCEPTED' ? 'acc' : (d.status === 'REJECTED' ? 'rej' : 'open');
         // [391] Sans droit aux montants (Finanse / CEO) : pas de prix ni de valeur, seulement cartons et pièces.
         const money = d.values !== false;
@@ -466,7 +470,7 @@
         box.innerHTML = `<div class="rk-mhead"><span class="rk-st ${state}">${esc(d.status_label)}</span><span>${esc(d.customer || '—')}</span>
                 <span class="rk-muted">zgłoszona ${mDay(d.reported_at)}${d.decided_at && state !== 'open' ? ' · decyzja ' + mDay(d.decided_at) : ''}</span></div>
             <section class="rk-msec"><h6><i class="bi bi-shop"></i> Zgłoszenie z magazynu</h6>
-                <dl class="rk-mdl"><dt>Przyczyna</dt><dd>${esc(d.reason || '—')}</dd>
+                <dl class="rk-mdl"><dt>Przyczyna</dt><dd>${esc(d.reason || '—')}</dd>${delivery}
                 ${d.non_product ? '' : `<dt>Ilość</dt><dd><b>${fmtQ(d.quantity)} szt.</b></dd>`}
                 <dt>Żądana kompensata</dt><dd>${esc(d.requested_action || '—')}</dd></dl>
                 ${d.client_comment ? `<blockquote class="rk-quote">${esc(d.client_comment)}</blockquote>` : '<p class="rk-muted">Bez komentarza.</p>'}</section>

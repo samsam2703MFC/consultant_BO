@@ -310,7 +310,7 @@ function coMots(string $nom): array
 }
 
 /**
- * Les règles de rapprochement de l'onglet Concurrence (BM_TOP_REGLES de dashboard.js) : [notre produit, le relevé,
+ * Les règles de rapprochement de la page Concurrence (reprises par ccrCle, concurrence_tfb.php) : [notre produit, le relevé,
  * ce qui le contredit]. Les relevés du terrain portent des noms courts (« chocolat », « sandw »).
  */
 const CO_REGLES = [

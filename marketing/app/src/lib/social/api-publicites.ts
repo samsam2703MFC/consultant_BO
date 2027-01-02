@@ -187,3 +187,25 @@ export interface PublicPub {
   indisponible?: string
 }
 export const lirePublicsPub = () => socialApi<{ publics: PublicPub[] }>('GET', '/pub/publics').then((r) => r.publics ?? [])
+
+// -------------------------------------------------------------------------------------------------
+// Reprendre ou copier une campagne faite hors du module (01/01/2027, api/social/src/pubreprise.php)
+// -------------------------------------------------------------------------------------------------
+
+/** Ce que le serveur rend d'une campagne relue chez Meta : le `spec` d'assistant, ce qu'il a pu reprendre, et ce qui manque. */
+export interface ReprisePub<S = unknown> {
+  /** La description d'assistant fabriquée depuis la campagne ; elle s'ouvre dans « Nouvelle publicité ». */
+  spec: S
+  /** Ce qui a été repris, en clair : « objectif », « budget », « âge », « textes »… */
+  lu: string[]
+  /** Ce qui ne se transpose pas et sera redemandé — jamais deviné. */
+  manque: string[]
+  campagne: { id: string; metaId: string; name: string; account: string; devise: string; spent: number; nAdsets: number; nAds: number }
+}
+
+/** Relit une campagne de Meta et en fabrique un spec d'assistant (elle repasse alors par tous les contrôles du module). */
+export const reprendreCampagne = <S = unknown>(id: string) => socialApi<ReprisePub<S>>('GET', `/pub/reprise/${encodeURIComponent(id)}`)
+
+/** Duplication native de Meta : copie profonde, en pause. La copie revient par la récupération, hors contrôles du module. */
+export const copierCampagne = (id: string, nom = '') =>
+  socialApi<{ metaId: string; de: string; statut: string; lien: string }>('POST', '/pub/copier', { id, nom })

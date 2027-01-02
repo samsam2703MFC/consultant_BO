@@ -7,7 +7,8 @@ namespace App\Domain\Client\Order;
  * Jedna definicja zamówienia otwartego dla Dzisiaj, Stanów magazynowych, kart produktów, planowania, Rentowności,
  * logistyki, reklamacji i e-maili :
  *  - otwarte = nowe (status 1) i jeszcze bez WDT ; « Tak, wysłano » (status 3) i « Nie » (status 5) zamykają zamówienie ;
- *    Wyślij dzień przestawia zamówienia dnia na « W transporcie » (3), potwierdzenie kierowcy na « Zrealizowane » (2) ;
+ *    Wyślij dzień przestawia zamówienia dnia na « W transporcie » (3), potwierdzenie kierowcy na « Zrealizowane » (2),
+ *    przyjęcie dostawy przez sklep franczyzy na « Przyjęte przez sklep » (6) ;
  *  - lista zamówień (Oczekujące) = otwarte ; Archiwum zamówień = zamknięte (closedSql), bez historycznego statusu 4 ;
  *  - ilości (produkcja, magazyn, palety, wartość) bez zamówień GRATIS — nie są skanowane ani paletyzowane ;
  *  - dni wysyłki : wszystkie zamówienia otwarte (także gratisy, które jadą z dostawą).
@@ -60,8 +61,22 @@ final class OpenOrders
      */
     public static function loadingSql(string $alias = 'co'): string
     {
-        return "({$alias}.status = " . CustomerOrderStatus::PENDING . " OR {$alias}.status = " . CustomerOrderStatus::IN_TRANSIT
-            . " OR {$alias}.status = " . CustomerOrderStatus::COMPLETED . ")";
+        // Une commande fermée sans WDT (« Tak, wysłano ») dont la date d'envoi a été changée APRÈS sa fermeture ne revient pas
+        // dans le chargement du nouveau jour : elle est dans l'archive (cas du 28.12.2026, 40 kartony ajoutés à un autre jour).
+        return "(({$alias}.status = " . CustomerOrderStatus::PENDING . " OR {$alias}.status = " . CustomerOrderStatus::IN_TRANSIT
+            . " OR {$alias}.status = " . CustomerOrderStatus::COMPLETED . " OR {$alias}.status = " . CustomerOrderStatus::DELIVERED . ")"
+            . " AND NOT ({$alias}.id_wdt IS NULL AND {$alias}.status <> " . CustomerOrderStatus::PENDING
+            . " AND {$alias}.update_status_date IS NOT NULL AND DATE({$alias}.expected_shipping_date) > DATE({$alias}.update_status_date)))";
+    }
+
+    /**
+     * Jour de chargement d'une commande : avec une WDT, le jour de sa WDT (celui où elle est vraiment partie), pas la date
+     * d'envoi changée ensuite dans le formulaire ; sans WDT, sa date d'envoi.
+     */
+    public static function loadingDateSql(string $alias = 'co'): string
+    {
+        return "COALESCE(CASE WHEN {$alias}.id_wdt IS NOT NULL THEN (SELECT DATE(w.shipping_date) FROM document_wdt w WHERE w.id = {$alias}.id_wdt) END,"
+            . " DATE({$alias}.expected_shipping_date))";
     }
 
     /** Stan magazynu do porównania z zamówieniami : kartony wolne (1) i już na paletach (2). */

@@ -113,8 +113,41 @@ bad="$(find "$SRC/app" -name '*.php' -not -path '*/vendor/*' -print0 \
 [[ -f "$SRC/app/public/vendor/autoload.php" ]] || fail "vendor/ absent de la livraison (composer install sur le runner)."
 
 # --- 3. Fichiers ---------------------------------------------------------
-log "Copie vers $ERP_TARGET/app…"
+# Rien de ce qui a été changé directement sur le serveur ne doit être écrasé (demande du 31/12/2026) : rsync --delete
+# remplace et supprime. On compare donc d'abord avec ce que nous avons livré (deploy/controle_serveur.php). Un écart arrête
+# la livraison de l'ERP : les fichiers sont gardés dans $ERP_ECARTS_DIR (root seul), à reprendre dans le dépôt, puis à
+# déclarer dans deploy/ecarts_repris.txt. ERP_ECRASER_ECARTS=1 : livrer quand même (la sauvegarde est faite).
+ERP_ECARTS_DIR="${ERP_ECARTS_DIR:-/var/backups/erp-ecarts}"
+ETAT_LIVRE="$ERP_TARGET/livraison.txt"
+EN_COURS="$ERP_TARGET/livraison_en_cours.txt"
+GARDE="$SRC/deploy/controle_serveur.php"
 mkdir -p "$ERP_TARGET/app"
+if [[ -n "$(find "$ERP_TARGET/app" -maxdepth 1 -name App -print -quit)" ]]; then
+  rc=0
+  ecarts="$("$PHPBIN" "$GARDE" verifier "$ERP_TARGET/app" --etat "$ETAT_LIVRE" --encours "$EN_COURS" \
+              --repris "$SRC/deploy/ecarts_repris.txt" --connus "$SRC/deploy/empreintes.txt.gz")" || rc=$?
+  if [[ "$rc" == "3" ]]; then
+    sauvegarde="$ERP_ECARTS_DIR/$(date +%Y%m%d-%H%M%S)"
+    ( umask 077; mkdir -p "$sauvegarde"
+      printf '%s\n' "$ecarts" > "$sauvegarde/ecarts.txt"
+      printf '%s\n' "$ecarts" | awk -F'\t' '$1 != "efface" { printf "%s%c", $3, 0 }' \
+        | rsync -a --from0 --files-from=- "$ERP_TARGET/app/" "$sauvegarde/app/" )
+    log "Code modifié sur le serveur depuis notre dernière livraison :"
+    printf '%s\n' "$ecarts"
+    if [[ "${ERP_ECRASER_ECARTS:-}" == "1" ]]; then
+      warn "Modifications du serveur remplacées (ERP_ECRASER_ECARTS=1) ; copie dans ${sauvegarde}."
+    else
+      fail "$(printf '%s\n' "$ecarts" | grep -vc '^efface' || true) fichier(s) modifié(s) sur le serveur : rien n'a été livré. Copie dans ${sauvegarde} ; à reprendre dans le dépôt puis à déclarer dans deploy/ecarts_repris.txt."
+    fi
+  elif [[ "$rc" != "0" ]]; then
+    fail "Contrôle du code présent sur le serveur impossible (deploy/controle_serveur.php) : rien n'a été livré."
+  else
+    log "Aucune modification faite sur le serveur : la livraison n'écrase rien."
+  fi
+fi
+
+log "Copie vers $ERP_TARGET/app…"
+"$PHPBIN" "$GARDE" ecrire "$SRC/app" --etat "$EN_COURS" >/dev/null || fail "Empreintes de la livraison non écrites."
 rsync -a --delete --exclude '/.env' --exclude '*.log' --exclude 'cron_log.txt' \
   "$SRC/app/" "$ERP_TARGET/app/"
 # Szablony Twig z datą teraz : rsync zachowuje datę checkoutu na runnerze, starszą niż szablon
@@ -122,6 +155,8 @@ rsync -a --delete --exclude '/.env' --exclude '*.log' --exclude 'cron_log.txt' \
 find "$ERP_TARGET/app/App/Views" -type f -name '*.twig' -exec touch {} +
 # [301] Date et commit de la livraison (affichés dans l'en-tête de l'ERP : « Aktualizacja … »).
 printf '%s %s\n' "$(date +%s)" "${ERP_COMMIT:-$(git -C "$SRC" rev-parse --short=8 HEAD 2>/dev/null || true)}" > "$ERP_TARGET/app/DEPLOYED"
+"$PHPBIN" "$GARDE" ecrire "$ERP_TARGET/app" --etat "$ETAT_LIVRE" >/dev/null || fail "Empreintes de la livraison non écrites."
+rm -f "$EN_COURS"
 chown -R root:root "$ERP_TARGET/app"
 mkdir -p "$ERP_TARGET/app/App/Log"
 # Le dossier ET son contenu à www-data (11/12/2026) : le chown -R root ci-dessus rendait mysql_error.log à root, et
@@ -479,6 +514,10 @@ if [[ -f "$IMPORT_OK" ]]; then
     # aws_* ou .env AWS_*), les proformas attendent ; system.auto_send = 0 : rien ne part.
     poller_line="${poller_line}
 */5 * * * * ${CRON_RUN} Bin/worker_outbox.php >> /var/log/production-erp-mail.log 2>&1"
+    # Statuts des boutiques, toutes les heures (comme l'ERP d'origine) : « W przygotowaniu » (liste de compléments) puis
+    # réception des livraisons (statut 6, palettes) — Bin/shipments_retry.php --statuses ; system.auto_send = 0 : rien.
+    poller_line="${poller_line}
+0 * * * * ${CRON_RUN} Bin/shipments_retry.php --statuses >> /var/log/production-erp-mail.log 2>&1"
   fi
   # E-mails : la copie contient de vraies adresses de clients, rien n'en part (log_only),
   # sauf choix explicite ERP_MAIL_MODE=redirect avec ERP_MAIL_REDIRECT_TO (recette).
@@ -502,7 +541,7 @@ if [[ -f "$IMPORT_OK" ]]; then
 10 6 * * * ${CRON_RUN} Bin/forecast_panel_read.php >> /var/log/production-erp-mail.log 2>&1
 # Zadania stanowisk : zadania automatyczne (cron), zaliczenie po kreatorach, przypomnienia i przełożeni
 */5 * * * * ${CRON_RUN} Bin/task_cron.php >> /var/log/production-erp-mail.log 2>&1
-# Boutiques des franchisés (si rebranchées : deploy/boutiques.reconnect) : commandes et réclamations toutes les 5 minutes
+# Boutiques des franchisés (si rebranchées : deploy/boutiques.reconnect) : commandes et réclamations toutes les 5 minutes, statuts des livraisons toutes les heures
 ${poller_line}
 # HR : bilan des notes du mois à l'administrateur, le dernier jour du mois après 18 h (une fois)
 5 18 * * * ${CRON_RUN} Bin/hr_month_summary.php >> /var/log/production-erp-mail.log 2>&1

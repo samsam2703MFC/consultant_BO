@@ -36,7 +36,8 @@ class OrderController extends BaseController
         private \App\Services\Shipping\ShippingIssueService $shippingIssues,
         private \App\Services\Client\Order\OrderPaymentService $payments,
         private \App\Services\Organization\PageAccessService $access,
-        private \App\Services\Logistics\LogisticsService $logistics
+        private \App\Services\Logistics\LogisticsService $logistics,
+        private \App\Repositories\Complaint\ComplaintRepository $complaints
     )
     {
     }
@@ -110,13 +111,17 @@ class OrderController extends BaseController
             'date_from' => $_GET['date_from'] ?? '',
             'date_to' => $_GET['date_to'] ?? '',
             'document' => $_GET['document'] ?? '',
+            // ?shipment= : une livraison (lien depuis une réclamation de palette).
+            'shipment' => preg_match('/^[1-9][0-9]{0,63}$/D', (string) ($_GET['shipment'] ?? '')) ? (string) $_GET['shipment'] : '',
             'sort' => $_GET['sort'] ?? 'shipping_date',
             'direction' => $_GET['direction'] ?? 'desc',
         ];
         $orders = $this->orderService->getArchived($filters);
         $groups = [];
         foreach ($orders as $order) {
-            $key = !empty($order['id_wdt']) ? 'wdt-' . $order['id_wdt'] : 'order-' . $order['id'];
+            // Livraison groupée (une clé pour plusieurs commandes), sinon WDT, sinon la commande seule.
+            $key = !empty($order['shipment_key']) ? 'shipment-' . $order['shipment_key']
+                : (!empty($order['id_wdt']) ? 'wdt-' . $order['id_wdt'] : 'order-' . $order['id']);
             if (!isset($groups[$key])) {
                 $groups[$key] = ['wdt_id' => $order['id_wdt'], 'orders' => [], 'weight' => 0];
             }
@@ -126,6 +131,17 @@ class OrderController extends BaseController
         $data['filters'] = $filters;
         $data['groups'] = array_values($groups);
         $data['clients'] = $this->orderService->getClientsWithOrders();
+        // Statuts lus chez les boutiques (Bin/shipments_retry.php --statuses, toutes les heures).
+        $data['shipmentLabels'] = CustomerOrderStatus::FRANCHISE;
+        $data['shipmentLimit'] = \App\Services\Client\Order\ShipmentStatusPullService::LATEST_LIMIT;
+        $data['lastStatusCheck'] = $this->orderService->lastFranchiseCheck();
+        // Réclamations de livraison (palettes) des livraisons affichées ; une erreur n'empêche pas l'archive.
+        try {
+            $data['deliveryClaims'] = $this->complaints->deliveryClaims(array_filter(array_map(fn($g) => $g['orders'][0]['shipment_key'] ?? null, $data['groups'])));
+        } catch (\Throwable $e) {
+            error_log('[archive] delivery claims unavailable');
+            $data['deliveryClaims'] = [];
+        }
         $this->view("client/order/archive", $data);
     }
     private function loadOrdersFromFranchisee()
@@ -275,6 +291,7 @@ class OrderController extends BaseController
     public function editOrder($id)
     {
         $data['row'] = $this->orderService->getById($id);
+        if ($this->receivedByShop($data['row'] ?? [])) return;
 
 
         $data['client'] = $this->clientService->getById($data['row']['id_customer']);
@@ -344,6 +361,7 @@ class OrderController extends BaseController
     public function deleteOrder($id)
     {
         $data['row'] = $this->orderService->getById($id);
+        if ($this->receivedByShop($data['row'] ?? [])) return;
         if ($_SERVER['REQUEST_METHOD'] == "POST") {
             $success = $this->handleAction(function () use ($id) {
                 $this->orderService->delete($id);
@@ -357,6 +375,15 @@ class OrderController extends BaseController
         }
 
         $this->view("client/order/delete", $data);
+    }
+
+    /** Dostawa przyjęta przez sklep (ProductionApp) : edycja i usuwanie zablokowane, odpowiedź 409 zamiast formularza. */
+    private function receivedByShop(array $row): bool
+    {
+        if ((int) ($row['status'] ?? 0) !== CustomerOrderStatus::DELIVERED && empty($row['franchise_delivered_at']) && empty($row['franchise_receipt_locked'])) return false;
+        http_response_code(409);
+        echo 'Dostawa została przyjęta przez sklep. Edycja zamówienia jest zablokowana.';
+        return true;
     }
 
     private function getOldDataFromPostRequest($data)
@@ -441,20 +468,37 @@ class OrderController extends BaseController
         }
     }
 
+    /**
+     * Archive : « Powiadom sklep » (WDT jamais envoyé : tout le WDT, une livraison) et « Wyślij ponownie dane z WDT »
+     * (nouvelle version). Réponse sans détail technique : messages de l'ERP d'origine ou codes traduits.
+     */
     public function ajaxNotifyIntegrated($id)
     {
-        $request = Request::createFromGlobals();
-        $data = $this->getJson($request);
-
+        $data = $this->getJson(Request::createFromGlobals());
         if (empty($data)) {
             return $this->json(['message' => 'Brak danych wejściowych'], 400);
         }
-
-        $result = $this->handleAction(function () use ($id) {
-            return $this->orderService->notifyIntegrated($id);
-        }, default: false);
-
-        return $this->handleAjaxResponse($result, 'Zamówienie zaktualizowane', 'Nie udało się zaktualizować zamówienia');
+        try {
+            $result = $this->orderService->notifyIntegrated((int) $id);
+            $count = count($result['order_ids']);
+            return $this->json(['ok' => true, 'mode' => $result['mode'], 'order_ids' => $result['order_ids'], 'message' => $result['mode'] === 'resend'
+                ? 'Nowa wersja danych z WDT czeka na wysyłkę do sklepu (Stan wysyłek).'
+                : 'Dane z WDT (' . $count . ' ' . ($count === 1 ? 'zamówienie' : 'zamówienia') . ') czekają na wysyłkę do sklepu (Stan wysyłek).']);
+        } catch (\DomainException $e) {
+            return $this->json(['ok' => false, 'message' => $e->getMessage()], 409);
+        } catch (\Throwable $e) {
+            error_log('[shipment] order=' . (int) $id . ' ' . get_class($e) . ' ' . $e->getMessage());
+            $message = match ($e->getMessage()) {
+                'MISSING_INVOICE', 'EMPTY_WDT' => 'Brak dokumentu WDT lub pozycji na fakturze.',
+                'ORDER_ALREADY_DELIVERED' => 'Sklep już przyjął tę dostawę.',
+                'MISSING_CLIENT_CREDENTIALS' => 'Uzupełnij dane integracji klienta.',
+                'CLIENT_NOT_INTEGRATED' => 'Klient nie ma sklepu franczyzy.',
+                'MISSING_ORDER_KEY' => 'Brak numeru zamówienia z franczyzy.',
+                'SHIPMENT_SCOPE_CHANGED' => 'Zmieniono zamówienia dostawy. Odśwież stronę i spróbuj ponownie.',
+                default => 'Nie udało się zapisać wysyłki. Sprawdź dane zamówienia i ponów próbę.',
+            };
+            return $this->json(['ok' => false, 'message' => $message], 422);
+        }
     }
 
     public function ajaxGetOrdersFromFranchise()

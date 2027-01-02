@@ -1,0 +1,92 @@
+name: Promotions — créer une promotion dans TF Buddy
+
+# Lance sur le serveur le script DÉPLOYÉ consultant/bin/creer_promotion.php (22/12/2026, demande de Sam : plateaux de
+# fromage, 1 pain tradition ou 1 baguette offert par 2 personnes, arrondi vers le haut, sans le pain noix & sésame) :
+# POST /admin/promotions/buy-x-get-y pour chaque promotion du plan, relue, avec le compte admin du cockpit (le proxy des
+# sessions cloud est refusé sur /admin/*). Le plan est consultant/docs/promotions/{plan}.json ; le rapport reste sur le
+# serveur, dans le dossier privé (/var/lib/consulant_bo/prive/promotions/).
+#
+# À LA MAIN seulement (Actions › ce workflow › Run workflow). « essai » ne fait que lire : il dit ce qui serait créé.
+# « ECRIRE » crée ce qui manque. « magasin » (un numéro) limite les promotions à ce magasin : pour essayer sur un seul.
+# Une promotion déjà là (même nom) et différente n'est réécrite qu'avec « remplacer » = REMPLACER.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "essai (rien n'est écrit) ou ECRIRE"
+        required: true
+        default: "essai"
+        type: choice
+        options: [essai, ECRIRE]
+      plan:
+        description: "Le plan, sans .json (consultant/docs/promotions/)"
+        required: true
+        default: "plateau-fromage-pain"
+      magasin:
+        description: "Un seul magasin (2 Corbais, 3 Gosselies, 4 Halle, 5 Sombreffe) ; vide : la portée du plan"
+        required: false
+        default: "2"
+      remplacer:
+        description: "REMPLACER pour réécrire une promotion du même nom qui diffère"
+        required: false
+        default: ""
+
+concurrency:
+  group: creer-promotion
+  cancel-in-progress: false
+
+env:
+  SSH_HOST: "185.180.206.46"
+  SSH_PORT: "22"
+  SSH_USER: "root"
+  SSH_OPTS: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15"
+  TARGET_DIR: "/var/www/consulant_bo"
+
+jobs:
+  promotion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Installer sshpass
+        timeout-minutes: 4
+        run: |
+          sudo timeout 90 apt-get update -qq || true
+          sudo timeout 90 apt-get install -y -qq sshpass || {
+            deb="$(mktemp -d)/sshpass.deb"
+            curl -fsSL --retry 3 --max-time 60 \
+              "http://archive.ubuntu.com/ubuntu/pool/universe/s/sshpass/sshpass_1.09-1_amd64.deb" -o "$deb"
+            sudo dpkg -i "$deb"
+          }
+          sshpass -V | head -1
+
+      # Sortie 1 (un refus, un doublon, une différence laissée, une relecture différente) : le détail est dans la sortie ;
+      # sortie 2 : rien n'a pu être lu (compte, plan, produits).
+      - name: Essai ou écriture, depuis le serveur du cockpit
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+          ACTION: ${{ github.event.inputs.action }}
+          PLAN: ${{ github.event.inputs.plan }}
+          MAGASIN: ${{ github.event.inputs.magasin }}
+          REMPLACER: ${{ github.event.inputs.remplacer }}
+        run: |
+          if [ "${ACTION}" = "ECRIRE" ]; then MODE="--appliquer"; NOM="ecriture"; else MODE=""; NOM="essai"; fi
+          # Ce qui entre dans la commande : le plan en minuscules, chiffres et tirets ; le magasin en chiffres.
+          if ! printf '%s' "${PLAN}" | grep -Eq '^[a-z0-9][a-z0-9-]{0,60}$'; then
+            echo "::error title=Plan::nom de plan refusé (minuscules, chiffres et tirets seulement)"; exit 2
+          fi
+          OPTS=""
+          if [ -n "${MAGASIN}" ]; then
+            if ! printf '%s' "${MAGASIN}" | grep -Eq '^[1-9][0-9]{0,5}$'; then
+              echo "::error title=Magasin::un numéro de magasin, ou vide"; exit 2
+            fi
+            OPTS="--magasin=${MAGASIN}"
+          fi
+          if [ "${REMPLACER}" = "REMPLACER" ]; then OPTS="${OPTS} --remplacer"; fi
+          echo "mode : ${NOM} — plan : ${PLAN} — magasin : ${MAGASIN:-portée du plan}${REMPLACER:+ — REMPLACER}"
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
+            "mkdir -p /var/lib/consulant_bo/prive/promotions && chmod 700 /var/lib/consulant_bo/prive/promotions && \
+             cd '${TARGET_DIR}' && timeout 600 php consultant/bin/creer_promotion.php ${MODE} ${OPTS} \
+               --plan=consultant/docs/promotions/${PLAN}.json \
+               --rapport=/var/lib/consulant_bo/prive/promotions/${PLAN}_${NOM}_\$(date +%Y%m%d_%H%M).json; \
+             rc=\$?; echo \"sortie du script : \$rc\"; [ \$rc -eq 0 ]"

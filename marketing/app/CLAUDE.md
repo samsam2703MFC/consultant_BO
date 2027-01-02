@@ -79,6 +79,17 @@ ceux de la racine du dépôt.
   la médiathèque de TF Buddy (catégorie « Posts animés ») jusqu'à 36 h avant (tâche `cm` du cron) et Facebook le reçoit
   par `/{page}/videos` (lien signé). Instagram garde la photo ; sans vidéo à l'heure (150 s d'attente, trois rendus
   manqués), le post part en photo et `anime.erreur` dit pourquoi.
+- **Les campagnes publicitaires montées depuis le module** (01/01/2027, maquettes
+  `docs/maquettes/assistant-campagnes-pub/` et `docs/maquettes/agent-marketing-campagnes-pub/`, spec
+  `docs/superpowers/specs/2027-01-01-campagnes-pub-agent-cm-design.md` de la racine) : trois chemins à l'étape 1 de
+  « Nouvelle publicité » — reprendre une campagne (même une de l'agence, relue chez Meta : `api/social/src/pubreprise.php`),
+  la copier telle quelle (duplication native Meta, en pause), ou **partir d'une idée avec l'agent**
+  (`api/social/src/pubagent.php`, `src/views/social/PanneauMktPub.tsx`) : sept questions, une à la fois, puis la
+  campagne créée **en pause** chez Meta par le chemin de l'assistant (`socAdCreate`, contrôles `socPubControles`,
+  `spec.parAgent = MET-22`). **Le siège seul.** Qui parle : le **Spécialiste marketing, MET‑22** — « le marketing
+  décide quoi, quand et combien » (Sam, 01/01/2027, corrigeant le lot d'abord codé pour MET‑26) ; le **Community
+  manager, MET‑26**, garde les posts, les stories et les visuels au design system, et c'est à lui que l'agent passe
+  la main à l'étape 4 quand il n'y a pas de publication à reprendre.
 - **« Se connecter avec mon téléphone »** (18/12/2026, maquette `docs/maquettes/passage-portails/`) : sans session,
   `GET …/session` rend `connexion_commune` (l'« aller » du cockpit vers le Marketing, tiré de `pil_api_url` ; null sans
   adresse publiée) et `LoginView` en fait l'action principale, bordeaux ; le compte de l'ERP passe dessous, en blanc.

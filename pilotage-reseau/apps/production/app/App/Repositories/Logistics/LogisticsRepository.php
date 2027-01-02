@@ -88,8 +88,8 @@ final class LogisticsRepository extends WorkshopRepository
     public function shippingDates(string $from, int $limit = 30): array
     {
         return $this->all(
-            "SELECT DATE(co.expected_shipping_date) AS ship_date, COUNT(*) AS orders, COUNT(DISTINCT co.id_customer) AS customers
-             FROM customer_order co WHERE " . OpenOrders::loadingSql('co') . " AND co.expected_shipping_date >= ?
+            "SELECT " . OpenOrders::loadingDateSql('co') . " AS ship_date, COUNT(*) AS orders, COUNT(DISTINCT co.id_customer) AS customers
+             FROM customer_order co WHERE " . OpenOrders::loadingSql('co') . " AND " . OpenOrders::loadingDateSql('co') . " >= ?
              GROUP BY ship_date ORDER BY ship_date LIMIT " . max(1, $limit),
             [$from]
         );
@@ -99,7 +99,7 @@ final class LogisticsRepository extends WorkshopRepository
     public function dayLines(string $date): array
     {
         return $this->all(
-            "SELECT co.id AS order_id, co.status, co.id_customer,
+            "SELECT co.id AS order_id, co.status, co.id_customer, co.reference AS order_reference, IFNULL(co.is_freebie, 0) AS order_freebie, co.id_wdt AS order_wdt,
                     COALESCE(NULLIF(TRIM(cu.company), ''), TRIM(CONCAT(cu.name, ' ', cu.surname))) AS customer,
                     cu.fac_town AS town, cu.fac_country AS country,
                     cop.id_product AS product_id, fp.name AS product, cop.quantity_carton AS cartons,
@@ -115,7 +115,7 @@ final class LogisticsRepository extends WorkshopRepository
              LEFT JOIN carton_dimension cd ON cd.id = sp.id_outer_raw_material
              LEFT JOIN raw_material rm ON rm.id = sp.id_outer_raw_material
              LEFT JOIN category_product cat ON cat.id = fp.id_category
-             WHERE DATE(co.expected_shipping_date) = ? AND " . OpenOrders::loadingSql('co') . " AND cop.quantity_carton > 0
+             WHERE " . OpenOrders::loadingDateSql('co') . " = ? AND " . OpenOrders::loadingSql('co') . " AND cop.quantity_carton > 0
              ORDER BY customer, co.id, fp.name",
             [$date]
         );
@@ -144,6 +144,29 @@ final class LogisticsRepository extends WorkshopRepository
                 'confirmed_at' => (string) $r['confirmed_at'], 'who' => $r['who'], 'items' => $items[(int) $r['id']] ?? []];
         }
         return $out;
+    }
+
+    /**
+     * Vraies palettes du jour (tablette de la hala) : une ligne par palette et par produit, cartons dont c'est la dernière
+     * palette (un carton déplacé ne compte qu'une fois). Palette encore vide : une ligne sans produit.
+     * @return list<array{id_palet:int, id_customer:?int, customer:?string, status:int, last_update_date:?string, id_product:?int, product:?string, ppc:?float, weight_g:?float, cartons:int}>
+     */
+    public function realPallets(string $date): array
+    {
+        return $this->all(
+            "SELECT pd.id_palet, pd.id_customer, COALESCE(NULLIF(TRIM(cu.company), ''), TRIM(CONCAT(cu.name, ' ', cu.surname))) AS customer,
+                    pd.status, pd.last_update_date, cs.id_product, fp.name AS product, fp.ppc, fp.weight AS weight_g, COUNT(cs.id_carton) AS cartons
+             FROM palets_delivery pd
+             LEFT JOIN customer cu ON cu.id = pd.id_customer
+             LEFT JOIN carton_pallet_connection cpc ON cpc.id_palet = pd.id_palet
+                 AND cpc.id_key = (SELECT MAX(x.id_key) FROM carton_pallet_connection x WHERE x.id_carton = cpc.id_carton)
+             LEFT JOIN carton_stock cs ON cs.id_carton = cpc.id_carton
+             LEFT JOIN final_product fp ON fp.id = cs.id_product
+             WHERE pd.delivery_date = ?
+             GROUP BY pd.id_palet, pd.id_customer, customer, pd.status, pd.last_update_date, cs.id_product, fp.name, fp.ppc, fp.weight
+             ORDER BY pd.id_customer, pd.id_palet, fp.name",
+            [$date]
+        );
     }
 
     /** @return array<int,int> klient => palety zeskanowane na ten dzień */

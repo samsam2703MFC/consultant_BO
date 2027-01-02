@@ -251,6 +251,64 @@ php tests/tfb_api_test.php    # bout en bout sur une base jetable erp_tfb_test
 - Le lien ouvre le formulaire d'e-mail habituel, avec le modèle dans la langue du client (fr, nl, pl, en) : la liste des produits manquants, une ligne par produit (cartons manquants, commandés, chargés ; les surplus n'y sont pas), destinataire pris dans la fiche du client. Pas de pièce jointe : le formulaire n'a pas de bouton PDF et indique « Bez załącznika ». Envoi depuis le compte Logistyka, seulement après le clic d'envoi ; le retour mène à Wyślij dzień du même jour.
 - Modèles par défaut créés par la migration 278 (type `shipment_shortage`), modifiables dans Komunikacja › Szablony. Test : `php tests/shipment_shortage_email_test.php`.
 
+## Stany i palety : dates et impression des palettes (26/12/2026)
+
+- **Onglet « Daty palet »** (`/logistics/stock?tab=dates`) : les palettes prêtes, avec le client, la commande du jour et le jour d'expédition modifiable dans la ligne (« Zapisz »). Plusieurs palettes cochées se déplacent ensemble (« Przenieś », motif facultatif). Nouveau jour : d'aujourd'hui à +90 jours. Une date passée est signalée « dzień minął — przenieś ». Un clic sur la ligne montre la composition de la palette à droite.
+- Les palettes en préparation (« W budowie ») y figurent sans champ de date : elle se change une fois la palette fermée. Une palette partie ne change plus. Chaque changement est noté dans `n_pallet_date_change` (migration 279).
+- Tri « wg dnia, potem klient » ou « wg klienta, potem dzień » (aussi par les en-têtes Klient et Dzień wysyłki ; un second clic inverse l'ordre). « Drukuj w tej kolejności » imprime dans le même ordre.
+- **Impression** (`/logistics/stock/ready/print`) : « Drukuj » dans la colonne « Gotowe do wysyłki », ou « Drukuj wszystkie palety » en haut de la page (en préparation comprises, marquées « w budowie »). Par palette : une case à cocher, les produits, cartons, partie et date limite ; par client : la commande et le véhicule ; en bas, les signatures du magasin (dépôt) et du chauffeur. Sur la page : choix des palettes, de l'ordre (jour ou client) et d'un seul jour. L'impression ne modifie rien.
+- Tests : `php tests/stock_pallet_dates_test.php`, `php tests/stock_ready_print_test.php`.
+
+## Wyślij dzień : contrôle des avis et e-mail avec le WZ (26/12/2026)
+
+- Le résumé de Wyślij dzień a une colonne « Powiadomienie po wysyłce » : ce que chaque client recevra après la création des documents. Elle ne bloque rien.
+  - « Sklep (dane z WDT) » : boutique franchisée intégrée, avec au moins une commande du jour portant sa référence ;
+  - « E-mail z WZ » : client hors réseau, avec la langue et l'adresse ;
+  - « Dystrybucja dokumentów » : le WZ part déjà par cette règle, pas de second e-mail ;
+  - « Brak powiadomienia » : rien ne partira, avec la raison (boutique sans accès, commandes sans référence…).
+- **E-mail avec le WZ** : la case est **décochée par défaut** ; l'e-mail n'est préparé que pour les clients cochés à la main. Il part dans la langue du client (pl, en, fr, nl ; sinon fr), WZ joint, une seule fois par WDT. Si l'envoi automatique est coupé (`system.auto_send`), il reste en brouillon (« szkic »).
+- Wysyłki i dokumenty : statut de l'e-mail par expédition et « Wyślij e-mail WZ » dans le menu, quand l'e-mail est en brouillon ou n'existe pas encore. L'archive des commandes montre le même statut.
+- Modèles : Komunikacja › Szablony, « Wysyłka zamówienia » (type `shipment_notice`, migration 281). Un envoi interrompu passe en erreur au lieu de repartir seul, pour éviter un doublon chez le client. Test : `php tests/shipment_mail_test.php`.
+
+## Livraisons aux boutiques : une livraison par WDT, statut lu chez la boutique (26/12/2026)
+
+- **Envoi** : Wyślij dzień envoie à la boutique **une seule livraison par WDT**, avec toutes ses commandes. « Powiadom sklep » (archive) fait de même pour un WDT dont les commandes sont encore « Oczekujące ».
+- **Renvoi** (Archiwum, `/client-orders/archive`) : « Wyślij ponownie całą dostawę » envoie une nouvelle version avec les lignes actuelles du document. Pour une commande sans livraison groupée : « Wyślij dane z WDT » ou « Wyślij ponownie dane z WDT ». Possible tant que la commande est « W transporcie » et que la boutique n'a pas commencé la réception. À côté : état de l'envoi (oczekuje, w trakcie, potwierdzona, błąd) et numéro de version.
+- **Verrous** : une commande déjà dans une livraison envoyée ne change plus de WDT, de client, de référence ni de statut à la main. Dès que la boutique commence la réception, l'édition et le renvoi sont bloqués (« Sklep rozpoczął przyjęcie »).
+- **Statut de la boutique** : lu toutes les heures (`Bin/shipments_retry.php --statuses`), pour les 100 dernières livraisons ouvertes et celles dont une palette manquante n'est pas expliquée. L'archive montre le statut de la boutique et l'heure de lecture, les palettes reçues sur le total, et « Różnice i uwagi sklepu ». Une livraison reçue passe la commande au statut « Przyjęte przez sklep » (6), compté comme livré ; « Zrealizowane » (confirmé par le chauffeur) n'est pas remplacé.
+- Une commande de la liste de compléments s'affiche « W przygotowaniu » chez la boutique et « Sklep : W przygotowaniu » dans la liste des commandes.
+- La lecture horaire ne tourne que si les boutiques sont rebranchées (`deploy/boutiques.reconnect`), hors cohabitation avec l'ERP d'origine, et si `system.auto_send` n'est pas à 0.
+- Outils : `php Bin/shipments_retry.php --inspect` et `--recover-reviewed-id=N`. Schéma : migration 280. Tests : `php tests/shipment_version_flow_test.php`, `php tests/shipment_retry_test.php`, `php tests/shipment_status_pull_test.php`.
+
+## Przelicz różnice (26/12/2026)
+
+- Wysyłki i dokumenty, menu d'une expédition qui a un document de différences : « Przelicz różnice » recalcule ce document depuis les proformas payées et le WDT. Les motifs saisis à la main restent. Test : `php tests/rebuild_shipping_difference_test.php`.
+
+## Réclamations de livraison par palette (26/12/2026)
+
+- Une palette manquante (« Brak palety ») ou une différence à la réception (« Rozbieżność przy przyjęciu dostawy »), signalée par la boutique, arrive dans les réclamations comme « Reklamacja dostawy », avec le document de livraison et la palette (« bez palet (faktura) » pour une livraison sur facture).
+- La réclamation mène à la livraison dans l'archive (« Dostawa i palety w archiwum »), et l'archive liste les réclamations de chaque livraison à côté des palettes.
+- **Palette retrouvée** par la boutique : la réclamation encore ouverte est fermée toute seule (statut Odrzucona, « wycofana przez sklep » avec la date) et ne peut plus être décidée. Si une décision était déjà prise, elle n'est pas modifiée : le cas est à revoir à la main.
+- Schéma : migration 282. Test : `php tests/delivery_claim_import_test.php`.
+
+## Plan dnia (Dzień wysyłki) : commandes d'une palette, vraies palettes de la hala (28/12/2026)
+
+- **D'où viennent les kartony d'une palette** (`/logistics`, clic sur une palette de la carte client) : sous le contenu de la palette, un tableau par produit avec une ligne par commande du jour (numéro, « (gratis) », référence, statut, kartony), puis « Razem » s'il y en a plusieurs. Les kartony sont ceux de toute la journée du client pour ce produit, pas seulement ceux de cette palette. Le numéro ouvre la commande dans un nouvel onglet.
+- Une commande déjà partie compte dans le chargement de son jour, mais « Zamówienia » ne la montre plus : son statut est écrit en rouge avec « · archiwum » (par exemple « W transporcie · archiwum »).
+- **Jour d'une commande** (Plan dnia, tablette logistique, liste des jours d'envoi) : une commande avec WDT compte au jour d'expédition de sa WDT, même si sa date d'envoi est changée ensuite dans le formulaire (WDT sans date : la date d'envoi). Une commande fermée sans WDT dont la date d'envoi a été repoussée après sa fermeture ne compte plus dans aucun jour.
+- **Vraies palettes de la hala** : une palette ouverte sur la tablette porte un client et un jour ; elle est rapprochée des palettes calculées depuis les commandes.
+  - Tuile « Palety rzeczywiste (hala) » : vraies palettes / palettes calculées, « gotowe », « w budowie », kartony, et « ponad projekcję » (en trop).
+  - Sous chaque palette calculée : le numéro de la vraie palette (`P-…`), en vert si elle est prête ou partie, en orange avec kartony / prévus si elle est en construction ; « brak » s'il n'y en a pas.
+  - Palette en trop, sans place dans le calcul : dessinée à part, en pointillés rouges, avec un lien vers Stany i palety.
+  - Par client, « Palety z hali » (état, dernier scan d'une palette en construction, contenu, poids, palette calculée correspondante, « bez zamówienia na ten dzień » pour un produit non commandé) et « Produkty : zamówione / na paletach » (commandé, sur palettes, « Do spaletyzowania », « za dużo »).
+  - Une palette d'un client sans commande ce jour-là donne une alerte : vérifier le client et le jour de la palette sur la hala.
+- Règle de rapprochement (`RealPalletMatcher`) : une palette d'un seul produit va à une palette pleine calculée du même produit ; sinon à la palette libre qui partage le plus de kartony. Une palette ouverte encore vide prend la première place libre. Un carton déplacé ne compte que sur sa dernière palette. Ce rapprochement ne modifie rien.
+- Tests : `php tests/logistics_pallet_orders_test.php`, `php tests/logistics_loading_day_test.php`, `php tests/logistics_real_pallets_test.php`.
+
+## Historia zmian d'une commande : nom de l'utilisateur (28/12/2026)
+
+- `/client-orders/{id}/changelog` : un compte sans nom affiché ni nom apparaît avec son identifiant de connexion, ou « Użytkownik #id » si le compte n'existe plus. « System / API » ne désigne plus que les écritures sans utilisateur. Test : `php tests/order_changelog_user_test.php`.
+
 ## Points ouverts (données réelles à fournir)
 
 Les écrans existent ; ce qui manque, ce sont les données réelles de l'atelier (la copie de test tourne sur une démo réaliste).

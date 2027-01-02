@@ -1052,6 +1052,56 @@ Client : « un SOP complet pour l'analyse et l'utilisation du dashboard magasin,
   la fiche reste en v1.18 au serveur. SOP-PIL-01 v1.12 inchangée. Captures non refaites (garde d'accès ; fichiers servis
   identiques à la branche de déploiement). NL à relire. À décider : une partie pour le Plan d'action ; l'accès de
   l'encodeur.
+- **31/12/2026 — ART-PIL-01 v1.22 écrite, NON encodée** (dashboard jusqu'à `3450f80d` du 29/12, un seul commit du
+  dashboard depuis `593f0b3f`) : la page **Vendre › Concurrence resserrée** (`3450f80d`, en ligne par `13e36c57`) — une
+  ligne par produit du magasin qui a au moins un prix de concurrent (photo, Nous, Milieu, Écart, Rang, Position, Min.,
+  Chez), le produit ouvert à droite avec ses photos et un prix par enseigne, « PDF A4 », « + Photo », « N prix proches » ;
+  le comparatif se calcule au serveur (`panel/src/concurrence_tfb.php` : un prix par enseigne, le dernier vu, promo
+  comprise, hors supermarchés ; plus de 3 ans en gris et pas compté ; milieu = médiane, rang 1 = le moins cher). Partis de
+  la page : le résumé et son « À corriger », les textes d'explication, la colonne des supermarchés et le bouton « Prix
+  comparés », resté dans le tiroir « Concurrents ». La page se lit aussi au téléphone (rond « Plus » › Vendre ›
+  Concurrence) — parties **36** et **40** (la partie 40 citait encore « Base de connaissance », retirée le 05/12).
+  **SOP-PIL-01 v1.12 inchangée** : aucune étape ne portait la Concurrence, la routine du responsable ne change pas.
+  Plan de capture `dash-concurrence` refait (cible `.bmc`). Captures non refaites et **encodage impossible** : le serveur
+  n'est pas joignable depuis la session (503 « upstream connect error… connection timeout » sur le dashboard, `/formation/`
+  et l'API) ; la fiche reste en v1.18 au serveur. NL à relire. À décider : l'accès au cockpit depuis la routine.
+- **01/01/2027 — rien de neuf du dashboard ; la livraison débloquée, 13 jours de cockpit mis en ligne** (aucun commit
+  de `panel/public/dashboard/` depuis `3450f80d` du 29/12 : les 15 commits de la branche de déploiement sont l'ERP
+  production, les manuels et la mise en ligne). Le serveur répond de nouveau (il était en 503 le 31/12), ce qui a permis
+  de vérifier en ligne pour la première fois depuis le 28/11.
+  **Ce qu'on a trouvé.** La livraison « Deploy — Cockpit CEO » échouait depuis le 19/12/2026 : 30 runs de suite sur
+  `ssh: connect to host 185.180.206.46 port 22: Connection timed out` (dernier vert `81cbc09e`, 19/12 04:03). Le serveur
+  servait donc le dashboard du **18/12** (`54611267`) — vérifié sur les fichiers servis, `concurrents.css` à 4 603 o
+  contre 9 143 o dans la branche — et **la page Concurrence resserrée du 29/12 n'était pas en ligne**. Les parties 36 et
+  40, écrites le 31/12 pour cette page, décrivaient un écran absent de la production : elles sont d'abord revenues au
+  texte de la page servie (`a4e19b84`).
+  **Ce qui s'est passé ensuite.** La mise en ligne de la routine (run
+  [#53089256669](https://github.com/samsam2703MFC/consultant_BO/actions/runs/53089256669), commit `51496c9a`) est partie
+  à 04:35 : le port 22 répondait de nouveau et **la livraison du cockpit a réussi** — « Recette OK. Cockpit disponible
+  sur http://185.180.206.46/consulant_bo/ » à 04:51. Les 13 jours de cockpit en attente sont donc en ligne. Le job a
+  ensuite été **coupé à 04:56 par son plafond de 20 minutes** (`timeout-minutes: 20`, `.github/workflows/deploy.yml:61`)
+  pendant la livraison de l'ERP (`/production`) : le cockpit est passé, la partie ERP non (run « cancelled », le job
+  `routes-api` vert). La deuxième mise en ligne de la passe (run
+  [#53091874031](https://github.com/samsam2703MFC/consultant_BO/actions/runs/53091874031), commit `50d58566`) est, elle,
+  **verte de bout en bout, ERP compris**, en 13 minutes : le plafond n'avait mordu que sur le rattrapage des 13 jours en
+  attente. **La livraison est pleinement rétablie.** Vérifié : `dashboard.js` et `concurrents.css` servis sont
+  identiques à la branche de déploiement, `.bmc` est là, `.ac` n'y est plus.
+  **Donc** les parties **36** et **40** sont remises dans leur version resserrée (la page est bien en ligne), et la
+  capture **`dash-concurrence`** est refaite sur la page resserrée — la première capture refaite depuis le 28/11, la
+  garde d'accès ayant enfin laissé passer. Réserve : au cadre 4:3 de la tablette (1200 px), la page est dense — les noms
+  de produits sont tronqués (« S… », « P… ») et la colonne « Chez » est coupée au bord droit.
+  **L'encodage reste refusé**, et c'est indépendant de la livraison : `PUT /formation/sop/fiche/art-pil-01` rend 401
+  `{"error":"auth","connexion":"acces","message":"Connectez-vous avec votre téléphone."}`. `GET /acces/moi` dit
+  `mode: ouvert`, `fermeture: true`, `siege: false` : depuis la fermeture de la connexion commune, une route du siège
+  exige une session de consultant (`accesRefus`, `shared/src/acces.php:568`), que la routine n'a pas. Les lectures et
+  l'envoi des photos restent ouverts — la photo de `dash-concurrence` est bien partie et `photos.json` est à jour.
+  **ART-PIL-01 reste en v1.18 au serveur, SOP-PIL-01 en v1.12.** La source porte, à encoder dès que l'accès sera réglé,
+  le retard du **16 au 29/12** : briefing du lundi, carte « face à l'an passé · au rapport de caisse » de l'Année, Plan
+  d'action, vignette de la visite active, coût matière incomplet retiré du résumé du jour de TF Buddy, et la page
+  Concurrence resserrée (parties 36 et 40). Aucune étape de la SOP n'a changé. NL à relire.
+  À décider (pour Sam) : **donner à la routine de quoi écrire** (session du siège ou jeton de service — le jeton de
+  Trooper ouvre déjà les écritures `/formation/…`, `shared/CLAUDE.md`). Le plafond de 20 minutes de la livraison n'a
+  mordu que sur le run de rattrapage ; à garder en tête si le cockpit reprend du retard.
 
 
 ## Formations ajoutées par le réseau, hors de l'Excel v25 (07/11/2026)

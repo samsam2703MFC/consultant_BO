@@ -250,3 +250,33 @@
 .npub__fin-ok { width: 38px; height: 38px; border-radius: 50%; background: rgba(63, 122, 82, 0.12); color: var(--green); display: grid; place-items: center; font-size: 17px; }
 .npub__fin-img { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: var(--chip); }
 .npub__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* « Par quoi commencez-vous ? » — l'entrée de l'assistant (01/01/2027, maquette assistant-campagnes-pub).
+   Rectangles aux coins arrondis, pas de pastilles ; l'état se dit par la couleur du trait, jamais par une bande. */
+.npub__pq { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.npub__pq-t { font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-2); }
+.npub__pq-ch { display: flex; flex-wrap: wrap; gap: 8px; }
+.npub__pq-b { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.npub__pq-b:hover { border-color: var(--muted-2); }
+.npub__pq-b.is-on { border-color: var(--accent); color: var(--accent); }
+
+.npub__chemins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.npub__chemin { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px;
+  text-align: left; font: inherit; cursor: pointer; min-width: 0; }
+.npub__chemin:hover:not(:disabled) { border-color: var(--muted-2); }
+.npub__chemin.is-on { border-color: var(--accent); }
+.npub__chemin:disabled { cursor: default; opacity: .55; }
+.npub__chemin > b { font-size: 14px; }
+.npub__chemin > span:not(.npub__chemin-n) { font-size: 12.5px; color: var(--muted-2); }
+.npub__chemin-n { width: 22px; height: 22px; border: 1px solid var(--line); border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11.5px; color: var(--muted-2); }
+.npub__chemin.is-on .npub__chemin-n { border-color: var(--accent); color: var(--accent); }
+.npub__chemin > .npub__bordeaux, .npub__bordeaux { color: var(--accent); }
+
+.npub__copie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.npub__copie > .npub__petit { flex-basis: 100%; }
+
+/* Le bloc de reprise, quand on y arrive par le chemin 1 : on le montre, on ne le colore pas. */
+.npub__vise { border-color: var(--accent); }
+
+@media (max-width: 900px) { .npub__chemins { grid-template-columns: 1fr; } }

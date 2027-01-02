@@ -16,12 +16,14 @@ import {
   lireLiensPub,
   lirePublicsPub,
   repartirBudgetPub,
+  reprendreCampagne,
   traduirePubNl,
 } from '../../lib/social/api-publicites'
 import type { ComptesPub, ControlePub, EstimationPub, LienPub, PublicPub, RepartitionPub } from '../../lib/social/api-publicites'
 import { deposerFichier, lireCatalogue, lireMediatheque } from '../../lib/social/api-post'
 import type { MediaCommun, NavProduit } from '../../lib/social/api-post'
 import Erreur from '../../components/Erreur'
+import { copierCampagne } from '../../lib/social/api-publicites'
 import type { Assistant, MediaPub, PostPub, Pub } from './PublicitesView'
 import { formatDe } from './PublicitesView'
 import Heure24 from '../../components/Heure24'
@@ -139,6 +141,10 @@ export interface NouvellePubProps {
   onSuivi: (id: string) => void
   onAutre: () => void
   onDupliquer: (w: Assistant) => void
+  /** « Partir d’une idée » : le spécialiste marketing monte la campagne (01/01/2027). */
+  onAgent?: (pour: 'magasin' | 'magasins' | 'marque') => void
+  /** Une campagne a été copiée telle quelle chez Meta : l’assistant se ferme, la liste se relit. */
+  onCopiee?: (message: string) => void
 }
 
 export default function NouvellePub(P: NouvellePubProps) {
@@ -147,6 +153,9 @@ export default function NouvellePub(P: NouvellePubProps) {
   const [etape, setEtape] = useState(P.etapeInitiale ?? 1)
   const [maj, setMaj] = useState('')
   const [repris, setRepris] = useState<string | null>(null)
+  /** « Reprendre une campagne » depuis l’écran d’entrée : ouvre et amène au bloc de reprise. */
+  const [voirReprise, setVoirReprise] = useState(false)
+  const repriseRef = useRef<HTMLDivElement>(null)
   const [enregistrement, setEnregistrement] = useState<'' | 'encours' | 'erreur'>('')
   const [err, setErr] = useState('')
   const [placement, setPlacement] = useState<'fil' | 'ig' | 'story'>('fil')
@@ -534,6 +543,17 @@ export default function NouvellePub(P: NouvellePubProps) {
           {/* ---- 1 · Objectif ---- */}
           {!creeId && etape === 1 ? (
             <>
+              <ParOuCommencer
+                ads={ads}
+                w={w}
+                W={W}
+                onAgent={P.onAgent}
+                onCopiee={P.onCopiee}
+                onReprendre={() => {
+                  setVoirReprise(true)
+                  setTimeout(() => repriseRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60)
+                }}
+              />
               <section className="npub__carte">
                 <h2>Que doit faire cette pub ?</h2>
                 <div className="npub__buts">
@@ -594,7 +614,9 @@ export default function NouvellePub(P: NouvellePubProps) {
                   </span>
                 </label>
               </section>
-              <RepartirDe ads={ads} TODAY={P.TODAY} w={w} setW={(x) => setWBrut(x)} />
+              <div ref={repriseRef}>
+                <RepartirDe ads={ads} TODAY={P.TODAY} w={w} setW={(x) => setWBrut(x)} ouvert={voirReprise} />
+              </div>
             </>
           ) : null}
 
@@ -1069,36 +1091,251 @@ function raccourcis(debut: string): [string, string][] {
 }
 
 // -------------------------------------------------------------------------------------------------
+// « Par quoi commencez-vous ? » — l'entrée de l'assistant (01/01/2027)
+// -------------------------------------------------------------------------------------------------
+
+/**
+ * Les trois chemins vers une campagne, demandés par Sam le 01/01/2027, et le « pour qui » qui les précède.
+ * Maquette `docs/maquettes/assistant-campagnes-pub/3-apres-trois-options.png`, validée.
+ *
+ * Rien n'est décoratif : le nombre de campagnes reprenables est compté sur la liste réelle, celui des campagnes
+ * copiables aussi, et l'avertissement du bas n'apparaît que si Meta a vraiment signalé quelque chose sur le compte
+ * (la note que `metacampagnes.php` pose à la récupération). Aucun des trois chemins n'est un écran de plus : 1 ouvre
+ * le bloc de reprise déjà là, 2 appelle la duplication native de Meta, 3 ouvre le spécialiste marketing.
+ */
+const POUR_QUI: ['magasin' | 'magasins' | 'marque', string, 'boutique' | 'reseau'][] = [
+  ['magasin', 'Un magasin', 'boutique'],
+  ['magasins', 'Plusieurs magasins', 'boutique'],
+  ['marque', 'La marque (compte réseau)', 'reseau'],
+]
+
+function ParOuCommencer({
+  ads,
+  w,
+  W,
+  onAgent,
+  onCopiee,
+  onReprendre,
+}: {
+  ads: Pub[]
+  w: Assistant
+  W: (p: Partial<Assistant>) => void
+  onAgent?: (pour: 'magasin' | 'magasins' | 'marque') => void
+  onCopiee?: (message: string) => void
+  onReprendre: () => void
+}) {
+  const [pour, setPour] = useState<'magasin' | 'magasins' | 'marque'>(w.account === 'reseau' ? 'marque' : w.shops.length > 1 ? 'magasins' : 'magasin')
+  const [chemin, setChemin] = useState<'' | 'copier'>('')
+  const [aCopier, setACopier] = useState('')
+  const [occupe, setOccupe] = useState(false)
+  const [erreur, setErreur] = useState('')
+
+  const reprenables = ads.filter((a) => (a.origin !== 'meta' && a.spec && Array.isArray(a.spec.shops)) || (a.origin === 'meta' && !a.gone))
+  const copiables = ads.filter((a) => a.origin === 'meta' && !a.gone)
+  // Ce que Meta dit du compte, tel que la récupération l'a noté — pas une phrase écrite d'avance.
+  const alerte = copiables.map((a) => a.note).find((n) => !!n) || ''
+
+  const copier = async () => {
+    const a = copiables.find((x) => x.id === aCopier)
+    if (!a) return
+    setOccupe(true)
+    setErreur('')
+    try {
+      const r = await copierCampagne(a.id, `${a.name} · copie`)
+      onCopiee?.(
+        `« ${a.name} » copiée chez Meta, en pause (campagne ${r.metaId}). Elle apparaîtra à la prochaine récupération ; rien ne diffuse tant que vous ne la réveillez pas.`,
+      )
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'Meta n’a pas répondu.')
+    } finally {
+      setOccupe(false)
+    }
+  }
+
+  return (
+    <section className="npub__carte">
+      <h2>Par quoi commencez-vous ?</h2>
+      <p className="npub__petit">Trois chemins, le même assistant ensuite — tout reste modifiable jusqu’à l’envoi.</p>
+
+      <div className="npub__pq">
+        <span className="npub__pq-t">Pour qui</span>
+        <div className="npub__pq-ch">
+          {POUR_QUI.map(([cle, libelle, compte]) => (
+            <button
+              key={cle}
+              type="button"
+              className={`npub__pq-b${pour === cle ? ' is-on' : ''}`}
+              aria-pressed={pour === cle}
+              onClick={() => {
+                setPour(cle)
+                W(cle === 'magasin' && w.shops.length > 1 ? { account: compte, shops: w.shops.slice(0, 1) } : { account: compte })
+              }}
+            >
+              {libelle}
+            </button>
+          ))}
+        </div>
+        <p className="npub__petit">
+          La marque parle au nom du réseau, sur son compte publicitaire ; un magasin parle depuis sa Page, avec sa zone
+          et sa langue.
+        </p>
+      </div>
+
+      <div className="npub__chemins">
+        <button type="button" className="npub__chemin" onClick={onReprendre} disabled={reprenables.length === 0}>
+          <span className="npub__chemin-n">1</span>
+          <b>Reprendre une campagne</b>
+          <span>Une des vôtres, ou une de l’agence. L’assistant se remplit ; vous changez ce que vous voulez.</span>
+          <span className="npub__petit">
+            {reprenables.length === 0 ? 'aucune campagne à reprendre' : `${reprenables.length} campagne${reprenables.length > 1 ? 's' : ''} disponible${reprenables.length > 1 ? 's' : ''}`}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className={`npub__chemin${chemin === 'copier' ? ' is-on' : ''}`}
+          onClick={() => setChemin(chemin === 'copier' ? '' : 'copier')}
+          disabled={copiables.length === 0}
+        >
+          <span className="npub__chemin-n">2</span>
+          <b>Copier telle quelle chez Meta</b>
+          <span>La campagne entière recopiée, en pause. Fidèle au détail près, mais hors des contrôles du module.</span>
+          <span className="npub__petit">{copiables.length === 0 ? 'aucune campagne récupérée de Meta' : 'copie fidèle · un clic'}</span>
+        </button>
+
+        <button type="button" className="npub__chemin" onClick={() => onAgent?.(pour)} disabled={!onAgent}>
+          <span className="npub__chemin-n">3</span>
+          <b>Partir d’une idée, avec le spécialiste marketing</b>
+          <span>Il pose quelques questions, puis propose tout : objectif, public, budget par magasin, textes FR et NL.</span>
+          <span className="npub__petit npub__bordeaux">conseillé si vous partez de zéro</span>
+        </button>
+      </div>
+
+      {chemin === 'copier' ? (
+        <div className="npub__copie">
+          <select value={aCopier} disabled={occupe} onChange={(e) => setACopier(e.target.value)}>
+            <option value="">Quelle campagne ?</option>
+            {copiables.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name} · {dShort(a.start)}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="btn" disabled={!aCopier || occupe} onClick={() => void copier()}>
+            {occupe ? 'Copie chez Meta…' : 'Copier, en pause'}
+          </button>
+          <span className="npub__petit">
+            Meta recopie la campagne, ses ensembles et ses pubs, tous en pause. Elle n’aura pas de `spec` ici : pour la
+            modifier dans l’assistant, passez par « Reprendre ».
+          </span>
+          {erreur ? <div className="npub__rouge">{erreur}</div> : null}
+        </div>
+      ) : null}
+
+      {alerte ? <p className="npub__rouge">{alerte}</p> : null}
+    </section>
+  )
+}
+
+// -------------------------------------------------------------------------------------------------
 // « Repartir d'une pub existante »
 // -------------------------------------------------------------------------------------------------
-function RepartirDe({ ads, TODAY, w, setW }: { ads: Pub[]; TODAY: string; w: Assistant; setW: (w: Assistant) => void }) {
-  const liste = ads.filter((a) => a.origin !== 'meta' && a.spec && Array.isArray(a.spec.shops)).sort((a, b) => b.start.localeCompare(a.start))
+function RepartirDe({ ads, TODAY, w, setW, ouvert = false }: { ads: Pub[]; TODAY: string; w: Assistant; setW: (w: Assistant) => void; ouvert?: boolean }) {
+  // Les pubs du module : leur `spec` est là, la reprise est immédiate.
+  const miennes = ads.filter((a) => a.origin !== 'meta' && a.spec && Array.isArray(a.spec.shops)).sort((a, b) => b.start.localeCompare(a.start))
+  // Celles faites hors du module (agence, Gestionnaire de publicités) : pas de `spec`, le serveur le fabrique en
+  // relisant la campagne chez Meta (01/01/2027, demande de Sam — avant, elles étaient simplement exclues d'ici).
+  const dehors = ads.filter((a) => a.origin === 'meta' && !a.gone).sort((a, b) => b.start.localeCompare(a.start))
+  const [occupe, setOccupe] = useState('')
+  const [erreur, setErreur] = useState('')
+  const [bilan, setBilan] = useState<{ lu: string[]; manque: string[] } | null>(null)
+
+  const prendreMienne = (a: Pub) => {
+    const s = a.spec
+    if (!s) return
+    const duree = Math.max(0, daysBetween(s.start, s.end))
+    const start = addDays(TODAY, 1)
+    setBilan(null)
+    setW({ ...w, ...s, boost: null, start, end: addDays(start, duree), adName: `${s.adName || a.name} · reprise`, name: `${s.adName || a.name} · reprise`, repartiDe: a.name })
+  }
+
+  const prendreDeMeta = async (a: Pub) => {
+    setOccupe(a.id)
+    setErreur('')
+    setBilan(null)
+    try {
+      const r = await reprendreCampagne<Assistant>(a.id)
+      setW({ ...w, ...r.spec, boost: null, repartiDe: a.name })
+      setBilan({ lu: r.lu ?? [], manque: r.manque ?? [] })
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'Meta n’a pas répondu.')
+    } finally {
+      setOccupe('')
+    }
+  }
+
   return (
-    <section className="npub__carte npub__ligne">
-      <div>
-        <div>Repartir d’une pub existante</div>
-        <div className="npub__petit">Reprend boutiques, public, créa et budget ; tout reste modifiable.</div>
-      </div>
-      <span className="npub__sp" />
-      <select
-        value=""
-        disabled={!liste.length}
-        onChange={(e) => {
-          const a = liste.find((x) => x.id === e.target.value)
-          if (!a?.spec) return
-          const s = a.spec
-          const duree = Math.max(0, daysBetween(s.start, s.end))
-          const start = addDays(TODAY, 1)
-          setW({ ...w, ...s, boost: null, start, end: addDays(start, duree), adName: `${s.adName || a.name} · reprise`, name: `${s.adName || a.name} · reprise`, repartiDe: a.name })
-        }}
-      >
-        <option value="">{liste.length ? (w.repartiDe ? `Repris de « ${w.repartiDe} »` : 'Choisir une pub…') : 'Aucune pub créée ici'}</option>
-        {liste.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.name} · {dShort(a.start)}
+    <section className={`npub__carte${ouvert ? ' npub__vise' : ''}`}>
+      <div className="npub__ligne">
+        <div>
+          <div>Repartir d’une pub existante</div>
+          <div className="npub__petit">
+            Reprend boutiques, public, créa et budget ; tout reste modifiable. Les campagnes faites hors du module sont
+            relues chez Meta.
+          </div>
+        </div>
+        <span className="npub__sp" />
+        <select
+          value=""
+          disabled={!!occupe || (!miennes.length && !dehors.length)}
+          onChange={(e) => {
+            const id = e.target.value
+            const a = miennes.find((x) => x.id === id)
+            if (a) return prendreMienne(a)
+            const m = dehors.find((x) => x.id === id)
+            if (m) void prendreDeMeta(m)
+          }}
+        >
+          <option value="">
+            {occupe
+              ? 'Lecture chez Meta…'
+              : miennes.length || dehors.length
+                ? w.repartiDe
+                  ? `Repris de « ${w.repartiDe} »`
+                  : 'Choisir une pub…'
+                : 'Aucune pub'}
           </option>
-        ))}
-      </select>
+          {miennes.length > 0 && (
+            <optgroup label="Créées ici">
+              {miennes.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} · {dShort(a.start)}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {dehors.length > 0 && (
+            <optgroup label="Faites hors du module (récupérées de Meta)">
+              {dehors.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} · {dShort(a.start)}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+      </div>
+      {erreur !== '' && <p className="npub__petit npub__rouge">{erreur}</p>}
+      {bilan && (
+        <>
+          {bilan.lu.length > 0 && <p className="npub__petit">Repris de Meta : {bilan.lu.join(', ')}.</p>}
+          {bilan.manque.length > 0 && (
+            <p className="npub__petit npub__rouge">
+              À refaire, parce que Meta ne le rend pas : {bilan.manque.join(' · ')}.
+            </p>
+          )}
+        </>
+      )}
     </section>
   )
 }

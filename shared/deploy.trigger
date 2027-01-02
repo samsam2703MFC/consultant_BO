@@ -805,3 +805,29 @@
 2026-12-19T13:06:20Z ERP production : e-mail d'excuses pour les produits manquants (Wyślij dzień, étape 2, « E-mail z przeprosinami », fr / nl / pl / en, compte Logistyka, migration 278) + Asystent produkcji (Sam : « Coder l'e-mail », puis « Mets en ligne », 19/12/2026)
 2026-12-20T03:57:46Z Manuels du 20/12 : suivi des franchisés et outils de gestion, visites passées par TF Buddy lot A (documentation seulement)
 2026-12-21T03:57:39Z Manuels du 21/12 : ERP production, Asystent produkcji et e-mail d'excuses pour les produits manquants (documentation seulement)
+2026-12-22T07:44:27Z Promotions : créer les promotions « achetez X, recevez Y » depuis le cockpit (creer_promotion.php, action creer-promotion.yml), premier plan : plateaux de fromage, 1 pain tradition ou 1 baguette offert par 2 personnes, arrondi vers le haut, sans le pain noix & sésame ; fiches des plateaux, tartes et quiches (plan fiches-portions) (Sam : « prépare l'envoi des promotions depuis le cockpit », puis « Ouvrir la PR », 22/12/2026)
+2026-12-23T03:59:57Z Manuels du 23/12 : promotions créées d'après un plan, fiches produits et portions (documentation seulement)
+2026-12-23T06:29:10Z Produits : composer un produit existant (composer_produit.php, action composer-produit.yml), premier plan : Zakouskis n° 6700300, six recettes et leurs allergènes d'après la fiche de Sam (23/12/2026)
+2026-12-24T03:58:30Z Manuels du 24/12 : composer un produit existant, plan Zakouskis (documentation seulement)
+2026-12-26T14:18:32Z ERP production : impression des palettes « Gotowe do wysyłki » et onglet « Daty palet » (changement du jour d'expédition, migration 279)
+2026-12-26T14:25:56Z ERP production : tri des palettes prêtes par client ou par jour (Daty palet et impression)
+2026-12-26T14:30:18Z ERP production : impression de toutes les palettes avec leur composition (en préparation comprises)
+2026-12-26T16:45:09Z ERP production : reprise de ProductionApp (Przelicz różnice, livraisons WDT versionnées et groupées, statut des magasins, e-mail WZ multilingue)
+2026-12-26T17:10:28Z ERP production : réclamations de livraison par palette (migration 282)
+2026-12-27T03:59:00Z Manuels du 27/12 : ERP production, palettes, livraisons aux boutiques, e-mail avec le WZ, réclamations par palette (documentation seulement)
+2026-12-27T09:52:54Z Marketing : versement de vidéos et photos étiquetées dans la médiathèque de TF Buddy (raclette, 10 médias)
+2026-12-28T03:58:36Z Manuels du 28/12 : verser des vidéos et photos étiquetées dans la médiathèque de TF Buddy (documentation seulement)
+2026-12-28T14:40:31Z ERP production : détail d'une palette, commandes d'origine des kartony
+2026-12-28T14:49:52Z ERP production : commande d'une palette dans un nouvel onglet
+2026-12-28T15:05:47Z ERP production : commande déjà wysłana signalée sur la palette, utilisateur dans le journal
+2026-12-28T15:18:22Z ERP production : commande archivée hors de la logistique d'un autre jour
+2026-12-28T15:24:18Z ERP production : commandes d'une palette en tableau
+2026-12-28T15:52:05Z ERP production : vraies palettes de la hala face à la projection
+2026-12-29T03:58:54Z Manuels du 29/12 : ERP production, Plan dnia (commandes d'une palette, vraies palettes de la hala) et historique d'une commande (documentation seulement)
+2026-12-29T19:33:30Z Dashboard magasin : la page Concurrence resserrée (ordinateur, téléphone, photos, A4)
+2026-12-30T04:01:04Z Manuels du 30/12 : dashboard magasin, mode d'emploi de la page Concurrence (documentation seulement)
+2026-12-31T04:20:49Z SOP du dashboard magasin : article v1.22 (la page Concurrence resserrée, parties 36 et 40), SOP v1.12 inchangée
+2026-12-31T05:17:18Z Plan de stock sur une période (Plan zapasu na okres) ; une modification faite sur le serveur arrête la livraison de l'ERP au lieu d'être écrasée (ERP production)
+2027-01-01T04:33:41Z SOP du dashboard magasin : article v1.18 (inchangé au serveur), SOP v1.12 — les parties 36 et 40 reviennent sur la page Concurrence servie (la page resserrée du 29/12 n'est pas en ligne : livraison bloquée depuis le 19/12, ssh port 22)
+2027-01-01T05:01:04Z SOP du dashboard magasin : article v1.18 au serveur (encodage refusé en 401), parties 36 et 40 remises sur la page Concurrence resserrée, capture dash-concurrence refaite — la livraison est repassée cette nuit
+2027-01-02T04:02:37Z Manuels du 02/01 : le manuel du module Social décrit l’assistant de campagnes publicitaires du 01/01/2027 — « Par quoi commencez-vous ? », reprise d’une campagne faite hors du module, copie fidèle en pause, le community manager qui crée en pause (documentation seulement)

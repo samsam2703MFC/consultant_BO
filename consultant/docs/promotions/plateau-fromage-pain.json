@@ -1,0 +1,53 @@
+{
+  "version": "2026-12-22",
+  "demande": "Sam, 21-22/12/2026 : « 1 plateau fromage - 1 pain tradition ou 1 baguette gratuite, ensuite de 2 à 20 chaque 2 personnes c'est un pain tradition ou une baguette gratuite. Les impairs on arrondit les pains vers le haut, et on exclut le noten sesam brood. » Deux promotions « achetez X, recevez Y » : A donne 1 pain par paire de plateaux (10 au plus, 20 personnes), B le pain du plateau resté seul (nombre impair, ou 1 personne).",
+  "a_verifier": "L'arrondi vers le haut suppose que TF Buddy applique A (priorité 20) avant B (priorité 10) et que B ne voit que le plateau laissé par A. S'il juge chaque promotion sur tout le panier, un nombre pair reçoit un pain de trop. Essayer d'abord sur un seul magasin (champ « magasin » de l'action), avec des paniers de 1, 2, 3, 4 et 5 plateaux.",
+  "produits": {
+    "2200001": "Plateau de fromage",
+    "2200004": "Plateau de fromage & salaisons",
+    "1300003": "Baguette Tradition",
+    "1210005": "Pain Tradition - 4 Céréales",
+    "1210003": "Pain Tradition - Noisettes",
+    "1210011": "Pain Tradition - Noix et Raisins",
+    "1210004": "Pain Tradition - Oignons et Lardons"
+  },
+  "exclus": { "1210001": "Pain au Noix & Sésame (noten sesam brood)" },
+  "promotions": [
+    {
+      "name": "Plateau fromage : 1 pain offert pour 2 personnes",
+      "description": "Par paire de plateaux de fromage (à la personne), 1 pain tradition ou 1 baguette offert ; 10 au plus (20 personnes).",
+      "promotion_type": "BUY_X_GET_Y",
+      "status": "ACTIVE",
+      "priority": 20,
+      "is_exclusive": false,
+      "is_repeatable": true,
+      "max_applications_per_transaction": 10,
+      "shop_scope_type": "ALL_SHOPS",
+      "shop_ids": [],
+      "activation_mode": "AUTOMATIC",
+      "valid_from": null,
+      "valid_to": null,
+      "trigger": { "quantity": 2, "product_ids": [2200001, 2200004] },
+      "reward": { "quantity": 1, "type": "FREE", "value": null, "selection_strategy": "CHEAPEST",
+                  "product_ids": [1300003, 1210005, 1210003, 1210011, 1210004] }
+    },
+    {
+      "name": "Plateau fromage : pain offert pour la personne en plus",
+      "description": "Le plateau de fromage resté seul (nombre impair de personnes, ou 1 personne) : 1 pain tradition ou 1 baguette offert.",
+      "promotion_type": "BUY_X_GET_Y",
+      "status": "ACTIVE",
+      "priority": 10,
+      "is_exclusive": false,
+      "is_repeatable": false,
+      "max_applications_per_transaction": 1,
+      "shop_scope_type": "ALL_SHOPS",
+      "shop_ids": [],
+      "activation_mode": "AUTOMATIC",
+      "valid_from": null,
+      "valid_to": null,
+      "trigger": { "quantity": 1, "product_ids": [2200001, 2200004] },
+      "reward": { "quantity": 1, "type": "FREE", "value": null, "selection_strategy": "CHEAPEST",
+                  "product_ids": [1300003, 1210005, 1210003, 1210011, 1210004] }
+    }
+  ]
+}

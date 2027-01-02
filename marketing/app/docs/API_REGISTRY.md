@@ -1736,3 +1736,96 @@ Cron `bin/cron.php cm` : `animations: {touches, pretes}`. Publication : `/{page}
 médiathèque de TF Buddy ; sans vidéo, la photo. Écarts au standard : ceux des routes qu'elles complètent.
 Recette : « La carte du post » et « Posts animés » dans `api/social/bin/tests.php` ; « Post animé » dans le
 `npm test` de la régie.
+
+## Reprendre ou copier une campagne faite hors du module (01/01/2027)
+
+Demande de Sam : monter soi-même les campagnes publicitaires, pour les magasins et pour la marque, par trois
+chemins — reprendre, copier, ou partir d'une idée avec un agent. Maquette validée
+(`docs/maquettes/assistant-campagnes-pub/`, choix du 01/01/2027 : il **crée en pause** chez Meta, **siège seul** ;
+l'agent, dit « MET‑26 » ce jour-là, est le **Spécialiste marketing MET‑22** depuis la correction de Sam le même
+jour — voir la section suivante) ; spec `docs/superpowers/specs/2027-01-01-campagnes-pub-agent-cm-design.md` de la racine. Ce lot
+couvre les deux premiers chemins ; l'agent vient ensuite.
+
+Jusqu'ici, « Repartir d'une pub existante » écartait d'un trait les campagnes récupérées de Meta
+(`a.origin !== 'meta' && a.spec`) : elles n'ont pas de `spec` d'assistant, donc rien à reprendre. Le serveur le
+fabrique désormais en relisant la campagne chez Meta. Point important : l'import
+(`src/metacampagnes.php`) ne demande que `targeting{geo_locations}` — il ne lui faut que la zone. La reprise demande
+le **ciblage entier**, donc l'âge, le genre, les centres d'intérêt, les langues et les plateformes se reprennent
+vraiment ; ce qui ne se transpose pas est **nommé** et redemandé, jamais deviné.
+
+Sous `{social}/api/v1/social`, session du siège (`src/pubreprise.php`) :
+
+| Route | Rôle |
+|---|---|
+| `GET /pub/reprise/{id}` | relit la campagne `meta-{campaign_id}` chez Meta (campagne, ensembles avec leur `targeting` entier, publicités avec leur `object_story_spec`) et rend `{spec, lu, manque, campagne}` : `spec` est une description d'assistant prête pour l'étape 1, toujours en `PAUSED` ; `lu` dit ce qui a été repris (« objectif », « budget », « âge », « centres d’intérêt », « textes »…) ; `manque` dit ce qui est à refaire, en clair — publics enregistrés du compte de l'agence, dark post à choisir, réglages de ciblage que le module ne gère pas. 404 si la pub est inconnue, 422 si elle a été créée ici ou si le token Meta manque |
+| `POST /pub/copier` `{id, nom?}` | duplication native de Meta (`POST /{campaign_id}/copies`, `deep_copy`, `status_option=PAUSED`) : copie fidèle et **en pause**. Rend `{metaId, de, statut, lien}`. La copie revient par la récupération comme une campagne importée, donc **hors des contrôles du module et du Retour sur campagne** — c'est écrit sous le bouton, pas caché. 422 sur une pub créée ici (elle se reprend dans l'assistant), 502 si Meta ne rend pas l'identifiant |
+
+Écrans : `NouvellePub.tsx` (`RepartirDe` — deux groupes, « Créées ici » et « Faites hors du module », puis ce qui a
+été repris et ce qui est à refaire, ce dernier en rouge) et `PublicitesView.tsx` (`CopierCampagne`, sur la fiche
+d'une campagne récupérée). Client : `lib/social/api-publicites.ts` (`reprendreCampagne`, `copierCampagne`).
+
+Écarts au standard : ceux du module (préfixe sans segment `{app}`, pas d'enveloppe `{success, data, meta}`,
+`camelCase` déjà tenu ici). Collections non concernées (une campagne à la fois).
+
+Recette : « Reprendre ou copier une campagne faite hors du module » dans `api/social/bin/tests.php` — ciblage entier
+relu, langue/plateformes/rayon, textes et bouton, objectif et budget, création en pause, ce qui manque nommé, dark
+post signalé, duplication profonde en pause, 404 sur une pub inconnue.
+
+## Le spécialiste marketing monte une campagne publicitaire (01/01/2027)
+
+Deuxième lot de la demande de Sam, après « reprendre » et « copier ». Ses trois choix devant la maquette, en trois
+mots — « Met 26 / créer en pause / siège » : il **crée la campagne en pause** chez Meta, et c'est le **siège seul**.
+L'agent est le **Spécialiste marketing (MET‑22)** : le lot avait d'abord été codé pour le Community manager, et Sam
+a corrigé le jour même — « l'agent IA responsable marketing, pas le community manager. Le community manager rédige
+les posts et crée les designs suivant le design system. Le marketing décide quoi, quand et combien. » Le community
+manager garde le visuel (étape 4) quand il n'y a pas de publication à reprendre. Spec
+`docs/superpowers/specs/2027-01-01-campagnes-pub-agent-cm-design.md` de la racine (nom de fichier d'origine) et
+maquette `docs/maquettes/agent-marketing-campagnes-pub/`.
+
+Le mécanisme est celui de la publication FB/IG validée le 18/12/2026 (`src/cmpublication.php`, `PanneauCm.tsx`) :
+une question à la fois, déterministe côté serveur, conversation gardée (`mar_sa_pub_conversation`) et reprise à la
+dernière question, sur ce poste ou un autre. Ce que l'écran sait déjà n'est pas redemandé.
+
+L'agent n'a **aucun chemin à lui vers Meta** : il remplit le même `spec` que l'assistant, le fait passer par les
+mêmes contrôles (`socPubControles`) et le pose dans la même table ; c'est `socAdCreate` qui crée, et `PAUSED` y est
+déjà le défaut. Rien n'est inventé : les magasins viennent du réseau, le minimum quotidien du compte publicitaire
+chez Meta, les visuels des publications que le module a réellement publiées, le bénéficiaire DSA du réglage
+`meta_dsa`.
+
+Sous `{social}/api/v1/social`, session du siège (`src/pubagent.php`) :
+
+| Route | Rôle |
+|---|---|
+| `POST /pub/agent/conversations` `{origine: publicites\|campagne, campagneId?, pour?, magasins?}` | ouvre la conversation ; ce que l'écran sait déjà est posé en réponse et n'est plus demandé |
+| `GET /pub/agent/conversations/en-cours` | la dernière conversation en cours de la personne, ou null (reprise) |
+| `GET /pub/agent/conversations/{id}` | la conversation : `question` (texte, choix, libre, multiple, note), `connu` (ce qui est déjà répondu, en clair), `compte` (devise et minimum quotidien chez Meta) |
+| `POST /pub/agent/conversations/{id}/reponses` `{cle, valeur}` | 409 si ce n'est pas la question en cours (un autre onglet, un autre poste) ; 422 si la valeur n'est pas permise |
+| `POST /pub/agent/conversations/{id}/abandon` | la conversation, abandonnée |
+| `POST /pub/agent/conversations/{id}/creer` | passe les contrôles, puis crée la campagne **en pause** (`spec.parAgent = MET-22`). Trois sorties : `{adId, statut: PAUSED, pub}` ; `{aSuivre: 'etape4', spec}` quand le visuel revient au community manager — le marketing ne décide pas à sa place de ce qui est montré ; `{aSuivre: 'controles', controles}` quand un contrôle bloque, et **rien n'est créé** |
+
+Les sept questions, dans l'ordre : **pour qui** (un magasin, plusieurs, la marque), **lesquels** (sautée pour la
+marque : c'est le compte réseau qui paie, donc tous les magasins, même ceux sans compte à eux), **elle doit faire
+quoi** (les cinq buts de `BUTS` de l'écran, copiés à l'identique pour que les deux chemins donnent la même
+campagne), **le visuel** (vos publications parues sur **toutes** les Pages visées — Meta fait la pub Page par Page,
+une publication qui manque à l'une ferait échouer la création), **le nom**, **la durée**, **le budget** (refusé sous
+le minimum que Meta impose au compte, dit en clair avec le plancher).
+
+Table : `mar_sa_pub_conversation` (`src/schema.php`). Écran : `PanneauMktPub.tsx`, qui reprend le CSS du panneau de
+la publication (`panneau-cm.css`) avec son propre portrait (`PORTRAIT_MKT`, MET‑22). Client :
+`lib/social/api-pub-agent.ts`.
+
+**Par où l'on entre** : l'étape 1 de « Nouvelle publicité » s'ouvre sur « Par quoi commencez-vous ? »
+(`ParOuCommencer`, `NouvellePub.tsx`) — d'abord **pour qui** (un magasin, plusieurs, la marque sur le compte
+réseau ; le choix remplit `account` et l'agent ne le redemande pas), puis les trois chemins : **reprendre** (amène
+au bloc déjà là), **copier telle quelle** (`POST /pub/copier`, un choix et un bouton) et **le spécialiste
+marketing** (ouvre le panneau). Les nombres affichés sont comptés sur la liste réelle, et l'avertissement du bas n'apparaît que
+si Meta a signalé quelque chose sur le compte — c'est la note que la récupération a posée (`metacampagnes.php`),
+pas une phrase écrite d'avance. Le raccourci « Avec le spécialiste marketing » reste dans la barre de l'écran
+`PublicitesView.tsx`.
+
+Écarts au standard : ceux du module (préfixe sans segment `{app}`, pas d'enveloppe `{success, data, meta}`).
+
+Recette : « Le spécialiste marketing monte une campagne publicitaire » dans `api/social/bin/tests.php` — l'ordre des
+questions, le refus hors des choix, le 409 sur une question dépassée, « Un magasin » qui en refuse deux, « La
+marque » qui vise tous les magasins et paie sur le compte réseau, le minimum de Meta dit et appliqué, la reprise,
+la création en pause vérifiée sur l'appel à Meta, et le refus de créer sans visuel.

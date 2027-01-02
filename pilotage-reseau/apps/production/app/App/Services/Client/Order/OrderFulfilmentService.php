@@ -11,7 +11,8 @@ use App\Repositories\Client\Order\OrderRepository;
 /**
  * Boucle d'expédition (audit 2, P1) : une seule règle pour le statut des commandes après les documents.
  *  - Wyślij dzień (documents WZ / CMR / WDT du client) → commandes du jour « W transporcie » ;
- *  - avis à la boutique du franchisé par la file existante (webhook_outbox_shipments, Stan wysyłek › Ponów) ;
+ *  - avis à la boutique du franchisé par la file existante (webhook_outbox_shipments, Stan wysyłek › Ponów) : une
+ *    livraison groupée et versionnée par WDT (InTransitPusher, contrat de ProductionApp) ;
  *  - livraison confirmée sur la tablette chauffeur → « Zrealizowane ».
  * Chaque changement est noté dans le journal de la commande (customer_order_changelog, source system).
  */
@@ -62,26 +63,72 @@ class OrderFulfilmentService
     }
 
     /**
-     * Avis « wysłane » aux boutiques des clients intégrés, mis en file (rien n'est envoyé ici). Un client sans boutique
-     * est ignoré ; une boutique sans identifiants valables est signalée (sans bloquer l'expédition).
-     * @param list<int> $orderIds
-     * @return list<array{id_order:int, status:string, code:?string}> status : queued | not_integrated | error
+     * Avis « wysłane » aux boutiques des clients intégrés, mis en file (rien n'est envoyé ici) : UNE livraison par WDT
+     * et client (contrat groupé de ProductionApp), avec toutes les commandes du WDT qui ont une référence franchise et
+     * n'ont pas encore été envoyées. Jamais bloquant : un client sans boutique est ignoré, une boutique sans identifiants
+     * ou un WDT incomplet (palette manquante…) est signalé sans annuler l'expédition.
+     * @param list<int> $orderIds commandes concernées (Wyślij dzień : les commandes du nouveau WDT)
+     * @return list<array{id_order:int, status:string, code:?string, message?:string}>
+     *         status : queued (dans la livraison) | not_integrated (client sans boutique, ou commande sans référence
+     *         franchise : ses marchandises partent avec le WDT) | error
      */
     public function queueShopNotices(array $orderIds): array
     {
-        $out = [];
+        $groups = [];
         foreach (array_values(array_unique(array_map('intval', $orderIds))) as $id) {
+            $order = $this->orders->first(['id' => $id]);
+            $key = $order ? ((int) ($order['id_wdt'] ?? 0)) . '|' . ((int) ($order['id_customer'] ?? 0)) : '0|0';
+            $groups[$key][] = ['id' => $id, 'order' => $order];
+        }
+        $out = [];
+        foreach ($groups as $rows) {
+            $ids = array_column($rows, 'id');
+            $withReference = array_values(array_filter($rows, static fn($r) => $r['order'] && trim((string) ($r['order']['reference'] ?? '')) !== ''));
             try {
-                $this->inTransit->enqueueInTransit($id);
-                $out[] = ['id_order' => $id, 'status' => 'queued', 'code' => null];
+                // Commande tête : la première avec référence (sans aucune : MISSING_ORDER_KEY, comme avant).
+                $members = $this->inTransit->dispatchWdt($withReference ? $withReference[0]['id'] : $ids[0], $ids);
+                $in = array_column($members, 'id');
+                foreach ($ids as $id) {
+                    $out[] = in_array($id, $in, true) ? ['id_order' => $id, 'status' => 'queued', 'code' => null]
+                        : ['id_order' => $id, 'status' => 'not_integrated', 'code' => 'NOT_IN_SHIPMENT'];
+                }
             } catch (CustomException $e) {
                 $code = $e->getMessage();
-                $out[] = ['id_order' => $id, 'status' => $code === 'CLIENT_NOT_INTEGRATED' ? 'not_integrated' : 'error', 'code' => $code];
+                foreach ($ids as $id) $out[] = ['id_order' => $id, 'status' => $code === 'CLIENT_NOT_INTEGRATED' ? 'not_integrated' : 'error', 'code' => $code];
+            } catch (\DomainException $e) {
+                // Message de l'ERP d'origine (polonais, sans donnée sensible) : affiché dans l'assistant.
+                foreach ($ids as $id) $out[] = ['id_order' => $id, 'status' => 'error', 'code' => 'SHIPMENT_REJECTED', 'message' => $e->getMessage()];
             } catch (\Throwable $e) {
-                $out[] = ['id_order' => $id, 'status' => 'error', 'code' => 'SHOP_NOTICE_FAILED'];
+                $code = in_array($e->getMessage(), ['ORDER_ALREADY_DELIVERED', 'SHIPMENT_SCOPE_CHANGED'], true) ? $e->getMessage() : 'SHOP_NOTICE_FAILED';
+                if ($code === 'SHOP_NOTICE_FAILED') error_log('[shop-notice] ' . get_class($e) . ' ' . $e->getMessage());
+                foreach ($ids as $id) $out[] = ['id_order' => $id, 'status' => 'error', 'code' => $code];
             }
         }
         return $out;
+    }
+
+    /**
+     * « Powiadom sklep » / « Wyślij ponownie dane z WDT » (archive) : livraison déjà envoyée → nouvelle version (même clé,
+     * même commandes, ou ancien format d'une commande) ; sinon première expédition de tout le WDT de la commande. Erreurs
+     * remontées à l'appelant (action de l'utilisateur). Commandes passées « W transporcie » ici : journal de la commande.
+     * @return array{mode:string, order_ids:list<int>} mode : resend | first
+     */
+    public function notifyShop(int $orderId, string $reason): array
+    {
+        $order = $this->orders->first(['id' => $orderId]);
+        if (!$order) throw new CustomException('MISSING_ORDER', 'errors', 404);
+        if (empty($order['id_wdt']) && empty($order['shipment_key'])) {
+            // Sans WDT : pas d'envoi depuis la liste (le choix d'une facture de ProductionApp n'est pas repris ici).
+            throw new CustomException('MISSING_INVOICE', 'errors', 404);
+        }
+        if ($this->inTransit->wasDispatched($order)) {
+            $this->inTransit->pushInTransit($orderId);
+            return ['mode' => 'resend', 'order_ids' => [$orderId]];
+        }
+        $members = $this->inTransit->dispatchWdt($orderId);
+        $pending = array_column(array_filter($members, static fn($m) => $m['status'] === CustomerOrderStatus::PENDING), 'id');
+        $this->log($pending, CustomerOrderStatus::IN_TRANSIT, $reason);
+        return ['mode' => 'first', 'order_ids' => array_column($members, 'id')];
     }
 
     private function apply(array $ids, int $status, array $from, string $reason): int
@@ -89,6 +136,13 @@ class OrderFulfilmentService
         if ($ids === []) return 0;
         $changed = $this->orders->setStatus($ids, $status, $from);
         if ($changed === 0) return 0;
+        $this->log($ids, $status, $reason);
+        return $changed;
+    }
+
+    /** Journal de la commande (source system) : nouveau statut et raison. */
+    private function log(array $ids, int $status, string $reason): void
+    {
         $userId = function_exists('user') ? (user('id') ?: null) : null;
         foreach ($ids as $id) {
             $this->changelog->log([
@@ -99,6 +153,5 @@ class OrderFulfilmentService
                 'changed_fields' => json_encode(['after' => ['status' => $status], 'reason' => $reason], JSON_UNESCAPED_UNICODE),
             ]);
         }
-        return $changed;
     }
 }

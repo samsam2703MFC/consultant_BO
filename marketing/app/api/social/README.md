@@ -233,6 +233,82 @@ et `…/specs/2026-12-18-carte-post-textes-positions-animation-design.md` (racin
   bouton bordeaux mène à la connexion commune par SMS puis revient connecté ; le compte de l'ERP passe dessous
   (« Se connecter avec l'ERP »). Sans adresse publiée par le cockpit, l'écran reste celui d'avant.
 
+## Ce qui a changé le 01/01/2027
+
+Maquettes `docs/maquettes/assistant-campagnes-pub/` (validée) et `docs/maquettes/agent-marketing-campagnes-pub/`
+(la correction de l'agent) ; spec `docs/superpowers/specs/2027-01-01-campagnes-pub-agent-cm-design.md` (racine du
+dépôt) ; routes : `docs/API_REGISTRY.md`. Demande de Sam : monter soi-même les campagnes publicitaires, pour les
+magasins et pour la marque, par trois chemins. Ses trois choix devant la maquette : l'agent, il **crée en pause**,
+**siège seul**.
+
+**Qui est l'agent** : le **Spécialiste marketing, MET‑22**. Le lot a d'abord été codé pour le community manager
+(MET‑26) ; Sam l'a corrigé le soir même : « l'agent IA responsable marketing, pas le community manager. Le community
+manager rédige les posts et crée les designs suivant le design system. Le marketing décide quoi, quand et combien. »
+MET‑26 garde donc les posts, les stories et les visuels — et c'est à lui que l'agent passe la main à l'étape 4 quand
+il n'y a pas de publication à reprendre.
+
+- **« Par quoi commencez-vous ? »** (`src/views/social/NouvellePub.tsx`, `ParOuCommencer`) : l'étape 1 de
+  « Nouvelle publicité » s'ouvre désormais sur un écran d'entrée. D'abord **Pour qui** — Un magasin, Plusieurs
+  magasins, La marque (le choix remplit `account`, `boutique` ou `reseau`, et n'est plus redemandé ensuite). Puis
+  trois chemins, le même assistant derrière :
+  1. **Reprendre une campagne** — amène au bloc « Repartir d'une pub existante », déjà là ; il est désactivé s'il
+     n'y a rien à reprendre, et le compte affiché est celui de la liste réelle.
+  2. **Copier telle quelle chez Meta** — une liste et un bouton « Copier, en pause ».
+  3. **Partir d'une idée, avec le spécialiste marketing** — ouvre le panneau de l'agent.
+  L'avertissement du bas n'apparaît que si Meta a signalé quelque chose sur le compte : c'est la note posée par la
+  récupération (`src/metacampagnes.php`), pas une phrase écrite d'avance.
+- **Reprendre une campagne faite hors du module** (`src/pubreprise.php`) : jusqu'ici « Repartir d'une pub
+  existante » écartait d'un trait les campagnes récupérées de Meta — elles n'ont pas de `spec` d'assistant. Le
+  serveur le fabrique maintenant en relisant la campagne chez Meta (campagne, ensembles avec leur `targeting`
+  entier, publicités avec leur `object_story_spec`). La liste est en deux groupes : **Créées ici** et **Faites hors
+  du module (récupérées de Meta)**. Sous la liste, deux lignes : « Repris de Meta : … » et, en rouge, « À refaire,
+  parce que Meta ne le rend pas : … ». Ce qui ne se transpose pas est **nommé**, jamais deviné — les publics
+  enregistrés du compte de l'agence, un dark post à choisir, les réglages de ciblage que le module ne gère pas. À
+  noter : l'import ne demande à Meta que `targeting{geo_locations}`, mais la reprise demande le ciblage entier, donc
+  l'âge, le genre, les centres d'intérêt, les langues et les plateformes se reprennent vraiment. Le brouillon rendu
+  est toujours en `PAUSED`.
+  `GET /pub/reprise/{id}` → `{spec, lu, manque, campagne}` ; 404 si la pub est inconnue, 422 si elle a été créée ici
+  ou si le jeton Meta manque.
+- **Copier telle quelle** (`src/pubreprise.php`) : duplication native de Meta (`POST /{campaign_id}/copies`,
+  `deep_copy`, `status_option=PAUSED`) — copie fidèle et **en pause**. Deux points d'entrée : le chemin 2 de l'écran
+  d'entrée, et le bouton « Copier telle quelle chez Meta » sur la fiche d'une campagne récupérée
+  (`PublicitesView.tsx`, `CopierCampagne`). Ce que dit l'écran, et qui est vrai : la copie revient par la
+  récupération comme une campagne importée, donc **hors des contrôles du module et du Retour sur campagne** ; pour
+  la repasser par les contrôles, il faut la reprendre dans l'assistant à l'étape 1.
+  `POST /pub/copier` `{id, nom?}` → `{metaId, de, statut, lien}` ; 422 sur une pub créée ici, 502 si Meta ne rend
+  pas l'identifiant.
+- **Le spécialiste marketing monte une campagne publicitaire** (`src/pubagent.php`, écran
+  `src/views/social/PanneauMktPub.tsx`) : même mécanique que la publication FB/IG du 18/12/2026 — une question à la
+  fois, déterministe (pas de Claude ici), la conversation gardée (`mar_sa_pub_conversation`, `spec.parAgent` =
+  `MET-22`) et reprise à la dernière question, sur ce poste ou un autre. Le panneau reprend le CSS de `PanneauCm.tsx`
+  et le portrait de MET‑22 (`PORTRAIT_MKT`). Le raccourci **« Avec le spécialiste marketing »** reste dans la barre
+  de l'écran Publicités Meta.
+  - **Sept questions, dans cet ordre** : « Pour qui ? » (Un magasin, Plusieurs magasins, La marque) · « Lequel ? » /
+    « Lesquels ? » (sautée pour la marque : c'est le compte réseau qui paie, donc tous les magasins, même ceux sans
+    compte à eux) · « Elle doit faire quoi ? » (les cinq buts de l'écran, copiés à l'identique pour que les deux
+    chemins donnent la même campagne : faire venir en boutique, envoyer vers le site, récolter des contacts, faire
+    connaître, recevoir des messages) · « On met en avant quoi ? » (vos publications parues sur **toutes** les Pages
+    visées — Meta fait la pub Page par Page, une publication qui manque à l'une ferait échouer la création) ·
+    « On l'appelle comment ? » (80 signes) · « Elle tourne combien de temps ? » (2 semaines, 1 mois, Autres dates) ·
+    « Combien voulez-vous y mettre ? » (refusé sous le minimum que Meta impose au compte, dit en clair avec le
+    plancher). Ce que le point d'entrée sait déjà n'est pas redemandé.
+  - **L'agent n'a aucun chemin à lui vers Meta** : il remplit le même `spec` que l'assistant, le fait passer par les
+    mêmes contrôles (`socPubControles`) et le pose dans la même table ; c'est `socAdCreate` qui crée, et `PAUSED` y
+    est déjà le défaut. Les magasins viennent du réseau, le minimum quotidien du compte publicitaire chez Meta, les
+    visuels des publications que le module a réellement publiées, le bénéficiaire DSA du réglage `meta_dsa`.
+  - **Trois sorties à la création** : `{adId, statut: PAUSED, pub}` ; `{aSuivre: 'etape4', spec}` quand le visuel
+    reste à choisir — il revient au community manager, à l'étape 4, et l'agent ne le devine pas ; `{aSuivre: 'controles', controles}`
+    quand un contrôle bloque, et **rien n'est créé**. C'est le siège qui réveille la campagne.
+  - **Le siège seul** : pas de création depuis l'espace boutique.
+  - Routes : `POST /pub/agent/conversations` `{origine: publicites|campagne, campagneId?, pour?, magasins?}` ·
+    `GET /pub/agent/conversations/en-cours` · `GET /pub/agent/conversations/{id}` (`question`, `connu`, `compte` —
+    devise et minimum quotidien chez Meta) · `POST /pub/agent/conversations/{id}/reponses` `{cle, valeur}` (409 si
+    ce n'est pas la question en cours, 422 si la valeur n'est pas permise) ·
+    `POST /pub/agent/conversations/{id}/abandon` · `POST /pub/agent/conversations/{id}/creer`.
+- **Ce qui n'a pas changé** : le compte publicitaire de l'agence est toujours marqué « impayé » chez Meta
+  (`account_status` 3) et facturé en **złotys** ; tant qu'il ne l'est plus, ce qui est créé ou copié reste sans
+  diffusion. Les montants ne sont pas convertis en euros.
+
 ## Tout est en base : tables `mar_sa_*`
 
 Toutes les données **et toutes les clés** sont stockées et lues dans la base
@@ -261,6 +337,7 @@ Toutes les données **et toutes les clés** sont stockées et lues dans la base
 | `mar_sa_validation` | la validation d'une story du community manager (en_attente, approuvee, refusee, expiree, a_corriger ; échéance = heure prévue ; qui, quand, motif) — 18/12/2026 |
 | `mar_sa_releve` | les relevés J+1 et J+7 de chaque publication de ces stories (portée, interactions, clics, dépense, motif) — 18/12/2026 |
 | `mar_sa_pub_brouillon` | le brouillon de l'assistant « Nouvelle publicité », un par personne (étape, description complète de la pub, heure) |
+| `mar_sa_pub_conversation` | la conversation du spécialiste marketing (MET-22) qui monte une campagne publicitaire (contexte, réponses, statut, pub créée) — 01/01/2027 |
 | `mar_sa_activite` | le journal d'activité |
 
 Chaque table a des colonnes typées (lisibles en SQL) et une colonne `data` qui
@@ -389,6 +466,9 @@ Le navigateur n'appelle **jamais** Meta. Référence complète des appels :
   (`{act}/delivery_estimate` : taille du public, courbe de diffusion lue au budget de chaque boutique ; sans Meta,
   `source: module`) · `POST /pub/traduire` {message, headline, description} (proposition NL de la rédaction IA, à
   relire ; un texte qui perd une variable est écarté) · `GET /pub/publics`.
+
+  Depuis le 01/01/2027, l'étape 1 s'ouvre sur « Par quoi commencez-vous ? » (pour qui, puis reprendre / copier /
+  le community manager) : voir « Ce qui a changé le 01/01/2027 ».
 
 - **Repost automatique** (écran « Repost automatique », `public/SA Repost.dc.html`, `src/repost.php` ;
   menu du Marketing : Réseaux sociaux › Repost automatique) — chaque nouvelle publication de la Page
@@ -1107,6 +1187,8 @@ src/
   vues.php         vues d'une Page (jour par jour), d'un Instagram et de chaque publication (en direct)
   franchise.php    espace franchisé : règles, modèles, accès, sessions, publication depuis un modèle
   cmpublication.php  publication par le community manager : conversation, soumission, validation, suivi, relevés
+  pubreprise.php   reprendre une campagne faite hors du module (spec relue chez Meta) et la copier telle quelle
+  pubagent.php     le community manager monte une campagne publicitaire : conversation, création en pause
   anime.php        posts animés : SVG animé, rendu par la régie, versement dans la médiathèque de TF Buddy
   api.php          routes
 bin/               cron.php, deploy.sh, franchisee-build.sh, tests.php
