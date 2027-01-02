@@ -41,7 +41,9 @@ LE RÉTRO-PLANNING          tout se calcule à rebours du premier jour de la pé
 |---|---|---|---|
 | L’année | une **période** | un mois (l’en-tête ou une case vide) | elle change de mois, et de trimestre s’il le faut ; l’agent dit ce que ça coûte |
 | L’année | une **gamme** | un mois | elle se décale ; l’agent dit si elle est à cheval sur deux trimestres |
-| Le trimestre | un **produit**, une **promotion**, un **tag** | la zone d’une période | il s’y relie ; l’agent rappelle la règle (photo de la médiathèque, promotion jamais recopiée) |
+| Le trimestre | une **promotion**, un **tag** | la zone d’une période | il s’y relie ; l’agent rappelle la règle (la promotion n’est jamais recopiée) |
+| La période | un **produit** du webshop | la grille des produits | il s’y relie avec les dates de la période, que l’on change ensuite ligne par ligne |
+| La période | **toute une catégorie** | la grille des produits | elle s’y relie ; la promotion portera sur `category_ids` et suivra les produits qui y entrent |
 | Le rétro-planning | une **pièce** | une échéance (J − 15 … jour J) | son délai change ; l’agent alerte si l’imprimeur ne suivra pas |
 
 Un dépôt qui chevauche n’efface jamais ce qui était là : la ligne se dédouble. Cliquer sur un trimestre l’ouvre,
@@ -63,6 +65,54 @@ C’est ce que Sam a demandé les 02/01/2027, avec trois autres corrections : la
 « Créer l’année » ne se répète plus dans la barre du haut (il reste dans le rail et dans la fiche de droite), et
 cliquer un trimestre de la frise l’ouvre — cela ne marchait que sur les cases que l’on peut glisser.
 
+## La période : les produits, leurs dates, leurs promotions
+
+Demandé le 02/01/2027 : « dans la période spécifique je dois pouvoir ajouter les produits (catégorie produit) avec
+date range from to, directement on montre la photo qu’on a sur le webshop ; si on a une promotion reliée, si pas
+un + avec la possibilité de créer une promotion (vérifier l’API manager promotion TF Buddy). »
+
+Une période s’ouvre depuis la frise ou depuis la carte du trimestre. Chaque produit y est **une ligne** : sa photo
+du webshop, sa catégorie, son prix TVAC, **ses propres dates** dans la période, et soit sa promotion, soit un
+« + Créer une promotion ». À droite, les catégories ; dedans, les produits, que l’on glisse. On peut aussi glisser
+**toute une catégorie** — « catégorie produit » se lit des deux façons, et TF Buddy accepte les deux (`product_ids`
+et `category_ids`).
+
+Pourquoi des dates par produit : la galette court du 29 décembre au 6 janvier, mais une pâtisserie de Saint‑Valentin
+ne sort que sur les cinq derniers jours de sa période. Une seule plage pour toute la période ne suffit pas.
+
+### Ce qui a été vérifié chez TF Buddy (02/01/2027)
+
+| Vérifié | Comment | Résultat |
+|---|---|---|
+| Les photos | `GET /api/v1/shops/2/products/available?include=webshop` | 200 · 501 produits, 259 au webshop, **196 avec une photo** (`webshop_image.url`, bucket R2 public) |
+| Les catégories | `GET /api/v1/product-categories` | 200 · **82 catégories** (`id`, `name`, `is_active`…) |
+| Les magasins | `GET /api/v1/shops` | 200 · **4** : Berdiff s.a. (2), Max & Sandra De Cnop (3), Neutralles SRL (4), Antalramo s.r.l. (5) |
+| Les promotions | `GET /api/v1/admin/promotions/{buy-x-get-y, bundles, quantity, scheduled-product-discount}` et `/admin/voucher-campaigns` | **401** depuis ici — les routes `/admin/*` veulent le compte admin, depuis le serveur du cockpit |
+
+Donc : **les douze produits de la maquette sont réels**, lus ce jour-là, avec leur vraie photo (recadrée en carré
+de 168 px et mise en `data:` pour que la page tienne seule). Le chiffre de droite dans le panneau des catégories est
+celui de TF Buddy, celui de gauche ce que la maquette embarque.
+
+### La création d’une promotion
+
+La modale propose les **cinq sortes** et n’affiche, pour chacune, **que les champs que TF Buddy documente vraiment** :
+
+| Sorte | Route | Dates ? | D’où viennent les champs |
+|---|---|---|---|
+| X achetés = Y | `/admin/promotions/buy-x-get-y` | oui | **prouvé** : `consultant/bin/creer_promotion.php` en crée en production (`trigger` / `reward`, `selection_strategy`, `shop_scope_type`…) |
+| Remise programmée | `/admin/promotions/scheduled-product-discount` | oui | sonde du panel (`promos_doc.php`) |
+| Bundle | `/admin/promotions/bundles` | **non** — jour de semaine et heures | sonde du panel |
+| Remise quantité | `/admin/promotions/quantity` | **aucune** | sonde du panel |
+| Campagne de bons | `/admin/voucher-campaigns` | oui | sonde du panel |
+
+La modale **montre le corps JSON qui partirait**, construit à partir du formulaire. Là où la valeur exacte n’est pas
+connue (le `promotion_type` des quatre autres sortes), elle écrit `<à confirmer>` plutôt que d’inventer. Et elle
+rappelle ce que fait déjà le cockpit : chercher une promotion du même nom, ne rien écrire si elle est identique, ne
+la réécrire qu’avec `--remplacer`, ne rien faire du tout s’il y en a deux.
+
+**Ce que TF Buddy n’a pas** : aucun champ ne relie une promotion à une opération marketing. Le lien période ↔
+promotion vit donc dans une table `mar_`, d’un seul côté.
+
 ## Le design system, et rien d’autre
 
 Jetons repris tels quels de `docs/DESIGN_SYSTEM.md` ; le rail suit `marketing/app/src/styles/rail.css` (246 px,
@@ -79,11 +129,14 @@ publiée ailleurs. La maquette la déclare quand même en premier, puis `system-
 **Lu dans le dépôt** — les quatre saisons de treize semaines et leurs dates (`shared/src/data/fidelite_bingo.json`),
 les treize semaines de l’hiver avec leur produit et leur jour de fête, les règles du bingo (une case par semaine dès
 10 €, un bon toutes les trois cases, le super bon à 13/13 — « valeurs de départ, à valider » dit le fichier), les
-cinq sortes de Happy Promotion et leurs contraintes (`marketing/src/promos_doc.php`, sonde du 23/10/2026), les
-quatre magasins, les formats des surfaces.
+cinq sortes de Happy Promotion et leurs contraintes (`marketing/src/promos_doc.php`, sonde du 23/10/2026), le corps
+d’une promotion « X achetés = Y » (`consultant/bin/creer_promotion.php`), les formats des surfaces.
 
-**Posé pour la maquette** — les neuf périodes de 2027 et leurs dates, les cinq gammes, tous les compteurs (pièces,
-médias, produits), les délais du rétro-planning. Aucun chiffre n’a été lu en caisse. Les délais d’imprimeur
+**Lu chez TF Buddy le 02/01/2027** — les douze produits et leurs photos, les 82 catégories et leurs effectifs, les
+quatre magasins et leurs identifiants (tableau plus haut).
+
+**Posé pour la maquette** — les neuf périodes de 2027 et leurs dates, les cinq gammes, les compteurs de pièces et de
+médias, les délais du rétro-planning, et les promotions d’exemple (leur nom, leurs quantités). Aucun chiffre n’a été lu en caisse. Les délais d’imprimeur
 surtout sont à confirmer : ils décident de tout le reste.
 
 ## Tranché par Sam
@@ -92,6 +145,8 @@ surtout sont à confirmer : ils décident de tout le reste.
 - **MET‑22 propose, Sam valide.** MET‑26, le community manager, rédige et dessine.
 - Les **bâches** font partie des surfaces ; le **calendrier éditorial** disparaît, absorbé par « Réseaux sociaux ».
 - **Happy Promotion** est le module promotions de TF Buddy : on relie, on ne ressaisit pas.
+- Dans une période : les **produits par catégorie**, avec leur propre plage de dates, la **photo du webshop**, et la
+  promotion reliée ou un « + » pour la créer (02/01/2027).
 
 ## Ce qui reste à décider
 
@@ -103,11 +158,16 @@ surtout sont à confirmer : ils décident de tout le reste.
 4. **Jusqu’où l’agent programme seul.** La maquette s’arrête à « il produit, vous validez ». Les surfaces sans
    risque (écrans, bandeau webshop) pourraient partir sans vous.
 5. **Reprise de l’existant.** 2027 se remonte-t-elle des campagnes déjà saisies, ou chaque trimestre part-il à blanc ?
+6. **Les 63 produits du webshop sans photo.** Un produit relié sans photo affiche « pas de photo au webshop » : qui
+   la dépose, et où — la médiathèque de TF Buddy, ou la fiche produit ?
+7. **Les quatre sortes de promotion jamais créées d’ici.** Seule « X achetés = Y » est prouvée. Avant de s’appuyer
+   sur un bundle ou une remise quantité, il faut en créer une sur un seul magasin et regarder ce que TF Buddy rend.
+8. **Une gamme porte-t-elle aussi des produits ?** Ici, seules les périodes en ont.
 
 ## Refaire les captures
 
 ```bash
-node essai.cjs   # 18 vérifications : les dépôts, le formulaire, l’assistant, puis les captures
+node essai.cjs   # 30 vérifications : les dépôts, le formulaire, la période, la promotion, l’assistant, les captures
 ```
 
 La recette ouvre la page dans un vrai navigateur, fait chaque geste au pointeur et vérifie qu’il agit — un geste

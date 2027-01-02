@@ -125,16 +125,62 @@ const dit = (p) => p.locator('.vue.is-on .js-dit').textContent()
   await p.locator('#modale [data-creer]').click(); await p.waitForTimeout(220)
   verifier('une gamme à cheval est signalée comme telle', (await dit(p)).includes('à cheval'), (await dit(p)).slice(0, 90))
 
-  console.log('\nLe trimestre : relier un produit, une promotion')
+  console.log('\nLe trimestre : relier une promotion de saison')
   await p.locator('.case--tri', { hasText: 'Hiver 26' }).click(); await p.waitForTimeout(220)
-  avant = await dit(p)
-  await glisser(p, '.jeton[data-titre="Crêpes"]', '.per__zone[data-periode="valentin"]')
-  verifier('un produit se relie à une période', (await dit(p)) !== avant, (await dit(p)).slice(0, 80))
   avant = await dit(p)
   await glisser(p, '.jeton[data-titre="Menu de midi"]', '.per__zone[data-periode="galette"]')
   verifier('une promotion se relie, et sa sorte est rappelée',
     (await dit(p)).includes('Bundle'), (await dit(p)).slice(0, 90))
   await p.screenshot({ path: D + '2-trimestre.png', fullPage: true })
+
+  console.log('\nLa période : ses produits, leurs dates, leurs promotions')
+  await p.locator('.per button[data-ouvre="periode"]').first().click(); await p.waitForTimeout(250)
+  verifier('la période s’ouvre sur ses produits', await p.locator('.prods').isVisible())
+  verifier('la photo vient du webshop, pas d’un dessin',
+    (await p.locator('.prod__img:not(.prod__img--non)').count()) > 0,
+    (await p.locator('.prod__img').first().getAttribute('src') || '').slice(0, 24))
+  verifier('les catégories portent l’effectif réel de TF Buddy',
+    (await p.locator('.cat', { hasText: 'Viennoiserie' }).textContent()).includes('/ 14'))
+
+  await p.locator('.cat', { hasText: 'Viennoiserie' }).click(); await p.waitForTimeout(180)
+  avant = await dit(p)
+  await glisser(p, '.mini[data-titre="Croissant"]', '.prods')
+  verifier('un produit se relie avec les dates de la période',
+    (await dit(p)).includes('Croissant') && (await dit(p)).includes('webshop'), (await dit(p)).slice(0, 95))
+  avant = await dit(p)
+  await glisser(p, '.jeton[data-titre^="Catégorie"]', '.prods')
+  verifier('une catégorie entière se relie, par category_ids',
+    (await dit(p)).includes('category_ids'), (await dit(p)).slice(0, 95))
+
+  await p.locator('.prod input[data-date="au"]').first().fill('2027-01-03'); await p.waitForTimeout(200)
+  verifier('un produit porte ses propres dates dans la période',
+    (await dit(p)).includes('3 janv.'), (await dit(p)).slice(0, 95))
+
+  console.log('\nCréer une promotion — Happy Promotion')
+  await p.locator('.prod__ajout').first().click(); await p.waitForTimeout(250)
+  verifier('les cinq sortes sont proposées', (await p.locator('#pmSorte button').count()) === 5)
+  let corps = await p.locator('.corps').textContent()
+  verifier('le corps « X achetés = Y » porte les champs prouvés',
+    corps.includes('BUY_X_GET_Y') && corps.includes('shop_scope_type') && corps.includes('selection_strategy'),
+    corps.replace(/\s+/g, ' ').slice(0, 80))
+  await p.locator('#pmSorte button[data-sorte="quantity"]').click(); await p.waitForTimeout(180)
+  verifier('une sorte sans dates grise les dates', await p.locator('#pmDu').isDisabled())
+  corps = await p.locator('.corps').textContent()
+  verifier('et son corps n’invente aucune date',
+    !corps.includes('valid_from') && corps.includes('eligible_category_ids') === false
+      ? corps.includes('eligible_product_ids') : !corps.includes('valid_from'),
+    corps.replace(/\s+/g, ' ').slice(0, 80))
+  await p.locator('#pmSorte button[data-sorte="buy-x-get-y"]').click(); await p.waitForTimeout(150)
+  await p.locator('#pmShops button[data-tous="0"]').click(); await p.waitForTimeout(180)
+  verifier('les quatre magasins sont ceux de TF Buddy',
+    (await p.locator('#pmQui button').count()) === 4 &&
+    (await p.locator('#pmQui').textContent()).includes('Berdiff'))
+  await p.locator('#modale').screenshot({ path: D + '7-creer-promotion.png' })
+  await p.locator('[data-promo-ok]').click(); await p.waitForTimeout(250)
+  verifier('la promotion est reliée, et l’on rappelle qui l’écrit',
+    (await dit(p)).includes('compte admin'), (await dit(p)).slice(0, 110))
+  verifier('elle s’affiche sur la carte du produit', (await p.locator('.prod__promo').count()) >= 2)
+  await p.screenshot({ path: D + '6-periode.png', fullPage: true })
 
   console.log('\nLe rétro-planning')
   await p.locator('.sidebar__item[data-vue="retro"]').click(); await p.waitForTimeout(220)
