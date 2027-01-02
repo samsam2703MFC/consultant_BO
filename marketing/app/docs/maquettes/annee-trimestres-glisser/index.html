@@ -151,6 +151,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .prod__dates label{display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:var(--muted);min-width:0}
 .prod__dates input{height:30px;padding:0 7px;border:1px solid var(--line);border-radius:7px;background:#fff;
   font:inherit;font-size:12px;color:var(--ink);min-width:0}
+.prod--hors{border-color:var(--prize)}
+.prod__hors{margin:7px 0 0;font-size:11px;line-height:1.35;color:var(--prize-ink);background:var(--prize-soft);
+  border-radius:6px;padding:5px 8px}
 .prod__promo{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;margin-top:9px}
 .prod__promo i{font-style:normal;color:var(--muted);font-size:11px}
 .prod__promo .btn{margin-left:auto}
@@ -277,7 +280,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
     <main class="body">
       <section class="vue" id="vue-annee"></section>
       <section class="vue" id="vue-trimestre"></section>
-      <section class="vue" id="vue-periode"></section>
+      <section class="vue" id="vue-porteur"></section>
       <section class="vue" id="vue-retro"></section>
     </main>
   </div>
@@ -381,13 +384,22 @@ const DEPART = {
   /* Une gamme ne suit pas le trimestre : elle commence et finit quand le produit
      entre et sort de la carte — d’où des bornes à cheval sur deux trimestres. */
   gammes: [
-    { id:'g-hiver',    nom:'Gamme d’hiver',        de:1, a:2,  produits:9 },
-    { id:'g-printemps',nom:'Gamme de printemps',   de:3, a:4,  produits:7 },
-    { id:'g-terrasse', nom:'Terrasse & salades',   de:5, a:8,  produits:11 },
-    { id:'g-gouter',   nom:'Rentrée & goûters',    de:9, a:10, produits:8 },
-    { id:'g-fetes',    nom:'Gamme des fêtes',      de:11,a:12, produits:12 },
+    { id:'g-hiver',    nom:'Gamme d’hiver',      de:1, a:2,
+      produits:[{ id:6700263, du:'2027-01-01', au:'2027-02-28', promo:null }] },
+    { id:'g-printemps',nom:'Gamme de printemps', de:3, a:4,  produits:[] },
+    { id:'g-terrasse', nom:'Terrasse & salades', de:5, a:8,  produits:[] },
+    { id:'g-gouter',   nom:'Rentrée & goûters',  de:9, a:10,
+      produits:[{ cat:'Viennoiserie Ind.', du:'2027-09-01', au:'2027-10-31', promo:null }] },
+    { id:'g-fetes',    nom:'Gamme des fêtes',    de:11,a:12,
+      produits:[
+        { id:4100001, du:'2027-11-22', au:'2027-12-26', promo:null },
+        { id:6700139, du:'2027-11-22', au:'2027-12-26', promo:null },
+        { id:4100003, du:'2027-11-22', au:'2027-12-26', promo:null },
+      ] },
   ],
   categorie: 'Galettes',   // la catégorie ouverte dans le panneau « à ajouter »
+  porte: 'periode',        // l’écran des produits montre une période ou une gamme
+  gamme: 'g-fetes',        // la gamme ouverte
   promosLibres: [
     { id:'r1', nom:'La crêpe du 2 février', sorte:'Remise programmée', date:true },
     { id:'r2', nom:'Menu de midi', sorte:'Bundle', date:false },
@@ -472,8 +484,8 @@ const ICONES = {
 
 const RAIL = [
   ['L’année', [['Calendrier de l’année','cal','annee'],['Tableau de bord','board'],['Médiathèque','photo']]],
-  ['Le trimestre', [['Campagne commerciale','camp','trimestre'],['Périodes','grille','periode'],
-    ['Gammes de produits','livre'],['Bingo & fidélité','gens']]],
+  ['Le trimestre', [['Campagne commerciale','camp','trimestre'],['Périodes','grille','porteur','periode'],
+    ['Gammes de produits','livre','porteur','gamme'],['Bingo & fidélité','gens']]],
   ['La production', [['Rétro‑planning','boucle','retro'],['Lots à valider','controle'],['Actions & promos','offres']]],
   ['Les surfaces', [['Réseaux sociaux','grille'],['Écrans magasin','ecran'],['Imprimés & bâches','livre'],
     ['Newsletter & SMS','form'],['Publicités Meta','video']]],
@@ -484,8 +496,9 @@ const RAIL = [
 function railHtml() {
   return RAIL.map(([titre, items]) => `
     <div class="sidebar__group"><div class="sidebar__group-label">${titre}</div>
-      ${items.map(([nom, ico, vue]) => `
-        <button class="sidebar__item${vue === E.vue ? ' is-active' : ''}"${vue ? ` data-vue="${vue}"` : ''}>
+      ${items.map(([nom, ico, vue, pte]) => `
+        <button class="sidebar__item${vue === E.vue && (!pte || pte === E.porte) ? ' is-active' : ''}"${
+          vue ? ` data-vue="${vue}"` : ''}${pte ? ` data-porte="${pte}"` : ''}>
           <svg class="ico" viewBox="0 0 20 20">${ICONES[ico] || ''}</svg>
           <span class="sidebar__item-label">${nom}</span>
           ${vue === 'retro' ? `<span class="sidebar__count">${enRetard().length || ''}</span>` : ''}
@@ -533,6 +546,8 @@ const enJour = (iso) => {
   const d = new Date(iso + 'T12:00:00'), t = JOURMOIS.format(d).replace('.', '.')
   return d.getDate() === 1 ? t.replace(/^1(?!er)/, '1er') : t
 }
+/* « 30 nov. » finit déjà par un point, « 14 juin » non : on n’en met pas deux. */
+const point = (t) => (/\.$/.test(t) ? t : t + '.')
 const jours = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000) + 1
 
 /* La saison qui contient cette date, et son rang de semaine (S1 à S13). */
@@ -652,18 +667,20 @@ function deposer(charge, cible) {
     rendre()
   }
 
-  else if (['produit', 'categorie', 'promo', 'tag'].includes(charge.type) && d.periode) {
-    const p = periode(d.periode)
+  else if (['produit', 'categorie', 'promo', 'tag'].includes(charge.type) && (d.periode || d.pour === 'porteur')) {
+    const p = d.pour === 'porteur' ? porte() : periode(d.periode)
+    const quoi = d.pour === 'porteur' && estGamme() ? 'la gamme' : 'la période'
+    const b = bornes(p)
     if (charge.type === 'produit') {
       if (p.produits.some((l) => l.id === charge.id)) return
       const pr = produit(charge.id)
-      p.produits.push({ id: charge.id, du: p.du || null, au: p.au || null, promo: null })
-      dit(`« ${pr.nom} » est relié à « ${p.nom} », du ${p.du ? enJour(p.du) : '—'} au ${p.au ? enJour(p.au) : '—'} — ` +
+      p.produits.push({ id: charge.id, du: b.du, au: b.au, promo: null })
+      dit(`« ${pr.nom} » est relié à « ${p.nom} », du ${enJour(b.du)} au ${enJour(b.au)} — ` +
         (pr.img ? 'Sa photo est celle du webshop.' : 'Il n’a pas de photo au webshop : à déposer dans la médiathèque.') +
         ' Donnez-lui ses dates, et sa promotion s’il en faut une.')
     } else if (charge.type === 'categorie') {
       if (p.produits.some((l) => l.cat === charge.cat)) return
-      p.produits.push({ cat: charge.cat, du: p.du || null, au: p.au || null, promo: null })
+      p.produits.push({ cat: charge.cat, du: b.du, au: b.au, promo: null })
       dit(`Toute la catégorie « ${charge.cat} » (${nbCat(charge.cat)} produits) est reliée à « ${p.nom} ». ` +
         'Une promotion sur une catégorie passe par `category_ids` : elle suivra les produits qui y entrent.')
     } else if (charge.type === 'promo') {
@@ -702,7 +719,8 @@ function clic(src) {
   const d = p.dataset
   if (d.ouvre === 'trimestre') { E.trimestre = d.id; aller('trimestre') }
   if (d.ouvre === 'retro') { E.periode = d.id; aller('retro') }
-  if (d.ouvre === 'periode') { E.periode = d.id; aller('periode') }
+  if (d.ouvre === 'periode') { E.periode = d.id; E.porte = 'periode'; aller('porteur') }
+  if (d.ouvre === 'gamme') { E.gamme = d.id; E.porte = 'gamme'; aller('porteur') }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -731,7 +749,7 @@ function vueAnnee() {
 
   const caseG = (o) => `<div class="case case--gamme" style="grid-column:span ${o.a - o.de + 1}"
     data-glisse='${JSON.stringify({ type: 'gamme', id: o.g.id })}' data-titre="${o.g.nom}"
-    title="Glissez sur un mois">${o.g.nom} <i style="font-style:normal;color:var(--muted)">· ${o.g.produits}</i></div>`
+    data-ouvre="gamme" data-id="${o.g.id}" title="Glissez sur un mois · cliquez pour l’ouvrir">${o.g.nom} <i style="font-style:normal;color:var(--muted)">· ${o.g.produits.length}</i></div>`
 
   const lignes = (tab, faire, recoit, titre) => tab.map((l, i) =>
     `<div class="frise__ligne">${i ? '' : titre +
@@ -849,9 +867,9 @@ function vueTrimestre() {
             <thead><tr><th>Gamme</th><th>Du</th><th>Au</th><th>Trimestres</th><th class="num">Produits</th></tr></thead>
             <tbody>${gammes.map((g) => {
               const t1 = trimestreDuMois(g.de), t2 = trimestreDuMois(g.a)
-              return `<tr><td>${g.nom}</td><td class="gris">${MOIS[g.de - 1]}</td><td class="gris">${MOIS[g.a - 1]}</td>
+              return `<tr data-ouvre="gamme" data-id="${g.id}" style="cursor:pointer"><td>${g.nom}</td><td class="gris">${MOIS[g.de - 1]}</td><td class="gris">${MOIS[g.a - 1]}</td>
                 <td class="${t1.id === t2.id ? 'gris' : 'att'}">${t1.id === t2.id ? t1.nom : t1.nom + ' → ' + t2.nom}</td>
-                <td class="num">${g.produits}</td></tr>`
+                <td class="num">${g.produits.length}</td></tr>`
             }).join('')}</tbody>
             <tfoot><tr><td colspan="5">Une gamme à cheval sur deux trimestres est normale : elle suit le produit, pas le calendrier</td></tr></tfoot>
           </table>
@@ -902,6 +920,16 @@ const SORTES = {
     dit: 'Des codes à distribuer, avec leurs limites d’usage. Route à part : /admin/voucher-campaigns.' },
 }
 
+const gamme = (id) => E.gammes.find((g) => g.id === id)
+/* Ce que l’écran des produits montre : une période ou une gamme. Les deux portent
+   des produits, avec leurs dates et leurs promotions ; seules leurs bornes diffèrent. */
+const porte = () => (E.porte === 'gamme' ? gamme(E.gamme) : periode(E.periode))
+const estGamme = () => E.porte === 'gamme'
+/* Une gamme est bornée au mois : on en tire le premier et le dernier jour. */
+const dernierJour = (m) => new Date(2027, m, 0).getDate()
+const bornes = (o) => o.du ? { du: o.du, au: o.au }
+  : { du: `2027-${String(o.de).padStart(2, '0')}-01`,
+      au: `2027-${String(o.a).padStart(2, '0')}-${dernierJour(o.a)}` }
 const cible = (l) => l.id ? { product_ids: [l.id], category_ids: [] }
                           : { product_ids: [], category_ids: ['<id de « ' + l.cat + ' »>'] }
 const nomLigne = (l) => l.id ? produit(l.id).nom : 'Catégorie ' + l.cat
@@ -950,16 +978,20 @@ function corpsPromo(f, l) {
   }
 }
 
-function vuePeriode() {
-  const p = periode(E.periode)
-  const t = (p.du && trimestreDeDate(p.du)) || trimestreDuMois(p.mois)
+function vuePorteur() {
+  const p = porte()
+  const t = estGamme() ? trimestreDuMois(p.de) : ((p.du && trimestreDeDate(p.du)) || trimestreDuMois(p.mois))
   const relies = new Set(p.produits.filter((l) => l.id).map((l) => l.id))
   const dansCat = PRODUITS.filter((x) => x.cat === E.categorie)
-  const nbPromos = p.promos.length + p.produits.filter((l) => l.promo).length
+  const nbPromos = (p.promos || []).length + p.produits.filter((l) => l.promo).length
 
+  const B = bornes(p)
+  /* Une ligne peut sortir des bornes de ce qui la porte : après un déplacement de
+     la gamme, surtout. On le dit plutôt que de recaler les dates dans le dos. */
+  const hors = (l) => (l.du && l.du < B.du) || (l.au && l.au > B.au)
   const carte = (l, i) => {
     const pr = l.id ? produit(l.id) : null
-    return `<div class="prod">
+    return `<div class="prod${hors(l) ? ' prod--hors' : ''}">
       ${pr && pr.img ? `<img class="prod__img" src="${pr.img}" alt="${pr.nom}">`
         : `<div class="prod__img prod__img--non">${l.id ? 'pas de photo<br>au webshop' : nbCat(l.cat) + '<br>produits'}</div>`}
       <div class="prod__corps">
@@ -972,6 +1004,8 @@ function vuePeriode() {
           <label>Du<input type="date" data-date="du" data-ligne="${i}" value="${l.du || ''}"></label>
           <label>Au<input type="date" data-date="au" data-ligne="${i}" value="${l.au || ''}"></label>
         </div>
+        ${hors(l) ? `<p class="prod__hors">Hors des bornes : ${estGamme() ? 'la gamme' : 'la période'}
+          court du ${enJour(B.du)} au ${point(enJour(B.au))}</p>` : ''}
         ${l.promo
           ? `<div class="prod__promo"><span class="pt"></span>${l.promo.nom}
                <i>${SORTES[l.promo.sorte].nom}</i>
@@ -981,30 +1015,43 @@ function vuePeriode() {
     </div>`
   }
 
-  $('#vue-periode').innerHTML = `
+  $('#vue-porteur').innerHTML = `
     ${agent(E.dit)}
     <div class="deux" style="grid-template-columns:1fr 300px">
       <div>
         <div class="card card--plat">
-          <p class="lab">Les produits de la période — glissez-en un, ou toute une catégorie</p>
-          <div class="prods" data-recoit="produit categorie" data-periode="${p.id}">
+          <p class="lab">Les produits de ${estGamme() ? 'la gamme' : 'la période'} — glissez-en un, ou toute une catégorie</p>
+          <div class="prods" data-recoit="produit categorie" data-pour="porteur">
             ${p.produits.map(carte).join('') || '<p class="note" style="padding:0 6px">Aucun produit. Glissez-en un depuis la droite.</p>'}
           </div>
-          <p class="note" style="padding:0 6px">Chaque produit porte <b>ses propres dates</b> dans la période : la galette
-            court du 29 décembre au 6 janvier, une pâtisserie de Saint‑Valentin sur les cinq derniers jours. La photo est
-            celle du <b>webshop</b> (<code>webshop_image</code> de TF Buddy) — on ne la redessine pas.</p>
+          <p class="note" style="padding:0 6px">${estGamme()
+            ? `Chaque produit porte <b>ses propres dates</b> dans la gamme : la gamme ouvre et ferme la carte, mais un
+               produit peut n’y rester qu’un mois — les cougnous s’arrêtent le 26 décembre quand la gamme tient jusqu’au 31.
+               Une gamme n’a pas de jour d’ouverture : ses bornes par défaut sont le premier et le dernier jour de ses mois.`
+            : `Chaque produit porte <b>ses propres dates</b> dans la période : la galette court du 29 décembre au 6 janvier,
+               une pâtisserie de Saint‑Valentin sur les cinq derniers jours.`}
+            La photo est celle du <b>webshop</b> (<code>webshop_image</code> de TF Buddy) — on ne la redessine pas.</p>
         </div>
 
         <div class="card">
           <p class="lab" style="padding:0">Ce qui en descend</p>
-          <div class="fait"><span>Pièces à produire</span><b>${p.pieces}</b></div>
+          ${estGamme()
+            ? `<div class="fait"><span>Sur la carte</span><b>${MOIS[p.de - 1]} → ${MOIS[p.a - 1]}</b></div>
+               <div class="fait"><span>Trimestres traversés</span><b>${
+                 trimestreDuMois(p.de).id === trimestreDuMois(p.a).id ? trimestreDuMois(p.de).nom
+                   : trimestreDuMois(p.de).nom + ' → ' + trimestreDuMois(p.a).nom}</b></div>`
+            : `<div class="fait"><span>Pièces à produire</span><b>${p.pieces}</b></div>`}
           <div class="fait"><span>Produits reliés</span><b>${p.produits.length}</b></div>
           <div class="fait"><span>Promotions reliées</span><b>${nbPromos}</b></div>
-          <div class="fait"><span>Tag de la médiathèque</span><b><span class="jeton jeton--tag" style="padding:2px 7px"><b>${p.tag}</b></span></b></div>
+          ${estGamme() ? '' : `<div class="fait"><span>Tag de la médiathèque</span><b><span class="jeton jeton--tag" style="padding:2px 7px"><b>${p.tag}</b></span></b></div>`}
           <div style="display:flex;gap:8px;margin-top:12px">
-            <button class="btn btn--sm" data-ouvre="retro" data-id="${p.id}">Le rétro‑planning</button>
+            ${estGamme()
+              ? '<button class="btn btn--sm" data-ouvre="annee">La frise de l’année</button>'
+              : `<button class="btn btn--sm" data-ouvre="retro" data-id="${p.id}">Le rétro‑planning</button>`}
             <button class="btn btn--sm btn--primary">Lancer la production</button>
           </div>
+          ${estGamme() ? `<p class="note" style="margin:11px 0 0">Une gamme ne porte pas de tag ni d’illustration : ce
+            n’est pas une action, c’est ce qui est sur la carte. Ses pièces, s’il lui en faut, restent à décider.</p>` : ''}
         </div>
       </div>
 
@@ -1249,7 +1296,7 @@ function creer() {
   } else {
     const de = +$('#ajDe').value, a = +$('#ajA').value
     if (a < de) return dire('Le dernier mois vient après le premier.')
-    E.gammes.push({ id: 'g' + Date.now(), nom, de, a, produits: 0 })
+    E.gammes.push({ id: 'g' + Date.now(), nom, de, a, produits: [] })
     const t1 = trimestreDuMois(de), t2 = trimestreDuMois(a)
     dit(`« ${nom} » court de ${MOIS[de - 1]} à ${MOIS[a - 1]}` +
       (t1.id === t2.id ? `, dans le seul ${t1.nom}.` : ` — à cheval sur ${t1.nom} et ${t2.nom}.`) +
@@ -1273,19 +1320,20 @@ let promoF = { sorte: 'buy-x-get-y', nom: '', description: '', du: null, au: nul
                achat: 2, offert: 1, remise: 20, prix: '9.90', tous: true, magasins: [2, 3] }
 
 function ouvrirPromo(i) {
-  const p = periode(E.periode), l = p.produits[i]
+  const p = porte(), l = p.produits[i]
   promoI = i
   if (l.promo) promoF = { ...promoF, ...l.promo.f, sorte: l.promo.sorte, nom: l.promo.nom }
   else {
     promoF = { ...promoF, sorte: 'buy-x-get-y', nom: p.nom + ' — ' + nomLigne(l),
-      description: 'Posée depuis la période « ' + p.nom + ' ».', du: l.du, au: l.au }
+      description: 'Posée depuis ' + (estGamme() ? 'la gamme' : 'la période') + ' « ' + p.nom + ' ».',
+      du: l.du, au: l.au }
   }
   dessinerPromo()
   $('#voile').classList.add('is-on'); $('#modale').hidden = false
 }
 
 function dessinerPromo() {
-  const p = periode(E.periode), l = p.produits[promoI], S = SORTES[promoF.sorte]
+  const p = porte(), l = p.produits[promoI], S = SORTES[promoF.sorte]
   const champs = promoF.sorte === 'buy-x-get-y'
     ? `<label class="champ">Achetés<input id="pmAchat" type="number" min="1" value="${promoF.achat}"></label>
        <label class="champ">Offerts<input id="pmOffert" type="number" min="1" value="${promoF.offert}"></label>`
@@ -1360,7 +1408,7 @@ function lirePromo() {
 
 function validerPromo() {
   lirePromo()
-  const p = periode(E.periode), l = p.produits[promoI], S = SORTES[promoF.sorte]
+  const p = porte(), l = p.produits[promoI], S = SORTES[promoF.sorte]
   l.promo = { nom: promoF.nom, sorte: promoF.sorte, f: { ...promoF } }
   dit(`« ${promoF.nom} » (${S.nom}) est reliée à « ${nomLigne(l)} ». ` +
     (S.dates ? `Elle court du ${promoF.du ? enJour(promoF.du) : '—'} au ${promoF.au ? enJour(promoF.au) : '—'} — `
@@ -1377,29 +1425,32 @@ function validerPromo() {
 const TITRES = {
   annee: ['Vue réseau', 'L’année'],
   trimestre: ['Le trimestre', 'Campagne commerciale'],
-  periode: ['La période', 'Une action spéciale'],
+  porteur: ['La période', 'Une action spéciale'],
   retro: ['La production', 'Rétro‑planning'],
 }
 
 function rendre() {
   $('#rail').innerHTML = railHtml()
   const [k, t] = TITRES[E.vue]
-  $('#kicker').textContent = E.vue === 'periode'
-    ? ((periode(E.periode).du && trimestreDeDate(periode(E.periode).du) || trimestreDuMois(periode(E.periode).mois)).nom
-       + ' · ' + periode(E.periode).dates).toUpperCase()
-    : k
+  $('#kicker').textContent = E.vue !== 'porteur' ? k
+    : estGamme()
+      ? ('Gamme de produits · ' + MOIS[porte().de - 1] + ' → ' + MOIS[porte().a - 1]).toUpperCase()
+      : ((periode(E.periode).du && trimestreDeDate(periode(E.periode).du) || trimestreDuMois(periode(E.periode).mois)).nom
+         + ' · ' + periode(E.periode).dates).toUpperCase()
   $('#titre').textContent = E.vue === 'trimestre'
     ? E.trimestres.find((x) => x.id === E.trimestre).nom
-    : (E.vue === 'retro' || E.vue === 'periode') ? periode(E.periode).nom : t
+    : E.vue === 'porteur' ? porte().nom : E.vue === 'retro' ? periode(E.periode).nom : t
   $('#actions').innerHTML = E.vue === 'trimestre'
     ? '<button class="btn btn--sm">Modifier</button><button class="btn btn--sm btn--primary">Valider le trimestre</button>'
     : E.vue === 'retro'
       ? '<button class="btn btn--sm">Tout remettre à zéro</button><button class="btn btn--sm btn--primary">Lancer la production</button>'
-      : E.vue === 'periode'
-        ? '<button class="btn btn--sm" data-ouvre="trimestre" data-id="' + E.trimestre + '">Le trimestre</button>'
+      : E.vue === 'porteur'
+        ? (estGamme()
+            ? '<button class="btn btn--sm" data-ouvre="annee">La frise de l’année</button>'
+            : '<button class="btn btn--sm" data-ouvre="trimestre" data-id="' + E.trimestre + '">Le trimestre</button>')
         : ''
-  vueAnnee(); vueTrimestre(); vuePeriode(); vueRetro()
-  for (const v of ['annee', 'trimestre', 'periode', 'retro']) $('#vue-' + v).classList.toggle('is-on', v === E.vue)
+  vueAnnee(); vueTrimestre(); vuePorteur(); vueRetro()
+  for (const v of ['annee', 'trimestre', 'porteur', 'retro']) $('#vue-' + v).classList.toggle('is-on', v === E.vue)
   sauver()
 }
 
@@ -1412,7 +1463,7 @@ function aller(vue) {
 
 addEventListener('click', (ev) => {
   const r = ev.target.closest('[data-vue]')
-  if (r) return aller(r.dataset.vue)
+  if (r) { if (r.dataset.porte) E.porte = r.dataset.porte; return aller(r.dataset.vue) }
   const plus = ev.target.closest('[data-ajout]')
   if (plus) return ouvrirAjout(plus.dataset.ajout)
   if (ev.target.closest('#modale [data-creer]')) return creer()
@@ -1423,13 +1474,17 @@ addEventListener('click', (ev) => {
   const o = ev.target.closest('[data-ouvre]')
   if (o && !o.closest('[data-glisse]')) {
     if (o.dataset.ouvre === 'trimestre') { E.trimestre = o.dataset.id; return aller('trimestre') }
-    E.periode = o.dataset.id; return aller(o.dataset.ouvre === 'periode' ? 'periode' : 'retro')
+    if (o.dataset.ouvre === 'annee') return aller('annee')
+    if (o.dataset.ouvre === 'gamme') { E.gamme = o.dataset.id; E.porte = 'gamme'; return aller('porteur') }
+    E.periode = o.dataset.id
+    if (o.dataset.ouvre === 'periode') { E.porte = 'periode'; return aller('porteur') }
+    return aller('retro')
   }
   const cat = ev.target.closest('[data-cat]')
   if (cat) { E.categorie = cat.dataset.cat; return rendre() }
   const ret = ev.target.closest('[data-retirer]')
   if (ret) {
-    const p = periode(E.periode), l = p.produits.splice(+ret.dataset.retirer, 1)[0]
+    const p = porte(), l = p.produits.splice(+ret.dataset.retirer, 1)[0]
     dit(`« ${nomLigne(l)} » est retiré de « ${p.nom} »` + (l.promo ? ', sa promotion avec.' : '.'))
     return rendre()
   }
@@ -1449,7 +1504,7 @@ addEventListener('click', (ev) => {
   }
   if (ev.target.closest('[data-promo-ok]')) return validerPromo()
   if (ev.target.closest('[data-promo-delier]')) {
-    const l = periode(E.periode).produits[promoI]
+    const l = porte().produits[promoI]
     dit(`La promotion de « ${nomLigne(l)} » est déliée. Chez TF Buddy, elle reste : on n’efface rien d’ici.`)
     l.promo = null; promoI = null; fermerAssistant(); return rendre()
   }
@@ -1499,11 +1554,14 @@ addEventListener('drop', (ev) => {
 addEventListener('change', (ev) => {
   if (ev.target.id === 'ajDu' || ev.target.id === 'ajAu') return direQuand()
   if (ev.target.dataset && ev.target.dataset.date) {
-    const p = periode(E.periode), l = p.produits[+ev.target.dataset.ligne]
+    const p = porte(), l = p.produits[+ev.target.dataset.ligne]
     l[ev.target.dataset.date] = ev.target.value || null
     if (l.du && l.au && l.au < l.du) { dit(`« ${nomLigne(l)} » : le dernier jour vient avant le premier.`); return rendre() }
-    dit(`« ${nomLigne(l)} » court du ${l.du ? enJour(l.du) : '—'} au ${l.au ? enJour(l.au) : '—'}` +
-      (l.promo && SORTES[l.promo.sorte].dates ? ' — pensez à recaler sa promotion.' : '.'))
+    const b = bornes(p)
+    const dehors = (l.du && l.du < b.du) || (l.au && l.au > b.au)
+    dit(point(`« ${nomLigne(l)} » court du ${l.du ? enJour(l.du) : '—'} au ${l.au ? enJour(l.au) : '—'}`) +
+      (dehors ? ` Hors des bornes de « ${p.nom} » : ${enJour(b.du)} → ${point(enJour(b.au))}` : '') +
+      (l.promo && SORTES[l.promo.sorte].dates ? ' Pensez à recaler sa promotion.' : ''))
     return rendre()
   }
   if (ev.target.id === 'ajFichier') {
@@ -1524,7 +1582,11 @@ addEventListener('hashchange', () => {
 function sauver() { try { self.claude?.hot?.snapshot(() => E) } catch (_) {} }
 
 function demarrer(repris) {
-  if (repris && repris.periodes) E = repris
+  /* On ne reprend un état que s’il est de ce modèle-ci : une republication peut
+     changer la forme des données, et un état d’avant casserait la page. */
+  const bon = repris && repris.periodes && TITRES[repris.vue] && repris.porte &&
+    Array.isArray(repris.gammes?.[0]?.produits)
+  if (bon) E = repris
   const v = location.hash.slice(1)
   if (TITRES[v]) E.vue = v
   rendre()

@@ -42,8 +42,8 @@ LE RÉTRO-PLANNING          tout se calcule à rebours du premier jour de la pé
 | L’année | une **période** | un mois (l’en-tête ou une case vide) | elle change de mois, et de trimestre s’il le faut ; l’agent dit ce que ça coûte |
 | L’année | une **gamme** | un mois | elle se décale ; l’agent dit si elle est à cheval sur deux trimestres |
 | Le trimestre | une **promotion**, un **tag** | la zone d’une période | il s’y relie ; l’agent rappelle la règle (la promotion n’est jamais recopiée) |
-| La période | un **produit** du webshop | la grille des produits | il s’y relie avec les dates de la période, que l’on change ensuite ligne par ligne |
-| La période | **toute une catégorie** | la grille des produits | elle s’y relie ; la promotion portera sur `category_ids` et suivra les produits qui y entrent |
+| La période **ou la gamme** | un **produit** du webshop | la grille des produits | il s’y relie avec les bornes de ce qui le porte, que l’on change ensuite ligne par ligne |
+| La période **ou la gamme** | **toute une catégorie** | la grille des produits | elle s’y relie ; la promotion portera sur `category_ids` et suivra les produits qui y entrent |
 | Le rétro-planning | une **pièce** | une échéance (J − 15 … jour J) | son délai change ; l’agent alerte si l’imprimeur ne suivra pas |
 
 Un dépôt qui chevauche n’efface jamais ce qui était là : la ligne se dédouble. Cliquer sur un trimestre l’ouvre,
@@ -65,20 +65,30 @@ C’est ce que Sam a demandé les 02/01/2027, avec trois autres corrections : la
 « Créer l’année » ne se répète plus dans la barre du haut (il reste dans le rail et dans la fiche de droite), et
 cliquer un trimestre de la frise l’ouvre — cela ne marchait que sur les cases que l’on peut glisser.
 
-## La période : les produits, leurs dates, leurs promotions
+## Les produits : un seul écran pour une période comme pour une gamme
 
 Demandé le 02/01/2027 : « dans la période spécifique je dois pouvoir ajouter les produits (catégorie produit) avec
 date range from to, directement on montre la photo qu’on a sur le webshop ; si on a une promotion reliée, si pas
 un + avec la possibilité de créer une promotion (vérifier l’API manager promotion TF Buddy). »
 
-Une période s’ouvre depuis la frise ou depuis la carte du trimestre. Chaque produit y est **une ligne** : sa photo
-du webshop, sa catégorie, son prix TVAC, **ses propres dates** dans la période, et soit sa promotion, soit un
-« + Créer une promotion ». À droite, les catégories ; dedans, les produits, que l’on glisse. On peut aussi glisser
-**toute une catégorie** — « catégorie produit » se lit des deux façons, et TF Buddy accepte les deux (`product_ids`
-et `category_ids`).
+Puis, le 02/01/2027 : « **les gammes aussi doivent porter des produits**. » C’est le même écran pour les deux — une
+gamme n’est pas une action, mais elle porte des produits exactement comme une période.
+
+Une période s’ouvre depuis la frise ou depuis la carte du trimestre ; une gamme depuis sa case sur la frise, depuis
+le tableau du trimestre ou depuis le rail. Chaque produit y est **une ligne** : sa photo du webshop, sa catégorie,
+son prix TVAC, **ses propres dates**, et soit sa promotion, soit un « + Créer une promotion ». À droite, les
+catégories ; dedans, les produits, que l’on glisse. On peut aussi glisser **toute une catégorie** — « catégorie
+produit » se lit des deux façons, et TF Buddy accepte les deux (`product_ids` et `category_ids`).
 
 Pourquoi des dates par produit : la galette court du 29 décembre au 6 janvier, mais une pâtisserie de Saint‑Valentin
-ne sort que sur les cinq derniers jours de sa période. Une seule plage pour toute la période ne suffit pas.
+ne sort que sur les cinq derniers jours de sa période. Dans une gamme, même chose : les cougnous s’arrêtent le
+26 décembre quand la gamme des fêtes tient jusqu’au 31. Une seule plage pour tout ne suffit pas.
+
+**Ce qui distingue les deux écrans** : une période affiche ses pièces, son tag et le bouton du rétro‑planning ; une
+gamme affiche ses mois et les trimestres qu’elle traverse, et dit qu’elle n’a ni tag ni illustration — ce n’est pas
+une action, c’est ce qui est sur la carte. Une gamme n’ayant pas de jour d’ouverture, ses bornes par défaut sont le
+premier et le dernier jour de ses mois. Si une ligne sort de ces bornes — après un déplacement de la gamme, surtout —
+l’écran le dit et **ne recale rien dans le dos**.
 
 ### Ce qui a été vérifié chez TF Buddy (02/01/2027)
 
@@ -147,12 +157,13 @@ surtout sont à confirmer : ils décident de tout le reste.
 - **Happy Promotion** est le module promotions de TF Buddy : on relie, on ne ressaisit pas.
 - Dans une période : les **produits par catégorie**, avec leur propre plage de dates, la **photo du webshop**, et la
   promotion reliée ou un « + » pour la créer (02/01/2027).
+- **Les gammes portent des produits elles aussi** (02/01/2027) — même écran, mêmes dates par produit, mêmes promotions.
 
 ## Ce qui reste à décider
 
 1. **Les délais du rétro-planning.** Quinze jours pour une bâche, dix pour un leaflet : à confirmer avec l’imprimeur.
-2. **Une gamme peut-elle porter ses propres pièces ?** Ici elle n’a que des produits ; une gamme pourrait mériter
-   son lot (une bâche « Terrasse », une boucle d’écran) indépendamment des périodes.
+2. **Une gamme peut-elle porter ses propres pièces ?** Elle porte des produits et des promotions depuis le
+   02/01/2027, mais pas encore de bâche ni de boucle d’écran ; une gamme « Terrasse » en mériterait sans doute.
 3. **Le franchisé.** Il voit l’année en lecture et reçoit les pièces de ses magasins. Peut-il demander une période
    locale ?
 4. **Jusqu’où l’agent programme seul.** La maquette s’arrête à « il produit, vous validez ». Les surfaces sans
@@ -162,12 +173,14 @@ surtout sont à confirmer : ils décident de tout le reste.
    la dépose, et où — la médiathèque de TF Buddy, ou la fiche produit ?
 7. **Les quatre sortes de promotion jamais créées d’ici.** Seule « X achetés = Y » est prouvée. Avant de s’appuyer
    sur un bundle ou une remise quantité, il faut en créer une sur un seul magasin et regarder ce que TF Buddy rend.
-8. **Une gamme porte-t-elle aussi des produits ?** Ici, seules les périodes en ont.
+8. **Une gamme devrait-elle avoir ses propres dates**, au jour près, plutôt que des mois ? Elle porte maintenant des
+   produits, et leurs bornes par défaut sont déduites de ses mois — ce qui marche, mais une gamme qui ouvrirait le
+   15 d’un mois ne se dit pas aujourd’hui.
 
 ## Refaire les captures
 
 ```bash
-node essai.cjs   # 30 vérifications : les dépôts, le formulaire, la période, la promotion, l’assistant, les captures
+node essai.cjs   # 38 vérifications  : les dépôts, le formulaire, la période, la gamme, la promotion, l’assistant, les captures
 ```
 
 La recette ouvre la page dans un vrai navigateur, fait chaque geste au pointeur et vérifie qu’il agit — un geste

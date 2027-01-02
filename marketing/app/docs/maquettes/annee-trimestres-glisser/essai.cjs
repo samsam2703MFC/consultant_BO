@@ -182,6 +182,42 @@ const dit = (p) => p.locator('.vue.is-on .js-dit').textContent()
   verifier('elle s’affiche sur la carte du produit', (await p.locator('.prod__promo').count()) >= 2)
   await p.screenshot({ path: D + '6-periode.png', fullPage: true })
 
+  console.log('\nLa gamme porte elle aussi des produits')
+  await p.locator('.sidebar__item[data-vue="annee"]').click(); await p.waitForTimeout(220)
+  await p.locator('.case--gamme[data-titre="Gamme des fêtes"]').click(); await p.waitForTimeout(260)
+  verifier('une gamme s’ouvre sur ses produits',
+    (await p.locator('#titre').textContent()) === 'Gamme des fêtes' &&
+    (await p.locator('.prods .prod').count()) === 3, await p.locator('#kicker').textContent())
+  verifier('l’écran parle de la gamme, pas de la période',
+    (await p.locator('#vue-porteur .card--plat .lab').first().textContent()).includes('de la gamme'))
+  verifier('une gamme n’a ni tag ni rétro-planning',
+    (await p.locator('#vue-porteur').textContent()).includes('Trimestres traversés') &&
+    (await p.locator('#vue-porteur [data-ouvre="retro"]').count()) === 0)
+
+  verifier('un produit qui sort des bornes de la gamme est signalé',
+    (await p.locator('.prod--hors').count()) === 3 &&
+    (await p.locator('.prod__hors').first().textContent()).includes('30 nov.'),
+    (await p.locator('.prod__hors').first().textContent()).trim().slice(0, 70))
+
+  await p.locator('.cat', { hasText: 'Pain Tradition' }).click(); await p.waitForTimeout(180)
+  await glisser(p, '.mini[data-titre="Ciabatta"]', '.prods')
+  // la gamme a été décalée plus haut (oct. → nov.) : les bornes doivent suivre ce décalage
+  verifier('un produit déposé sur une gamme prend les bornes de ses mois',
+    (await dit(p)).includes('1er oct.') && (await dit(p)).includes('30 nov.'), (await dit(p)).slice(0, 100))
+
+  await p.locator('.prod__ajout').first().click(); await p.waitForTimeout(250)
+  verifier('une promotion se crée depuis une gamme',
+    (await p.locator('#pmNom').inputValue()).includes('Gamme des fêtes'),
+    (await p.locator('#modale p.note').first().textContent()).slice(0, 60))
+  await p.locator('[data-promo-ok]').click(); await p.waitForTimeout(250)
+  verifier('elle est reliée au produit de la gamme', (await p.locator('.prod__promo').count()) === 1)
+  await p.screenshot({ path: D + '8-gamme.png', fullPage: true })
+
+  await p.locator('.sidebar__item[data-porte="periode"]').click(); await p.waitForTimeout(220)
+  verifier('le rail ramène à la période, et les deux entrées ne s’allument pas ensemble',
+    (await p.locator('.sidebar__item.is-active').count()) === 1 &&
+    (await p.locator('.sidebar__item.is-active').textContent()).includes('Périodes'))
+
   console.log('\nLe rétro-planning')
   await p.locator('.sidebar__item[data-vue="retro"]').click(); await p.waitForTimeout(220)
   await glisser(p, '.piece[data-titre="Bâche vitrine"]', '.col[data-delai="2"]')
