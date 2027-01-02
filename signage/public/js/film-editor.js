@@ -618,7 +618,7 @@ class MediaDrawer extends Component {
         if (!this.state.mf) return;                       // le tiroir s'est fermé
         const q = await api('GET', '/minifilms/' + r.id);
         if (q.status === 'pret' || q.status === 'erreur') {
-          this.setState((st) => ({ mf: st.mf && { ...st.mf, rendu: q }, error: q.status === 'erreur' ? (q.error || '') : '' }));
+          this.setState((st) => ({ mf: st.mf && { ...st.mf, rendu: q }, error: '' }));
           return;
         }
         await new Promise((ok) => setTimeout(ok, 2000));
