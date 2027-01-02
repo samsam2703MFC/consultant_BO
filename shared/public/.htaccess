@@ -42,6 +42,9 @@ RewriteRule ^suivi-franchise/assets/(.+)$ assets/$1 [L]
 # La Formation des candidats (formation-candidats/, 12/12/2026) : même chose (elle charge ../suivi-franchise/, à côté).
 RewriteRule ^formation-candidats/api/cockpit(/.*)?$ api/index.php [L,QSA]
 RewriteRule ^formation-candidats/assets/(.+)$ assets/$1 [L]
+# Les investisseurs (invest/, 02/01/2027) : même chose.
+RewriteRule ^invest/api/cockpit(/.*)?$ api/index.php [L,QSA]
+RewriteRule ^invest/assets/(.+)$ assets/$1 [L]
 # Le portail Ouvertures (ouvertures/, 16/12/2026) : même chose, et l'application de Formation servie sous lui
 # (ouvertures/formation/ = les fichiers de formation/, comme l'alias de bin/deploy.sh).
 RewriteRule ^ouvertures/formation/api/cockpit(/.*)?$ api/index.php [L,QSA]
@@ -99,6 +102,9 @@ RewriteRule ^formation-candidats/ - [R=404,L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^ouvertures/ - [R=404,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^invest/ - [R=404,L]
 
 # SPA : tout chemin qui n'est pas un fichier réel → index.html
 RewriteCond %{REQUEST_FILENAME} !-f
