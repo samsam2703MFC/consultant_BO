@@ -31,7 +31,7 @@
     let r, j;
     try { r = await fetch(I.racine + 'api/cockpit/invest/' + chemin, o); } catch (e) { throw new Error('Pas de connexion. Réessayez.'); }
     try { j = await r.json(); } catch (e) { j = {}; }
-    if (!r.ok || j.error) { const e = new Error(j.message || 'Le serveur ne répond pas. Réessayez dans un instant.'); e.code = r.status; throw e; }
+    if (!r.ok || j.error) { const e = new Error(j.message || 'Le serveur ne répond pas. Réessayez dans un instant.'); e.code = r.status; e.recommencer = !!j.recommencer; throw e; }
     return j;
   };
   I.doc = (id, gestion) => I.racine + 'api/cockpit/invest/' + (gestion ? 'gestion/' : '') + 'documents/' + Number(id);

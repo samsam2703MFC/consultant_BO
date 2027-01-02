@@ -65,6 +65,23 @@ verif('la marque sous le but', investReglagesValider(['partMarque' => 75000], $R
 verif('un réglage absent reste', investReglagesValider(['taux' => '9'], $R)[0]['duree'], 5);
 verif('mot de passe court refusé', investMdpRefus('court') !== null);
 
+foreach (['0470 12 34 56', '+32 (0)470 12 34 56', '0032470123456', '32470123456', '+320470123456'] as $x) { verif("mobile $x", investMobile($x), '+32470123456'); }
+verif('un fixe belge n’est pas un mobile', investMobile('010 12 34 56'), null); verif('ni un texte', investMobile('abc'), null); verif('un mobile polonais', investMobile('+48 600 700 800'), '+48600700800');
+// Le CRM ne laisse partir que ce texte : les deux doivent se suivre.
+preg_match('/\$formeInvest = "(.+)";/', (string) file_get_contents(__DIR__ . '/../../recrutement/app/crm/api/index.php'), $fi);
+verif('le CRM accepte le texte du SMS', preg_match(str_replace('\\\\', '\\', $fi[1] ?? '//'), investTexteSms('048291')), 1);
+verif('rien derrière', preg_match(str_replace('\\\\', '\\', $fi[1] ?? '//'), investTexteSms('048291') . ' http://x'), 0);
+verif('un seul SMS', mb_strlen(investTexteSms('048291')) <= 160);
+
+$rep = ['vie' => ['indep'], 'exp' => ['bourse', 'immo'], 'type' => ['batisseur'], 'perte' => ['ok'], 'temps' => ['apres'], 'gout' => ['marque'], 'montant' => ['m50'], 'appel' => ['soir'], 'mot' => ' Namur '];
+verif('réponses lues', investReponses($rep)['mot'] ?? null, 'Namur');
+foreach (['une absente' => ['vie' => []], 'une inconnue' => ['type' => ['roi']], 'deux types' => ['type' => ['deux', 'sais']], 'jamais et en bourse' => ['exp' => ['non', 'bourse']], 'pas une liste' => ['perte' => 'ok'], 'un tableau dans la liste' => ['perte' => [['ok']]]] as $x => $y) { verif("réponses refusées : $x", investReponses($y + $rep), null); }
+$pp = static fn (array $y, bool $a = true): string => investProposition(investReponses($y + $rep), $a);
+verif('bâtisseur : les actions', $pp([]), 'actions'); verif('sans actions à vendre : le prêt', $pp([], false), 'pret'); verif('un coup dur : jamais les actions', $pp(['perte' => ['dur']]), 'pret');
+verif('ne peut pas perdre : attendre', $pp(['perte' => ['non']]), 'attendre'); verif('besoin avant : attendre', $pp(['temps' => ['avant']]), 'attendre'); verif('les deux', $pp(['type' => ['deux']]), 'deux');
+verif('ne sait pas, aime la marque', $pp(['type' => ['sais']]), 'actions'); verif('ne sait pas, aime aider', $pp(['type' => ['sais'], 'gout' => ['marque', 'cand']]), 'pret');
+verif('questionnaire fermé au départ', investReglagesDefaut()['questionnaire'], false);
+
 $fin = static function () use (&$fautes, &$n): never { echo $fautes === 0 ? "$n vérifications, tout est juste.\n" : "$fautes faute(s) sur $n.\n"; exit($fautes === 0 ? 0 : 1); };
 $dsn = (string) getenv('INVEST_TEST_DSN');
 if ($dsn === '') { echo "  (INVEST_TEST_DSN absent : les règles seulement)\n"; $fin(); }
@@ -95,6 +112,10 @@ function erpLireRecrutement(string $r): ?array
     $c = ['id' => 10, 'nom' => 'Camille Secret', 'prenom' => 'Camille', 'email' => 'camille@exemple.test', 'langue' => 'fr', 'ferme' => false, 'retenu' => false, 'etape' => 2, 'rendezVous' => []];
     return ['etapes' => ['Un', 'Deux', 'Trois'], 'emplacements' => [$e(1, 'Ville-Un', $c), $e(2, 'Ville-Deux', null)], 'lu' => date('c')];
 }
+$GLOBALS['SMS'] = []; $GLOBALS['SMSOK'] = true; $GLOBALS['LANDING'] = null;
+function connexionSmsEnvoyer(string $t, string $x): bool { if ($GLOBALS['SMSOK']) { $GLOBALS['SMS'][] = [$t, $x]; } return $GLOBALS['SMSOK']; }
+function codeSms(): string { return preg_match('/est (\d{3}) (\d{3})\./', (string) (end($GLOBALS['SMS'])[1] ?? ''), $m) ? $m[1] . $m[2] : ''; }
+$GLOBALS['invest_landing_test'] = static fn (string $c): ?string => $GLOBALS['LANDING'];
 function rcServi(string $k, mixed ...$x): array
 {
     $mag = []; foreach (viMagasins() as $i => $m) { $s = array_fill_keys(investMois('2026-12', 24), ['ca' => 50000.0 + (int) $i, 'matieres' => 18000.0, 'personnel' => 13000.0, 'frais' => 9000.0]);
@@ -111,7 +132,7 @@ function appel(mixed $qui, string $methode, string $chemin, array $corps = []): 
 {
     http_response_code(200); $GLOBALS['CORPS'] = $corps; $GLOBALS['QUI'] = $qui === 'siege' ? ['role' => 'siege', 'nom' => 'Test'] : ($qui === 'franchise' ? ['role' => 'franchise', 'nom' => 'F'] : null);
     unset($_COOKIE[INVEST_COOKIE]);
-    if (is_int($qui)) { $c = Db::row('SELECT * FROM inv_compte WHERE id = ?', [$qui]); $f = time() + 60; $_COOKIE[INVEST_COOKIE] = "$qui.$f." . investSigne($qui, $f, (string) $c['mdp_hash']); }
+    if (is_int($qui)) { $c = Db::row('SELECT * FROM inv_compte WHERE id = ?', [$qui]); $f = time() + 60; $_COOKIE[INVEST_COOKIE] = "$qui.$f." . investSigne($f, $c); }
     $r = investRoutePublique($methode, '/invest' . $chemin) ?? investRoute($methode, '/invest' . $chemin);
     return [http_response_code(), $r];
 }
@@ -121,8 +142,16 @@ foreach (['/espace', '/candidat', '/documents/1', '/gestion'] as $c) { verif("fe
 verif('un franchisé n’ouvre pas la gestion', $code('franchise', 'GET', '/gestion'), 401);
 verif('demande sans la phrase du risque', $code(null, 'POST', '/demandes', ['nom' => 'Ada', 'telephone' => '0470000000', 'email' => 'a@exemple.test']), 422);
 
-$compte = static function (array $b): int { [, $r] = appel('siege', 'POST', '/gestion/comptes', $b); verif('compte créé', isset($r['invitation'])); [$c] = appel(null, 'POST', '/connexion/motdepasse', ['jeton' => $r['invitation'], 'motDePasse' => 'motdepasse-essai']); verif('mot de passe choisi', $c, 200);
-    verif('le lien ne sert qu’une fois', appel(null, 'POST', '/connexion/motdepasse', ['jeton' => $r['invitation'], 'motDePasse' => 'motdepasse-essai'])[0], 403); return (int) $r['id']; };
+/** Le temps passe : les codes de ce compte ont une minute, ou une heure, de plus. */
+$vieillir = static function (int $id, int $s): void { Db::exec("UPDATE inv_code SET cree_le = cree_le - INTERVAL $s SECOND, fin = fin - INTERVAL $s SECOND WHERE compte_id = ?", [$id]); };
+$compte = static function (array $b) use ($vieillir): int {
+    [, $r] = appel('siege', 'POST', '/gestion/comptes', $b + ['telephone' => '0470 12 34 56']); verif('compte créé', isset($r['invitation'])); $id = (int) $r['id']; $mdp = ['jeton' => $r['invitation'], 'motDePasse' => 'motdepasse-essai'];
+    [$c, $k] = appel(null, 'POST', '/connexion/motdepasse', $mdp); verif('mot de passe choisi : un code, pas de session', [$c, $k['etape'] ?? null, isset($k['vers']), $k['numero'] ?? null], [200, 'code', false, '56']);
+    verif('sans le code, le mot de passe n’est pas posé', Db::row('SELECT mdp_hash FROM inv_compte WHERE id = ?', [$id])['mdp_hash'], null);
+    [$c, $v] = appel(null, 'POST', '/connexion/code', ['jeton' => $k['jeton'], 'code' => substr(codeSms(), 0, 3) . ' ' . substr(codeSms(), 3)]); verif('le code ouvre', [$c, isset($v['vers'])], [200, true]);
+    verif('le code ne sert qu’une fois', appel(null, 'POST', '/connexion/code', ['jeton' => $k['jeton'], 'code' => codeSms()])[0], 403);
+    verif('le lien ne sert qu’une fois', appel(null, 'POST', '/connexion/motdepasse', $mdp)[0], 403); $vieillir($id, 7200); return $id; };
+verif('pas de compte sans mobile', $code('siege', 'POST', '/gestion/comptes', ['nom' => 'Sans Mobile', 'email' => 'z@exemple.test', 'telephone' => '010 12 34 56']), 422);
 $a = $compte(['nom' => 'Ada Prêteuse', 'email' => 'a@exemple.test']); $b = $compte(['nom' => 'Bob Prêteur', 'email' => 'b@exemple.test']); $cand = $compte(['role' => 'candidat', 'candidatId' => 10]);
 verif('un candidat n’ouvre pas l’espace investisseurs', $code($cand, 'GET', '/espace'), 403); verif('ni l’inverse', $code($a, 'GET', '/candidat'), 403);
 
@@ -164,6 +193,45 @@ foreach ([['magasin', '91'], ['compte', (string) $a], ['type', '']] as [$c, $ref
 $D = array_column(Db::rows('SELECT * FROM inv_document'), null, 'cible'); $moi = static fn (int $q): array => (array) Db::row('SELECT * FROM inv_compte WHERE id = ?', [$q]);
 foreach (['magasin' => [true, false], 'compte' => [true, false], 'type' => [true, true]] as $c => [$x, $y]) { verif("document $c", [investDocumentPermis($D[$c], $moi($a)), investDocumentPermis($D[$c], $moi($b))], [$x, $y]); }
 verif('un candidat n’ouvre pas les documents des investisseurs', [investDocumentPermis($D['magasin'], $moi($cand)), investDocumentPermis($D['compte'], $moi($cand))], [false, false]);
+
+// --- la connexion par SMS
+$entrer = ['email' => 'b@exemple.test', 'motDePasse' => 'motdepasse-essai']; $nbSms = count($GLOBALS['SMS']);
+[$c, $k] = appel(null, 'POST', '/connexion', $entrer); verif('mot de passe juste : un code, pas de session', [$c, $k['etape'] ?? null, isset($k['vers'])], [200, 'code', false]);
+verif('un SMS au mobile du compte', [count($GLOBALS['SMS']) - $nbSms, end($GLOBALS['SMS'])[0]], [1, '+32470123456']);
+verif('ni le code ni le jeton en clair', str_contains((string) json_encode(Db::rows('SELECT * FROM inv_code')), codeSms()) || str_contains((string) json_encode(Db::rows('SELECT * FROM inv_code')), $k['jeton']), false);
+verif('pas deux codes dans la minute', $code(null, 'POST', '/connexion', $entrer), 429); verif('ni par « nouveau code »', $code(null, 'POST', '/connexion/renvoyer', ['jeton' => $k['jeton']]), 429);
+$faux = codeSms() === '000000' ? '000001' : '000000';
+for ($i = 4; $i >= 0; $i--) { [$c, $x] = appel(null, 'POST', '/connexion/code', ['jeton' => $k['jeton'], 'code' => $faux]); verif("faux code, reste $i", [$c, str_contains($x['error'], "Encore $i essai")], [401, $i > 0]); }
+verif('cinq faux : le bon ne vaut plus', $code(null, 'POST', '/connexion/code', ['jeton' => $k['jeton'], 'code' => codeSms()]), 403);
+$vieillir($b, 61); $vieux = codeSms();
+[$c, $k2] = appel(null, 'POST', '/connexion/renvoyer', ['jeton' => $k['jeton']]); verif('nouveau code après une minute', [$c, isset($k2['jeton'])], [200, true]);
+verif('l’ancienne étape est morte', $code(null, 'POST', '/connexion/code', ['jeton' => $k['jeton'], 'code' => $vieux]), 403);
+$vieillir($b, 601); verif('dix minutes passées : refusé', $code(null, 'POST', '/connexion/code', ['jeton' => $k2['jeton'], 'code' => codeSms()]), 403);
+[, $k] = appel(null, 'POST', '/connexion', $entrer); verif('le bon code ouvre son espace', appel(null, 'POST', '/connexion/code', ['jeton' => $k['jeton'], 'code' => codeSms()])[1]['vers'] ?? null, '../espace/');
+verif('le jeton d’un autre ou inventé', $code(null, 'POST', '/connexion/code', ['jeton' => str_repeat('a', 48), 'code' => '123456']), 403);
+$vieillir($b, 61); $GLOBALS['SMSOK'] = false; $nb = count(Db::rows('SELECT id FROM inv_code')); verif('SMS non parti : dit, et pas compté', [$code(null, 'POST', '/connexion', $entrer), count(Db::rows('SELECT id FROM inv_code'))], [502, $nb]); $GLOBALS['SMSOK'] = true;
+$c = 200; for ($i = 0; $i < INVEST_CODES_HEURE && $c === 200; $i++) { $c = $code(null, 'POST', '/connexion', $entrer); $vieillir($b, 61); } verif('cinq codes par heure au plus', $c, 429);
+$vieillir($b, 7200); Db::exec("UPDATE inv_compte SET telephone = '' WHERE id = ?", [$b]); verif('sans mobile, personne n’entre', $code(null, 'POST', '/connexion', $entrer), 403);
+$f = time() + 60; $avant = investSigne($f, $moi($b)); verif('mobile changé par l’équipe', $code('siege', 'PUT', "/gestion/comptes/$b", ['telephone' => '0471 00 00 11']), 200);
+verif('les sessions ouvertes tombent', hash_equals($avant, investSigne($f, $moi($b))), false); verif('le compte reste ouvert', (int) $moi($b)['actif'], 1); verif('un fixe est refusé', $code('siege', 'PUT', "/gestion/comptes/$b", ['telephone' => '010 12 34 56']), 422);
+
+// --- le questionnaire
+$dem = ['nom' => 'Zoé Essai', 'telephone' => '0470000000', 'email' => 'q@exemple.test', 'risque' => true];
+verif('fermé : pas de suite', isset(appel(null, 'POST', '/demandes', $dem)[1]['suite']), false); verif('fermé : refusé', $code(null, 'POST', '/questionnaire', ['suite' => str_repeat('a', 48), 'reponses' => $rep]), 404);
+verif('l’équipe l’essaie ; sans action à vendre, le prêt', appel('siege', 'POST', '/gestion/essai', ['reponses' => $rep])[1]['proposition'] ?? null, 'pret'); verif('l’essai reste au siège', $code(null, 'GET', '/gestion/essai'), 401);
+verif('ouvert dans les conditions', $code('siege', 'PUT', '/gestion/reglages', ['questionnaire' => true]), 200);
+$su = appel(null, 'POST', '/demandes', $dem)[1]['suite'] ?? ''; verif('une suite', strlen($su), 48);
+verif('un jeton inventé', $code(null, 'POST', '/questionnaire', ['suite' => str_repeat('b', 48), 'reponses' => $rep]), 403); verif('incomplet', $code(null, 'POST', '/questionnaire', ['suite' => $su, 'reponses' => ['vie' => ['indep']]]), 422);
+verif('répondu', appel(null, 'POST', '/questionnaire', ['suite' => $su, 'reponses' => $rep])[1]['proposition'] ?? null, 'pret'); appel(null, 'POST', '/questionnaire', ['suite' => $su, 'reponses' => $rep, 'rappel' => true]);
+$vu = array_values(array_filter(appel('siege', 'GET', '/gestion')[1]['demandes'], static fn (array $d): bool => $d['reponses'] !== null)); verif('dans la gestion', [count($vu), $vu[0]['proposition'], (int) $vu[0]['rappel'], $vu[0]['montant'], isset($vu[0]['suite_hash'])], [1, 'pret', 1, '', false]);
+appel('siege', 'DELETE', '/gestion/demandes/' . $vu[0]['id']); verif('refusée : ses réponses s’effacent', Db::row('SELECT reponses FROM inv_demande WHERE id = ?', [$vu[0]['id']])['reponses'], null); verif('et le jeton ne sert plus', $code(null, 'POST', '/questionnaire', ['suite' => $su, 'reponses' => $rep]), 403);
+
+// --- les textes du CMS
+$cms = static function (?string $r): array { unset($GLOBALS['REGL']['investCms']['le']); $GLOBALS['LANDING'] = $r; return appel(null, 'GET', '/public')[1]['cms']; };
+verif('CMS muet : la page garde les siens', $cms(null), ['textes' => [], 'photos' => []]);
+$bon = json_encode(['fr' => ['haut.titre' => 'Bonjour <b>', 'Mauvaise clé' => 'x'], 'photos' => [['id' => 1, 'slot' => 'haut', 'image_path' => 'img/uploads/a.webp', 'caption_fr' => 'A'], ['id' => 2, 'slot' => 'haut', 'image_path' => 'img/../config.png'], ['id' => 3, 'slot' => 'haut', 'image_path' => 'lp_api.php']]]);
+$x = $cms($bon); verif('textes lus', $x['textes'], ['haut.titre' => 'Bonjour <b>']); verif('seulement les images du CMS', array_column($x['photos'], 'id'), [1]); verif('muet ensuite : la dernière lecture', $cms(null), $x);
+verif('une photo hors de la page', $code(null, 'GET', '/photos/2'), 404); verif('une page HTML à la place d’une photo', (static function () use ($code) { $GLOBALS['LANDING'] = '<html>'; return $code(null, 'GET', '/photos/1'); })(), 404);
 
 for ($i = 0; $i < INVEST_ESSAIS; $i++) { appel(null, 'POST', '/connexion', ['email' => 'b@exemple.test', 'motDePasse' => 'faux']); }
 verif('bloqué après huit essais, même avec le bon', $code(null, 'POST', '/connexion', ['email' => 'b@exemple.test', 'motDePasse' => 'motdepasse-essai']), 429);
