@@ -78,6 +78,7 @@ require __DIR__ . '/../../../consultant/src/frais_fixes.php';              // V�
 require __DIR__ . '/../../../consultant/src/masters.php';                  // Franchisés Master : zones, cheptels, redevances, actions fantômes, /masterzone/ (03/12/2026)
 require __DIR__ . '/../../../consultant/src/helpdesk.php';                  // Le helpdesk des franchisés : demandes, missions de visite (15/11/2026)
 require __DIR__ . '/../../../consultant/src/rapport_relecture.php';         // La relecture du rapport : commentaires, revue du contrôle qualité, « Corriger via IA » (18/12/2026)
+require __DIR__ . '/../../../invest/src/invest.php';                        // Les investisseurs : page d'appel, espace investisseur, espace candidat, gestion (02/01/2027)
 require __DIR__ . '/../../../consultant/src/visio_reunion.php';             // La visio : lien par participant, sujets du helpdesk, compte rendu, preuve de fin (18/12/2026)
 require __DIR__ . '/../../../consultant/src/helpdesk_courriels.php';        // La boîte helpdesk@ lue en IMAP : preuves de fin des actions (18/12/2026)
 require __DIR__ . '/../../../consultant/src/reclamations.php';              // Réclamations fournisseur : photos, part du livré, tableau annuel (21/11/2026)
@@ -456,6 +457,12 @@ try {
         exit;
     }
 
+    // Les investisseurs (/invest/, 02/01/2027) : la page d'appel, et les espaces ouverts par leur propre session (invest/src/invest.php).
+    if (($pub = investRoutePublique($method, $path)) !== null) {
+        tempsServeur($tCharge, $tInstall);
+        echo json_encode($pub, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
     // La page du Master (/masterzone/, 03/12/2026) : pas de session du cockpit, son lien personnel est sa clé (consultant/src/masters.php).
     if (($pub = mstRoutePublique($method, $path)) !== null) {
         tempsServeur($tCharge, $tInstall);
@@ -575,7 +582,7 @@ function routeGardee(string $method, string $path): mixed
     $n = $method === 'GET' ? min(900, max(0, (int) ($_GET['_cache'] ?? 0))) : 0;
     // La boîte mail ne passe JAMAIS par ce cache commun : sa réponse est celle d'une session (le mot de passe de la boîte).
     if ($n <= 0 || !function_exists('rcServi') || in_array($path, ['/exploitation/jour', '/exploitation/periode'], true)
-        || str_starts_with($path, '/dashboard/boite') || str_starts_with($path, '/formation/suivi-franchise/')) { return route($method, $path); }
+        || str_starts_with($path, '/dashboard/boite') || str_starts_with($path, '/formation/suivi-franchise/') || str_starts_with($path, '/invest/')) { return route($method, $path); }
     $q = $_GET; unset($q['_cache'], $q['fond'], $q['rafraichir']); ksort($q);
     $cle = 'rcG:' . md5($path . '?' . http_build_query($q));
     rcFondDemande();
@@ -597,6 +604,8 @@ function route(string $method, string $path): mixed
     if (str_starts_with($path, '/formation/suivi-franchise/')) {
         return sfRouteIntegration($method, $path) ?? sfRoute($method, $path) ?? foRefus(404, 'Route inconnue');
     }
+    // La gestion des investisseurs, pour le siège (02/01/2027, invest/src/invest_gestion.php).
+    if (($c = investRoute($method, $path)) !== null) { return $c; }
     // L'essai de la fiche du ticket (siège) : les tickets d'un jour et leurs liens signés (marketing/src/ticket_client.php).
     if (($c = tclRoute($method, $path)) !== null) { return $c; }
     // Franchisés Master (03/12/2026) : zones, cheptels, redevances, actions fantômes, réglages (consultant/src/masters.php).

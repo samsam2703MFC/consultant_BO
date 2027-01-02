@@ -155,6 +155,11 @@ Quatre domaines, un dossier et un préfixe de tables chacun, dans le dépôt `co
   `docs/maquettes/portail-commercial/`. La **Prospection** y est passée le 19/11/2026 (Sam : « transvaser tout le
   /prospection/ dans le /commercial ») : page `/commercial/prospection/`, code `commercial/src/prospection.php` et
   `scouting_osm.php`, table `sm_prospect` (migration 006) ; l'ancienne adresse `/consulant_bo/prospection/` y renvoie.
+- **Les investisseurs** (02/01/2027, demande de Sam) : dossier `invest/`, tables `inv_`, page `/invest/` et API
+  `/invest/api/cockpit/invest/…` (même routeur, même déploiement). Pas un portail de l'équipe : il n'est pas dans le
+  sélecteur ; ses visiteurs (investisseurs, candidats) ont leurs propres comptes, et seule `/invest/gestion/` demande le
+  siège. Il lit les emplacements et les candidats par la route d'intégration du CRM
+  (`/v1/integration/recrutement/investissements`), jamais par ses tables. Règles : `invest/CLAUDE.md`.
 - **Trooper (« Troop »), l'assistant vocal du PDG** (28/11/2026, demande de Sam) : dossier `trooper/`, tables `ai_tro_` (`troop_` jusqu'au 29/11/2026, migration 007),
   page `/trooper/` et son API à côté d'elle (`trooper/public/trooper/api/`), derrière le mot de passe du siège. Relié aux
   dépôts GitHub et aux API de l'entreprise, il range ce que sait le PDG (idées, décisions, savoir-faire), audite avec des

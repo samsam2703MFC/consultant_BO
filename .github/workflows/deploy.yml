@@ -78,7 +78,11 @@ jobs:
       - name: Contrôler la syntaxe avant de livrer
         run: |
           fail=0
-          bash -n shared/bin/deploy.sh || { echo "::error title=deploy.sh::syntaxe shell invalide"; fail=1; }
+          # Tous les scripts shell du partagé, pas seulement deploy.sh (02/01/2027 : bin/apache_veille.sh,
+          # lancé par cron toutes les 2 minutes, ne passe jamais par ici autrement).
+          for f in shared/bin/*.sh; do
+            bash -n "$f" || { echo "::error file=$f::syntaxe shell invalide"; fail=1; }
+          done
           for f in $(find */src */public -name '*.php'); do
             php -l "$f" >/dev/null || { echo "::error file=$f::syntaxe PHP invalide"; fail=1; }
           done
