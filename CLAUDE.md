@@ -14,6 +14,7 @@ Le portail Commercial (`commercial/`, `sm_`, servi à `/commercial/`) s'y est aj
 | Trooper, l'assistant vocal du PDG (ajouté le 28/11/2026) | `trooper/` | `ai_tro_` (`troop_` jusqu'au 29/11/2026, migration 007) |
 | Signage, la régie d'affichage des écrans des magasins (ajouté le 09/12/2026) | `signage/` | `mar_sig_` (base SQLite de la régie, pas la base de l'ERP) |
 | Recrutement, le CRM (ajouté le 12/12/2026) | `recrutement/` | `crm_` |
+| Investisseurs : page d'appel, espace investisseur, espace candidat (ajouté le 02/01/2027) | `invest/` | `inv_` |
 | Partagé | `shared/` | noms conservés (`ceo_shop`, `ceo_app_setting`, `ceo_journal_entry`, `erp_cles`…) |
 | Hors périmètre | `pilotage-reseau/` | copie de l'ERP (`pilotage-reseau/apps/production`, base `erp`), module RH (`hr_dimona_*`) |
 

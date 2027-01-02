@@ -58,6 +58,7 @@ verifier('un cockpit à la racine publie', requete('/api/cockpit/acces/moi'), 'h
 
 // Une adresse déjà publiée par un alias (avant le correctif) ne mène pas le lien du SMS sur une page 404 :
 verifier('alias reconnu : commercial', erpAdresseDePortail('https://atelierby.be/commercial/api/cockpit'), true);
+verifier('alias reconnu : invest', erpAdresseDePortail('https://atelierby.be/invest/api/cockpit'), true);
 verifier('alias reconnu : formation', erpAdresseDePortail('https://atelierby.be/formation/api/cockpit'), true);
 verifier('le cockpit n\'est pas un alias', erpAdresseDePortail('https://atelierby.be/consulant_bo/api/cockpit'), false);
 

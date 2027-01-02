@@ -25,6 +25,7 @@ $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 // Comparées sur le chemin décodé, barres obliques fusionnées : celui qu'Apache rapproche de son AliasMatch.
 if (str_starts_with($uri, '/api/cockpit') || str_starts_with($uri, '/formation/api/cockpit') || str_starts_with($uri, '/commercial/api/cockpit')
     || str_starts_with($uri, '/suivi-franchise/api/cockpit') || str_starts_with($uri, '/formation-candidats/api/cockpit')
+    || str_starts_with($uri, '/invest/api/cockpit')   // les investisseurs (invest/, 02/01/2027)
     || str_starts_with($uri, '/ouvertures/api/cockpit') || str_starts_with($uri, '/ouvertures/formation/api/cockpit')
     || preg_match('#^/suivi-franchise/api/(app|formation-app)(/|$)#', (string) preg_replace('#/+#', '/', rawurldecode($uri)))) {
     require __DIR__ . '/api/index.php';
@@ -59,7 +60,7 @@ if (preg_match('#^/ouvertures/formation(/.*)?$#', $uri, $m)) {
     readfile($site . $rel);
     return true;
 }
-foreach (['/commercial', '/suivi-franchise', '/formation-candidats', '/ouvertures'] as $portail) {
+foreach (['/commercial', '/suivi-franchise', '/formation-candidats', '/ouvertures', '/invest'] as $portail) {
     if (!str_starts_with($uri, $portail . '/assets/')) { continue; }
     $rel = substr($uri, strlen($portail));
     $fichier = $site . $rel;
@@ -94,7 +95,7 @@ if ($uri !== '/' && is_dir($site . $uri) && is_file(rtrim($site . $uri, '/') . '
 }
 // Le Suivi franchisé et la Formation des candidats (12/12/2026) : un fichier absent rend un 404, jamais le shell du
 // cockpit en 200 (comme le .htaccess du site).
-if (preg_match('#^/(tablette|formation|uploads|assistant/uploads|suivi-franchise|formation-candidats|ouvertures)(/|$)#', $uri)) {
+if (preg_match('#^/(tablette|formation|uploads|assistant/uploads|suivi-franchise|formation-candidats|ouvertures|invest)(/|$)#', $uri)) {
     http_response_code(404);
     header('Content-Type: text/plain; charset=utf-8');
     echo 'Fichier absent';
