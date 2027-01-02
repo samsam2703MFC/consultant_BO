@@ -34,6 +34,8 @@ const INVEST_CODE_ATTENTE_S = 60;
 const INVEST_CODES_HEURE = 5;
 const INVEST_CODES_JOUR = 15;
 const INVEST_FICHIER_MAX = 8388608;      // 8 Mo, en base : jamais sous une adresse publique
+// Les vues du magasin dans « La marque » : une image par place. En base seulement : le dépôt est public, l'espace ne l'est pas.
+const INVEST_VUES = ['ensemble', 'atelier', 'comptoir', 'table', 'porte'];
 const INVEST_MIMES = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png'];
 
 function investTables(): void
@@ -456,7 +458,7 @@ function investEspace(array $moi): array
         'placements' => array_map(static fn (array $p): array => $p + ['prochain' => investProchain($p, $auj), 'echeancier' => $p['nature'] === 'pret' ? investEcheancier($p) : []], array_values(array_filter($mes, static fn (array $p): bool => $p['statut'] !== 'annule'))),
         'projets' => $projets, 'magasins' => investVueMagasins($R, $mes),
         'actions' => ['vendues' => $vendues, 'reste' => investActionsReste($R)],
-        'documents' => ['compte' => investDocuments('compte', (string) $id), 'type' => investDocuments('type'), 'marque' => investDocuments('marque')],
+        'documents' => ['compte' => investDocuments('compte', (string) $id), 'type' => investDocuments('type'), 'marque' => investDocuments('marque')], 'vues' => (object) investVues(),
         'crmMuet' => $crm['muet']];
 }
 
@@ -503,13 +505,19 @@ function investDocumentEcrire(string $cible, string $ref, string $titre, string 
     return (int) Db::pdo()->lastInsertId();
 }
 
+/** Les vues déposées : place => numéro du document. */
+function investVues(): array
+{
+    return array_map('intval', array_column(Db::rows("SELECT id, ref FROM inv_document WHERE cible = 'vue' ORDER BY id"), 'id', 'ref'));
+}
+
 /** Ce document est-il lisible par ce compte ? */
 function investDocumentPermis(array $d, array $moi): bool
 {
     $ref = (string) $d['ref'];
     if ($moi['role'] === 'candidat') { return $d['cible'] === 'candidat' && $ref === (string) $moi['candidat_id']; }
     switch ($d['cible']) {
-        case 'type': case 'marque': return true;
+        case 'type': case 'marque': case 'vue': return true;
         case 'compte': return $ref === (string) $moi['id'];
         case 'projet': return isset(investPublies()[(int) $ref]);
         case 'magasin': foreach (investPlacements((int) $moi['id']) as $p) { if ($p['nature'] === 'pret' && $p['statut'] === 'en_cours' && (string) $p['shopId'] === $ref) { return true; } } return false;
