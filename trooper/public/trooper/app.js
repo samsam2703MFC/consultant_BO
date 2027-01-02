@@ -8,16 +8,47 @@
   const R = () => window.TrooperRobot;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const S = { etat: null, humeur: 'salut', mode: 'parle', parle: false, ecoute: null, vue: 'troop', missions: [], finies: null,
-              occupe: false, dernierGeste: Date.now(), cligne: false, vis: null, visMode: 'parle', minuteurQ: null, memGenre: '' };
+              occupe: false, dernierGeste: Date.now(), cligne: false, vis: null, visMode: 'parle', minuteurQ: null, memGenre: '',
+              langue: localStorage.getItem('troop.langue') || 'fr-FR' };
   // Le mode cadre (09/12/2026) : la page dans le cockpit (Assistant IA › Assistant de la marque), `?cadre=cockpit`.
   const CADRE = new URLSearchParams(location.search).get('cadre') === 'cockpit';
   if (CADRE) document.documentElement.classList.add('cadre');
+
+  /* ------------------------------------------------------------- La langue */
+  /* 02/01/2027, Sam : « met le choix de la langue au-dessus (drop flag) french polish and english ». Le drapeau de
+     l'en-tête commande tout : la dictée (Scribe et le secours du navigateur), la voix, les mots de l'écran et la
+     langue des réponses de Troop. Il part sur CHAQUE demande (`?l=`, lu par api/_amorce.php) : le changement vaut
+     tout de suite, sans recharger ni ouvrir une conversation neuve. Gardé sur l'appareil (localStorage) et, pour le
+     PDG, dans le réglage `langue` (le défaut du serveur : rapports, agents des magasins, worker). */
+  const LANGUES = [
+    { c: 'fr-FR', d: '🇫🇷', k: 'FR', n: 'Français' },
+    { c: 'pl-PL', d: '🇵🇱', k: 'PL', n: 'Polski' },
+    { c: 'en-GB', d: '🇬🇧', k: 'EN', n: 'English' },
+  ];
+  // Les mots de l'écran. Le reste (réglages, pages du PDG) reste en français : ce sont les écrans du siège.
+  const MOTS = {
+    'fr-FR': { troop: 'Trooper', questions: 'Questions', memoire: 'Mémoire', ecrire: 'Écris à Troop…', envoyer: 'Envoyer',
+      micro: 'Maintiens pour parler à Troop', ecoute: 'Je t\'écoute… relâche pour envoyer', stop: 'Touche pour couper Troop',
+      transcris: 'je transcris…', jecoute: 'je t\'écoute…', salut: 'Hello ! Comment puis-je t\'aider ?',
+      chercher: 'Chercher une idée, une classe, une API…', langue: 'Langue' },
+    'pl-PL': { troop: 'Trooper', questions: 'Pytania', memoire: 'Pamięć', ecrire: 'Napisz do Troopa…', envoyer: 'Wyślij',
+      micro: 'Przytrzymaj, aby mówić do Troopa', ecoute: 'Słucham… puść, aby wysłać', stop: 'Dotknij, aby przerwać Troopa',
+      transcris: 'zapisuję…', jecoute: 'słucham…', salut: 'Hello! W czym mogę pomóc?',
+      chercher: 'Szukaj pomysłu, klasy, API…', langue: 'Język' },
+    'en-GB': { troop: 'Trooper', questions: 'Questions', memoire: 'Memory', ecrire: 'Write to Troop…', envoyer: 'Send',
+      micro: 'Hold to talk to Troop', ecoute: 'Listening… release to send', stop: 'Tap to stop Troop',
+      transcris: 'transcribing…', jecoute: 'listening…', salut: 'Hello! How can I help?',
+      chercher: 'Search an idea, a class, an API…', langue: 'Language' },
+  };
+  const LG = () => S.langue || 'fr-FR';
+  const M = (k) => (MOTS[LG()] || MOTS['fr-FR'])[k] ?? MOTS['fr-FR'][k];
+  const avecLangue = (chemin) => chemin + (chemin.includes('?') ? '&' : '?') + 'l=' + encodeURIComponent(LG());
 
   /* ---------------------------------------------------------------- API */
   async function api(chemin, corps) {
     const o = corps === undefined ? { headers: { 'Accept': 'application/json' } }
       : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: JSON.stringify(corps) };
-    const r = await fetch('api/' + chemin, o);
+    const r = await fetch('api/' + avecLangue(chemin), o);
     const brut = await r.text();
     let j;
     try { j = JSON.parse(brut); } catch (e) {
@@ -284,13 +315,17 @@
     try {
       S.etat = await api('etat.php');
       const e = S.etat, c = e.compteurs;
+      // La langue : le choix gardé sur l'appareil prime ; sans lui, celle du serveur (le réglage du PDG).
+      if (!localStorage.getItem('troop.langue') && LANGUES.some(x => x.c === e.reglages.langue)) S.langue = e.reglages.langue;
+      langueRendre();
       $('#etat span').textContent = e.cle.connectee ? `${c.depots} repos · ${c.api} API` : 'clé Anthropic manquante';
       $('#etat').classList.toggle('ko', !e.cle.connectee);
       Voix.regler({ nom: e.reglages['voix.nom'] || '', hauteur: +e.reglages['voix.hauteur'] || 1, vitesse: +e.reglages['voix.vitesse'] || 1,
-                    bips: +e.reglages['voix.bips'], style: (e.parametres || {}).accent || 'standard', langue: e.reglages.langue || 'fr-FR',
+                    bips: +e.reglages['voix.bips'], style: (e.parametres || {}).accent || 'standard', langue: LG(),
                     moteur: e.reglages['voix.moteur'] || 'elevenlabs', robot: +(e.reglages['voix.robot'] ?? 0.25),
                     elActif: !!(e.voix_el && e.voix_el.cle && e.voix_el.voix),
-                    ecoute: (e.reglages['ecoute.moteur'] || 'scribe') === 'scribe' && e.voix_el && e.voix_el.cle && !S.scribeEnPanne ? 'scribe' : 'navigateur' });
+                    ecoute: (e.reglages['ecoute.moteur'] || 'scribe') === 'scribe' && e.voix_el && e.voix_el.cle && !S.scribeEnPanne ? 'scribe' : 'navigateur',
+                    direct: (e.reglages['ecoute.direct'] ?? '1') === '1' });
       pastille(c.en_cours + c.attente);
       // Qui parle (29/11/2026) : un consultant ou un franchisé n'a ni la Mémoire du PDG ni ses réglages.
       const moi = e.moi || {}, pdg = !moi.profil || moi.profil === 'pdg';
@@ -362,7 +397,7 @@
     };
     S.mode = 'parle';
     try {
-      const r = await fetch('api/parler.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: JSON.stringify(photo ? { texte, nouvelle: !!S.nouvelle, photo } : { texte, nouvelle: !!S.nouvelle }) });
+      const r = await fetch('api/' + avecLangue('parler.php'), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: JSON.stringify(photo ? { texte, nouvelle: !!S.nouvelle, photo } : { texte, nouvelle: !!S.nouvelle }) });
       S.nouvelle = false;
       if (r.status === 401) { connexion(); throw new Error('connexion'); }
       if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
@@ -528,16 +563,60 @@
     }
   });
 
+  /* ------------------------------------------------------------- Le drapeau */
+  function langueRendre() {
+    const l = LANGUES.find(x => x.c === LG()) || LANGUES[0];
+    const b = $('#langue-btn');
+    b.querySelector('.dr').textContent = l.d; b.querySelector('b').textContent = l.k;
+    b.setAttribute('aria-label', M('langue') + ' : ' + l.n);
+    $('#langue-menu').innerHTML = LANGUES.map(x => `<button type="button" role="option" data-l="${x.c}" aria-selected="${x.c === l.c}">`
+      + `<span class="dr">${x.d}</span>${esc(x.n)}${x.c === l.c ? '<span class="ok">✓</span>' : ''}</button>`).join('');
+    // Les mots de l'écran suivent tout de suite (rien n'est rechargé).
+    document.documentElement.lang = l.c.slice(0, 2);
+    $('#tab-troop').firstChild.textContent = M('troop');
+    $('#tab-questions').firstChild.textContent = M('questions') + ' ';
+    $('#tab-memoire').textContent = M('memoire');
+    $('#saisie-txt').placeholder = M('ecrire');
+    $('#saisie button[type="submit"]').textContent = M('envoyer');
+    $('#mem-q').placeholder = M('chercher');
+    if (!S.ecoute && !S.parle) micro(S.occupe ? 'stop' : 'repos');
+    Voix.regler({ langue: LG() });
+  }
+  function langueMenu(ouvrir) {
+    const m = $('#langue-menu');
+    m.hidden = ouvrir === undefined ? !m.hidden : !ouvrir;
+    $('#langue-btn').setAttribute('aria-expanded', String(!m.hidden));
+  }
+  async function langueChoisir(c) {
+    if (!LANGUES.some(x => x.c === c)) return;
+    S.langue = c; localStorage.setItem('troop.langue', c);     // tout de suite : rien n'attend le serveur
+    langueRendre(); langueMenu(false); humeur('daccord');
+    // Le réglage du serveur (le défaut des rapports, du worker, des agents) : au PDG seul, et sans bloquer l'écran.
+    const pdg = !S.etat || !S.etat.moi || !S.etat.moi.profil || S.etat.moi.profil === 'pdg';
+    if (pdg) api('reglages.php', { cle: 'langue', val: c }).catch(() => {});
+  }
+  (function brancherLangue() {
+    $('#langue-btn').addEventListener('click', (e) => { e.stopPropagation(); Voix.debloquer(); langueMenu(); });
+    $('#langue-menu').addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (b) langueChoisir(b.dataset.l); });
+    document.addEventListener('click', (e) => { if (!e.target.closest('#langue')) langueMenu(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') langueMenu(false); });
+  })();
+
   /* ---------------------------------------------------------------- Micro */
   function micro(etat) {
     const m = $('#micro');
     m.classList.toggle('on', etat === 'ecoute' || etat === 'stop');
     $('#micro-ico').innerHTML = etat === 'stop' ? '<rect x="7" y="7" width="10" height="10" rx="2" fill="#fff" stroke="none"/>' : '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>';
-    $('#micro-txt').textContent = etat === 'ecoute' ? 'Je t\'écoute… relâche pour envoyer' : etat === 'stop' ? 'Touche pour couper Troop' : 'Maintiens pour parler à Troop';
+    $('#micro-txt').textContent = etat === 'ecoute' ? M('ecoute') : etat === 'stop' ? M('stop') : M('micro');
+    $('#micro').setAttribute('aria-label', M('micro'));
   }
   function ecouterDebut(mainsLibres) {
     if (S.ecoute) return;
     if (!Voix.peutEcouter) { $('#saisie').classList.add('on'); $('#saisie-txt').focus(); toast('Ce navigateur n\'écoute pas : écris à Troop.'); return; }
+    // Une panne de Scribe ne condamne plus la séance (02/01/2027) : on le réessaie 5 minutes plus tard.
+    const e0 = S.etat;
+    if (S.scribeEnPanne && Date.now() - S.scribeEnPanne > 300000 && e0 && e0.voix_el && e0.voix_el.cle
+        && (e0.reglages['ecoute.moteur'] || 'scribe') === 'scribe') { S.scribeEnPanne = 0; Voix.regler({ ecoute: 'scribe' }); }
     Voix.stop(); S.vis = null;
     humeur('ecoute'); Voix.bip('ecoute'); micro('ecoute');
     $('#dit-pdg').hidden = false; $('#dit-pdg').textContent = '…';
@@ -546,9 +625,16 @@
     S.ecoute = Voix.ecouter({
       surBrouillon: (t, etat) => { $('#dit-pdg').textContent = etat ? t : (t ? '« ' + t + ' »' : '…'); dernier = Date.now(); },
       surFin: (t) => { S.ecoute = null; micro('repos'); if (t) envoyer(t); else { $('#dit-pdg').hidden = true; humeur('hein'); } },
-      surErreur: (e, scribe) => {
-        S.ecoute = null; micro('repos'); humeur(e === 'not-allowed' ? 'fache' : 'confus');
-        if (scribe && e !== 'not-allowed') { S.scribeEnPanne = true; Voix.regler({ ecoute: 'navigateur' }); toast('Scribe ne répond pas (' + e + ') : je repasse sur la dictée du téléphone. Redis-le.'); $('#dit-pdg').hidden = true; return; }
+      surErreur: (e, scribe, secours) => {
+        S.ecoute = null; micro('repos');
+        // La phrase n'est pas perdue (02/01/2027) : ce que la dictée en direct a entendu part quand même.
+        if (scribe && e !== 'not-allowed' && secours) {
+          S.scribeEnPanne = Date.now(); Voix.regler({ ecoute: 'navigateur' });
+          toast('Scribe n\'a pas répondu : j\'envoie ce que le téléphone a entendu.');
+          envoyer(secours); return;
+        }
+        humeur(e === 'not-allowed' ? 'fache' : 'confus');
+        if (scribe && e !== 'not-allowed') { S.scribeEnPanne = Date.now(); Voix.regler({ ecoute: 'navigateur' }); toast('Scribe ne répond pas (' + e + ') : je repasse sur la dictée du téléphone. Redis-le.'); $('#dit-pdg').hidden = true; return; }
         toast(e === 'not-allowed' ? 'Le micro est refusé : autorise-le pour cette page.' : 'Micro : ' + e);
       },
     });
@@ -750,7 +836,11 @@
         ${e.voix_el.cle ? `<div class="champ"><select id="r-el-voix" aria-label="Voix ElevenLabs"><option value="">Chargement des voix…</option></select></div>` : ''}</div>
       <div class="reg col"><b>Voix ElevenLabs</b><div class="seg"><button aria-pressed="${(r['voix.elevenlabs_modele'] || 'eleven_flash_v2_5') === 'eleven_flash_v2_5'}" data-elmod="eleven_flash_v2_5">Rapide (Flash)</button><button aria-pressed="${r['voix.elevenlabs_modele'] === 'eleven_multilingual_v2'}" data-elmod="eleven_multilingual_v2">Qualité</button></div></div>
       <div class="reg col"><b>Dictée</b><div class="seg"><button aria-pressed="${(r['ecoute.moteur'] || 'scribe') === 'scribe'}" data-ecoute="scribe">ElevenLabs Scribe</button><button aria-pressed="${r['ecoute.moteur'] === 'navigateur'}" data-ecoute="navigateur">Téléphone</button></div>
-        <small style="display:block;margin-top:6px">${e.voix_el.cle ? (S.scribeEnPanne ? 'Scribe en panne pendant cette session : dictée du téléphone.' : 'Scribe transcrit après coup (pas de texte en direct), bien mieux sur les noms.') : 'Scribe demande la clé ElevenLabs (permission Speech to Text).'}</small>
+        <small style="display:block;margin-top:6px">${e.voix_el.cle ? (S.scribeEnPanne ? 'Scribe en panne pendant cette session : dictée du téléphone.' : 'Scribe transcrit après coup, bien mieux sur les noms ; le texte en direct vient du téléphone pendant que tu parles.') : 'Scribe demande la clé ElevenLabs (permission Speech to Text).'}</small>
+        <div class="seg" style="margin-top:8px"><button aria-pressed="${(r['ecoute.relecture'] ?? '1') === '1'}" data-relecture="1">Relue par Claude</button><button aria-pressed="${r['ecoute.relecture'] === '0'}" data-relecture="0">Texte brut</button></div>
+        <small style="display:block;margin-top:6px">Relue : Claude (Haiku) remet la ponctuation, retire les « euh », écrit les nombres en chiffres et corrige les noms de la maison — jamais le sens. ≈ 0,0002 € la dictée ; en panne ou trop lente, le texte brut part tel quel.</small>
+        <div class="seg" style="margin-top:8px"><button aria-pressed="${(r['ecoute.direct'] ?? '1') === '1'}" data-direct="1">Texte en direct</button><button aria-pressed="${r['ecoute.direct'] === '0'}" data-direct="0">Sans</button></div>
+        <small style="display:block;margin-top:6px">En direct : les mots s'écrivent pendant que tu parles (dictée du téléphone), puis le texte de Scribe les remplace.</small>
         <details style="margin-top:6px"><summary><small>Mots à bien reconnaître : ${e.mots && Object.keys(e.mots.familles).length ? esc(String(e.mots.gardes)) + ' envoyés à Scribe' : 'ceux de la maison'}</small></summary>
           <small style="display:block;margin-top:6px">${e.mots && Object.keys(e.mots.familles).length ? 'Du cockpit, relus chaque jour : ' + Object.entries(e.mots.familles).map(([f, n]) => esc(f) + ' ' + n).join(' · ') + (e.mots.le ? ' (le ' + esc(e.mots.le.slice(0, 16)) + ')' : '') : 'Les noms du cockpit (magasins, franchisés, consultants, catégories, fournisseurs, produits) arrivent en tâche de fond.'}${e.mots && e.mots.erreurs && e.mots.erreurs.length ? '<br>Sources en panne : ' + e.mots.erreurs.map(esc).join(' ; ') : ''}</small>
           <button class="btn" id="r-mots-relire" style="margin-top:6px">Relire le cockpit maintenant</button>
@@ -801,7 +891,9 @@
     $('#r-ecouter').onclick = () => { Voix.debloquer(); Voix.stop(); S.parle = true; humeur('salut'); Voix.dire('Hello ! Comment puis-je t\'aider ?', 'parle').then(() => { S.parle = false; }); };
     $('#r-voix').onchange = (ev) => ecr('voix.nom', ev.target.value, 'Voix changée');
     $$('[data-elmod]').forEach(b => b.onclick = async () => { await ecr('voix.elevenlabs_modele', b.dataset.elmod, 'Voix ElevenLabs : ' + b.textContent); reglages(); });
-    $$('[data-ecoute]').forEach(b => b.onclick = async () => { S.scribeEnPanne = false; await ecr('ecoute.moteur', b.dataset.ecoute, 'Dictée : ' + b.textContent); reglages(); });
+    $$('[data-ecoute]').forEach(b => b.onclick = async () => { S.scribeEnPanne = 0; await ecr('ecoute.moteur', b.dataset.ecoute, 'Dictée : ' + b.textContent); reglages(); });
+    $$('[data-relecture]').forEach(b => b.onclick = async () => { await ecr('ecoute.relecture', b.dataset.relecture, b.dataset.relecture === '1' ? 'La dictée est relue par Claude' : 'La dictée part brute'); reglages(); });
+    $$('[data-direct]').forEach(b => b.onclick = async () => { await ecr('ecoute.direct', b.dataset.direct, b.dataset.direct === '1' ? 'Texte en direct pendant que tu parles' : 'Plus de texte en direct'); reglages(); });
     $('#r-mots-relire').onclick = async () => { await ecr('ecoute.relire', '1', 'Troop relit les noms du cockpit en tâche de fond'); };
     $('#r-mots-ok').onclick = async () => { await ecr('ecoute.mots', $('#r-mots').value.trim(), 'Mots enregistrés'); };
     $$('[data-moteur]').forEach(b => b.onclick = async () => { await ecr('voix.moteur', b.dataset.moteur, 'Moteur de voix : ' + b.textContent); reglages(); });
@@ -1102,7 +1194,7 @@
     else {
       // L'ouverture (29/11/2026, le PDG : « il est l'assistant : Hello, on est à xxx % de l'objectif aujourd'hui. Comment
       // puis-je t'aider ? ») : la phrase sans chiffre tout de suite, puis avec le chiffre du jour dès que le cockpit répond.
-      $('#bulle').textContent = 'Hello ! Comment puis-je t\'aider ?';
+      $('#bulle').textContent = M('salut');
       api('accueil.php').then(j => { if (j.texte) S.accueilTexte = j.texte; if (j.texte && !S.occupe && !S.qCourante && !S.agentI) $('#bulle').textContent = j.texte;
         if (Array.isArray(j.agents)) { S.agents = j.agents; pointsAgents(); }
         // La danse ne dépend plus de la bulle (29/11/2026, Sam : « j'ai 100 % et il ne danse pas ») : à l'ouverture, toujours.
@@ -1123,6 +1215,6 @@
     const v = new URLSearchParams(location.search).get('vue');   // raccourcis de l'icône (appui long)
     if (v === 'questions' || v === 'memoire') vue(v);
   }
-  window.addEventListener('load', demarrer);
+  window.addEventListener('load', () => { langueRendre(); demarrer(); });
   window.Troop = { envoyer, humeur, vue, danser, pose: prendrePose, agent: montrerAgent };
 })();

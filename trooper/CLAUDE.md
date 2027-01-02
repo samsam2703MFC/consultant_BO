@@ -70,6 +70,39 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   choisie, `tr_el_voix_choisie` prend d'office une voix d'homme du compte (essai raté retenté après 10 min). Voix par
   défaut : **Siba** (`TR_EL_VOIX_DEFAUT`, homme parisien ; Sam : « mets Siba comme voix par défaut »), posée une fois
   (`voix.defaut_pose`) ; un choix fait ensuite dans la roue est gardé.
+- **La langue de la PWA : un drapeau en haut** (02/01/2027, Sam : « met le choix de la langue au-dessus (drop flag)
+  french polish and english », puis « rends-le le plus fluide possible », « même fluidité que lorsque je dicte à Claude
+  Code » ; maquette `docs/maquettes/langue-et-dictee/`, validée : le drapeau commande « Tout, réponse comprise », la
+  relecture « Oui, par défaut ») : une pilule `🇫🇷 FR ▾` dans l'en-tête de `/trooper/` (`index.html`, `.langue` d'`app.css`,
+  `langueRendre` / `langueMenu` / `langueChoisir` d'`app.js`), trois langues — `TR_LANGUES` de `src/base.php`
+  (`fr-FR`, `pl-PL`, `en-GB` ; pour chacune : son code Scribe `fra` / `pol` / `eng`, son drapeau, son nom, sa consigne).
+  `tr_langue()`, `tr_langue_poser()`, `tr_langue_champ()` ; le choix va dans le réglage `langue` (au PDG seul) et dans le
+  téléphone (`localStorage troop.langue`, qui l'emporte : le changement est immédiat, rien n'attend le serveur). Chaque
+  appel de l'API porte `?l=<langue>`, que `api/_amorce.php` pose. **Ce que le drapeau commande** : la dictée Scribe
+  (`language_code` de `tr_el_transcrire`), la dictée du téléphone (`r.lang`), la voix (`language_code` de
+  `tr_el_dire` — défaut `fr-FR` : les agents des magasins, `src/boutiques.php`, restent en français), les mots de l'écran
+  (dictionnaire `MOTS` d'`app.js` : onglets, micro, saisie, accueil), le salut (`TR_ACCUEIL` de `src/caractere.php`) et
+  **la réponse de Troop** (une ligne du CONTEXTE, `tr_contexte` de `src/agent.php` : elle vaut dès la question suivante,
+  sans conversation neuve). Le reste (back office, agents des magasins, Formateur, rapports) ne bouge pas.
+- **La dictée aussi fluide que celle de Claude Code** (02/01/2027, même demande) : l'API de Claude **ne prend pas
+  l'audio** (texte, images, PDF seulement) — ce qui rapproche la dictée de Troop de celle de l'appli Claude, c'est Scribe
+  **puis** une relecture. Trois choses, toutes coupables dans Réglages de Troop → Dictée :
+  - **le texte en direct** (`ecoute.direct`, 1 par défaut) : `ecouteDirecte()` de `voix.js` fait tourner la dictée du
+    navigateur EN PARALLÈLE de l'enregistrement (`interimResults`, relancée sur `onend`) ; les mots s'écrivent pendant
+    qu'il parle, puis le texte de Scribe les remplace. Si Scribe tombe, la phrase entendue en direct part quand même
+    (`surErreur(e, scribe, secours)` d'`app.js`, avec un mot d'explication) au lieu d'être perdue ;
+  - **la relecture par Claude** (`ecoute.relecture`, 1 par défaut ; `ecoute.relecture_modele`, Haiku 5.5) :
+    `tr_dictee_relire` de `src/voix.php` — ponctuation, « euh » retirés, nombres et montants en chiffres, noms de la
+    maison, dans la langue du drapeau ; JAMAIS le sens, jamais une réponse à la place du texte. Elle ne part que si le
+    texte en vaut la peine (`tr_dictee_a_relire` : plus de 18 caractères et 4 mots, et un signe — tics, pas de
+    ponctuation finale, nombres en lettres, longue phrase sans virgule), avec `thinking: disabled` et l'effort `low` ;
+    garde-fou anti-dérive (longueur entre 0,5× et 1,4× du brut, sinon le brut part tel quel), refusée au-delà de 70 % du
+    plafond du jour, et toute panne rend le brut. ≈ 0,0002 € la dictée. `api/ecoute.php` rend `{texte, brut, relu,
+    secondes, langue}` ;
+  - **une panne de Scribe ne condamne plus la séance** : `S.scribeEnPanne` garde l'heure, la dictée suivante réessaie
+    Scribe passé 5 minutes (avant : tout le reste de la séance partait sur la dictée du téléphone).
+  Vérifié dans un navigateur sur le code livré : `node trooper/docs/maquettes/langue-et-dictee/verif.cjs` (17 points,
+  mode cadre compris). La relecture n'a pas pu être essayée contre la vraie API (aucune clé Anthropic dans la session).
 - **Le flux ne doit pas rester muet** : `api/parler.php` écrit un commentaire SSE toutes les 10 s pendant les attentes
   (`tr_signe_de_vie`, branché sur les curl par `tr_curl_vivant()` et entre deux outils) ; si le flux coupe quand même
   (« network error » sur le téléphone), la page suit la question (`questions.php?id=`) jusqu'à sa réponse.

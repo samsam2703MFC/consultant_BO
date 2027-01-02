@@ -249,6 +249,9 @@ function tr_contexte(array $conv, string $texte = ''): string {
     tr_caractere_ajouts();
     $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
     $l = ['Maintenant : ' . $jours[(int) date('w')] . ' ' . date('d.m.Y H:i') . ' (' . date_default_timezone_get() . ').'];
+    // Le drapeau de l'en-tête (02/01/2027) : il est dans le CONTEXTE, pas dans le système — un changement de langue
+    // vaut dès la question suivante, sans ouvrir une conversation neuve.
+    if (($cl = tr_langue_champ('consigne')) !== '') $l[] = $cl;
     // Un consultant ou un franchisé : son contexte à lui, rien du siège (ni missions, ni actions, ni budget, ni dépôts —
     // et surtout, ses questions ne « consomment » pas les nouvelles destinées au PDG).
     if (!tr_est_pdg()) {
