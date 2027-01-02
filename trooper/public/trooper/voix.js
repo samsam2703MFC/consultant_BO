@@ -11,7 +11,7 @@ window.Voix = (function () {
   const Reco = window.SpeechRecognition || window.webkitSpeechRecognition || null;
   const Rec = window.MediaRecorder || null;
   const peutEnregistrer = !!(Rec && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-  const reglages = { nom: '', hauteur: 1, vitesse: 1, bips: 0.5, style: 'standard', langue: 'fr-FR', moteur: 'navigateur', robot: 0.25, elActif: false, ecoute: 'navigateur' };
+  const reglages = { nom: '', hauteur: 1, vitesse: 1, bips: 0.5, style: 'standard', langue: 'fr-FR', moteur: 'navigateur', robot: 0.25, elActif: false, ecoute: 'navigateur', direct: true };
   let surVis = () => {};          // (visème | null, mode)
   let file = [], enCours = false, run = 0, minuteurs = [];
   let ctxAudio = null, debloque = false, sequence = false;
@@ -199,13 +199,40 @@ window.Voix = (function () {
   }
 
   /* ---- L'oreille ---- */
-  /* ElevenLabs Scribe (28/11/2026) : le téléphone enregistre (MediaRecorder), le serveur fait transcrire (api/ecoute.php).
-     Pas de texte en direct : « je t'écoute » quand le son passe (le mode mains libres s'en sert pour finir au silence),
-     puis « je transcris… ». En panne, surErreur(…, true) : la page repasse sur la reconnaissance du téléphone. */
+  /* Le texte EN DIRECT pendant qu'on parle (02/01/2027, Sam : « rend le le plus fluide possible », « même fluidité que
+     lorsque je dicte à Claude Code ») : la reconnaissance du navigateur tourne À CÔTÉ de l'enregistrement pour Scribe.
+     Elle est instantanée et gratuite, mais approximative : elle ne sert qu'à montrer les mots ; c'est Scribe, relu par
+     Claude, qui donne le texte envoyé. Si Scribe ne répond pas, ce qu'elle a entendu sauve la phrase. */
+  function ecouteDirecte(surTexte) {
+    if (!Reco || !reglages.direct) return null;
+    let r;
+    try { r = new Reco(); } catch (e) { return null; }
+    r.lang = reglages.langue; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+    let final = '', dernier = '', vivant = true;
+    r.onresult = (e) => {
+      let b = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) final += t; else b += t;
+      }
+      const t = (final + b).trim();
+      if (t) { dernier = t; if (surTexte) surTexte(t); }
+    };
+    r.onerror = () => {};                                   // elle n'est qu'un confort : une panne ne se voit pas
+    r.onend = () => { if (vivant) { try { r.start(); } catch (x) { vivant = false; } } };
+    try { r.start(); } catch (e) { return null; }
+    // Relâché vite, la reconnaissance n'a pas toujours « fini » sa phrase : on garde alors son dernier brouillon.
+    return { texte: () => final.trim() || dernier, stop() { vivant = false; try { r.stop(); } catch (e) {} } };
+  }
+
+  /* ElevenLabs Scribe (28/11/2026) : le téléphone enregistre (MediaRecorder), le serveur fait transcrire et relire
+     (api/ecoute.php). Le texte en direct vient de la reconnaissance du navigateur (ci-dessus) ; à défaut, « je
+     t'écoute » quand le son passe (le mode mains libres s'en sert pour finir au silence). En panne : ce que le direct
+     a entendu part quand même (surErreur(…, true, secours)), sinon la page repasse sur la dictée du téléphone. */
   function ecouterScribe({ surBrouillon, surFin, surErreur }) {
-    let flux = null, rec = null, morceaux = [], arrete = false, annule = false, rendu = false, ctx = null, minut = null;
+    let flux = null, rec = null, morceaux = [], arrete = false, annule = false, rendu = false, ctx = null, minut = null, direct = null;
     const rendre = (t) => { if (rendu) return; rendu = true; surFin && surFin(t); };
-    const couper = () => { clearInterval(minut); try { if (flux) flux.getTracks().forEach(t => t.stop()); } catch (e) {} try { if (ctx) ctx.close(); } catch (e) {} };
+    const couper = () => { clearInterval(minut); if (direct) direct.stop(); try { if (flux) flux.getTracks().forEach(t => t.stop()); } catch (e) {} try { if (ctx) ctx.close(); } catch (e) {} };
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(f => {
       flux = f;
       if (arrete) { couper(); rendre(''); return; }
@@ -214,24 +241,31 @@ window.Voix = (function () {
       rec = new Rec(f, type ? { mimeType: type } : undefined);
       rec.ondataavailable = e => { if (e.data && e.data.size) morceaux.push(e.data); };
       rec.onstop = async () => {
+        const vivant = direct ? direct.texte() : '';        // ce que le direct a entendu : le filet de sécurité
         couper();
         if (annule) return;
         const blob = new Blob(morceaux, { type: (rec.mimeType || type || 'audio/webm') });
-        if (blob.size < 1500) { rendre(''); return; }
-        if (surBrouillon) surBrouillon('je transcris…', true);
+        if (blob.size < 1500) { rendre(vivant); return; }
+        // Le direct a déjà écrit les mots à l'écran : on ne les remplace pas par « je transcris… ».
+        if (surBrouillon && !vivant) surBrouillon('je transcris…', true);
         try {
-          const r = await fetch('api/ecoute.php', { method: 'POST', headers: { 'Content-Type': blob.type, 'X-Trooper': '1' }, body: blob });
+          const r = await fetch('api/ecoute.php?l=' + encodeURIComponent(reglages.langue), { method: 'POST', headers: { 'Content-Type': blob.type, 'X-Trooper': '1' }, body: blob });
           const j = await r.json().catch(() => ({}));
           if (!r.ok) throw new Error(j.erreur || 'HTTP ' + r.status);
-          rendre((j.texte || '').trim());
-        } catch (x) { if (rendu) return; rendu = true; if (surErreur) surErreur('dictée : ' + x.message, true); }
+          rendre((j.texte || '').trim() || vivant);
+        } catch (x) {
+          if (rendu) return;
+          rendu = true;
+          if (surErreur) surErreur('dictée : ' + x.message, true, vivant);
+        }
       };
       rec.start(250);
+      direct = ecouteDirecte(t => { if (!arrete && surBrouillon) surBrouillon(t); });
       try {
         ctx = new (window.AudioContext || window.webkitAudioContext)();
         const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(f).connect(an);
         const buf = new Uint8Array(an.fftSize);
-        minut = setInterval(() => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); if (m > 14 && surBrouillon) surBrouillon('je t\'écoute…', true); }, 150);
+        minut = setInterval(() => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); if (m > 14 && surBrouillon && !direct) surBrouillon('je t\'écoute…', true); }, 150);
       } catch (e) { /* pas de mesure du son : tant pis pour le mode mains libres */ }
     }).catch(e => { if (rendu) return; rendu = true; if (surErreur) surErreur(e && e.name === 'NotAllowedError' ? 'not-allowed' : 'micro : ' + ((e && e.message) || e), true); });
     return {

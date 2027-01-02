@@ -51,14 +51,18 @@ const TR_EL_MODES = [
 ];
 
 /** Dit un texte : ['audio' => base64 (mp3), 'alignement' => {characters, character_start_times_seconds, …}]. */
-function tr_el_dire(string $texte, string $mode = 'parle'): array {
+function tr_el_dire(string $texte, string $mode = 'parle', ?string $langue = 'fr-FR'): array {
     $texte = trim(mb_substr($texte, 0, 2500));
     if ($texte === '') throw new InvalidArgumentException('rien à dire');
     $voix = tr_el_voix_choisie();
     if ($voix === '') throw new TrRefusApi('aucune voix ElevenLabs choisie : Réglages de Troop → Voix', 400, 'voix');
     $vs = (TR_EL_MODES[$mode] ?? TR_EL_MODES['parle']) + ['use_speaker_boost' => true];
+    // La langue (02/01/2027) : le modèle Flash est multilingue, la voix ne change pas — on lui dit juste dans
+    // quelle langue lire (sans quoi un texte polonais se lit avec les règles du français). Le drapeau de la page ne
+    // vaut QUE pour la page : les agents des magasins (src/boutiques.php) gardent le français, défaut de $langue.
     [$code, $j, $brut] = tr_elevenlabs('POST', '/v1/text-to-speech/' . rawurlencode($voix) . '/with-timestamps',
-        ['text' => $texte, 'model_id' => (string) tr_reglage('voix.elevenlabs_modele', TR_EL_MODELE_DEFAUT), 'voice_settings' => $vs],
+        ['text' => $texte, 'model_id' => (string) tr_reglage('voix.elevenlabs_modele', TR_EL_MODELE_DEFAUT), 'voice_settings' => $vs,
+         'language_code' => substr(tr_langue($langue), 0, 2)],
         ['output_format' => 'mp3_44100_128']);
     if ($code !== 200 || !is_array($j) || empty($j['audio_base64'])) {
         $msg = is_array($j) ? (string) ($j['detail']['message'] ?? $j['detail'] ?? $j['message'] ?? '') : '';
@@ -213,10 +217,11 @@ function tr_ecoute_mots_a_jour(bool $forcer = false): void {
 
 /**
  * La dictée par ElevenLabs Scribe (28/11/2026, Sam : « comment améliorer le speech to text ? ») : l'enregistrement du
- * téléphone part ici, Scribe v2 le transcrit en français avec la liste de mots de la maison (testé : « Troop » au
- * lieu de « troupe »). Rend ['texte' => …]. Corps multipart écrit à la main (PHP 8.1, mots répétés).
+ * téléphone part ici, Scribe v2 le transcrit avec la liste de mots de la maison (testé : « Troop » au lieu de
+ * « troupe »). Rend ['texte' => …]. Corps multipart écrit à la main (PHP 8.1, mots répétés).
+ * La LANGUE vient du drapeau de l'en-tête (02/01/2027, `TR_LANGUES`), plus `fra` en dur.
  */
-function tr_el_transcrire(string $audio, string $mime, int $budget = TR_ECOUTE_BUDGET): array {
+function tr_el_transcrire(string $audio, string $mime, int $budget = TR_ECOUTE_BUDGET, ?string $langue = null): array {
     if (strlen($audio) < 1000) throw new TrRefusApi('enregistrement vide ou trop court', 400, 'ecoute');
     [$cle] = tr_cle_elevenlabs();
     if ($cle === '') throw new TrRefusApi('aucune clé ElevenLabs : Réglages de Troop → Clé API', 401, 'cle');
@@ -225,7 +230,7 @@ function tr_el_transcrire(string $audio, string $mime, int $budget = TR_ECOUTE_B
     $ext = str_contains($mime, 'mp4') || str_contains($mime, 'm4a') || str_contains($mime, 'aac') ? 'm4a' : (str_contains($mime, 'ogg') ? 'ogg' : (str_contains($mime, 'mpeg') ? 'mp3' : (str_contains($mime, 'wav') ? 'wav' : 'webm')));
     $b = '----troop' . bin2hex(random_bytes(12));
     $champ = fn(string $n, string $v) => "--$b\r\nContent-Disposition: form-data; name=\"$n\"\r\n\r\n$v\r\n";
-    $corps = $champ('model_id', (string) tr_reglage('ecoute.modele', 'scribe_v2')) . $champ('language_code', 'fra') . $champ('tag_audio_events', 'false');
+    $corps = $champ('model_id', (string) tr_reglage('ecoute.modele', 'scribe_v2')) . $champ('language_code', tr_langue_champ('scribe', $langue)) . $champ('tag_audio_events', 'false');
     foreach (tr_ecoute_mots($budget) as $m) $corps .= $champ('keyterms', $m);
     $corps .= "--$b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"dictee.$ext\"\r\nContent-Type: $mime\r\n\r\n" . $audio . "\r\n--$b--\r\n";
     $ch = curl_init(tr_el_url() . '/v1/speech-to-text');
@@ -234,7 +239,7 @@ function tr_el_transcrire(string $audio, string $mime, int $budget = TR_ECOUTE_B
     $r = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); $err = curl_error($ch); curl_close($ch);
     if ($r === false) throw new TrRefusApi('ElevenLabs injoignable : ' . $err, 0, 'reseau');
     $j = json_decode((string) $r, true);
-    if ($code === 400 && $budget > 1000 && is_array($j) && str_contains(json_encode($j), 'keyword')) return tr_el_transcrire($audio, $mime, intdiv($budget, 2));
+    if ($code === 400 && $budget > 1000 && is_array($j) && str_contains(json_encode($j), 'keyword')) return tr_el_transcrire($audio, $mime, intdiv($budget, 2), $langue);
     if ($code !== 200 || !is_array($j) || !isset($j['text'])) {
         $msg = is_array($j) ? (string) (is_array($j['detail'] ?? null) ? ($j['detail']['message'] ?? '') : ($j['detail'] ?? $j['message'] ?? '')) : '';
         throw new TrRefusApi('Scribe : HTTP ' . $code . ($msg !== '' ? ' — ' . tr_sans_secret($msg) : ''), $code ?: 502, 'ecoute');
@@ -243,4 +248,81 @@ function tr_el_transcrire(string $audio, string $mime, int $budget = TR_ECOUTE_B
     $mots = is_array($j['words'] ?? null) ? $j['words'] : [];
     $fin = $mots ? (float) (end($mots)['end'] ?? 0) : 0.0;
     return ['texte' => trim((string) $j['text']), 'secondes' => round($fin > 0 ? $fin : strlen($audio) / 4000, 2)];
+}
+
+/* ------------------------------------------------------------------ La dictée relue par Claude */
+/*
+ * 02/01/2027, Sam : « la nouvelle version de claude transcrit bcp mieux que celle que j'ai sur trooper », puis
+ * « rend le le plus fluide possible », « même fluidité que lorsque je dicte à Claude Code ».
+ * L'API de Claude ne prend pas l'audio : ce qui vaut la dictée de l'appli, c'est Scribe qui ENTEND puis Claude qui
+ * RELIT — ponctuation, hésitations retirées, nombres et montants en chiffres, noms de la maison. Jamais le sens,
+ * jamais une réponse à la place du texte. Un seul appel court (Haiku, effort bas, sans réflexion) ; au moindre
+ * doute (refus, dérive, panne, plafond du jour atteint) le texte brut part tel quel : la dictée ne s'arrête jamais
+ * pour ça.
+ */
+const TR_DICTEE_MODELE = 'claude-haiku-5-5';
+const TR_DICTEE_DELAI = 6;                // secondes, garde-fou : au-delà, le texte brut part
+const TR_DICTEE_MOTS_MAX = 60;            // les mots de la maison envoyés à la relecture (les plus prioritaires)
+/** Les tics de la parole : leur présence (ou un texte sans ponctuation finale) décide qu'il y a à relire. */
+const TR_DICTEE_TICS = ['/\beuh+\b/iu', '/\bheu+\b/iu', '/\bbah\b/iu', '/\bben\b/iu', '/\bhein\b/iu', '/\bvoilà quoi\b/iu',
+    '/\bdu coup\b/iu', '/\ben fait en fait\b/iu', '/\byyy\b/iu', '/\bno wait\b/iu', '/\bum+\b/iu', '/\ber+m?\b/iu'];
+
+/** Vaut-il la peine d'appeler Claude ? Un « oui », un « fais-le » déjà propres partent sans attendre (fluidité). */
+function tr_dictee_a_relire(string $t): bool {
+    $t = trim($t);
+    if (mb_strlen($t) < 18 || count(preg_split('/\s+/u', $t) ?: []) < 4) return false;   // trop court : rien à gagner
+    foreach (TR_DICTEE_TICS as $re) if (preg_match($re, $t)) return true;
+    if (!preg_match('/[.!?…]$/u', $t)) return true;                                      // pas de ponctuation finale
+    if (preg_match('/\b(zéro|un|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente|quarante|cinquante|soixante|cent|mille|nonante|septante|quatre-vingt)\b[\s-]+(euros?|cents?|pour ?cent|heures?|minutes?|jours?|kilos?|pièces?|cartons?)/iu', $t)) return true;
+    if (mb_strlen($t) > 140 && substr_count($t, ',') + substr_count($t, '.') < 2) return true;   // un seul souffle
+    return false;
+}
+
+/**
+ * Relit le texte de Scribe. Rend ['texte' => …, 'relu' => bool, 'raison' => …] ; `texte` vaut TOUJOURS quelque chose
+ * (le brut quand la relecture n'a pas eu lieu ou n'a pas convaincu).
+ */
+function tr_dictee_relire(string $brut, ?string $langue = null): array {
+    $brut = trim($brut);
+    $non = fn(string $r) => ['texte' => $brut, 'relu' => false, 'raison' => $r];
+    if ($brut === '') return $non('vide');
+    if ((string) tr_reglage('ecoute.relecture', '1') !== '1') return $non('coupée');
+    if (!tr_dictee_a_relire($brut)) return $non('déjà propre');
+    [$cle] = tr_cle_anthropic();
+    if ($cle === '') return $non('aucune clé');
+    if (tr_budget_niveau() >= 2) return $non('plafond du jour');
+
+    $lg = tr_langue($langue);
+    $mots = array_slice(tr_ecoute_mots(4000), 0, TR_DICTEE_MOTS_MAX);
+    $sys = "Tu relis une DICTÉE. On t'a donné le texte brut d'un moteur de reconnaissance vocale : tu le rends propre, "
+        . "rien de plus.\n"
+        . "- Langue du texte : " . TR_LANGUES[$lg]['en_fr'] . ". Tu écris dans CETTE langue, jamais dans une autre.\n"
+        . "- Tu remets la ponctuation, les majuscules et les accents ; tu retires les hésitations (euh, heu, bah, um) et "
+        . "les mots répétés par accident.\n"
+        . "- Les nombres, les montants, les heures et les pourcentages s'écrivent en chiffres (« sept euros nonante » → "
+        . "« 7,90 € », « trente deux cartons » → « 32 cartons »).\n"
+        . "- Tu corriges les noms propres de la maison quand ce qui est écrit leur ressemble à l'oreille"
+        . ($mots ? " : " . implode(', ', $mots) . ".\n" : ".\n")
+        . "- Tu ne changes RIEN d'autre : ni le sens, ni l'ordre, ni le ton, ni le tutoiement ; tu n'ajoutes aucun mot "
+        . "qui n'a pas été dit, tu n'enlèves aucune demande, tu ne réponds pas, tu ne commentes pas, tu ne traduis pas.\n"
+        . "- Tu rends UNIQUEMENT le texte relu, sans guillemets, sans préambule. Si tu ne comprends pas, tu rends le "
+        . "texte tel qu'on te l'a donné.";
+    $corps = ['model' => (string) tr_reglage('ecoute.relecture_modele', TR_DICTEE_MODELE),
+        'max_tokens' => min(2000, (int) (mb_strlen($brut) / 2) + 200),
+        'system' => $sys, 'thinking' => ['type' => 'disabled'], 'output_config' => ['effort' => 'low'],
+        'messages' => [['role' => 'user', 'content' => $brut]]];
+    try {
+        [$code, $rep] = tr_http('POST', tr_api_url() . '/v1/messages',
+            json_encode($corps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), tr_entetes($cle), TR_DICTEE_DELAI);
+    } catch (Throwable $e) { error_log('trooper dictée : relecture injoignable — ' . tr_sans_secret($e->getMessage())); return $non('réseau'); }
+    if ($code !== 200) { error_log('trooper dictée : relecture HTTP ' . $code); return $non('HTTP ' . $code); }
+    $j = json_decode($rep, true);
+    if (!is_array($j) || ($j['stop_reason'] ?? '') === 'refusal') return $non('refus');
+    $t = '';
+    foreach ((array) ($j['content'] ?? []) as $b) if (($b['type'] ?? '') === 'text') $t .= (string) ($b['text'] ?? '');
+    $t = trim(preg_replace('/\s+/u', ' ', $t) ?? '');
+    $t = trim($t, " \t\n\"«»");
+    // Le garde-fou : une relecture qui s'allonge, se vide ou répond à la place du PDG n'est pas une relecture.
+    if ($t === '' || mb_strlen($t) < mb_strlen($brut) * 0.5 || mb_strlen($t) > mb_strlen($brut) * 1.4 + 20) return $non('dérive');
+    return ['texte' => $t, 'relu' => $t !== $brut, 'raison' => ''];
 }

@@ -301,9 +301,17 @@ function tr_objectif_jour(): ?array {
 }
 
 /** La phrase d'accueil de l'assistant (l'ouverture de la page, et le salut du PDG). */
+/** Le salut de l'assistant, dans la langue du drapeau (02/01/2027) : il est écrit ici, sans Claude. */
+const TR_ACCUEIL = [
+    'fr-FR' => ['Hello, on est à %s %% de l\'objectif aujourd\'hui. Comment puis-je t\'aider ?', 'Hello ! Comment puis-je t\'aider ?'],
+    'pl-PL' => ['Hello, jesteśmy na %s %% celu na dziś. W czym mogę pomóc ?', 'Hello! W czym mogę pomóc ?'],
+    'en-GB' => ['Hello, we\'re at %s %% of today\'s target. How can I help ?', 'Hello! How can I help ?'],
+];
+
 function tr_phrase_accueil(): string {
     $o = tr_objectif_jour();
-    return $o !== null ? "Hello, on est à {$o['pct']} % de l'objectif aujourd'hui. Comment puis-je t'aider ?" : "Hello ! Comment puis-je t'aider ?";
+    $p = TR_ACCUEIL[tr_langue()] ?? TR_ACCUEIL['fr-FR'];
+    return $o !== null ? sprintf($p[0], $o['pct']) : $p[1];
 }
 
 /** Le PDG salue-t-il ? (« bonjour », « salut Troop », « wesh »…) */

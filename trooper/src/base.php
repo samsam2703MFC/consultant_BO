@@ -126,7 +126,12 @@ const TR_REGLAGES_DEFAUT = [
     'voix.elevenlabs_modele' => 'eleven_flash_v2_5',   // Flash : deux fois plus rapide que Multilingual (0,3 s / 0,6 s)
     'ecoute.moteur'    => 'scribe',            // la dictée : ElevenLabs Scribe si la clé est là, sinon le téléphone
     'ecoute.mots'      => '',                  // les mots que Scribe doit reconnaître (noms de magasins, de franchisés…)
-    'langue'           => 'fr-FR',
+    // La dictée relue par Claude (02/01/2027, Sam : « la nouvelle version de claude transcrit bcp mieux ») : Scribe
+    // entend, Haiku relit (ponctuation, « euh » retirés, chiffres, noms de la maison) — jamais le sens.
+    'ecoute.relecture' => '1',
+    'ecoute.relecture_modele' => 'claude-haiku-5-5',
+    'ecoute.direct'    => '1',                 // le texte en direct pendant qu'on parle (la dictée du navigateur, en plus de Scribe)
+    'langue'           => 'fr-FR',             // le drapeau de l'en-tête : fr-FR | pl-PL | en-GB (TR_LANGUES)
     // Le community manager des boutiques (04/12/2026, Sam : « 100 € par boutique par mois, mettre une jauge et un coefficient :
     // montré 100 et en fait le coût est 50 ») : le budget MONTRÉ à la boutique, et le coefficient qui le divise (coût réel au plus).
     // Le soir même, avec la pub des posts : « plafond 100 €, en euros, qui reprend les posts + les tokens de Trooper », puis
@@ -279,4 +284,39 @@ function tr_curl_vivant(): array {
 
 function tr_couper(string $s, int $max): string {
     return mb_strlen($s) <= $max ? $s : mb_substr($s, 0, $max) . "\n… [coupé : " . (mb_strlen($s) - $max) . ' caractères de plus]';
+}
+
+/**
+ * Les langues de Troop (02/01/2027, Sam : « met le choix de la langue au-dessus (drop flag) french polish and
+ * english ») : le drapeau de l'en-tête de la page écrit le réglage `langue`, et CETTE table dit tout ce qui en
+ * dépend — la dictée de Scribe (`scribe`, code ISO 639-3 d'ElevenLabs), la dictée du navigateur et la voix (la clé
+ * elle-même, `fr-FR`…), et la langue dans laquelle Troop RÉPOND (`consigne`, une ligne du protocole).
+ * Trois langues seulement : le néerlandais reste aux posts des magasins, il n'est pas une langue de l'écran.
+ */
+const TR_LANGUES = [
+    'fr-FR' => ['scribe' => 'fra', 'court' => 'FR', 'drapeau' => '🇫🇷', 'nom' => 'Français', 'en_fr' => 'français',
+                'consigne' => ''],
+    'pl-PL' => ['scribe' => 'pol', 'court' => 'PL', 'drapeau' => '🇵🇱', 'nom' => 'Polski', 'en_fr' => 'polonais',
+                'consigne' => 'LA LANGUE : le PDG a choisi le POLONAIS sur son écran. Tu lui réponds en polonais, à l\'écrit comme à l\'oral, même s\'il t\'écrit en français. Les noms propres de la maison (magasins, produits, franchisés, fournisseurs) gardent leur orthographe d\'origine.'],
+    'en-GB' => ['scribe' => 'eng', 'court' => 'EN', 'drapeau' => '🇬🇧', 'nom' => 'English', 'en_fr' => 'anglais',
+                'consigne' => 'LA LANGUE : le PDG a choisi l\'ANGLAIS sur son écran. Tu lui réponds en anglais, à l\'écrit comme à l\'oral, même s\'il t\'écrit en français. Les noms propres de la maison (magasins, produits, franchisés, fournisseurs) gardent leur orthographe d\'origine.'],
+];
+
+/**
+ * La langue choisie : celle que la demande porte (`?l=`, posée par tr_langue_poser), sinon le réglage `langue`,
+ * sinon le français. $l force une langue ; un code inconnu retombe sur fr-FR.
+ */
+function tr_langue(?string $l = null): string {
+    $l = trim((string) ($l ?? $GLOBALS['TR_LANGUE'] ?? tr_reglage('langue', 'fr-FR')));
+    if (isset(TR_LANGUES[$l])) return $l;
+    foreach (TR_LANGUES as $cle => $d) if (strcasecmp(substr($l, 0, 2), substr($cle, 0, 2)) === 0) return $cle;
+    return 'fr-FR';
+}
+
+/** La langue de CETTE demande (l'en-tête de la page la porte sur chaque appel) : vaut pour tout ce qui suit. */
+function tr_langue_poser(?string $l): void { $GLOBALS['TR_LANGUE'] = tr_langue($l); }
+
+/** Un champ de la langue choisie : tr_langue_champ('scribe') = 'fra' | 'pol' | 'eng'. */
+function tr_langue_champ(string $champ, ?string $l = null): string {
+    return (string) (TR_LANGUES[tr_langue($l)][$champ] ?? TR_LANGUES['fr-FR'][$champ] ?? '');
 }

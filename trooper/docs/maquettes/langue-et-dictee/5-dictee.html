@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>La dictée — avant / après</title>
+<style>
+  :root { --primary:#8D1D2C; --bg:#EAE4DC; --surface:#fff; --text:#222; --muted:#666; --sec:#F4EFE8; --abricot:#F2C9A0;
+          --ok:#2E7D4F; --alerte:#C0392B; --ombre:0 2px 12px rgba(34,34,34,.07); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:400 14px/1.55 system-ui, sans-serif; padding:22px 24px 26px; }
+  h1 { font-size:20px; margin:0 0 4px; color:var(--primary); }
+  .sous { color:var(--muted); font-size:12.5px; margin:0 0 18px; }
+  .grille { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .col > h2 { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:0 0 8px; }
+  .carte { background:var(--surface); border-radius:12px; padding:13px 15px; box-shadow:var(--ombre); margin-bottom:10px; }
+  .carte .q { font-size:11px; color:var(--muted); margin:0 0 6px; }
+  .bulle { background:var(--sec); border-radius:12px 12px 4px 12px; padding:10px 12px; font-weight:500; font-size:13.5px; margin:0; }
+  .apres .bulle { background:#FBF3EC; border:1px solid var(--abricot); }
+  .note { font-size:12px; color:var(--muted); margin:8px 0 0; }
+  .note b { color:var(--text); }
+  mark { background:#FCE3E7; color:var(--primary); padding:0 2px; border-radius:3px; }
+  mark.v { background:#E3F1E8; color:var(--ok); }
+  .drap { font-size:15px; }
+  .pied { margin-top:14px; background:var(--surface); border-radius:12px; padding:12px 15px; box-shadow:var(--ombre); font-size:12.5px; }
+  .pied ul { margin:6px 0 0; padding-left:18px; } .pied li { margin:3px 0; }
+  .eti { display:inline-block; font-size:10.5px; font-weight:600; letter-spacing:.04em; text-transform:uppercase;
+         border-radius:999px; padding:2px 8px; }
+  .eti.ko { background:#FCE3E7; color:var(--alerte); } .eti.ok { background:#E3F1E8; color:var(--ok); }
+</style></head><body>
+<h1>La dictée de Troop — aujourd'hui / proposé</h1>
+<p class="sous">Le même enregistrement (qualité téléphone, 8 kHz), transcrit par ElevenLabs Scribe v2 avec les mots de la maison. À gauche, ce que Troop reçoit aujourd'hui ; à droite, ce qu'il recevrait après la relecture par Claude.</p>
+
+<div class="grille">
+  <div class="col">
+    <h2>Aujourd'hui <span class="eti ko">brut</span></h2>
+    <div class="carte">
+      <p class="q"><span class="drap">🇫🇷</span> Dicté en français</p>
+      <p class="bulle">Euh, alors pour demain, tu me prépares le post Facebook de Halle, euh, en néerlandais avec la galette des rois à <mark>sept euros nonante</mark> et tu vérifies chez Bruyerre si on a assez de frangipane. Et aussi, <mark>euh</mark>, envoie un SMS <mark>aux franchisés</mark> de Corbais pour la dégustation de vendredi</p>
+      <p class="note">Mesuré le 02/01/2027 contre le vrai Scribe. Les noms passent (les mots de la maison font leur travail) ; restent les hésitations, les nombres en lettres, le pluriel entendu de travers et le point final absent.</p>
+    </div>
+    <div class="carte">
+      <p class="q"><span class="drap">🇵🇱</span> Dicté en polonais</p>
+      <p class="bulle">Dzień dobry. Jutro rano dostarczamy trzydzieści dwa kartony chleba do Piwarnia Warka we Wrocławiu</p>
+      <p class="note">Scribe s'en sort malgré <code>language_code = fra</code> écrit en dur. Mais&nbsp;: <b>si Scribe tombe en panne</b> (une fois suffit), la page repasse pour toute la séance sur la dictée du téléphone, réglée en <code>fr-FR</code> — là, le polonais devient illisible. Et <b>Troop répond en français</b>.</p>
+    </div>
+  </div>
+
+  <div class="col apres">
+    <h2>Proposé <span class="eti ok">relu par Claude</span></h2>
+    <div class="carte">
+      <p class="q"><span class="drap">🇫🇷</span> Dicté en français</p>
+      <p class="bulle">Pour demain, tu me prépares le post Facebook de Halle en néerlandais, avec la galette des rois à <mark class="v">7,90 €</mark>, et tu vérifies chez Bruyerre si on a assez de frangipane. Envoie aussi un SMS <mark class="v">au franchisé</mark> de Corbais pour la dégustation de vendredi.</p>
+      <p class="note">Une relecture par <b>Claude Haiku 5.5</b> (≈ 0,0002 € la dictée, 1 s au plus, sinon le texte brut part tel quel)&nbsp;: ponctuation, hésitations retirées, nombres et montants en chiffres, noms de la maison, <b>jamais le sens</b>, et jamais une réponse à la place du texte.</p>
+    </div>
+    <div class="carte">
+      <p class="q"><span class="drap">🇵🇱</span> Dicté en polonais</p>
+      <p class="bulle">Dzień dobry. Jutro rano dostarczamy 32 kartony chleba do Piwarni Warka we Wrocławiu.</p>
+      <p class="note">Le drapeau dit la langue à Scribe (<code>pol</code>), à la dictée du téléphone (<code>pl-PL</code>) quand elle sert de secours, à la voix, et à Troop, <b>qui répond en polonais</b>.</p>
+    </div>
+  </div>
+</div>
+
+<div class="pied">
+  <b>Ce qui change aussi, sans se voir&nbsp;:</b>
+  <ul>
+    <li>La panne de Scribe ne dure plus toute la séance&nbsp;: la dictée suivante le réessaie (aujourd'hui, une erreur passagère condamne la séance à la dictée du téléphone).</li>
+    <li>La langue du drapeau part à Scribe (<code>language_code</code>, écrit en dur à <code>fra</code> depuis le 28/11/2026) et à la reconnaissance du navigateur.</li>
+    <li>Les mots de la maison (magasins, franchisés, produits, fournisseurs) restent envoyés dans les trois langues&nbsp;: ce sont des noms propres.</li>
+    <li>Réglages de Troop → Dictée&nbsp;: la relecture se coupe d'un geste, et la langue s'y retrouve aussi.</li>
+  </ul>
+</div>
+</body></html>

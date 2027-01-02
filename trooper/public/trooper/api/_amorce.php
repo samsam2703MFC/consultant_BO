@@ -18,3 +18,7 @@ if (!defined('TR_SANS_GARDE')) {
     } catch (Throwable $e) { error_log('trooper garde : ' . $e->getMessage()); tr_erreur('base de données indisponible', 503); }
     if (defined('TR_PDG_SEUL') && !tr_est_pdg()) tr_erreur('réservé au siège', 403);
 }
+// Le drapeau de l'en-tête (02/01/2027, `TR_LANGUES`) : la page le porte sur CHAQUE demande (`?l=fr-FR|pl-PL|en-GB`),
+// pour que la dictée, la voix et la réponse suivent tout de suite, et pour qu'un consultant ou un franchisé ait sa
+// langue sans écrire dans les réglages du siège. Absent : le réglage `langue`.
+if (isset($_GET['l'])) tr_langue_poser((string) $_GET['l']);

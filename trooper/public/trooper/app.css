@@ -48,6 +48,25 @@ button { cursor: pointer; }
 .etat i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: block; }
 .etat.ko i { background: var(--alerte); }
 .mini { width: 40px; height: 45px; }
+/* Le drapeau de la langue (02/01/2027, Sam : « met le choix de la langue au-dessus (drop flag) ») : une pilule dans
+   l'en-tête, le menu en surcouche. Trois langues seulement (TR_LANGUES) : français, polonais, anglais. */
+.langue { position: relative; margin-left: auto; margin-right: 8px; }
+.langue > button { display: inline-flex; align-items: center; gap: 6px; background: var(--color-surface); border: 0;
+  border-radius: var(--radius-pill); padding: 5px 10px 5px 9px; font-size: 12px; font-weight: 500; box-shadow: var(--ombre); }
+.langue > button b { font-weight: 500; }
+.langue > button .dr { font-size: 15px; line-height: 1; }
+.langue > button .ch { color: var(--color-text-muted); font-size: 9px; transition: transform .18s; }
+.langue > button[aria-expanded="true"] .ch { transform: rotate(180deg); }
+.langue .menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; background: var(--color-surface);
+  border-radius: var(--radius-lg); box-shadow: 0 8px 24px rgba(34, 34, 34, .16); padding: 5px; min-width: 164px;
+  transform-origin: top right; animation: langue-ouvre .16s cubic-bezier(.3, .7, .3, 1); }
+@keyframes langue-ouvre { from { opacity: 0; transform: scale(.94) translateY(-4px); } }
+.langue .menu button { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; background: none;
+  border-radius: var(--radius-md); padding: 9px 10px; font-size: 13.5px; font-weight: 500; text-align: left; }
+.langue .menu button .dr { font-size: 17px; line-height: 1; }
+.langue .menu button[aria-selected="true"] { background: var(--color-background-secondary); color: var(--color-primary); }
+.langue .menu button .ok { margin-left: auto; color: var(--color-primary); font-weight: 600; }
+
 .tabs { display: flex; margin: 8px 16px 4px; background: var(--color-background-secondary); border-radius: var(--radius-pill); padding: 4px; }
 .tabs button { flex: 1; border: 0; background: none; border-radius: var(--radius-pill); padding: 9px 0; font-weight: 500; font-size: 13.5px; color: var(--color-text-muted); display: inline-flex; justify-content: center; align-items: center; gap: 6px; }
 .tabs button[aria-selected="true"] { background: var(--color-surface); color: var(--color-primary); box-shadow: var(--ombre); }

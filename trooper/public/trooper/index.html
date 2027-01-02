@@ -26,6 +26,11 @@
 <div class="app">
   <header class="top">
     <h1 class="logo">Troop</h1>
+    <!-- Le drapeau de la langue (02/01/2027) : il commande la dictée, la voix, l'écran et la langue des réponses. -->
+    <div class="langue" id="langue">
+      <button type="button" id="langue-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Langue"><span class="dr">🇫🇷</span><b>FR</b><span class="ch">▾</span></button>
+      <div class="menu" id="langue-menu" role="listbox" hidden></div>
+    </div>
     <span class="etat" id="etat" role="status"><i></i><span>…</span></span>
     <div class="mini" id="mini" hidden></div>
   </header>
