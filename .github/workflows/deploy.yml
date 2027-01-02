@@ -400,6 +400,13 @@ jobs:
           case "$rc" in 200|401|409) echo "OK  /dashboard/boite/automatisations?shop=4 → $rc" ;;
             *) echo "::error::/api/cockpit/dashboard/boite/automatisations répond HTTP $rc (200, 401 ou 409 attendu)"; fail=1 ;; esac
 
+          # L'adresse des investisseurs (02/01/2027, shared/bin/invest_adresse.sh), certificat vérifié. Un avertissement
+          # seulement : elle dépend du DNS, et le cockpit ne doit pas paraître en panne pour elle.
+          for t in "invest/ 200" "invest/api/cockpit/invest/public 200" "invest/api/cockpit/invest/espace 401" "invest/api/cockpit/stores 404" "consulant_bo/ 302"; do
+            set -- $t; rc=$(curl -s -o /dev/null -m 30 -w '%{http_code}' "https://invest.atelierby.be/$1" || true)
+            if [ "$rc" = "$2" ]; then echo "OK  https://invest.atelierby.be/$1 → $rc"; else echo "::warning::https://invest.atelierby.be/$1 répond $rc ($2 attendu)"; fi
+          done
+
           [ "$fail" = "0" ] && echo "Recette publique OK — cockpit en ligne sur ${APP_BASE}/"
           exit $fail
 
