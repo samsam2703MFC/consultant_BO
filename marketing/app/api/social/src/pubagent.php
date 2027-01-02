@@ -2,12 +2,16 @@
 declare(strict_types=1);
 
 /**
- * Le community manager monte une campagne publicitaire (01/01/2027, demande de Sam ; maquette validée
- * marketing/app/docs/maquettes/assistant-campagnes-pub/, spec
+ * Le spécialiste marketing monte une campagne publicitaire (01/01/2027, demande de Sam ; maquettes validées
+ * marketing/app/docs/maquettes/assistant-campagnes-pub/ puis
+ * marketing/app/docs/maquettes/agent-marketing-campagnes-pub/, spec
  * docs/superpowers/specs/2027-01-01-campagnes-pub-agent-cm-design.md).
  *
  * Ses trois choix du 01/01/2027, en trois mots — « Met 26 / créer en pause / siège » :
- *   - l'agent est le **Community manager (MET‑26)**, celui qui tient déjà Facebook dans ce module ;
+ *   - l'agent est le **Spécialiste marketing (MET‑22)** : « Met 26 » visait le poste marketing, et Sam l'a corrigé
+ *     le jour même, ce lot codé — « l'agent IA responsable marketing, pas le community manager. Le community
+ *     manager rédige les posts et crée les designs suivant le design system. Le marketing décide quoi, quand et
+ *     combien. » Le community manager garde le visuel : sans publication à reprendre, c'est lui qui le fait ;
  *   - il ne s'arrête pas au récapitulatif : il passe les contrôles, puis **crée la campagne EN PAUSE** chez Meta ;
  *   - **le siège seul** (pas de création depuis l'espace boutique).
  *
@@ -195,9 +199,9 @@ function socPubAgentQuestion(array $conv): ?array
         case 'visuel':
             $posts = socPubAgentPublications((array) ($r['magasins'] ?? []));
             return ['cle' => 'visuel', 'texte' => 'On met en avant quoi ?',
-                'choix' => array_merge($posts, [['valeur' => 'etape4', 'libelle' => 'Je choisis le visuel à l’étape 4']]), 'libre' => false,
+                'choix' => array_merge($posts, [['valeur' => 'etape4', 'libelle' => 'Le community manager fait le visuel (étape 4)']]), 'libre' => false,
                 'note' => $posts ? 'Vos publications parues sur toutes les Pages visées. Une pub faite d’une publication existante garde ses mentions et ses partages.'
-                    : 'Aucune publication parue sur toutes les Pages visées : le visuel se choisit à l’étape 4, je ne le devine pas.'];
+                    : 'Aucune publication parue sur toutes les Pages visées : le visuel revient au community manager, à l’étape 4 ; je ne le devine pas.'];
         case 'sujet':
             return ['cle' => 'sujet', 'texte' => 'On l’appelle comment ?', 'choix' => [], 'libre' => true,
                 'note' => 'Le nom de la campagne chez Meta, pour la retrouver. Par exemple « Galette des rois · janvier ».'];
@@ -317,7 +321,7 @@ function socPubAgentOuvrir(array $b): array
     $c = ['id' => bin2hex(random_bytes(12)), 'auteur' => socCmPubAuteur(), 'origine' => $origine, 'contexte' => $ctx, 'reponses' => $rep,
         'statut' => 'en_cours', 'ad_id' => null, 'cree_le' => socCmPubMaintenant(), 'maj_le' => socCmPubMaintenant()];
     socPubAgentEcrire($c);
-    socLog(socUser(), 'Community manager', 'Nouvelle campagne publicitaire (' . $origine . ')');
+    socLog(socUser(), 'Spécialiste marketing', 'Nouvelle campagne publicitaire (' . $origine . ')');
     return socPubAgentVue($c);
 }
 
@@ -369,7 +373,7 @@ function socPubAgentConnu(array $c): array
         $out[] = ['quoi' => 'Magasins', 'dit' => implode(', ', array_map(static fn ($id) => $noms[$id] ?? $id, (array) $r['magasins']))];
     }
     if (isset($r['but'])) { $out[] = ['quoi' => 'Elle doit', 'dit' => SOC_PUBAGENT_BUTS[$r['but']]['titre'] ?? (string) $r['but']]; }
-    if (isset($r['visuel'])) { $out[] = ['quoi' => 'Visuel', 'dit' => $r['visuel'] === 'etape4' ? 'À choisir à l’étape 4' : 'Une publication déjà parue']; }
+    if (isset($r['visuel'])) { $out[] = ['quoi' => 'Visuel', 'dit' => $r['visuel'] === 'etape4' ? 'Par le community manager (étape 4)' : 'Une publication déjà parue']; }
     if (isset($r['sujet'])) { $out[] = ['quoi' => 'Nom', 'dit' => (string) $r['sujet']]; }
     if (isset($r['quand'])) { $out[] = ['quoi' => 'Période', 'dit' => $r['quand']['debut'] . ' → ' . $r['quand']['fin'] . ' (' . $r['quand']['jours'] . ' jours)']; }
     if (isset($r['budget'])) { $out[] = ['quoi' => 'Budget', 'dit' => socPubAgentMontant((float) $r['budget'], socPubAgentCompte($c)['devise'])]; }
@@ -417,14 +421,14 @@ function socPubAgentSpec(array $c): array
         'message' => '', 'headline' => '', 'messageNl' => '', 'headlineNl' => '', 'description' => '',
         'lang' => 'shop', 'link' => '', 'urlTags' => '', 'leadForm' => '', 'pixel' => false, 'variants' => [],
         'lienMode' => $but['dest'] === 'WEBSITE' ? 'webshop' : '', 'utmAuto' => $but['dest'] === 'WEBSITE',
-        'repartition' => 'ventes', 'parAgent' => 'MET-26',
+        'repartition' => 'ventes', 'parAgent' => 'MET-22',
     ];
 }
 
 /**
  * Crée la campagne, EN PAUSE. Elle passe d'abord les contrôles de l'assistant : si l'un d'eux bloque, rien n'est
- * créé et l'agent dit lequel. Sans visuel choisi, l'agent ne crée pas : il rend le `spec` pour l'étape 4 — il ne
- * décide pas à votre place de ce qui est montré.
+ * créé et l'agent dit lequel. Sans visuel choisi, l'agent ne crée pas : il rend le `spec` pour l'étape 4, où le
+ * community manager fait le visuel — le marketing ne décide pas à sa place de ce qui est montré.
  */
 function socPubAgentCreer(string $id): array
 {
@@ -435,7 +439,7 @@ function socPubAgentCreer(string $id): array
 
     if ($spec['crea'] === 'new') {
         return ['aSuivre' => 'etape4', 'spec' => $spec, 'conversation' => socPubAgentVue($c),
-            'message' => 'Le visuel reste à choisir : je vous ouvre l’étape 4 avec tout le reste déjà rempli.'];
+            'message' => 'Le visuel, c’est le community manager : je vous ouvre l’étape 4 avec tout le reste déjà rempli.'];
     }
 
     $ctrl = socPubControles($spec);
@@ -460,7 +464,7 @@ function socPubAgentCreer(string $id): array
     $c['ad_id'] = $adId;
     $c['statut'] = 'creee';
     socPubAgentEcrire($c);
-    socLog(socUser(), 'Community manager', 'Campagne « ' . $spec['adName'] . ' » créée en pause (' . $adId . ')');
+    socLog(socUser(), 'Spécialiste marketing', 'Campagne « ' . $spec['adName'] . ' » créée en pause (' . $adId . ')');
     $cree = socItem('ads', $adId);
     return ['adId' => $adId, 'statut' => 'PAUSED', 'spec' => $spec, 'conversation' => socPubAgentVue($c),
         'pub' => $cree, 'message' => 'C’est créé, en pause. Rien ne diffuse tant que vous ne la réveillez pas.'];
