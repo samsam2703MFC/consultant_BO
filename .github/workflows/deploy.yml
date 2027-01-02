@@ -309,6 +309,31 @@ jobs:
           if ! echo "$rs" | grep -q '"magasins":\['; then echo "::error::/scouting/reseau ne rend pas les magasins du réseau"; fail=1
           else echo "OK  /scouting/reseau rend les magasins du réseau ($(echo "$rs" | grep -o '"position":"' | wc -l) positionnés)"; fi
 
+          # La page d'accueil des portails (public/portails/, livrée le 02/01/2027) : c'est la seule
+          # vérification possible depuis ici, le cockpit n'étant joignable que par son IP — une session
+          # Claude ne peut pas l'appeler. La page, son script, le design system par son alias, et son API
+          # juste à côté d'elle. L'API est ouverte SANS session, exprès : c'est la porte d'entrée. On
+          # vérifie donc aussi qu'elle ne rend QUE le public — jamais qui a accès à quoi.
+          echo "== page d'accueil des portails =="
+          # /portails/ est un alias à la RACINE du serveur, pas sous ${ALIAS_PATH} : on retire le dernier segment.
+          RACINE="${APP_BASE%/*}"; RACINE_S="${APP_BASE_S%/*}"
+          if ! curl -fsS "${RACINE}/portails/" | grep -q 'Par où entrez-vous'; then
+            echo "::error::portails/ ne sert pas la page d'accueil"; fail=1
+          else echo "OK  portails/ sert la page d'accueil"; fi
+          for f in accueil.js accueil.css assets/ds/global.css; do
+            rc=$(curl -s -o /dev/null -w '%{http_code}' "${RACINE}/portails/${f}")
+            if [ "$rc" != "200" ]; then echo "::error::portails/${f} répond HTTP $rc (200 attendu)"; fail=1
+            else echo "OK  portails/${f} → 200"; fi
+          done
+          po=$(curl -fsS "${RACINE_S}/portails/api/cockpit/acces/portails" || echo '{}')
+          n=$(echo "$po" | grep -o '"url":' | wc -l)
+          if [ "$n" -lt 1 ]; then
+            echo "::error::portails/api ne rend aucune porte sans session : $(echo "$po" | head -c 300)"; fail=1
+          else echo "OK  portails/api rend $n porte(s) sans session"; fi
+          if echo "$po" | grep -qE '"(droits|acces|telephone|comptes|role_reseau)"'; then
+            echo "::error::portails/api rend autre chose que le public (nom, rôle, adresse) : fuite"; fail=1
+          else echo "OK  portails/api ne rend que nom, rôle et adresse"; fi
+
           # La tablette des vendeuses (public/tablette/, application compilée) :
           # la page, son service worker et son manifeste répondent ; un fichier
           # absent rend un 404 — jamais le shell du cockpit en 200, qui casserait
