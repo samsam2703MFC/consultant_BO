@@ -844,3 +844,4 @@
 2027-01-02T11:50:36Z Investisseurs : pages Le suivi, La technologie et Le marketing dans l'espace connecté
 2027-01-02T12:12:05Z ERP : le rapport annuel des palettes ne promet plus de note de crédit, PDF et e-mail (migration 315)
 2027-01-02T12:30Z page d'accueil des portails à /portails/ (huit portes depuis accesPortails, route ouverte GET /acces/portails) ; Investisseurs entrent dans la matrice ; le saut d'un portail à l'autre est retiré — cookie erp_s propre à l'hôte et sélecteur du rail supprimé (Sam : « retirer le multi-connexion entre les portails », « mettre une page d'accueil avec l'accès à tous les portails », 02/01/2027)
+2027-01-02T12:56:08Z Troop (PWA) : le drapeau de la langue (FR/PL/EN) en haut de l'écran, et la dictée aussi fluide que celle de Claude Code (texte en direct, relecture par Claude, Scribe qui réessaie)
