@@ -12,7 +12,7 @@
 | Objectif | 2027 (1 an) | 2029 (3 ans) | 2031 (5 ans) | 2036 (10 ans) |
 | --- | --- | --- | --- | --- |
 | Food cost et marge | quiches et tartes à 24,90 € : 51,4 % de marge | prix d'achat en baisse à chaque ouverture | 60 % de marge atteints (depuis 2030) | à définir |
-| Magasins | 5 : Anderlues en mars, sous réserve | objectif 10 (9 au calendrier actuel) | objectif 15 (13 au calendrier actuel) | 20, hypothèse à confirmer |
+| Magasins | 5 : Anderlues en mars, sous réserve | 11 : trois ouvertures par an dès 2028 | 17 | 32, puis 40 en 2039 |
 | Rénovation | participation de la marque, sous conditions | rythme fixé magasin par magasin | participation tous les 5 ans | participation tous les 5 ans |
 
 ~ Document 2 : ce qu'on fait dans chaque magasin. Document 3 : la mise au point avec les consultants et l'équipe dirigeante.
@@ -50,13 +50,13 @@
 
 >! [En bref]
 - Trois objectifs : réduire le food cost, ouvrir des magasins, rénover les magasins.
-- Horizon : 1, 3, 5 et 10 ans. À 10 ans, 20 magasins est une hypothèse à confirmer.
+- Horizon : 1, 3, 5 et 10 ans. Trois ouvertures par an dès 2028, jusqu'à 40 magasins en 2039.
 - Quatre axes, dans cet ordre : la production et les produits d'abord, puis les process, la marque et la visualisation, la technologie.
 
 | | 2027 (1 an) | 2029 (3 ans) | 2031 (5 ans) | 2036 (10 ans) |
 | --- | --- | --- | --- | --- |
-| Magasins en fin d'année | 5 | objectif 10 (9 prévus) | objectif 15 (13 prévus) | 20, hypothèse |
-| Ventes du réseau | 4,4 M€ | 7,3 M€ | 10,2 M€ | à calculer |
+| Magasins en fin d'année | 5 | 11 | 17 | 32 (40 en 2039) |
+| Ventes du réseau | 4,4 M€ | 8,7 M€ | 13,1 M€ | 23,9 M€ |
 | Production et produits | arrêt des produits qui ne se vendent pas, gâteau à la part, un produit par saison, début des glaces, tubes de biscuits en juin | pain cuit en magasin, boissons du réseau | la même gamme partout, cuite par les robots (depuis 2030) | à définir |
 | Process | le même standard partout, invendus chaque jour, contrôles, helpdesk, paiement intégré Stripe, tournées fixes pour les bureaux | tous les process automatisés, prix d'achat en baisse à chaque ouverture | 40 % de coûts au plus (depuis 2030), 5 Masters au plus | à définir |
 | Marque et visualisation | une seule charte graphique, écrans dans chaque magasin, la marque gère les réseaux sociaux de tous les magasins, 3 entreprises par magasin | rafraîchissement des magasins, sous conditions | à définir | à définir |
@@ -75,7 +75,7 @@
 | Produits qui ne se vendent pas : coupés | janvier |
 | Tous les supports à la charte, écrans dans chaque magasin | fin juin |
 
-~ Ventes : 60 000 € par mois pour un nouveau magasin, les magasins actuels à leur niveau de 2026. Source : dossier du réseau 2027-2033.
+~ Ventes : une hypothèse, 60 000 € par mois pour un nouveau magasin, les magasins actuels à leur niveau de 2026.
 
 ## 3. Réduire le food cost {Food cost | produit, gamme, prix, 60 % de marge}
 
@@ -133,8 +133,8 @@ Gâteau à la part, 3,90 € · Quiches et tartes entières à 24,90 € · Déb
 
 >! [En bref]
 - Anderlues ouvre en mars 2027, sous réserve : 5 magasins fin 2027.
-- Objectif : 10 magasins en 3 ans (2029) et 15 en 5 ans (2031).
-- Calendrier actuel : Dour et Thuin (disponible) en 2028, puis deux ouvertures par an, soit 9 magasins en 2029 et 13 en 2031. Il manque 1 ouverture d'ici 2029 et 2 d'ici 2031.
+- Trois ouvertures par an dès 2028 : 11 magasins en 2029, 17 en 2031, 32 en 2036, 40 en 2039.
+- 2028 : Dour, Thuin (disponible) et un troisième emplacement à trouver. Les suivants sont à trouver.
 - Chaque nouveau magasin ouvre avec le standard complet.
 
 - Zones à l'étude : Wemmel, Grimbergen, Sambreville, Malines.

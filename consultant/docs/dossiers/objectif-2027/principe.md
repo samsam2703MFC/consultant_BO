@@ -23,8 +23,8 @@ Chacun fait sa part. Si un maillon lâche, les deux autres perdent aussi.
 ## 2. Le concept et le temps
 
 - L'Atelier By est une idée, un concept. Sa valeur dépend de la taille du réseau.
-- Nous avons 3 ans pour arriver à 10 magasins, et 5 ans pour arriver à 15.
-- Sinon, le concept ne vaudra rien : ni pour la marque, ni pour les franchisés.
+- Sans 10 magasins en 3 ans et 15 en 5 ans, le concept ne vaudra rien : ni pour la marque, ni pour les franchisés.
+- Le plan va plus loin : trois ouvertures par an, 11 magasins en 2029, 17 en 2031, 40 en 2039.
 
 >> [Suivre ou partir] Chaque heure passée avec un franchisé qui ne suit pas est une heure qui manque au développement. Celui qui ne veut pas suivre le concept cherche, avec la marque, une sortie : une autre enseigne, ou seul. Cette sortie se fait dans le cadre de son contrat.
 

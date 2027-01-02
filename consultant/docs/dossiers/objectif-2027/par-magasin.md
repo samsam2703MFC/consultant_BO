@@ -212,7 +212,7 @@
 ## 6. Dour et Thuin {Dour et Thuin | ouvertures en 2028}
 
 >! [En bref]
-- Dour et Thuin ouvrent en 2028. Thuin est disponible.
+- Dour et Thuin ouvrent en 2028, avec un troisième emplacement à trouver. Thuin est disponible.
 - Ils ouvrent avec le standard complet du réseau.
 
 >> [Le client vient pour lui] Ce n'est pas un investisseur. Personne n'achète son pain chaque jour pour que le boulanger reste ouvert. La question à se poser : qu'est-ce que le client gagne à venir chez vous ? La carte de fidélité, les promotions.
