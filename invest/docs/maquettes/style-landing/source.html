@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquette : la page investisseurs dans le style de la landing</title>
+<base href="../../../public/invest/">
+<link rel="stylesheet" href="invest.css">
+<style>
+@font-face{font-family:'Playwrite DEVA';src:url(../../docs/maquettes/style-landing/PlaywriteDEVA-400.woff2) format('woff2')}
+.pub2{--m:#666;--l:rgba(34,34,34,.10)}
+.pub2 header.h{border:0;box-shadow:0 .5px 0 rgba(34,34,34,.1)}.pub2 header.h .w{min-height:76px}.pub2 header.h img{height:30px}.pub2 header.h nav a{color:var(--t)}
+.pub2 h1{font-size:clamp(46px,6.4vw,88px);line-height:1}.scr{font-family:'Playwrite DEVA',Gotham;font-weight:400}
+.pub2 h2{font-size:clamp(36px,4.4vw,54px)}
+.k{font:500 11px/1.3 Gotham;letter-spacing:.12em;text-transform:uppercase;color:var(--m);margin-bottom:12px}
+.pub2 .sec{padding-top:88px}.ph{display:block;width:100%;height:100%;object-fit:cover}
+/* héros : photo à gauche, panneau abricot à droite (page franchise de la landing) */
+.hr{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(380px,1fr);min-height:640px}
+.hr .g{position:relative;overflow:hidden;display:flex;align-items:flex-end}.hr .g .ph{position:absolute;inset:0;object-position:50% 42%}
+.hr .g:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(45,26,16,0) 22%,rgba(45,26,16,.82) 92%)}
+.hr .tx{position:relative;z-index:1;color:#fff;padding:0 40px 46px max(clamp(20px,4vw,48px),calc((100vw - 1200px)/2 + 48px))}
+.hr .scr{display:block;color:var(--ab);font-size:.74em;line-height:1.55}
+.hr .d{background:var(--ab);padding:48px clamp(28px,3.4vw,56px);display:flex;flex-direction:column;justify-content:center}
+.hr .d .k,.hr .d .lead{color:var(--abt)}.hr .d .pr{text-wrap:balance;font:400 clamp(50px,5vw,72px)/1 Vank}.hr .d .lead{margin:12px 0 28px;font-weight:400;font-size:16.5px}.hr .row{display:flex;gap:12px;flex-wrap:wrap}
+/* cartes avec photo */
+.cp{background:#fff;border-radius:24px;overflow:hidden;display:grid;margin-top:30px}.cp>.in{padding:40px 44px}
+.cp.ga{grid-template-columns:300px minmax(0,1fr)}.cp .calc{margin:0;gap:36px}
+.cp.pa{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.stp{list-style:none;margin:0;padding:0}.stp li{display:grid;grid-template-columns:44px 1fr;gap:18px;padding:18px 0;border-top:1px solid var(--l);font-weight:300;font-size:15.5px;counter-increment:e}.stp li:first-child{border:0;padding-top:0}.stp li:last-child{padding-bottom:0}.stp{counter-reset:e}
+.stp li:before{content:counter(e);width:40px;height:40px;border-radius:10px;background:var(--b2);color:var(--p);font-weight:500;display:grid;place-items:center}.stp b{display:block;font-weight:500;font-size:17px;margin-bottom:3px}
+.tri{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:16px;height:430px;margin:32px 0 44px}.tri .ph{border-radius:16px;min-height:0}
+.pub2 .mar .car{align-self:start}
+.ban{background:var(--ab);border-radius:24px;overflow:hidden;display:grid;grid-template-columns:1fr 1.15fr;min-height:420px}.ban .in{padding:48px 52px;align-self:center}.ban .lead{color:var(--abt);font-weight:400;margin:14px 0 26px}.ban .k{color:var(--abt)}.ban .f{position:relative}.ban .ph{position:absolute;inset:0}
+.ris{background:#fff;border-radius:24px;padding:44px;display:grid;grid-template-columns:.7fr 1.3fr;gap:48px;margin-top:88px}.ris ul{list-style:none;margin:0;padding:0;font-size:16px}.ris li{padding:15px 0;border-top:1px solid var(--l)}.ris li:first-child{border:0;padding-top:0}
+.cp>.f{position:relative}.cp>.f .ph{position:absolute;inset:0}.ab{background:var(--ab)}.ab .lead{color:var(--abt);font-weight:400}.cp.fo{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.cp.fo h2{margin-bottom:10px}.cp.fo .lead{margin:0}
+.pub2 footer{background:none;color:var(--m);margin-top:88px;padding:0 0 40px}.pub2 footer .w{align-items:center}.pub2 footer .w>div{border-top:1px solid rgba(34,34,34,.14);padding-top:32px;display:flex;justify-content:space-between;gap:40px;width:100%;align-items:center}
+@media(max-width:1000px){.hr,.cp.ga,.cp.pa,.cp.fo,.ban,.ris{grid-template-columns:minmax(0,1fr)}.hr .g{min-height:520px}.cp>.f,.ban .f{height:240px}.cp.pa>.f{order:-1}.tri{grid-template-columns:1fr 1fr;height:auto}.tri .ph{height:200px}.tri .ph:first-child{grid-column:1/-1;height:250px}.ris{gap:22px}}
+@media(max-width:640px){.hr .g{min-height:460px}.hr .tx{padding:0 20px 28px}.hr .d{padding:34px 20px}.cp>.in,.ban .in,.ris{padding:28px 22px}.pub2 .sec{padding-top:64px}.ris,.pub2 footer{margin-top:64px}.pub2 footer .w>div{flex-direction:column;align-items:flex-start;gap:18px}.pub2 header.h img{height:24px}.pub2 header.h .w{gap:10px;min-height:64px}}
+</style></head>
+<body class="pub2">
+<header class="h"><div class="w"><img src="logo.png" alt="L'Atelier By"><nav class="pub"><a href="#gain">Vos gains</a><a href="#marque">La marque</a><a href="#magasins">Les magasins</a><a href="#risques">Les risques</a></nav>
+<a class="btn b pt fin0" href="#">Se connecter</a><a class="btn pt pub1" href="#acces">Demander un accès</a></div></header>
+<main>
+<div class="hr"><div class="g"><img class="ph" src="../../docs/maquettes/style-landing/photos/pains.webp" alt="Le rayon pain d'un magasin L'Atelier By"><div class="tx"><h1>Investissez dans nos prochaines <span class="scr">boulangeries.</span></h1></div></div>
+<div class="d"><p class="k">Ce que nous cherchons</p><p class="pr" id="cherche"></p><p class="lead" id="lead"></p><div class="row"><a class="btn" href="#acces">Demander un accès</a><a class="btn b" href="#gain">Faire le calcul</a></div></div></div>
+
+<section class="sec" id="cout"><div class="w"><p class="k">Le financement</p><h2>Qui paie un <span class="scr" style="color:var(--p);font-size:.72em">magasin ?</span></h2><div id="pain"></div></div></section>
+
+<section class="sec" id="gain"><div class="w"><p class="k">Vos gains</p><h2>Combien ça rapporte ?</h2>
+<div class="cp ga"><div class="f"><img class="ph" src="../../docs/maquettes/style-landing/photos/viennoiseries.webp" alt="Un plateau de viennoiseries"></div><div class="in"><div class="calc" id="calcpub"></div></div></div></div></section>
+
+<section class="sec"><div class="w"><p class="k">De l'appel à la signature</p><h2>Comment ça se passe</h2>
+<div class="cp pa"><div class="in"><ol class="stp"><li><div><b>On s'appelle</b>Vous laissez vos coordonnées. Nous vous téléphonons, puis vous recevez votre accès.</div></li><li><div><b>Vous regardez les dossiers</b>Pour chaque magasin : le candidat, l'adresse, le loyer, le plan financier.</div></li><li><div><b>Vous rencontrez le candidat</b>Une heure ensemble, dans un de nos magasins ou sur place. Quelqu'un de chez nous est là aussi.</div></li><li><div><b>Vous signez</b>Vous recevez le contrat à l'avance pour le lire. Après l'ouverture, les chiffres du magasin sont dans votre espace.</div></li></ol></div><div class="f"><img class="ph" src="../../docs/maquettes/style-landing/photos/tartes.webp" alt="Le comptoir des tartes" style="object-position:50% 12%"></div></div></div></section>
+
+<section class="sec" id="marque"><div class="w"><p class="k">La marque</p><h2>Boulangers depuis <span class="scr" style="color:var(--p);font-size:.72em">2002.</span></h2>
+<p class="lead">Une boulangerie belge, avec du pain, des viennoiseries, des tartes et des sandwiches à emporter. Nous avons commencé à Corbais et nous travaillons en franchise depuis 2021.</p>
+<div class="tri"><img class="ph" src="../../docs/maquettes/style-landing/photos/sandwiches.webp" alt="Le comptoir des sandwiches"><img class="ph" src="../../docs/maquettes/style-landing/photos/tartes-riz.webp" alt="Des tartes au riz"><img class="ph" src="../../docs/maquettes/style-landing/photos/buffet.webp" alt="Un buffet livré à des clients" style="object-position:50% 45%"></div>
+<div class="mar"><div class="bl">
+<div><b>La production</b>Elle se fait dans notre atelier et chez des franchisés qui produisent aussi. Les magasins sont livrés tous les jours.</div>
+<div><b>Le franchisé</b>Il a sa propre société et tient son magasin. Il ne doit pas être boulanger, nous le formons pendant six semaines.</div>
+<div><b>Le suivi</b>Quelqu'un de chez nous reste dans le magasin les six premières semaines. Ensuite, un consultant passe tous les mois.</div>
+<div><b>Ce que nous touchons</b>Un pourcentage des ventes du magasin. Le détail est dans votre espace.</div></div>
+<div class="car"><h3>Nos magasins</h3><table style="margin-top:10px"><thead><tr><th>Magasin</th><th>Ouvert en</th><th>Aujourd'hui</th></tr></thead><tbody>
+<tr><td>Corbais</td><td>2002</td><td>Magasin mère</td></tr><tr><td>Halle</td><td>2006</td><td>Franchisé depuis 2026</td></tr><tr><td>Gosselies</td><td>2022</td><td>Franchisé</td></tr><tr><td>Sombreffe</td><td>2025</td><td>Franchisé</td></tr><tr class="m"><td>Quaregnon</td><td>2022</td><td>Fermé en 2023, raison familiale</td></tr></tbody></table></div></div></div></section>
+
+<section class="sec" id="magasins"><div class="w"><div class="ban"><div class="in"><p class="k">Les magasins à financer</p><h2>Soyez prévenu du prochain magasin</h2><p class="lead">Aucun magasin n'est à financer pour le moment. Demandez un accès, nous vous téléphonons dès qu'il y en a un.</p><a class="btn" href="#acces">Demander un accès</a></div><div class="f"><img class="ph" src="../../docs/maquettes/style-landing/photos/tarte-fruits.jpg" alt="Une tarte aux fruits"></div></div></div></section>
+
+<div class="w"><section class="ris" id="risques"><div><p class="k">À lire avant d'investir</p><h2>Les risques</h2></div><ul>
+<li>Un magasin peut marcher moins bien que prévu, ou fermer. Quaregnon a fermé en 2023. Vous pouvez perdre une partie de votre argent, ou tout.</li>
+<li>Vous ne récupérez pas votre argent avant la fin du prêt.</li>
+<li>C'est un prêt subordonné. Si le magasin ne peut plus payer, la banque est remboursée d'abord, et il peut ne rien rester pour vous.</li>
+<li>Les actions peuvent perdre de la valeur et sont difficiles à revendre. Sans bénéfice, il n'y a pas de dividende.</li>
+<li>Les chiffres de vente sont des estimations. Nous ne garantissons pas le remboursement.</li></ul></section></div>
+
+<section class="sec" id="acces"><div class="w"><div class="cp fo" style="margin:0"><div class="in ab"><h2>Demander un accès</h2><p class="lead">Laissez vos coordonnées, nous vous rappelons. Cela ne vous engage à rien.</p></div><div class="in">
+<form id="fa"><label class="ch">Prénom et nom<input></label><label class="ch">Téléphone<input></label><label class="ch pl">E-mail<input></label>
+<div class="pl" id="fmontant"></div><div class="pl" id="fregion"></div>
+<label class="cs pl"><input type="checkbox"><span>Je sais que je peux perdre l'argent que j'investis.</span></label><button class="btn pl" type="button">Demander un accès</button></form></div></div></div></section>
+</main>
+<footer><div class="w"><div><img src="logo.png" alt="L'Atelier By"><p>Cette page présente des projets. Elle n'est pas une offre : seuls les contrats signés engagent.</p></div></div></footer>
+<script src="invest.js"></script><script>
+/* Les conditions réglées aujourd'hui dans la gestion (celles que montre la page en ligne). */
+const R={but:75000,partMarque:25000,apport:15000,leasing:115000,banque:133300,taux:10,duree:5,min:5000},{$,eu}=INVEST;
+$('#cherche').textContent=eu(R.but-R.partMarque)+' par magasin';
+$('#lead').textContent=`Un magasin coûte environ ${eu(R.but+R.apport+R.leasing+R.banque)}. Le franchisé, la banque et le leasing paient la plus grosse partie. Nous ajoutons ${eu(R.partMarque)}.`;
+INVEST.pain($('#pain'),R);INVEST.calc($('#calcpub'),R);
+$('#fregion').innerHTML=INVEST.choix('region','Région souhaitée',[['toute','Toute la Belgique'],['w','Wallonie'],['b','Bruxelles'],['f','Flandre']],'toute');
+$('#fmontant').innerHTML=INVEST.choix('montant','Montant envisagé',[['moins','Moins de 25.000 €'],['un',eu(50000)+', un magasin'],['plusieurs','Plusieurs magasins'],['marque','La marque']],'un');
+</script></body></html>
