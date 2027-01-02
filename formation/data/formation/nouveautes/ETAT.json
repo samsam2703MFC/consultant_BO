@@ -1,8 +1,8 @@
 {
   "brancheEnLigne": "claude/deploiement-application-serveur-lmz1bm",
-  "dernierCommitLu": "db8bd5763737f755b75367135036698fc02d1294",
-  "dernierCommitLuLe": "2026-12-31T05:17:18+00:00",
-  "passeLe": "2027-01-01",
+  "dernierCommitLu": "b501e662da610b5bb4989462b2970546c1d03e8a",
+  "dernierCommitLuLe": "2027-01-02T04:02:37+00:00",
+  "passeLe": "2027-01-02",
   "prochainNumero": 33,
   "themes": [
     {
@@ -672,6 +672,11 @@
           "le": "2027-01-01",
           "resultat": "refusé",
           "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'} — le serveur répond de nouveau (HTTP 200 sur GET /formation/sop/liste, après onze jours de 503) ; l'écriture reste refusée par la garde du 12/12/2026 (shared/src/acces.php, accesRefus › connexionFermeture : session de rôle « siege » exigée sur toute route du siège)"
+        },
+        {
+          "le": "2027-01-02",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: remote connection failure » au module, à l'API, au dashboard et à la racine du serveur, le 02/01 de 04:30 à 04:40 UTC, après une seule journée de retour) ; la livraison du 02/01 (run 53245652040) échoue sur une cause nouvelle : « [deploy] Déploiement interrompu : 0 Mo libres sur / après le ménage — il en faut 300 » (le disque du serveur est plein : 24G utilisés sur 25G, 100 %, le ménage automatique ne libère rien)"
         }
       ]
     },
@@ -769,6 +774,11 @@
           "le": "2027-01-01",
           "resultat": "refusé",
           "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'} — le serveur répond de nouveau (HTTP 200 sur GET /formation/sop/liste, après onze jours de 503) ; l'écriture reste refusée par la garde du 12/12/2026 (shared/src/acces.php, accesRefus › connexionFermeture : session de rôle « siege » exigée sur toute route du siège)"
+        },
+        {
+          "le": "2027-01-02",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: remote connection failure » au module, à l'API, au dashboard et à la racine du serveur, le 02/01 de 04:30 à 04:40 UTC, après une seule journée de retour) ; la livraison du 02/01 (run 53245652040) échoue sur une cause nouvelle : « [deploy] Déploiement interrompu : 0 Mo libres sur / après le ménage — il en faut 300 » (le disque du serveur est plein : 24G utilisés sur 25G, 100 %, le ménage automatique ne libère rien)"
         }
       ]
     },
@@ -851,6 +861,11 @@
           "le": "2027-01-01",
           "resultat": "refusé",
           "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'} — le serveur répond de nouveau (HTTP 200 sur GET /formation/sop/liste, après onze jours de 503) ; l'écriture reste refusée par la garde du 12/12/2026 (shared/src/acces.php, accesRefus › connexionFermeture : session de rôle « siege » exigée sur toute route du siège)"
+        },
+        {
+          "le": "2027-01-02",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: remote connection failure » au module, à l'API, au dashboard et à la racine du serveur, le 02/01 de 04:30 à 04:40 UTC, après une seule journée de retour) ; la livraison du 02/01 (run 53245652040) échoue sur une cause nouvelle : « [deploy] Déploiement interrompu : 0 Mo libres sur / après le ménage — il en faut 300 » (le disque du serveur est plein : 24G utilisés sur 25G, 100 %, le ménage automatique ne libère rien)"
         }
       ]
     },
@@ -941,6 +956,11 @@
           "le": "2027-01-01",
           "resultat": "refusé",
           "message": "401 {'error': 'auth', 'connexion': 'acces', 'message': 'Connectez-vous avec votre téléphone.'} — le serveur répond de nouveau (HTTP 200 sur GET /formation/sop/liste, après onze jours de 503) ; l'écriture reste refusée par la garde du 12/12/2026 (shared/src/acces.php, accesRefus › connexionFermeture : session de rôle « siege » exigée sur toute route du siège)"
+        },
+        {
+          "le": "2027-01-02",
+          "resultat": "non tenté",
+          "message": "serveur injoignable (503 « upstream connect error or disconnect/reset before headers. retried and the latest reset reason: remote connection failure » au module, à l'API, au dashboard et à la racine du serveur, le 02/01 de 04:30 à 04:40 UTC, après une seule journée de retour) ; la livraison du 02/01 (run 53245652040) échoue sur une cause nouvelle : « [deploy] Déploiement interrompu : 0 Mo libres sur / après le ménage — il en faut 300 » (le disque du serveur est plein : 24G utilisés sur 25G, 100 %, le ménage automatique ne libère rien)"
         }
       ]
     },
@@ -954,7 +974,7 @@
       ],
       "etat": "a_rediger",
       "proposeLe": "2026-12-23",
-      "note": "À rédiger quand les promotions existent dans TF Buddy : l'action « Promotions — créer une promotion dans TF Buddy » (creer-promotion.yml, workflow 463580778) compte toujours 0 exécution au 01/01/2027, et l'arrondi reste à vérifier sur des paniers d'essai à Corbais (consultant/docs/promotions/LISEZMOI.md, § « À vérifier au premier essai » : si le compte est faux, la promotion B repasse INACTIVE). Au module, aucun document ne couvre le sujet (GET /formation/sop/liste relu le 01/01/2027 : 0.0.44 « Le dashboard : l'onglet Promotions » porte l'écran, pas la règle du pain offert)."
+      "note": "À rédiger quand les promotions existent dans TF Buddy : l'action « Promotions — créer une promotion dans TF Buddy » (creer-promotion.yml, workflow 463580778) compte toujours 0 exécution au 02/01/2027, et l'arrondi reste à vérifier sur des paniers d'essai à Corbais (consultant/docs/promotions/LISEZMOI.md, § « À vérifier au premier essai » : si le compte est faux, la promotion B repasse INACTIVE). L'état du Manuel n'a pas pu être relu au 02/01 : le serveur répond 503."
     }
   ],
   "ecartes": [
@@ -2289,6 +2309,53 @@
       ],
       "raison": "atelier de production (pilotage-reseau/apps/production, écrans en polonais) : hors périmètre du Manuel opératoire ; la garde de livraison est un changement interne",
       "le": "2027-01-01"
+    },
+    {
+      "sujet": "SOP du dashboard magasin : les parties 36 et 40 remises sur la page Concurrence (article v1.18 au serveur, encodage refusé en 401), capture dash-concurrence refaite",
+      "sources": [
+        "eb32655b",
+        "00346c38",
+        "2027-01-01T04:33:41Z SOP du dashboard magasin : les parties 36 et 40 reviennent sur la page Concurrence servie",
+        "2027-01-01T05:01:04Z SOP du dashboard magasin : parties 36 et 40 sur la page resserrée, capture refaite"
+      ],
+      "raison": "mise en ligne de documentation d'une routine (Routine SOP du dashboard magasin) : hors Manuel opératoire",
+      "le": "2027-01-02"
+    },
+    {
+      "sujet": "Application Marketing, module Social : l'assistant de campagnes publicitaires (« Par quoi commencez-vous ? » et ses trois chemins, reprendre ou copier une campagne faite hors du module, le community manager qui monte une campagne et la crée en pause)",
+      "sources": [
+        "30836280",
+        "27770dca",
+        "43b74028",
+        "082f3c6f",
+        "8dded356",
+        "0a10fd16 Déclencheur : livrer les campagnes publicitaires assistées (marketing/app/deploy.trigger)"
+      ],
+      "raison": "application Marketing du siège (marketing/app/, livrée à part vers /var/www/html/marketing) : aucun écran ni geste du magasin ne change — même raison que la publication FB/IG par le community manager, écartée le 19/12",
+      "le": "2027-01-02"
+    },
+    {
+      "sujet": "Audit des réseaux sociaux et des budgets, 1er sept. → 31 déc. 2026 (fin Collectif Marketing), ses sondes (qui a posté quoi sur les Pages du réseau, dépense publicitaire Meta) et le PDF refait sur 240 posts",
+      "sources": [
+        "cc95b505",
+        "504490d0",
+        "7ee80c72",
+        "9a823d32",
+        "a6dcbe96",
+        "c40f8b97"
+      ],
+      "raison": "document et sondes du siège (marketing/docs/audit-social-2026) : rien à l'écran du magasin",
+      "le": "2027-01-02"
+    },
+    {
+      "sujet": "Manuels du 02/01 : le manuel du module Social décrit l'assistant de campagnes publicitaires du 01/01/2027",
+      "sources": [
+        "d51caee2",
+        "b501e662",
+        "2027-01-02T04:02:37Z Manuels du 02/01 (documentation seulement)"
+      ],
+      "raison": "documentation des routines",
+      "le": "2027-01-02"
     }
   ],
   "misesAJourSignalees": [

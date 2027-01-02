@@ -1979,6 +1979,30 @@ validation, on archive dans un document de formation du franchisé ». Plan, maq
 - Thème 32 toujours « à rédiger » : l'action « Promotions — créer une promotion dans TF Buddy » compte toujours
   0 exécution au 01/01 ; la promotion n'existe pas en magasin et l'arrondi reste non vérifié.
 
+### Passe du 02/01/2027 (aucun nouveau thème ; serveur de nouveau injoignable, disque plein)
+
+- **Le serveur est reparti en 503** après une seule journée de retour : `GET /formation/sop/liste`, le module, le
+  dashboard et la racine du serveur répondent tous « upstream connect error or disconnect/reset before headers.
+  retried and the latest reset reason: remote connection failure » (02/01, de 04:30 à 04:40 UTC, trois essais).
+- **Cause connue cette fois** : la livraison du 02/01 (run 53245652040, « Deploy — Cockpit CEO ») passe le SSH — le
+  port 22 répond de nouveau — puis s'arrête à l'étape « Déployer » sur « [deploy] Déploiement interrompu : 0 Mo libres
+  sur / après le ménage — il en faut 300 ». Le disque du serveur est plein : 24 G utilisés sur 25 G (100 %), et le
+  ménage automatique (seuil 90 %) ne libère rien. Les plus gros postes relevés par la livraison : `/var/www`
+  4,4 G (dont `/var/www/consulant_bo` 2,6 G), `/var/lib` 4,1 G (dont MySQL 2,5 G), `/opt/consulant_bo_src` 2,7 G,
+  `/srv/tfb-landing` 1,6 G, `/root/backups` 960 M, `/swapfile2` 2 G et `/swapfile` 1 G. Rien n'a été touché au
+  serveur (la routine ne répare pas le serveur).
+- Thèmes 28 (`art-dash-cartes`), 29 (`art-dash-mails`), 30 (`art-connexion-magasin`) et 31 (`art-visio-reunion`)
+  toujours « rédigés », non encodés : encodage non tenté, le module ne répond pas.
+- Trois mises en ligne depuis `db8bd576` (31/12), toutes écartées : les deux du 01/01 sur la SOP du dashboard magasin
+  (documentation d'une routine) et les manuels du 02/01 (documentation). Écartés aussi, hors de
+  `shared/deploy.trigger` : l'assistant de campagnes publicitaires du module Social (application Marketing du siège,
+  livrée le 01/01 par `marketing/app/deploy.trigger`) et l'audit des réseaux sociaux et budgets sept. → déc. 2026
+  avec ses sondes. **Aucun nouveau thème.**
+- Mise à jour toujours signalée : 0.0.46 « Le dashboard : l'onglet Concurrence » (page resserrée le 29/12, jamais
+  reçue par le serveur).
+- Thème 32 toujours « à rédiger » : l'action « Promotions — créer une promotion dans TF Buddy » compte toujours
+  0 exécution au 02/01.
+
 ## L'autocontrôle qualité par produit, dans l'app Cuisine — maquettes (24/11/2026)
 
 Sam, sur la fiche produit de l'app Cuisine en tablette : « rajouter un bouton autocontrôle qualité (1. cuisson,
