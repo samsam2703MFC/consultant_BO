@@ -24,7 +24,9 @@ declare(strict_types=1);
  * forcément le même fuseau PHP ; les dates lisibles (cree_le, derniere_connexion…) restent des DATETIME.
  */
 
-const ERPC_PORTAILS = ['marketing', 'recrutement', 'formation', 'ouvertures', 'pilotage', 'agents', 'commercial'];
+// Les Investisseurs entrent dans la matrice le 02/01/2027 (Sam : « dans la matrice ») : une colonne de plus, et une
+// porte de la page d'accueil. La gestion (/invest/gestion) garde sa propre garde — la session du siège, pas ce droit.
+const ERPC_PORTAILS = ['marketing', 'recrutement', 'formation', 'ouvertures', 'pilotage', 'agents', 'commercial', 'invest'];
 const ERPC_COOKIE = 'erp_s';
 const ERPC_SESSION = 86400;   // 24 h
 const ERPC_TICKET = 60;       // 1 min

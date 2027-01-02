@@ -20,7 +20,8 @@ const CONNEXION_CODE_TTL = 900;   // 15 min
 const CONNEXION_CODE_ESSAIS = 5;
 const CONNEXION_SMS_DEBUT = "L'Atelier By : votre code de connexion";
 const CONNEXION_NOMS = ['marketing' => 'Marketing', 'recrutement' => 'Recrutement', 'formation' => 'Formation',
-    'ouvertures' => 'Ouvertures', 'pilotage' => 'Pilotage', 'agents' => 'Agents IA', 'commercial' => 'Commercial'];
+    'ouvertures' => 'Ouvertures', 'pilotage' => 'Pilotage', 'agents' => 'Agents IA', 'commercial' => 'Commercial',
+    'invest' => 'Investisseurs'];
 
 function connexionPdo(): PDO
 {
@@ -236,6 +237,9 @@ function connexionPortailDe(string $path): string
     if ($path === '/formation' || str_starts_with($path, '/formation/')) { return 'formation'; }
     foreach (['/commercial', '/prospection'] as $p) { if ($path === $p || str_starts_with($path, $p . '/')) { return 'commercial'; } }
     if ($path === '/scouting/demarchage') { return 'commercial'; }
+    // Les Investisseurs (02/01/2027) : seule la gestion du siège compte pour ce portail. Les pages des investisseurs et
+    // des candidats ont leur propre session (cookie inv_s) et passent avant la garde du cockpit.
+    if ($path === '/invest/gestion' || str_starts_with($path, '/invest/gestion/')) { return 'invest'; }
     return 'pilotage';
 }
 
@@ -313,6 +317,15 @@ function connexionRoute(string $method, string $path): ?array
         return ['error' => 'Requête refusée (JSON attendu).'];
     }
     $b = in_array($method, ['POST', 'PUT'], true) ? body() : [];
+
+    // La page d'accueil (02/01/2027, Sam : « mettre une page d'accueil avec l'accès à tous les portails ») : les portes,
+    // telles qu'accesPortails() les définit. Ouverte, sans session, comme toutes les routes /acces/* : elle ne rend que ce
+    // qui est déjà public — le nom, le rôle et l'adresse de chaque portail. Jamais qui a accès à quoi : la page ne sait pas
+    // qui la lit, et chaque portail garde sa propre porte. Un portail dont l'adresse est inconnue n'est pas rendu.
+    if ($method === 'GET' && $path === '/acces/portails') {
+        $tous = function_exists('accesPortails') ? accesPortails() : [];
+        return ['portails' => array_values(array_filter($tous, static fn (array $p): bool => !empty($p['url'])))];
+    }
 
     if ($method === 'POST' && $path === '/acces/telephone') {
         $tel = erpc_telephone((string) ($b['telephone'] ?? ''));
