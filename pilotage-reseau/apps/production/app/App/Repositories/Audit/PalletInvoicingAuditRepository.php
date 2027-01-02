@@ -104,6 +104,46 @@ final class PalletInvoicingAuditRepository extends WorkshopRepository
             ORDER BY l.established_date, l.id_document_wdt', ['id_palet' => $idPalet]);
     }
 
+    /**
+     * Raport roczny klienta : palety dostarczone albo zafakturowane temu klientowi w danym roku.
+     * Rok liczy się od daty dostawy, a gdy palety nie ma w dostawach — od daty faktury.
+     * @return list<array<string, mixed>>
+     */
+    public function customerYear(int $idCustomer, int $year): array
+    {
+        return $this->all("SELECT v.* FROM n_v_pallet_invoicing v
+            WHERE YEAR(COALESCE(v.last_delivery_date, v.last_invoiced_date)) = :year
+              AND (FIND_IN_SET(:customer_id_pallet, REPLACE(v.pallet_customer_ids, ' ', '')) > 0
+                OR FIND_IN_SET(:customer_id_invoiced, REPLACE(v.invoiced_customer_ids, ' ', '')) > 0)
+            ORDER BY COALESCE(v.last_delivery_date, v.last_invoiced_date), v.id_palet", [
+            'year' => $year,
+            'customer_id_pallet' => $idCustomer,
+            'customer_id_invoiced' => $idCustomer,
+        ]);
+    }
+
+    /** Faktury WDT kilku palet naraz (sekcja duplikatów raportu). @return list<array<string, mixed>> */
+    public function invoiceLinksFor(array $idPalets): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $idPalets)));
+        if ($ids === []) return [];
+        $in = implode(', ', $ids); // same liczby całkowite
+        return $this->all("SELECT l.* FROM n_v_pallet_invoice_link l WHERE l.id_palet IN ({$in})
+            ORDER BY l.id_palet, l.established_date, l.id_document_wdt");
+    }
+
+    /** Lata, w których klient ma palety — lista wyboru raportu. @return list<int> */
+    public function customerYears(int $idCustomer): array
+    {
+        $rows = $this->all("SELECT DISTINCT YEAR(COALESCE(v.last_delivery_date, v.last_invoiced_date)) AS y
+            FROM n_v_pallet_invoicing v
+            WHERE (FIND_IN_SET(:customer_id_pallet, REPLACE(v.pallet_customer_ids, ' ', '')) > 0
+                OR FIND_IN_SET(:customer_id_invoiced, REPLACE(v.invoiced_customer_ids, ' ', '')) > 0)
+              AND COALESCE(v.last_delivery_date, v.last_invoiced_date) IS NOT NULL
+            ORDER BY y DESC", ['customer_id_pallet' => $idCustomer, 'customer_id_invoiced' => $idCustomer]);
+        return array_map(static fn(array $r) => (int) $r['y'], $rows);
+    }
+
     /** @return array{0:string, 1:array<string, mixed>} */
     private function conditions(array $filters): array
     {

@@ -55,6 +55,35 @@
 
     <div class="card">
         <div class="card-body">
+            <h6 class="mb-1"><i class="bi bi-file-earmark-pdf"></i> Raport roczny dla klienta</h6>
+            <p class="at-sub mb-3">Palety klienta w wybranym roku : data dostawy, faktura WDT każdej palety, wartość netto i osobna sekcja
+                palet zafakturowanych kilka razy. PDF po polsku i w języku klienta — do pobrania albo do wysłania e-mailem z załącznikiem.</p>
+            <form class="pi-filters" method="get" action="{{ root }}/audits/pallet-invoicing/report.pdf" target="_blank">
+                <div style="min-width:260px">
+                    <label for="pi-report-customer">Klient</label>
+                    <select class="form-select form-select-sm" id="pi-report-customer" name="id_customer" required>
+                        <option value="">— wybierz klienta —</option>
+                        {% for c in report_customers %}<option value="{{ c.id }}" {{ report_customer == c.id ? 'selected' }}>{{ c.company }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="pi-report-year">Rok</label>
+                    <select class="form-select form-select-sm" id="pi-report-year" name="year">
+                        {% for y in report_years %}<option value="{{ y }}" {{ report_year == y ? 'selected' }}>{{ y }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="at-actions">
+                    <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-file-earmark-pdf"></i> Raport PDF</button>
+                    <button class="btn btn-sm btn-outline-secondary" type="submit" formaction="{{ root }}/audits/pallet-invoicing/report-email" formtarget="_self">
+                        <i class="bi bi-envelope"></i> Wyślij klientowi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
             <form class="pi-filters" method="get" action="{{ root }}/audits/pallet-invoicing">
                 <input type="hidden" name="status" value="{{ filters.status }}">
                 <div style="min-width:240px">

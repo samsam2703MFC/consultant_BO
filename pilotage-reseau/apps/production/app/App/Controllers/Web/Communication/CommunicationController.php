@@ -59,6 +59,8 @@ class CommunicationController extends BaseController
     public function composeWdt(int $id) { $this->compose('wdt', $id, 'wdt', ROOT . '/shipments'); }
     /** Cel obrotu franczyzobiorcy (Strona klienta) : ?month=RRRR-MM&source=wdt|proforma, PDF w załączniku. */
     public function composeSalesGoal(int $id) { $this->compose('sales_goal', $id, 'sales_goal', ROOT . '/clients/' . $id . '/space?tab=goal', $this->salesGoalParams()); }
+    /** Raport roczny palet klienta (Kontrola fakturowania palet) : ?year=RRRR, PDF raportu w załączniku. */
+    public function composePalletReport(int $id) { $p = $this->palletReportParams(); $this->compose('pallet_report', $id, 'pallet_report', ROOT . '/audits/pallet-invoicing?id_customer=' . $id . '&year=' . $p['year'], $p); }
     /** Przeprosiny za braki w dostawie (Wyślij dzień, krok 2) : ?date=RRRR-MM-DD, bez PDF, z konta Logistyka. */
     public function composeShortage(int $id) { $p = $this->shortageParams(); $this->compose('shortage', $id, 'shipment_shortage', ROOT . '/shipping/wizard' . ($p['date'] !== '' ? '?date=' . $p['date'] : ''), $p); }
     public function composeReminderProforma(int $id) { $this->compose('proforma', $id, $this->proformaReminderType((string)($_GET['type'] ?? 'payment_reminder')), ROOT . '/communication/payment-reminders'); }
@@ -75,6 +77,7 @@ class CommunicationController extends BaseController
                 'invoice' => ROOT . '/ajax/invoice-documents/' . $id . '/document',
                 'wdt' => ROOT . '/ajax/wdt-documents/' . $id . '/document',
                 'difference' => ROOT . '/ajax/difference-documents/' . $id . '/document',
+                'pallet_report' => ROOT . '/audits/pallet-invoicing/report.pdf' . ($query !== '' ? $query . '&' : '?') . 'id_customer=' . $id,
                 'shortage' => '', // bez załącznika
             };
             $savePath = match (true) {
@@ -82,6 +85,7 @@ class CommunicationController extends BaseController
                 // Dokument różnic (delivery_difference) i przypomnienia o dopłacie : ta sama trasa zapisu (dawniej brak trasy dla dokumentu).
                 $source === 'difference' => 'reminder/difference',
                 $source === 'sales_goal' => 'sales-goal',
+                $source === 'pallet_report' => 'pallet-report',
                 default => $source,
             };
             $this->view('communication/compose', array_merge($prepared, [
@@ -122,6 +126,16 @@ class CommunicationController extends BaseController
 
     public function saveShortageMessage(int $id) { return $this->saveMessage('shortage', $id, 'shipment_shortage', $this->shortageParams()); }
 
+    public function savePalletReportMessage(int $id) { return $this->saveMessage('pallet_report', $id, 'pallet_report', $this->palletReportParams()); }
+
+    /** Rok raportu palet z adresu (?year=RRRR), domyślnie rok bieżący. */
+    private function palletReportParams(): array
+    {
+        $year = (int) ($_GET['year'] ?? 0);
+        $now = (int) date('Y');
+        return ['year' => $year >= 2000 && $year <= $now + 1 ? $year : $now];
+    }
+
     /** Dzień wysyłki z adresu (?date=RRRR-MM-DD), pusty gdy nieprawidłowy. */
     private function shortageParams(): array
     {
@@ -142,7 +156,7 @@ class CommunicationController extends BaseController
     private function saveMessage(string $source, int $id, string $messageType, array $params = [])
     {
         try {
-            if (!in_array($messageType, ['invoice', 'wdt', 'proforma', 'payment_reminder', 'payment_reminder_final', 'proforma_payment_reminder', 'proforma_payment_reminder_final', 'sales_goal', 'shipment_shortage'], true)) throw new \InvalidArgumentException('Nieprawidłowy typ wiadomości.');
+            if (!in_array($messageType, ['invoice', 'wdt', 'proforma', 'payment_reminder', 'payment_reminder_final', 'proforma_payment_reminder', 'proforma_payment_reminder_final', 'sales_goal', 'shipment_shortage', 'pallet_report'], true)) throw new \InvalidArgumentException('Nieprawidłowy typ wiadomości.');
             $result = $this->service->saveMessage($source, $id, $messageType, Request::createFromGlobals()->request->all(), $this->author(), $params);
             return $this->json($result + ['message' => $result['status'] === 'queued' ? 'Wiadomość została dodana do kolejki wysyłki.' : 'Wiadomość została zapisana jako szkic.']);
         } catch (\Throwable $e) {

@@ -36,6 +36,7 @@ class CommunicationService
         'proforma_reminder_4' => 'Proforma : przypomnienie 4/5 — pilne',
         'proforma_reminder_5' => 'Proforma : przypomnienie 5/5 — ostatnie',
         'order_confirmation' => 'Potwierdzenie zamówienia (automatyczne)',
+        'pallet_report' => 'Raport palet (rok)',
         'delivery_planned' => 'Planowana dostawa (automatyczne)',
         'shipment_sent' => 'Wysyłka w drodze (automatyczne)',
         'delivery_details' => 'Informacja o dostawie : kierowca, pojazd, palety (Logistyka)',
@@ -71,7 +72,9 @@ class CommunicationService
         private CommunicationIncomingMessageRepository $incoming,
         private SalesGoalEmailContextService $salesGoalContexts,
         private \App\Services\Client\SalesGoalPdfService $salesGoalPdf,
-        private ShipmentShortageEmailContextService $shortageContexts
+        private ShipmentShortageEmailContextService $shortageContexts,
+        private PalletReportEmailContextService $palletReportContexts,
+        private \App\Services\Audit\PalletReportPdfService $palletReportPdf
     ) {}
 
     public function templates(): array { return $this->templates->getAllForManagement(); }
@@ -167,6 +170,7 @@ class CommunicationService
             'proforma_reminder_4' => 'Przypomnienie proformy 4/5', 'proforma_reminder_5' => 'Przypomnienie proformy 5/5',
             'sales_goal' => 'Cel obrotu (franczyza)',
             'shipment_shortage' => 'Przeprosiny za braki w dostawie',
+            'pallet_report' => 'Raport palet (rok)',
         ];
         return array_merge($context, ['templates' => $templates, 'message_type' => $messageType, 'message_type_label' => $labels[$messageType] ?? 'Wiadomość']);
     }
@@ -300,6 +304,7 @@ class CommunicationService
             'wdt' => $this->documentContexts->forWdt($sourceId),
             'difference' => $this->contexts->forDifference($sourceId),
             'shortage' => $this->shortageContexts->forCustomer($sourceId, (string) ($params['date'] ?? '')),
+            'pallet_report' => $this->palletReportContexts->forCustomer($sourceId, (int) ($params['year'] ?? 0)),
             default => throw new CustomException('Nieprawidłowe źródło dokumentu.', 'errors', 422),
         };
     }
@@ -312,6 +317,7 @@ class CommunicationService
             'invoice' => $this->invoices->generateDocumentPDF($sourceId),
             'wdt' => $this->wdts->generateDocumentPDF($sourceId),
             'difference' => $this->differences->generateDocumentPDF($sourceId),
+            'pallet_report' => $this->palletReportPdf->generate($sourceId, (int) ($params['year'] ?? 0)),
             default => throw new CustomException('Nieprawidłowe źródło załącznika.', 'errors', 422),
         };
     }
