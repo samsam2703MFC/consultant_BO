@@ -61,7 +61,7 @@
 | Process | le même standard partout, invendus chaque jour, contrôles, helpdesk, paiement intégré Stripe, tournées fixes pour les bureaux | tous les process automatisés, prix d'achat en baisse à chaque ouverture | 40 % de coûts au plus (depuis 2030), 5 Masters au plus | à définir |
 | Marque et visualisation | une seule charte graphique, écrans dans chaque magasin, la marque gère les réseaux sociaux de tous les magasins, 3 entreprises par magasin | rafraîchissement des magasins, sous conditions | à définir | à définir |
 | Technologie | tablette pour toute l'équipe, pointage de chacun dans Kitchen, webshop et fidélité, début du RFID, premier robot de cuisson | RFID en place, coût du personnel par production et par produit, factures et paiements automatiques, abonnement pour les bureaux | robots de cuisson dans les magasins | à définir |
-| Livraison | objectif 2 livraisons par semaine, à deux jours fixes, palettes complètes de pain | un camion de plus, pain cuit en magasin | 3e camion, début de la livraison robotisée | livraison robotisée |
+| Livraison | objectif 2 livraisons par semaine, à deux jours fixes, palettes complètes de pain | plus de camions, pain cuit en magasin | début de la livraison robotisée | livraison robotisée |
 
 ### Les objectifs 2027
 
