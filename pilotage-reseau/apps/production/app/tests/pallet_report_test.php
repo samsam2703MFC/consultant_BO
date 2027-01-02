@@ -79,15 +79,30 @@ $service = new PalletReportService(new PalletInvoiceService(new PalletInvoiceRep
 $r = $service->report(1, 2026, $today);
 $rows = array_column($r['rows'], null, 'id');
 $check(array_keys($rows) === [501, 502, 503, 504, 506, 507, 509], 'palety klienta z roku, po dacie, bez niewysłanej, pustej i innego roku : ' . implode(',', array_keys($rows)));
-$check(array_column($r['rows'], 'status', 'id') === [501 => 'invoiced', 502 => 'invoiced', 503 => 'checking', 504 => 'none', 506 => 'checking', 507 => 'none', 509 => 'invoiced'], 'wynik każdej palety');
+$check(array_column($r['rows'], 'status', 'id') === [501 => 'invoiced', 502 => 'invoiced', 503 => 'checking', 504 => 'none', 506 => 'checking', 507 => 'checking', 509 => 'invoiced'], 'wynik każdej palety ; na fakturze innego klienta : sprawdzamy, nie « bez faktury »');
 $check(array_column($rows[502]['docs'], 'id') === [3] && $rows[502]['docs'][0]['net'] === 42.0, 'P-502 : WDT zastąpiona poza KSeF nie liczy się drugi raz');
 $check(array_column($rows[503]['docs'], 'ksef_number') === ['KSEF-CZWARTA', 'KSEF-PIATA'], 'P-503 : obie faktury z numerem KSeF');
 $check($rows[507]['docs'] === [], 'P-507 : faktury innego klienta nie ma w raporcie');
-$check($r['totals'] === ['all' => 7, 'invoiced' => 5, 'none' => 2, 'checking' => 2, 'other' => 1, 'net' => ['EUR' => 210.0, 'PLN' => 42.0]], 'sumy : ' . json_encode($r['totals']));
+$check($r['totals'] === ['all' => 7, 'invoiced' => 5, 'none' => 1, 'checking' => 3, 'other' => 1, 'net' => ['EUR' => 210.0, 'PLN' => 42.0]], 'sumy : ' . json_encode($r['totals']));
 $check($service->report(1, 0, $today)['year'] === 2027 && array_column($service->report(1, 2025, $today)['rows'], 'id') === [508], 'rok : bieżący, gdy brak ; 2025');
-$check(array_column($service->report(2, 2026, $today)['rows'], 'status', 'id') === [506 => 'none', 507 => 'checking'], 'klient 2 : odwrotnie');
+$check(array_column($service->report(2, 2026, $today)['rows'], 'status', 'id') === [506 => 'checking', 507 => 'checking'], 'klient 2 : obie palety sprawdzamy');
 try { $service->report(99, 2026, $today); $code = 0; } catch (\Throwable $e) { $code = $e->getCode(); }
 $check($code === 404, 'nieznany klient : 404');
+
+// Paleta usunięta z ERP : dzień pierwszej liczonej faktury tego klienta, tylko w jednym roku.
+$dated = function (int $id, ?string $shipped, int $pallet, int $customer, ?string $ksef = null) use ($wdt, $pdo) {
+    $wdt($id, '2025-12-31', [$pallet => 4], $customer, $ksef);
+    $pdo->prepare('UPDATE document_wdt SET shipping_date = ? WHERE id = ?')->execute([$shipped, $id]);
+};
+$dated(20, '2025-12-30', 600, 2, 'KSEF-20'); $dated(21, '2026-02-05', 600, 3, 'KSEF-21');
+$dated(22, '2025-11-29', 602, 3); $dated(23, '2026-02-07', 602, 3);
+$insert('n_wdt_superseded', ['id_document_wdt' => 22, 'superseded_by' => 23, 'reason' => 'test']);
+$dated(26, null, 603, 3, 'KSEF-26'); $pdo->exec('UPDATE document_wdt SET established_date = NULL WHERE id = 26'); $dated(27, '2026-03-01', 603, 3, 'KSEF-27');
+$dated(24, '2025-12-29', 601, 3, 'KSEF-24'); $dated(25, '2026-02-06', 601, 3, 'KSEF-25');
+$fresh = new PalletReportService(new PalletInvoiceService(new PalletInvoiceRepository($pdo)), new ClientRepository($pdo), new ErpCompanyDataRepository($pdo));
+$check(array_column($fresh->report(3, 2026, $today)['rows'], 'date', 'id') === [600 => '2026-02-05', 602 => '2026-02-07', 603 => '2026-03-01'], 'usunięte palety 2026 : dzień własnej, liczonej faktury, także gdy druga nie ma daty');
+$check(array_column($fresh->report(3, 2025, $today)['rows'], 'date', 'id') === [601 => '2025-12-29'], 'usunięte palety 2025 : bez zastąpionej WDT, żadna nie jest w dwóch latach');
+$pdo->exec('DELETE FROM document_wdt_product WHERE id_palette IN (600, 601, 602, 603)'); $pdo->exec('DELETE FROM ksef_submission WHERE id_document_wdt >= 20'); $pdo->exec('DELETE FROM n_wdt_superseded WHERE id_document_wdt = 22'); $pdo->exec('DELETE FROM document_wdt WHERE id >= 20');
 
 // --- PDF
 foreach ([1 => 'RAPORT_PALET_2026_Sklep_Przyklad_Liege.pdf', 2 => 'RAPORT_PALET_2026_Inny_Przyklad_Gent.pdf', 3 => 'RAPORT_PALET_2026_Lodz_Przyklad.pdf'] as $id => $name) {
@@ -126,7 +141,7 @@ $check(count($after) === 4 && $templates() === $after && !array_filter($after, f
     'migracja 315 na dostarczonej bazie : tylko obietnica zmieniona, reszta szablonu zostaje');
 
 // --- Wiadomość, trasy, prawa
-$check($email['recipient_email'] === 'sklep@example.test' && $email['variables']['client']['contact_name'] === 'Anna Przykład' && str_contains((string) $email['warning'], 'sprawdzane : 2, bez faktury : 2, z inną uwagą (niewidoczną dla klienta) : 1'), 'odbiorca i ostrzeżenie dla nadawcy : ' . $email['warning']);
+$check($email['recipient_email'] === 'sklep@example.test' && $email['variables']['client']['contact_name'] === 'Anna Przykład' && str_contains((string) $email['warning'], 'sprawdzane : 3, bez faktury : 1, z inną uwagą (niewidoczną dla klienta) : 1'), 'odbiorca i ostrzeżenie dla nadawcy : ' . $email['warning']);
 $check($service->email(3, 2026, $today)['warning'] === null, 'bez uwag : bez ostrzeżenia');
 $check(isset(CommunicationService::TEMPLATE_TYPES['pallet_report']), 'rodzaj szablonu znany komunikacji');
 $dispatcher = FastRoute\simpleDispatcher(function ($r) { foreach (['Shipping/ShippingRoutes', 'Communication/CommunicationRoutes'] as $f) (require __DIR__ . "/../App/Core/Routes/{$f}.php")($r); });

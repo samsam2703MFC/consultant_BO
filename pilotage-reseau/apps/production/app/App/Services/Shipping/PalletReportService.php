@@ -12,8 +12,8 @@ use App\Services\Utils\TCPDFService;
 /**
  * Raport roczny palet dla jednego klienta (Palety i faktury) : PDF po polsku i w jego języku oraz treść wiadomości.
  * Te same kontrole co na stronie (PalletInvoiceCheck) : WDT zastąpiona poza KSeF nie jest liczona drugi raz.
- * Klient widzi tylko własne faktury i nigdy uwag wewnętrznych. Paleta podwójna albo przygotowana dla kogoś innego ma
- * « Sprawdzamy » : raport niczego nie obiecuje, o korekcie decyduje księgowość.
+ * Klient widzi tylko własne faktury i nigdy uwag wewnętrznych. Paleta podwójna, przygotowana dla kogoś innego
+ * albo zafakturowana na kogoś innego ma « Sprawdzamy » : raport niczego nie obiecuje, o korekcie decyduje księgowość.
  */
 final class PalletReportService
 {
@@ -37,13 +37,18 @@ final class PalletReportService
             $docs = array_values(array_filter($r['docs'], static fn(array $d) => $d['active'] && $d['customer_id'] === $customer));
             // Bez faktury tego klienta : tylko jego wysłana paleta z kartonami.
             if (!$docs && ($r['customer_id'] !== $customer || !$r['shipped'] || !$r['cartons'])) continue;
-            $status = !$docs ? 'none' : (in_array('double', $r['flags'], true) || ($r['exists'] && $r['customer_id'] !== $customer) ? 'checking' : 'invoiced');
+            // Palety usuniętej z ERP nie ma z datą : liczy się dzień pierwszej faktury tego klienta, więc jest tylko w jednym roku.
+            $days = array_filter(array_column($docs, 'day'), static fn(string $d) => $d > '1');
+            $date = $r['exists'] ? $r['date'] : ($days ? min($days) : '');
+            if (!$r['exists'] && (int) substr($date, 0, 4) !== $year) continue;
+            $other = $r['exists'] && $r['customer_id'] !== $customer || !$docs && array_filter($r['docs'], static fn(array $d) => $d['active']);
+            $status = $other || in_array('double', $r['flags'], true) ? 'checking' : ($docs ? 'invoiced' : 'none');
             $count['all']++;
             $count['invoiced'] += $docs ? 1 : 0;
             if ($status !== 'invoiced') $count[$status]++;
             elseif ($r['flags']) $count['other']++;
             foreach ($docs as $d) $net[$d['currency']] = ($net[$d['currency']] ?? 0) + $d['net'];
-            $rows[] = ['id' => $r['id'], 'date' => $r['date'], 'cartons' => $r['cartons'], 'status' => $status, 'docs' => $docs];
+            $rows[] = ['id' => $r['id'], 'date' => $date, 'cartons' => $r['cartons'], 'status' => $status, 'docs' => $docs];
         }
         usort($rows, static fn(array $a, array $b) => [(string) $a['date'], $a['id']] <=> [(string) $b['date'], $b['id']]);
         ksort($net);
@@ -68,8 +73,11 @@ final class PalletReportService
             'company' => DocumentLabels::companyLine($this->company->first(['id' => 1]) ?: [], 'proforma_company')]);
         $pdf->brandHeader($title, [[$pair('client'), $client['title']], [$pair('year'), (string) $year], [$pair('report_date'), $day($today ?? date('Y-m-d'))]], $sub !== '' ? $sub . ' ' . $year : '');
 
-        $totals = [[$pair('pallet_count'), (string) $t['all']]];
-        foreach ($t['net'] as $currency => $value) $totals[] = [$pair('net'), self::money($value, $currency)];
+        $count = [$pair('pallet_count'), (string) $t['all']];
+        $net = [];
+        foreach ($t['net'] as $currency => $value) $net[] = [$pair('net'), self::money($value, $currency)];
+        // Wyróżniona jest ostatnia linia : przy kilku walutach liczba palet, bo ostatnia kwota wyglądałaby jak suma.
+        $totals = count($net) > 1 ? [...$net, $count] : [$count, ...$net];
         $pdf->brandSummary([[$pair('invoiced_pallets'), (string) $t['invoiced']], [$pair('not_invoiced_pallets'), (string) $t['none']],
             ...($t['checking'] ? [[$pair('checked_pallets'), (string) $t['checking']]] : [])], $totals);
 
@@ -78,8 +86,9 @@ final class PalletReportService
             $pdf->brandSection(DocumentLabels::get('checked_pallets'), DocumentLabels::sub('checked_pallets', $lang));
             $pdf->brandCallout($lines('checked_note'));
             $cells = [];
-            foreach ($checking as $r) foreach ($r['docs'] as $i => $d) {
-                $cells[] = [$i ? '' : 'P-' . $r['id'], $i ? '' : $day($r['date']), $d['number'], $day($d['date']), $d['ksef_number'] ?: '—', (string) $d['cartons'], self::money($d['net'], $d['currency'])];
+            foreach ($checking as $r) {
+                if (!$r['docs']) $cells[] = ['P-' . $r['id'], $day($r['date']), '—', '—', '—', (string) $r['cartons'], '—'];
+                foreach ($r['docs'] as $i => $d) $cells[] = [$i ? '' : 'P-' . $r['id'], $i ? '' : $day($r['date']), $d['number'], $day($d['date']), $d['ksef_number'] ?: '—', (string) $d['cartons'], self::money($d['net'], $d['currency'])];
             }
             $pdf->brandTable([$column('pallet', 12), $column('delivery_date', 15), $column('wdt_documents', 15), $column('issue_date', 15), $column('ksef_number', 32),
                 $column('cartons', 10, 'R'), $column('net', 16, 'R')], $cells, ['font' => 7.5]);

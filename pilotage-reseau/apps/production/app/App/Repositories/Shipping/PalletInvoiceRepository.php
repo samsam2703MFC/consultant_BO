@@ -15,6 +15,8 @@ final class PalletInvoiceRepository extends WorkshopRepository
 {
     protected string $table = 'palets_delivery';
 
+    /** Dzień WDT : wysyłki, a gdy go brak (pusty albo 0000-00-00), wystawienia. */
+    private const WDT_DAY = "COALESCE(NULLIF(NULLIF(LEFT(CAST(w.shipping_date AS CHAR), 10), ''), '0000-00-00'), LEFT(CAST(w.established_date AS CHAR), 10))";
     private const CUSTOMER = "COALESCE(NULLIF(TRIM(cu.company), ''), TRIM(CONCAT(COALESCE(cu.name, ''), ' ', COALESCE(cu.surname, ''))))";
     private const CHUNK = 1000;
 
@@ -36,7 +38,7 @@ final class PalletInvoiceRepository extends WorkshopRepository
         return $this->ids("SELECT id_palet AS id FROM palets_delivery WHERE delivery_date BETWEEN ? AND ?
             UNION SELECT p.id_palette FROM document_wdt w JOIN document_wdt_product p ON p.id_document_wdt = w.id
                 LEFT JOIN palets_delivery pd ON pd.id_palet = p.id_palette
-                WHERE LEFT(COALESCE(NULLIF(CAST(w.shipping_date AS CHAR), ''), CAST(w.established_date AS CHAR)), 10) BETWEEN ? AND ? AND p.id_palette > 0 AND pd.id_palet IS NULL", [$from, $to, $from, $to]);
+                WHERE " . self::WDT_DAY . " BETWEEN ? AND ? AND p.id_palette > 0 AND pd.id_palet IS NULL", [$from, $to, $from, $to]);
     }
 
     /** Paleta o tym numerze i palety z faktur o tym numerze (końcówka wystarczy : 3859 znajdzie 20263859), ze wszystkich miesięcy. @return list<int> */
@@ -56,7 +58,7 @@ final class PalletInvoiceRepository extends WorkshopRepository
             UNION SELECT p.id_palette FROM document_wdt w JOIN document_wdt_product p ON p.id_document_wdt = w.id
                 LEFT JOIN palets_delivery pd ON pd.id_palet = p.id_palette
                 WHERE w.id_customer = ? AND p.id_palette > 0
-                AND COALESCE(CAST(pd.delivery_date AS CHAR), LEFT(COALESCE(NULLIF(CAST(w.shipping_date AS CHAR), ''), CAST(w.established_date AS CHAR)), 10)) BETWEEN ? AND ?", [$customer, $from, $to, $customer, $from, $to]);
+                AND COALESCE(CAST(pd.delivery_date AS CHAR), " . self::WDT_DAY . ") BETWEEN ? AND ?", [$customer, $from, $to, $customer, $from, $to]);
     }
 
     /** @return array<int, array> paleta → dzień, stan, klient (palety usuniętej z ERP tu nie ma) */
@@ -72,7 +74,7 @@ final class PalletInvoiceRepository extends WorkshopRepository
     public function lines(array $ids): array
     {
         return $this->chunks($ids, "SELECT p.id_palette AS id_palet, w.id AS id_wdt, w.doc_num, w.id_customer, COALESCE(NULLIF(TRIM(MAX(w.consignee_name)), ''), MAX(" . self::CUSTOMER . ")) AS customer,
-                LEFT(CAST(w.established_date AS CHAR), 10) AS established_date, (SELECT MIN(sl.insert_timestamp) FROM shipment_log sl WHERE sl.id_wdt = w.id) AS created_at,
+                LEFT(CAST(w.established_date AS CHAR), 10) AS established_date, MAX(" . self::WDT_DAY . ") AS day, (SELECT MIN(sl.insert_timestamp) FROM shipment_log sl WHERE sl.id_wdt = w.id) AS created_at,
                 MAX(ks.status) AS ksef_status, MAX(ks.environment) AS ksef_environment, MAX(ks.ksef_number) AS ksef_number, MAX(w.currency) AS currency,
                 p.id_product, MAX(CAST(p.name AS CHAR(255))) AS product, SUM(p.quantity) AS cartons, SUM(p.quantity * p.price_carton) AS net
             FROM document_wdt_product p JOIN document_wdt w ON w.id = p.id_document_wdt

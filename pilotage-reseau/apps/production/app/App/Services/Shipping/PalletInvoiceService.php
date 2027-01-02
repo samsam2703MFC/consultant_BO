@@ -175,7 +175,7 @@ final class PalletInvoiceService
             $wdt = (int) $l['id_wdt'];
             $borrowed = $this->borrowed[$wdt] ?? null;
             $d ??= ['id' => (int) $l['id_wdt'], 'number' => (string) $l['doc_num'], 'customer_id' => (int) $l['id_customer'], 'customer' => (string) $l['customer'],
-                'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $l['established_date']) ? $l['established_date'] : null, 'created_at' => $l['created_at'], 'newer' => $this->newer($wdt),
+                'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $l['established_date']) ? $l['established_date'] : null, 'day' => (string) $l['day'], 'created_at' => $l['created_at'], 'newer' => $this->newer($wdt),
                 'in_ksef' => $borrowed === null && PalletInvoiceCheck::inKsef($l['ksef_status'], $l['ksef_environment']), 'borrowed' => $borrowed !== null, 'holder' => $borrowed,
                 'accepted' => $borrowed === null && $l['ksef_status'] === 'accepted' && $l['ksef_environment'] === 'production', 'uncertain' => $l['ksef_status'] === 'uncertain' && $l['ksef_environment'] === 'production',
                 'ksef' => $borrowed !== null ? 'nie ma jej w KSeF' : ($l['ksef_status'] === null ? 'nie wysłana' : (InvoicesKsefDayService::KSEF_LABELS[$l['ksef_status']] ?? $l['ksef_status']) . ($l['ksef_environment'] === 'test' ? ' (test)' : '')),
