@@ -135,6 +135,17 @@ ceux de la racine du dépôt.
     que le code le voie : pour des films plus lourds on relève `post_max_size` et `memory_limit` dans la configuration
     PHP du serveur, et la médiathèque suit toute seule. TF Buddy, lui, plafonne un fichier à 40 Mo : ce sont les
     morceaux qui partent, pas le film entier.
+- **Les campagnes publicitaires montées depuis le module** (01/01/2027, maquettes
+  `docs/maquettes/assistant-campagnes-pub/` et `docs/maquettes/agent-marketing-campagnes-pub/`, spec
+  `docs/superpowers/specs/2027-01-01-campagnes-pub-agent-cm-design.md` de la racine) : trois chemins à l'étape 1 de
+  « Nouvelle publicité » — reprendre une campagne (même une de l'agence, relue chez Meta : `api/social/src/pubreprise.php`),
+  la copier telle quelle (duplication native Meta, en pause), ou **partir d'une idée avec l'agent**
+  (`api/social/src/pubagent.php`, `src/views/social/PanneauMktPub.tsx`) : sept questions, une à la fois, puis la
+  campagne créée **en pause** chez Meta par le chemin de l'assistant (`socAdCreate`, contrôles `socPubControles`,
+  `spec.parAgent = MET-22`). **Le siège seul.** Qui parle : le **Spécialiste marketing, MET‑22** — « le marketing
+  décide quoi, quand et combien » (Sam, 01/01/2027, corrigeant le lot d'abord codé pour MET‑26) ; le **Community
+  manager, MET‑26**, garde les posts, les stories et les visuels au design system, et c'est à lui que l'agent passe
+  la main à l'étape 4 quand il n'y a pas de publication à reprendre.
 - **« Se connecter avec mon téléphone »** (18/12/2026, maquette `docs/maquettes/passage-portails/`) : sans session,
   `GET …/session` rend `connexion_commune` (l'« aller » du cockpit vers le Marketing, tiré de `pil_api_url` ; null sans
   adresse publiée) et `LoginView` en fait l'action principale, bordeaux ; le compte de l'ERP passe dessous, en blanc.

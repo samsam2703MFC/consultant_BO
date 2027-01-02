@@ -830,3 +830,5 @@
 2026-12-31T05:17:18Z Plan de stock sur une période (Plan zapasu na okres) ; une modification faite sur le serveur arrête la livraison de l'ERP au lieu d'être écrasée (ERP production)
 2027-01-01T04:33:41Z SOP du dashboard magasin : article v1.18 (inchangé au serveur), SOP v1.12 — les parties 36 et 40 reviennent sur la page Concurrence servie (la page resserrée du 29/12 n'est pas en ligne : livraison bloquée depuis le 19/12, ssh port 22)
 2027-01-01T05:01:04Z SOP du dashboard magasin : article v1.18 au serveur (encodage refusé en 401), parties 36 et 40 remises sur la page Concurrence resserrée, capture dash-concurrence refaite — la livraison est repassée cette nuit
+2027-01-02T04:02:37Z Manuels du 02/01 : le manuel du module Social décrit l’assistant de campagnes publicitaires du 01/01/2027 — « Par quoi commencez-vous ? », reprise d’une campagne faite hors du module, copie fidèle en pause, le community manager qui crée en pause (documentation seulement)
+2027-01-02T07:34:15Z Les captures des maquettes et des audits ne partent plus sur le serveur (1,7 Go) : le disque était plein à 100 %, Apache était tombé à 04:52 et la livraison s'arrêtait avant de copier
