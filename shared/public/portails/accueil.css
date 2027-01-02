@@ -1,0 +1,38 @@
+/* La page d'accueil des portails (02/01/2027, Sam : « mettre une page d'accueil avec l'accès à tous les
+   portails », puis « utilise le design system »), qui remplace le sélecteur en tête du rail.
+
+   Tout vient d'assets/ds/global.css et rien n'y est redéfini : la coquille (.workspace, .workspace__main,
+   .app__body), la barre (.topbar, .topbar__kicker), les cartes (.card), la typographie (.screen-subtitle,
+   .section-label, .t-section-title, .t-label, .muted). Cette feuille ne décrit QUE la grille des portes et
+   ce qu'une carte devenue lien doit faire de plus — aux jetons de grille du système (§3). */
+
+.portes {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols-desktop), 1fr);
+  gap: var(--grid-gap);
+  margin-top: var(--spacing-sm);
+}
+
+/* Une porte est une carte du système (.card) : deux colonnes des six, soit trois par rangée. */
+.porte {
+  grid-column: span 2;
+  display: grid;
+  gap: var(--spacing-xs);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color .12s;
+}
+.porte:hover { border-color: var(--accent); }
+.porte:hover .t-section-title { color: var(--accent); }
+.porte:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.portes__etat { margin-top: var(--spacing-md); }
+.portes__etat[hidden] { display: none; }
+
+@media (max-width: 1040px) {
+  .portes { grid-template-columns: repeat(var(--grid-cols-tablet), 1fr); }
+  .porte { grid-column: span 1; }
+}
+@media (max-width: 680px) {
+  .portes { grid-template-columns: repeat(var(--grid-cols-mobile), 1fr); }
+}

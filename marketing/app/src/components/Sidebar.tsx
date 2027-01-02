@@ -1,6 +1,5 @@
 import { ecransDe, menuRoute, navFor } from '../lib/navigation'
 import type { NavGroup, Role, Route } from '../lib/navigation'
-import { Portails, type Portail } from './Portails'
 import { Rail, type RailDef } from './Rail'
 import '../styles/rail.css'
 
@@ -9,7 +8,7 @@ interface SidebarProps {
   route: Route
   onNavigate: (route: Route) => void
   /** D'où vient l'identité, et qui est connecté. */
-  account?: { via: 'erp' | 'dev' | 'service' | null; label: string | null; portails?: Portail[] }
+  account?: { via: 'erp' | 'dev' | 'service' | null; label: string | null }
   onLogin?: () => void
   onLogout?: () => void
 }
@@ -48,9 +47,6 @@ function compteDe(label: string | null): { nom: string; role: string } {
 export default function Sidebar({ role, route, onNavigate, account, onLogin, onLogout }: SidebarProps) {
   const def = railMarketing(role)
 
-  // Le sélecteur des portails (12/12/2026) : seulement pour un compte venu du cockpit par la connexion commune, avec ses
-  // portails permis ; une connexion par l'ERP n'en a pas.
-  if (account?.portails?.length) def.portails = <Portails courant="marketing" liste={account.portails} />
 
   // Qui est connecté, et comment. L'identité de développement se voit : elle ouvre le module à tout visiteur ; son nom
   // mène à la connexion par l'ERP.

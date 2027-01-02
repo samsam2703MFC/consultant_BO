@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>L'Atelier By — les portails</title>
+  <!-- Le design system commun, servi à côté de la page par l'alias /portails/assets/ (shared/bin/deploy.sh).
+       La coquille, la barre, les cartes et la typographie en viennent : accueil.css ne fait que la grille. -->
+  <link rel="stylesheet" href="assets/ds/global.css" />
+  <link rel="stylesheet" href="accueil.css" />
+</head>
+<body>
+  <div class="workspace">
+    <div class="workspace__main">
+
+      <header class="topbar">
+        <div>
+          <p class="topbar__kicker">L'Atelier By</p>
+          <h1>Par où entrez-vous ?</h1>
+        </div>
+      </header>
+
+      <div class="app__body">
+        <p class="screen-subtitle">Chaque portail a sa porte et sa connexion.</p>
+        <p class="muted">On vous y demandera votre téléphone et votre code.</p>
+
+        <p class="section-label">Les portails</p>
+        <!-- Rempli par accueil.js depuis GET acces/portails : aucune liste n'est écrite ici. -->
+        <div class="portes" id="portes" hidden></div>
+        <p class="muted portes__etat" id="etat">Chargement…</p>
+      </div>
+
+    </div>
+  </div>
+  <script src="accueil.js"></script>
+</body>
+</html>

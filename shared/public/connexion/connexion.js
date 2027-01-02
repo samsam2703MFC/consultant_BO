@@ -124,10 +124,10 @@
     var m = S.moi || {};
     var compte = m.compte || {};
     var prenom = c.prenom || String(compte.nom || m.nom || '').split(' ')[0];
-    var ps = (c.portails || m.portails || []);
+    var ps = (c.portails || m.portails || []);   // ceux que le compte a le droit d'ouvrir ; chacun demandera sa propre connexion
     var h = '<div class="cx-ok" role="status">✓ Connecté' + (compte.nom || c.nom ? ' — ' + esc(compte.nom || c.nom) : '') + '</div>'
       + '<h1 style="margin-top:6px">Bonjour ' + esc(prenom) + ', où allez-vous ?</h1>'
-      + '<p class="cx-sous">Vos portails. Vous passerez de l’un à l’autre par le menu « Portail » en haut de chaque rail.</p>';
+      + '<p class="cx-sous">Vos portails. Le menu « Portail » des rails a été retiré le 02/01/2027 : chaque portail a sa connexion, et la page d’accueil les donne tous.</p>';
     if (!ps.length) {
       h += '<p class="error">Aucun portail n’est ouvert pour votre compte : demandez-le à un administrateur.</p>';
     } else {

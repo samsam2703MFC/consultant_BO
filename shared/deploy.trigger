@@ -842,3 +842,4 @@
 2027-01-02T10:30:03Z Investisseurs : La marque › Le magasin, légende et format des images
 2027-01-02T10:39:58Z Kontrola fakturowania palet (Sprzedaż › Faktury i płatności) : paleta zafakturowana ? komu ? duplikaty WDT ; roczny raport PDF dla klienta, do wysłania e-mailem (migracje 284 i 285) (#829)
 2027-01-02T11:50:36Z Investisseurs : pages Le suivi, La technologie et Le marketing dans l'espace connecté
+2027-01-02T12:30Z page d'accueil des portails à /portails/ (huit portes depuis accesPortails, route ouverte GET /acces/portails) ; Investisseurs entrent dans la matrice ; le saut d'un portail à l'autre est retiré — cookie erp_s propre à l'hôte et sélecteur du rail supprimé (Sam : « retirer le multi-connexion entre les portails », « mettre une page d'accueil avec l'accès à tous les portails », 02/01/2027)

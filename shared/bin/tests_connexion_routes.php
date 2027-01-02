@@ -168,7 +168,7 @@ $_COOKIE = ['erp_s' => $cookieSam];
 [$c, $r] = appel('GET', '/acces/comptes');
 verifier('matrice : Sam', $c, 200);
 verifier('matrice : 2 comptes', count($r['comptes'] ?? []), 2);
-verifier('matrice : six colonnes', array_column($r['portails'] ?? [], 'cle'), ERPC_PORTAILS);
+verifier('matrice : huit colonnes', array_column($r['portails'] ?? [], 'cle'), ERPC_PORTAILS);
 $sam = array_values(array_filter($r['comptes'], fn ($x) => $x['nom'] === 'Sam Admin'))[0];
 $pierre = array_values(array_filter($r['comptes'], fn ($x) => $x['nom'] === 'Pierre Boseret'))[0];
 verifier('dernier admin : se retirer refusé', appel('PUT', '/acces/comptes/' . $sam['id'], ['admin' => false])[0], 409);
@@ -288,10 +288,20 @@ $t = erpc_ticket_creer($pdo, $formatrice['id'], $fin, 0);
 verifier('ticket : seulement les portails cochés', appel('POST', '/acces/ticket', ['ticket' => $t, 'portail' => 'marketing'])[1]['portails'] ?? null, ['marketing', 'formation']);
 unset($_SERVER['HTTP_X_SERVICE_TOKEN']);
 
-/* --- sept portails dans accesPortailsDe (16/12/2026 : Ouvertures) --- */
-verifier('sept portails', array_column(accesPortailsDe('/c/', '', ''), 'cle'), ERPC_PORTAILS);
-verifier('sept portails : le compte', count(ERPC_PORTAILS), 7);
+/* --- huit portails dans accesPortailsDe (16/12/2026 : Ouvertures ; 02/01/2027 : Investisseurs) --- */
+verifier('huit portails', array_column(accesPortailsDe('/c/', '', ''), 'cle'), ERPC_PORTAILS);
+verifier('huit portails : le compte', count(ERPC_PORTAILS), 8);
 verifier('Ouvertures : son adresse', array_column(accesPortailsDe('/c/', '', ''), 'url', 'cle')['ouvertures'] ?? null, '/ouvertures/');
+verifier('Investisseurs : son adresse', array_column(accesPortailsDe('/c/', '', ''), 'url', 'cle')['invest'] ?? null, '/invest/');
+verifier('Investisseurs : son nom dans la matrice', CONNEXION_NOMS['invest'] ?? null, 'Investisseurs');
+// La gestion du siège compte pour le portail Investisseurs ; l'espace de l'investisseur a sa propre session.
+verifier('Investisseurs : la gestion est à eux', connexionPortailDe('/invest/gestion/comptes'), 'invest');
+
+/* --- la page d'accueil (02/01/2027) : GET /acces/portails, ouverte, sans session --- */
+[$code, $r] = appel('GET', '/acces/portails');
+verifier('page d’accueil : elle répond sans session', $code, 200);
+verifier('page d’accueil : les portes ont une adresse', array_filter(array_column($r['portails'] ?? [], 'url')) === array_column($r['portails'] ?? [], 'url'), true);
+verifier('page d’accueil : elle ne dit pas qui a accès à quoi', array_diff(array_keys(($r['portails'] ?? [[]])[0]), ['cle', 'nom', 'role', 'url']), []);
 
 /* --- le portail Ouvertures : la route du suivi lui appartient, les lectures de Formation lui restent ouvertes --- */
 verifier('portail du suivi : ouvertures', connexionPortailDe('/formation/suivi-franchise/dossiers'), 'ouvertures');

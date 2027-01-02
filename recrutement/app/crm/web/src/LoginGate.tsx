@@ -95,7 +95,7 @@ export default function LoginGate({ onDone, lier = '' }: { onDone: (user: CrmUse
         {mode === 'login' && commune?.url && !lier && (
           <div style={{ ...card, marginBottom: 14 }}>
             <a href={commune.url} style={{ ...cta, display: 'block', textAlign: 'center', textDecoration: 'none', boxSizing: 'border-box' }}>Se connecter avec mon téléphone</a>
-            <div style={{ fontSize: '12px', color: '#7A736A', textAlign: 'center', marginTop: 10, lineHeight: 1.45 }}>Un SMS, et vos portails : Recrutement, Formation, Pilotage…</div>
+            <div style={{ fontSize: '12px', color: '#7A736A', textAlign: 'center', marginTop: 10, lineHeight: 1.45 }}>Un SMS pour entrer ici. Vos autres portails ont chacun leur connexion.</div>
           </div>
         )}
 
