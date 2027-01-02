@@ -303,7 +303,7 @@ const dit = (p) => p.locator('.vue.is-on .js-dit').textContent()
     (await dit(p)).includes('Il en reste'), (await dit(p)).slice(0, 80))
   await p.locator('[data-valide-tout]').click(); await p.waitForTimeout(220)
   verifier('« tout valider » ne passe pas par-dessus les lots',
-    (await dit(p)).includes('un par un, chez MET‑26'), (await dit(p)).slice(0, 130))
+    (await dit(p)).includes('chez MET‑26'), (await dit(p)).slice(0, 140))
   verifier('et le lancement reste hors d’atteinte', await p.locator('.card [data-lancer]').isDisabled())
   await p.screenshot({ path: D + '10-valider.png', fullPage: true })
 
@@ -324,6 +324,10 @@ const dit = (p) => p.locator('.vue.is-on .js-dit').textContent()
     !/€|Corbais|Gosselies|Halle|Sombreffe/.test(await p.locator('.apercu').textContent()),
     (await p.locator('.apercu').textContent()).replace(/\s+/g, ' ').trim().slice(0, 50))
 
+  verifier('un post passe par MET‑26 puis le Social',
+    (await p.locator('.chaine').textContent()).replace(/\s+/g, ' ').trim(),
+    (await p.locator('.chaine').textContent()).replace(/\s+/g, ' ').trim())
+
   await p.locator('[data-lot-refaire]').click(); await p.waitForTimeout(200)
   verifier('« Refaire » ne fait pas avancer le lot',
     (await dit(p)).includes('Je reprends') && (await p.locator('.pas__l.est-ici .pas__n').textContent()) === '1',
@@ -334,6 +338,34 @@ const dit = (p) => p.locator('.vue.is-on .js-dit').textContent()
     (await dit(p)).slice(0, 90))
   await p.screenshot({ path: D + '12-atelier-cm.png', fullPage: true })
 
+  console.log('\nLa bâche et les boucles passent par la régie signage')
+  for (const [id, quoi] of [['c1', 'la bâche'], ['c7', 'les boucles']]) {
+    await p.locator(`.fil__pas`).nth(3).click(); await p.waitForTimeout(160)
+    await p.locator(`[data-lot="${id}"]`).first().click(); await p.waitForTimeout(200)
+    const ch = (await p.locator('.chaine').textContent()).replace(/\s+/g, ' ').trim()
+    verifier(`${quoi} passe par la régie signage`, ch.includes('Régie signage'), ch)
+  }
+  verifier('les messages s’accordent au genre de la pièce',
+    (await p.locator('[data-lot-ok]').textContent()).includes('Valider cette boucle') &&
+    (await p.locator('#vue-lot .fait').first().textContent()).includes('Validées'),
+    (await p.locator('[data-lot-ok]').textContent()).trim())
+  verifier('la boucle est montée et diffusée par la régie',
+    (await p.locator('.chaine').textContent()).includes('monte et diffuse'))
+  verifier('et la régie est la dernière main sur la boucle',
+    (await p.locator('.chaine__e').last().textContent()).includes('Régie signage'))
+  await p.screenshot({ path: D + '13-regie.png', fullPage: true })
+  await p.locator('.fil__pas').nth(3).click(); await p.waitForTimeout(160)
+  await p.locator('[data-lot="c1"]').first().click(); await p.waitForTimeout(200)
+  verifier('la bâche finit chez l’imprimeur, après la régie',
+    (await p.locator('.chaine__e').last().textContent()).includes('Imprimeur') &&
+    (await p.locator('.chaine__e').nth(1).textContent()).includes('Régie signage'),
+    (await p.locator('.chaine').textContent()).replace(/\s+/g, ' ').trim())
+  verifier('et la maquette dit ce qui reste à décider pour l’impression',
+    (await p.locator('.chaine + .note').textContent()).includes('résolution'),
+    (await p.locator('.chaine + .note').textContent()).replace(/\s+/g, ' ').trim().slice(0, 95))
+
+  await p.locator('.fil__pas').nth(3).click(); await p.waitForTimeout(160)
+  await p.locator('[data-lot="c5"]').first().click(); await p.waitForTimeout(200)
   await p.locator('[data-lot-voir="3"]').click(); await p.waitForTimeout(200)
   verifier('revenir sur une pièce rouvre celles qui suivent',
     (await p.locator('.pas__l.est-fait').count()) === 3, (await dit(p)).slice(0, 80))

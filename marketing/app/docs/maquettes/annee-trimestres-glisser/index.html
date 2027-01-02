@@ -89,6 +89,14 @@ b,strong{font-weight:400}
 .lot__txt{min-width:0}
 .lot__phrase{margin:6px 0 0;font-size:14px;line-height:1.5;color:var(--ink);border-left:2px solid var(--chip);padding-left:11px}
 .lot__act{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.chaine{display:flex;flex-direction:column;margin-top:8px}
+.chaine__e{display:flex;flex-direction:column;padding:6px 9px;border:1px solid var(--line);border-radius:8px;
+  font-size:12px;color:var(--muted-2);background:var(--paper)}
+.chaine__e.est-ici{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.chaine__n{line-height:1.25}
+.chaine__e i{font-style:normal;font-size:10.5px;color:var(--faint)}
+.chaine__e.est-ici i{color:var(--accent)}
+.chaine__f{width:1px;height:10px;margin-left:18px;background:var(--line)}
 .pas{display:flex;flex-direction:column;gap:4px;margin-top:9px}
 .pas__l{display:flex;align-items:center;gap:9px;width:100%;padding:6px 8px;border:1px solid transparent;border-radius:8px;
   background:none;cursor:pointer;font:inherit;font-size:12px;color:var(--muted-2);text-align:left}
@@ -461,13 +469,13 @@ const DEPART = {
   /* Le rétro-planning d’une période : chaque pièce part du jour J et remonte.
      delai = jours avant le début de la période. */
   pieces: [
-    { id:'c1', nom:'Bâche vitrine', qui:'Imprimés', delai:15, etat:'faite' },
+    { id:'c1', nom:'Bâche vitrine', qui:'MET‑26 · régie · imprimeur', delai:15, etat:'faite' },
     { id:'c2', nom:'Illustration (le décor)', qui:'MET‑26', delai:15, etat:'faite' },
-    { id:'c3', nom:'Leaflet A5 FR et NL', qui:'Imprimés', delai:10, etat:'faite' },
+    { id:'c3', nom:'Leaflet A5 FR et NL', qui:'MET‑26 · imprimeur', delai:10, etat:'faite' },
     { id:'c4', nom:'9 films au trait', qui:'MET‑26 · régie', delai:10, etat:'rendus' },
     { id:'c5', nom:'9 posts Facebook', qui:'MET‑26', delai:5, etat:'prêts' },
-    { id:'c6', nom:'9 stories Instagram', qui:'MET‑26', delai:5, etat:'prêtes' },
-    { id:'c7', nom:'Boucles des écrans', qui:'Régie', delai:2, etat:'à programmer' },
+    { id:'c6', nom:'9 stories Instagram', qui:'MET‑26 · régie · Social', delai:5, etat:'prêtes' },
+    { id:'c7', nom:'Boucles des écrans', qui:'MET‑26 · régie', delai:2, etat:'à programmer' },
     { id:'c8', nom:'Newsletter', qui:'MET‑22', delai:2, etat:'brouillon' },
     { id:'c9', nom:'Bandeau webshop', qui:'MET‑22', delai:0, etat:'en ligne' },
     { id:'c10',nom:'Promo caisse TF Buddy', qui:'MET‑22', delai:0, etat:'aucune' },
@@ -1234,7 +1242,7 @@ function vueRetro() {
             <td class="num">${c.delai}</td>
             <td class="${retards.includes(c) ? 'no' : /faite|rendus|prêt|en ligne/.test(c.etat) ? 'ok' : 'att'}">
               <span class="pt ${retards.includes(c) ? 'no' : /faite|rendus|prêt|en ligne/.test(c.etat) ? '' : 'att'}"></span>${c.etat}</td>
-            <td class="num"><button class="btn btn--sm" data-lot="${c.id}">${lotDe(c.id).par.split(' · ')[0]}</button></td></tr>`).join('')}
+            <td class="num"><button class="btn btn--sm" data-lot="${c.id}">${lotDe(c.id).chaine[0][0]}</button></td></tr>`).join('')}
           </tbody>
           <tfoot><tr><td colspan="4">Chaque pièce s’ouvre chez celui qui la fait : MET‑26 les produit une par une</td>
             <td colspan="2">${p.pieces} pièces</td></tr></tfoot>
@@ -1431,20 +1439,51 @@ function creer() {
    Règles de Sam, tenues à l’écran : un visuel ne porte ni prix ni nom de magasin,
    pas de noir (crème, abricot, bordeaux, brun), la photo vient de la médiathèque
    et le produit n’est jamais redessiné — et chaque pièce se valide séparément. */
+/* Par où passe chaque lot. La régie d’affichage (dossier `signage/`, tables `mar_sig_`)
+   n’est pas qu’un écran de magasin : c’est elle qui rend un SVG en film ou en image
+   (POST /api/v1/rendus-svg, route interne au serveur ; stories en 1080 × 1920,
+   posts animés en 1080 × 1350). Les bâches et les boucles passent donc par elle. */
 const LOTS = {
-  c1: { n:1, quoi:'bâche',      pl:'bâches',      par:'Imprimés',      sur:'La vitrine' },
-  c2: { n:1, quoi:'décor',      pl:'décors',      par:'MET‑26',        sur:'Le décor de la période' },
-  c3: { n:2, quoi:'leaflet',    pl:'leaflets',    par:'Imprimés',      sur:'A5 · FR et NL' },
-  c4: { n:9, quoi:'film',       pl:'films',       par:'MET‑26 · régie',sur:'Films au trait' },
-  c5: { n:9, quoi:'post',       pl:'posts',       par:'MET‑26',        sur:'Facebook' },
-  c6: { n:9, quoi:'story',      pl:'stories',     par:'MET‑26',        sur:'Instagram' },
-  c7: { n:3, quoi:'boucle',     pl:'boucles',     par:'Régie',         sur:'Les écrans du magasin' },
-  c8: { n:1, quoi:'newsletter', pl:'newsletters', par:'MET‑22',        sur:'Newsletter & SMS' },
-  c9: { n:1, quoi:'bandeau',    pl:'bandeaux',    par:'MET‑22',        sur:'Le webshop' },
-  c10:{ n:1, quoi:'promo',      pl:'promos',      par:'MET‑22',        sur:'La caisse TF Buddy' },
+  c1: { g:'f', n:1, quoi:'bâche', pl:'bâches', sur:'La vitrine',
+    chaine:[['MET‑26','dessine le visuel'],['Régie signage','rend le fichier'],['Imprimeur','imprime et livre']],
+    note:'La régie rend le SVG en film et en image (le poster JPG d’une story). Pour un fichier d’impression, la ' +
+      'résolution et le format de sortie restent à décider avec l’imprimeur — la route actuelle sort du 1080.' },
+  c2: { g:'m', n:1, quoi:'décor', pl:'décors', sur:'Le décor de la période',
+    chaine:[['MET‑26','dessine']],
+    note:'Un seul décor, payé une fois, réutilisé par toutes les surfaces : c’est lui qui tient la période ensemble.' },
+  c3: { g:'m', n:2, quoi:'leaflet', pl:'leaflets', sur:'A5 · FR et NL',
+    chaine:[['MET‑26','met en page'],['Imprimeur','imprime et livre']],
+    note:'Deux langues, deux fichiers. Le néerlandais de Halle prend le logo « ZOET · ZOUT · ALTIJD MEE ».' },
+  c4: { g:'m', n:9, quoi:'film', pl:'films', sur:'Films au trait',
+    chaine:[['MET‑26','dessine le SVG animé'],['Régie signage','rend le MP4 1080 × 1350']],
+    note:'POST /api/v1/rendus-svg : le SVG animé par CSS est rejoué image par image et rendu en MP4 ' +
+      '(Playwright + ffmpeg). Route interne : elle ne répond que depuis ce serveur.' },
+  c5: { g:'m', n:9, quoi:'post', pl:'posts', sur:'Facebook',
+    chaine:[['MET‑26','écrit et compose'],['Social','verse et programme']],
+    note:'La photo vient de la médiathèque de TF Buddy ; le Social la reprend et programme le post. Rien ne part ' +
+      'sans votre oui (garde de la file de publication).' },
+  c6: { g:'f', n:9, quoi:'story', pl:'stories', sur:'Instagram',
+    chaine:[['MET‑26','compose'],['Régie signage','rend le film 1080 × 1920'],['Social','verse à TF Buddy']],
+    note:'La régie rend un film à scènes en MP4 H.264 et le garde (data/stories/, servi à /signage/stories/<id>.mp4) ; ' +
+      'le Social le verse dans la médiathèque de TF Buddy, puis Meta reçoit un lien signé.' },
+  c7: { g:'f', n:3, quoi:'boucle', pl:'boucles', sur:'Les écrans du magasin',
+    chaine:[['MET‑26','fournit les visuels'],['Régie signage','monte et diffuse la boucle']],
+    note:'La boucle vit dans la régie : c’est elle qui la sert aux écrans, à /signage et /film. Le Marketing ' +
+      'l’affiche dans un cadre (VITE_SIGNAGE_BASE) et ne touche pas ses tables.' },
+  c8: { g:'f', n:1, quoi:'newsletter', pl:'newsletters', sur:'Newsletter & SMS',
+    chaine:[['MET‑22','rédige'],['Newsletter','part aux clients']], note:'' },
+  c9: { g:'m', n:1, quoi:'bandeau', pl:'bandeaux', sur:'Le webshop',
+    chaine:[['MET‑22','pose']], note:'' },
+  c10:{ g:'f', n:1, quoi:'promo', pl:'promos', sur:'La caisse TF Buddy',
+    chaine:[['MET‑22','crée chez TF Buddy']],
+    note:'Écrite par Happy Promotion, depuis le serveur du cockpit avec le compte admin : les routes /admin/* ' +
+      'rendent 401 ailleurs.' },
 }
-const lotDe = (id) => LOTS[id] || { n:1, quoi:'pièce', pl:'pièces', par:'MET‑26', sur:'' }
+const lotDe = (id) => LOTS[id] || { g:'f', n:1, quoi:'pièce', pl:'pièces', sur:'', chaine:[['MET‑26','fait']], note:'' }
 const maj = (t) => t[0].toUpperCase() + t.slice(1)
+const ce = (L) => (L.g === 'f' ? 'cette' : 'ce')        // « valider cette boucle », « valider ce post »
+const ee = (L) => (L.g === 'f' ? 'e' : '')              // validé / validée
+const unParUn = (L) => (L.g === 'f' ? 'une par une' : 'un par un')
 
 /* Les pièces d’un lot tombent sur les jours de la période, étalées du premier au dernier. */
 function piecesDuLot(c, p) {
@@ -1483,8 +1522,8 @@ function ouvrirLot(id) {
   const reste = n - etatsLot(c).filter((x) => x === 'validé').length
   E.dit = reste
     ? `« ${c.nom} » : ${n} ${n > 1 ? L.pl : L.quoi} à faire, ${reste} qui attend${reste > 1 ? 'ent' : ''} votre oui. ` +
-      'Je les propose un par un — ni prix, ni nom de magasin, la photo vient de la médiathèque.'
-    : `« ${c.nom} » est complet : les ${n} ${L.pl} sont validés.`
+      `Je les propose ${unParUn(L)} — ni prix, ni nom de magasin, la photo vient de la médiathèque.`
+    : `« ${c.nom} » est complet : les ${n} ${L.pl} sont validé${ee(L)}s.`
   aller('lot', true)
 }
 
@@ -1495,7 +1534,8 @@ function avancerLot(quoi) {
   if (cur >= n) return
   if (quoi === 'refait') {
     e[cur] = 'refait'
-    dit(`Je reprends ${L.quoi} ${cur + 1} : autre photo, autre accroche. Dites-moi ce qui n’allait pas et je recommence.`)
+    dit(`Je reprends ${L.g === 'f' ? 'la' : 'le'} ${L.quoi} ${cur + 1} : autre photo, autre accroche. ` +
+      'Dites-moi ce qui n’allait pas et je recommence.')
     return rendre()
   }
   e[cur] = quoi
@@ -1503,9 +1543,10 @@ function avancerLot(quoi) {
   c.valide = apres >= n
   dit(quoi === 'validé'
     ? (apres >= n
-        ? `${maj(L.quoi)} ${cur + 1} validé. Le lot est complet : ${n} ${L.pl}, ${n} oui.`
-        : `${maj(L.quoi)} ${cur + 1} validé. Je passe au ${apres + 1}${apres + 1 === n ? ', le dernier' : ''}.`)
-    : `${maj(L.quoi)} ${cur + 1} passé — il reste à valider, le lot n’est pas complet.`)
+        ? `${maj(L.quoi)} ${cur + 1} validé${ee(L)}. Le lot est complet : ${n} ${L.pl}, ${n} oui.`
+        : `${maj(L.quoi)} ${cur + 1} validé${ee(L)}. Je passe ${L.g === 'f' ? 'à la' : 'au'} ${apres + 1}${
+            apres + 1 === n ? (L.g === 'f' ? ', la dernière' : ', le dernier') : ''}.`)
+    : `${maj(L.quoi)} ${cur + 1} passé${ee(L)} — ${L.g === 'f' ? 'elle' : 'il'} reste à valider, le lot n’est pas complet.`)
   rendre()
 }
 
@@ -1521,7 +1562,7 @@ function vueLot() {
   const sem = semaineDe(liste[k].jour)
 
   const mot = fini
-    ? `Les ${liste.length} ${L.pl} sont validés. Je passe le lot à la programmation ; vous pouvez revenir sur n’importe lequel.`
+    ? `Les ${liste.length} ${L.pl} sont validé${ee(L)}s. Je passe le lot à la programmation ; vous pouvez revenir sur n’importe lequel.`
     : `${maj(L.quoi)} ${cur + 1} sur ${liste.length} — le ${enJour(liste[k].jour)}${
         sem ? ', ' + sem : ''}. Voici ce que je propose. Ni prix ni nom de magasin, la photo vient de la médiathèque.`
 
@@ -1551,8 +1592,8 @@ function vueLot() {
                 période (<span class="jeton jeton--tag" style="padding:1px 6px"><b>${p.tag}</b></span>), le produit
                 n’est pas redessiné.</p>
               <div class="lot__act">
-                <button class="btn btn--sm btn--primary"${fini ? ' disabled' : ''} data-lot-ok>Valider ${
-                  fini ? '' : 'ce ' + L.quoi}</button>
+                <button class="btn btn--sm btn--primary"${fini ? ' disabled' : ''} data-lot-ok>${
+                  fini ? 'Valider' : 'Valider ' + ce(L) + ' ' + L.quoi}</button>
                 <button class="btn btn--sm"${fini ? ' disabled' : ''} data-lot-refaire>Refaire</button>
                 <button class="btn btn--sm"${fini ? ' disabled' : ''} data-lot-passer>Passer</button>
               </div>
@@ -1571,14 +1612,22 @@ function vueLot() {
               <span class="pas__txt">${L.quoi} ${i + 1}<i>${enJour(x.jour)}${e[i] && e[i] !== 'validé' ? ' · ' + e[i] : ''}</i></span>
             </button>`).join('')}
           </div>
-          <div class="fait" style="margin-top:10px"><span>Validés</span><b class="${faits === liste.length ? 'vert' : ''}">${faits} / ${liste.length}</b></div>
-          <div class="fait"><span>Fait par</span><b>${L.par}</b></div>
+          <div class="fait" style="margin-top:10px"><span>Validé${ee(L)}s</span><b class="${faits === liste.length ? 'vert' : ''}">${faits} / ${liste.length}</b></div>
+          <div class="fait"><span>Fait par</span><b>${L.chaine[0][0]}</b></div>
           <div class="fait"><span>Échéance</span><b>${echeance(c.delai).nom}</b></div>
+
+          <p class="lab" style="padding:14px 0 0">Par où ça passe</p>
+          <div class="chaine">
+            ${L.chaine.map(([qui, fait], i) => `<div class="chaine__e${i === 0 ? ' est-ici' : ''}">
+              <span class="chaine__n">${qui}</span><i>${fait}</i></div>`).join('<div class="chaine__f"></div>')}
+          </div>
+          ${L.note ? `<p class="note" style="margin:9px 0 0">${L.note}</p>` : ''}
+
           <div style="display:flex;gap:8px;margin-top:12px">
             <button class="btn btn--sm" data-vue="retro">Retour aux pièces</button>
             <button class="btn btn--sm" data-vue="valider">Valider le lot</button>
           </div>
-          <p class="note" style="margin:11px 0 0">Un par un, c’est la règle : ${liste.length} ${L.pl},
+          <p class="note" style="margin:11px 0 0">${maj(unParUn(L))}, c’est la règle : ${liste.length} ${L.pl},
             ${liste.length} oui. MET‑26 propose, il ne publie rien.</p>
         </div>
       </div>
@@ -1880,7 +1929,8 @@ addEventListener('click', (ev) => {
     const e = etatsLot(c), k = +lv.dataset.lotVoir
     for (let i = k; i < n; i++) if (e[i] === 'validé') e[i] = null      // on revient dessus
     c.valide = false
-    dit(`Je reprends ${lotDe(c.id).quoi} ${k + 1}. Ce qui suit repasse à valider : un par un, sans exception.`)
+    dit(`Je reprends ${lotDe(c.id).g === 'f' ? 'la' : 'le'} ${lotDe(c.id).quoi} ${k + 1}. ` +
+      `Ce qui suit repasse à valider : ${unParUn(lotDe(c.id))}, sans exception.`)
     return rendre()
   }
   const vd = ev.target.closest('[data-valide]')
@@ -1912,7 +1962,7 @@ addEventListener('click', (ev) => {
     dit(ouverts.length
       ? `Les pièces d’un seul tenant sont validées. ${ouverts.length} lot${ouverts.length > 1 ? 's' : ''} ` +
         `rest${ouverts.length > 1 ? 'ent' : 'e'} : ${ouverts.map((c) => c.nom).join(', ')} — ils se valident ` +
-        'un par un, chez MET‑26.'
+        'un par un — ou une par une —, chez MET‑26.'
       : 'Tout est validé : la production peut partir.')
     return rendre()
   }

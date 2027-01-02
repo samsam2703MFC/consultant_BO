@@ -88,12 +88,28 @@ Les règles de Sam sont à l’écran, pas dans un coin : ni prix, ni nom de mag
 celui de la période ; la photo vient de la médiathèque et **le produit n’est jamais redessiné**. La recette le
 vérifie : elle lit l’aperçu et refuse un « € » ou un nom de magasin.
 
-| Lot | Combien | Qui |
+#### Par où passe chaque pièce
+
+Demandé le 02/01/2027 : « les bâches et boucles écrans doivent aussi passer par la régie signage ».
+
+La régie (`signage/`, tables `mar_sig_`) n’est pas qu’un écran de magasin : **c’est elle qui rend un SVG en film ou
+en image** — les stories en 1080 × 1920, les posts animés en 1080 × 1350, par `POST /api/v1/rendus-svg` (route
+interne, elle ne répond que depuis ce serveur). La bâche et les boucles passent donc par elle, et l’atelier le
+montre : une colonne « Par où ça passe » nomme chaque main et ce qu’elle fait.
+
+| Lot | Combien | Par où ça passe |
 |---|---|---|
-| Bâche vitrine, décor, bandeau webshop, newsletter, promo caisse | 1 | Imprimés · MET‑26 · MET‑22 |
-| Leaflet A5 | 2 (FR, NL) | Imprimés |
-| Films au trait, posts Facebook, stories Instagram | 9 | MET‑26, avec la régie pour les films |
-| Boucles des écrans | 3 | Régie |
+| Bâche vitrine | 1 | MET‑26 dessine → **régie signage** rend le fichier → imprimeur imprime |
+| Boucles des écrans | 3 | MET‑26 fournit les visuels → **régie signage** monte et diffuse |
+| Films au trait | 9 | MET‑26 dessine le SVG animé → **régie signage** rend le MP4 1080 × 1350 |
+| Stories Instagram | 9 | MET‑26 compose → **régie signage** rend le film 1080 × 1920 → Social verse à TF Buddy |
+| Posts Facebook | 9 | MET‑26 écrit et compose → Social verse et programme |
+| Leaflet A5 | 2 (FR, NL) | MET‑26 met en page → imprimeur |
+| Décor, bandeau webshop, newsletter, promo caisse | 1 | MET‑26 · MET‑22 |
+
+**Une question reste** : la régie sait rendre un film et une image (le poster JPG d’une story, en 1080). Pour un
+**fichier d’impression** de bâche, la résolution et le format de sortie restent à décider avec l’imprimeur. La
+maquette le dit à l’écran plutôt que de faire comme si c’était réglé.
 
 ### L’étape 5 : valider, puis lancer
 
@@ -250,6 +266,7 @@ surtout sont à confirmer : ils décident de tout le reste.
   dans la même bande à chaque étape (02/01/2027).
 - **Chaque pièce mène à l’agent qui la fait** : MET‑26 produit les posts, les stories, les films et les boucles
   l’un après l’autre, et chacun se valide à part (02/01/2027).
+- **Les bâches et les boucles d’écran passent par la régie signage** (02/01/2027).
 - **MET‑22 propose, Sam valide.** MET‑26, le community manager, rédige et dessine.
 - Les **bâches** font partie des surfaces ; le **calendrier éditorial** disparaît, absorbé par « Réseaux sociaux ».
 - **Happy Promotion** est le module promotions de TF Buddy : on relie, on ne ressaisit pas.
@@ -280,9 +297,9 @@ surtout sont à confirmer : ils décident de tout le reste.
 ## Refaire les captures
 
 ```bash
-node essai.cjs   # 73 vérifications  : le fil d’Ariane, les dépôts, le formulaire, la période,
+node essai.cjs   # 81 vérifications  : le fil d’Ariane, les dépôts, le formulaire, la période,
                  #  la gamme, la mise en avant, la promotion,
-                 #  l’atelier de MET‑26, la validation, puis les captures
+                 #  l’atelier de MET‑26, la régie, la validation, puis les captures
 ```
 
 La recette ouvre la page dans un vrai navigateur, fait chaque geste au pointeur et vérifie qu’il agit — un geste
