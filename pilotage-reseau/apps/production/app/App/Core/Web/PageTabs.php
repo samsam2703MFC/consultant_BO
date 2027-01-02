@@ -208,6 +208,8 @@ final class PageTabs
             ['/proforma-documents', 'Proformy', 'bi-file-earmark'],
             ['/invoice-documents', 'Faktury', 'bi-file-earmark-text'],
             ['/communication/payment-reminders', 'Przypomnienia płatności', 'bi-bell'],
+            // Kontrola fakturowania palet : paleta zafakturowana ? komu ? duplikat ? (widoki migracji 284).
+            ['/audits/pallet-invoicing', 'Kontrola fakturowania palet', 'bi-boxes'],
         ]],
         // --- Logistyka
         // Dzień wysyłki : jeden dzień logistyki w kolejności — plan dnia, załadunek ciężarówki, ekran paletyzacji, dokumenty

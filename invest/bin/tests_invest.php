@@ -73,7 +73,7 @@ verif('le CRM accepte le texte du SMS', preg_match(str_replace('\\\\', '\\', $fi
 verif('rien derrière', preg_match(str_replace('\\\\', '\\', $fi[1] ?? '//'), investTexteSms('048291') . ' http://x'), 0);
 verif('un seul SMS', mb_strlen(investTexteSms('048291')) <= 160);
 
-$rep = ['vie' => ['indep'], 'exp' => ['bourse', 'immo'], 'type' => ['batisseur'], 'perte' => ['ok'], 'temps' => ['apres'], 'gout' => ['marque'], 'montant' => ['m50'], 'appel' => ['soir'], 'mot' => ' Namur '];
+$rep = ['vie' => ['indep'], 'exp' => ['bourse', 'immo'], 'type' => ['batisseur'], 'perte' => ['ok'], 'temps' => ['apres'], 'gout' => ['marque'], 'appel' => ['soir'], 'mot' => ' Namur '];
 verif('réponses lues', investReponses($rep)['mot'] ?? null, 'Namur');
 foreach (['une absente' => ['vie' => []], 'une inconnue' => ['type' => ['roi']], 'deux types' => ['type' => ['deux', 'sais']], 'jamais et en bourse' => ['exp' => ['non', 'bourse']], 'pas une liste' => ['perte' => 'ok'], 'un tableau dans la liste' => ['perte' => [['ok']]]] as $x => $y) { verif("réponses refusées : $x", investReponses($y + $rep), null); }
 $pp = static fn (array $y, bool $a = true): string => investProposition(investReponses($y + $rep), $a);
@@ -157,7 +157,7 @@ verif('un candidat n’ouvre pas l’espace investisseurs', $code($cand, 'GET', 
 
 foreach ([1, 2] as $i) { verif('publié', $code('siege', 'PUT', "/gestion/projets/$i", ['publie' => true, 'ouverture' => '', 'parking' => '', 'pointFort' => 'Calme.', 'pointSuivre' => 'Caisse.', 'shopId' => '']), 200); }
 $pub = json_encode(appel(null, 'GET', '/public')[1]);
-foreach (['Camille', 'Rue secr', '812345', 'exemple.test'] as $x) { verif("la page publique tait « $x »", str_contains($pub, $x), false); }
+foreach (['Camille', 'Rue secr', '812345', 'exemple.test', 'Ville-Un', '75000', '25000', '50000', 'taux', 'duree', 'reglages', 'reuni'] as $x) { verif("la page publique tait « $x »", str_contains($pub, $x), false); }
 verif('le candidat reste caché avant la relecture', str_contains((string) json_encode(appel($a, 'GET', '/espace')[1]), 'Camille'), false);
 $pres = ['age' => '34 ans', 'metier' => 'Chef de rayon', 'formation' => '', 'langues' => 'Français', 'projet' => 'Un coin café.', 'video' => '', 'experience' => [], 'presentation' => 'Dix ans de commerce.', 'mot' => 'Bonjour.', 'accord' => true, 'envoyer' => true];
 verif('un lien vidéo en http ou script est refusé', $code($cand, 'PUT', '/candidat/presentation', ['video' => 'javascript:alert(1)'] + $pres), 422);
@@ -193,6 +193,14 @@ foreach ([['magasin', '91'], ['compte', (string) $a], ['type', '']] as [$c, $ref
 $D = array_column(Db::rows('SELECT * FROM inv_document'), null, 'cible'); $moi = static fn (int $q): array => (array) Db::row('SELECT * FROM inv_compte WHERE id = ?', [$q]);
 foreach (['magasin' => [true, false], 'compte' => [true, false], 'type' => [true, true]] as $c => [$x, $y]) { verif("document $c", [investDocumentPermis($D[$c], $moi($a)), investDocumentPermis($D[$c], $moi($b))], [$x, $y]); }
 verif('un candidat n’ouvre pas les documents des investisseurs', [investDocumentPermis($D['magasin'], $moi($cand)), investDocumentPermis($D['compte'], $moi($cand))], [false, false]);
+
+// --- les vues du magasin
+foreach (INVEST_VUES as $v) { investDocumentEcrire('vue', $v, 'Vue', '', 'x', 'image/jpeg', 'test'); }
+$vue = (array) Db::row("SELECT * FROM inv_document WHERE cible = 'vue' LIMIT 1");
+verif('une vue : les investisseurs, jamais un candidat', [investDocumentPermis($vue, $moi($b)), investDocumentPermis($vue, $moi($cand))], [true, false]);
+verif('une vue fermée sans session', $code(null, 'GET', '/documents/' . $vue['id']), 401);
+verif('l’espace donne les cinq places', array_keys((array) appel($b, 'GET', '/espace')[1]['vues']), INVEST_VUES);
+$_POST = ['cible' => 'vue', 'ref' => 'ailleurs']; verif('une place inconnue est refusée', $code('siege', 'POST', '/gestion/documents'), 422); $_POST = [];
 
 // --- la connexion par SMS
 $entrer = ['email' => 'b@exemple.test', 'motDePasse' => 'motdepasse-essai']; $nbSms = count($GLOBALS['SMS']);

@@ -6,7 +6,7 @@ import {
   type AiSettings, type DocItem, type CrmForm, type MsgTemplate, type FichierProjet,
 } from './api'
 import { applyMailLayout, apercuEtroit, textToEmailHtml } from './docmerge'
-import { aSigne, type Candidate } from './data'
+import { aSigne, estFerme, type Candidate } from './data'
 
 /**
  * Écrire à un groupe de candidats — un emplacement entier, ou une sélection.
@@ -86,7 +86,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
      défaut »). Les dossiers arrêtés restent DÉCOCHÉS d'office (décision
      client) : informer d'une ouverture quelqu'un dont on a clos le parcours se
      lit comme une maladresse — ils sont dans la liste, un clic les ramène. */
-  const [coches, setCoches] = useState<Set<string>>(() => new Set(destinataires.filter((c) => !c.closed).map(cleDest)))
+  const [coches, setCoches] = useState<Set<string>>(() => new Set(destinataires.filter((c) => !estFerme(c)).map(cleDest)))
   const [chercheDest, setChercheDest] = useState('')
   const corpsRef = useRef<HTMLTextAreaElement | null>(null)
   const smsRef = useRef<HTMLTextAreaElement | null>(null)
@@ -100,7 +100,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
   /** Les fiches réellement visées : celles qui sont cochées. */
   const vises = useMemo(() => destinataires.filter((c) => coches.has(cleDest(c))), [destinataires, coches])
   /** La liste à cocher : dossiers ouverts d'abord, arrêtés ensuite, chacun par nom. */
-  const liste = useMemo(() => [...destinataires].sort((a, b) => Number(!!a.closed) - Number(!!b.closed) || a.name.localeCompare(b.name, 'fr')), [destinataires])
+  const liste = useMemo(() => [...destinataires].sort((a, b) => Number(estFerme(a)) - Number(estFerme(b)) || a.name.localeCompare(b.name, 'fr')), [destinataires])
   const basculer = (c: Candidate) => setCoches((xs) => { const n = new Set(xs); const k = cleDest(c); if (n.has(k)) n.delete(k); else n.add(k); return n })
 
   // Qui est joignable, et par quoi. Les deux nombres sont affichés côte à côte :
@@ -269,12 +269,12 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
                   const on = coches.has(cleDest(c))
                   const joignable = !!contact(c)
                   return (
-                    <label key={cleDest(c)} title={c.closed ? 'Dossier arrêté : décoché d’office' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', cursor: 'pointer', opacity: on ? 1 : 0.55 }}>
+                    <label key={cleDest(c)} title={estFerme(c) ? 'Dossier arrêté ou archivé : décoché d’office' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', cursor: 'pointer', opacity: on ? 1 : 0.55 }}>
                       <input type="checkbox" checked={on} onChange={() => basculer(c)} style={{ flex: '0 0 auto', width: 16, height: 16, margin: 0, accentColor: ACCENT }} />
                       <span style={{ flex: '1 1 0', minWidth: 0, fontSize: '13px', fontWeight: 400, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
                       <span title={contact(c) || undefined} style={{ ...col, width: 200, fontSize: '12px', color: joignable ? '#5C5852' : '#B8B2A8' }}>{contact(c) || (canal === 'email' ? 'pas d’adresse e-mail' : 'pas de mobile')}</span>
                       <span style={{ ...col, width: 26, fontSize: '10.5px', fontWeight: 400, color: '#2E5E8C' }}>{c.lang && c.lang !== 'fr' ? c.lang.toUpperCase() : ''}</span>
-                      {c.closed ? pastille('arrêté', '#EDE7DE', '#7A736A')
+                      {estFerme(c) ? pastille(c.closed ? 'arrêté' : 'archivé', '#EDE7DE', '#7A736A')
                         : !joignable ? pastille(canal === 'email' ? 'sans e-mail' : 'sans mobile', '#FBF6EC', '#8A6215')
                         : <span style={{ ...col, width: 92 }} />}
                     </label>

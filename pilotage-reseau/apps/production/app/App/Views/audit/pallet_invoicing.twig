@@ -1,0 +1,218 @@
+{% extends "layouts/base.twig" %}
+
+{% macro money(v, cur) %}{% if v is null %}—{% else %}{{ v|number_format(2, ',', ' ') }} {{ cur in [null, '', 'EUR'] ? '€' : cur }}{% endif %}{% endmacro %}
+{% macro day(d) %}{{ d ? d|date('d.m.Y') : '—' }}{% endmacro %}
+{% import _self as f %}
+
+{% block title %}Kontrola fakturowania palet{% endblock %}
+
+{% block page_heading %}
+    <div class="page-heading">
+        <div class="page-title">
+            <h3><i class="bi bi-boxes"></i> Kontrola fakturowania palet</h3>
+            <p class="text-subtitle text-muted">Czy paleta została zafakturowana, komu i czy nie ma duplikatów. Wiązaniem jest pozycja WDT
+                (<code>document_wdt_product.id_palette</code>), wartość netto liczona jako ilość × cena kartonu. Ekran tylko czyta — niczego nie zmienia.</p>
+        </div>
+    </div>
+{% endblock %}
+
+{% block content %}
+<style>
+.pi-table{width:100%;border-collapse:collapse;font-size:13px}
+.pi-table th{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--at-muted);border-bottom:1px solid var(--at-line);padding:8px 10px;white-space:nowrap;text-align:left}
+.pi-table td{border-bottom:1px solid var(--at-line);padding:9px 10px;vertical-align:top}
+.pi-table td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pi-sub{font-size:12px;color:var(--at-muted);margin-top:2px}
+.pi-table td:nth-child(2){min-width:160px}
+.pi-table td:nth-child(4),.pi-table td:nth-child(5){min-width:140px}
+.pi-codes{display:flex;flex-wrap:wrap;gap:4px;min-width:160px}
+.pi-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.pi-filters label{display:block;font-size:11px;color:var(--at-muted);margin-bottom:2px}
+.pi-lines td{background:var(--at-bg-2)}
+.pi-lines table{width:100%;font-size:12.5px}
+.pi-lines th,.pi-lines td{padding:4px 8px;border:0}
+</style>
+<section class="section">
+    <div class="at-tiles">
+        <div class="at-tile"><span class="at-tile-label"><i class="bi bi-exclamation-triangle"></i> Do sprawdzenia</span>
+            <span class="at-tile-value">{{ counts.anomaly }}</span><span class="at-tile-meta">palety z co najmniej jedną anomalią</span></div>
+        <div class="at-tile"><span class="at-tile-label"><i class="bi bi-files"></i> Zafakturowane kilka razy</span>
+            <span class="at-tile-value">{{ counts.duplicate_invoice }}</span><span class="at-tile-meta">ta sama paleta na kilku WDT</span></div>
+        <div class="at-tile"><span class="at-tile-label"><i class="bi bi-hourglass-split"></i> Bez faktury</span>
+            <span class="at-tile-value">{{ counts.not_invoiced }}</span><span class="at-tile-meta">w tym {{ counts.shipped_not_invoiced }} wysłanych (status 3)</span></div>
+        <div class="at-tile"><span class="at-tile-label"><i class="bi bi-cash-stack"></i> Wartość duplikatów</span>
+            <span class="at-tile-value">{{ counts.duplicate_value|number_format(0, ',', ' ') }} €</span><span class="at-tile-meta">suma netto palet z duplikatem</span></div>
+    </div>
+
+    <div class="at-pipe-filters" role="navigation" aria-label="Status fakturowania">
+        {% for code, label in {'anomaly': 'Do sprawdzenia', 'DUPLICATE_INVOICE': 'Duplikaty', 'NOT_INVOICED': 'Bez faktury', 'INVOICED': 'Zafakturowane', 'all': 'Wszystkie'} %}
+            <a class="at-pipe-filter {{ filters.status == code ? 'active' }}" href="{{ root }}/audits/pallet-invoicing?status={{ code }}{{ query }}">{{ label }}
+                {%- if code == 'anomaly' %} <span class="at-pipe-count">{{ counts.anomaly }}</span>
+                {%- elseif code == 'DUPLICATE_INVOICE' %} <span class="at-pipe-count">{{ counts.duplicate_invoice }}</span>
+                {%- elseif code == 'NOT_INVOICED' %} <span class="at-pipe-count">{{ counts.not_invoiced }}</span>{% endif %}</a>
+        {% endfor %}
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <h6 class="mb-1"><i class="bi bi-file-earmark-pdf"></i> Raport roczny dla klienta</h6>
+            <p class="at-sub mb-3">Palety klienta w wybranym roku : data dostawy, faktura WDT każdej palety, wartość netto i osobna sekcja
+                palet zafakturowanych kilka razy. PDF po polsku i w języku klienta — do pobrania albo do wysłania e-mailem z załącznikiem.</p>
+            <form class="pi-filters" method="get" action="{{ root }}/audits/pallet-invoicing/report.pdf" target="_blank">
+                <div style="min-width:260px">
+                    <label for="pi-report-customer">Klient</label>
+                    <select class="form-select form-select-sm" id="pi-report-customer" name="id_customer" required>
+                        <option value="">— wybierz klienta —</option>
+                        {% for c in report_customers %}<option value="{{ c.id }}" {{ report_customer == c.id ? 'selected' }}>{{ c.company }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="pi-report-year">Rok</label>
+                    <select class="form-select form-select-sm" id="pi-report-year" name="year">
+                        {% for y in report_years %}<option value="{{ y }}" {{ report_year == y ? 'selected' }}>{{ y }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="at-actions">
+                    <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-file-earmark-pdf"></i> Raport PDF</button>
+                    <button class="btn btn-sm btn-outline-secondary" type="submit" formaction="{{ root }}/audits/pallet-invoicing/report-email" formtarget="_self">
+                        <i class="bi bi-envelope"></i> Wyślij klientowi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <form class="pi-filters" method="get" action="{{ root }}/audits/pallet-invoicing">
+                <input type="hidden" name="status" value="{{ filters.status }}">
+                <div style="min-width:240px">
+                    <label for="pi-search">Numer palety, numer WDT albo klient</label>
+                    <input class="form-control form-control-sm" id="pi-search" name="search" value="{{ filters.search }}" placeholder="np. 12345 albo WDT/2026/11">
+                </div>
+                <div>
+                    <label for="pi-anomaly">Anomalia</label>
+                    <select class="form-select form-select-sm" id="pi-anomaly" name="anomaly">
+                        <option value="">— wszystkie —</option>
+                        {% for code, label in anomaly_labels %}<option value="{{ code }}" {{ filters.anomaly == code ? 'selected' }}>{{ label }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="pi-from">Data od</label>
+                    <input class="form-control form-control-sm" id="pi-from" type="date" name="date_from" value="{{ filters.date_from }}">
+                </div>
+                <div>
+                    <label for="pi-to">Data do</label>
+                    <input class="form-control form-control-sm" id="pi-to" type="date" name="date_to" value="{{ filters.date_to }}">
+                </div>
+                <div>
+                    <label for="pi-sort">Sortowanie</label>
+                    <select class="form-select form-select-sm" id="pi-sort" name="sort">
+                        {% for code, label in {'date': 'Data', 'pallet': 'Numer palety', 'value': 'Wartość netto', 'status': 'Status'} %}
+                            <option value="{{ code }}" {{ filters.sort == code ? 'selected' }}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="pi-direction">Kolejność</label>
+                    <select class="form-select form-select-sm" id="pi-direction" name="direction">
+                        <option value="desc" {{ filters.direction == 'desc' ? 'selected' }}>Malejąco</option>
+                        <option value="asc" {{ filters.direction == 'asc' ? 'selected' }}>Rosnąco</option>
+                    </select>
+                </div>
+                <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-funnel"></i> Filtruj</button>
+                <a class="btn btn-sm btn-outline-secondary" href="{{ root }}/audits/pallet-invoicing?status={{ filters.status }}">Wyczyść filtry</a>
+                <a class="btn btn-sm btn-outline-primary ms-auto" href="{{ root }}/audits/pallet-invoicing/csv?status={{ filters.status }}{{ query }}"><i class="bi bi-file-earmark-spreadsheet"></i> CSV</a>
+            </form>
+        </div>
+
+        <div class="card-body table-responsive pt-0">
+            <table class="pi-table">
+                <caption class="visually-hidden">Palety i ich faktury WDT</caption>
+                <thead><tr>
+                    <th scope="col">Paleta</th><th scope="col">Dostawa</th><th scope="col" class="n">Kartony</th>
+                    <th scope="col">Faktury WDT</th><th scope="col">Klient faktury</th><th scope="col" class="n">Wartość netto</th>
+                    <th scope="col">Status</th><th scope="col">Anomalie</th><th scope="col"></th>
+                </tr></thead>
+                <tbody>
+                {% for p in items %}
+                    <tr data-pallet="{{ p.id_palet }}">
+                        <td><strong>{{ p.id_palet }}</strong>{% if p.pallet_row_count != 1 %}<div class="pi-sub">{{ p.pallet_row_count|plural_pl('wiersz dostawy', 'wiersze dostawy', 'wierszy dostawy') }}</div>{% endif %}</td>
+                        <td>{{ p.pallet_customer_names ?: '—' }}
+                            <div class="pi-sub">{{ f.day(p.last_delivery_date) }}{% if p.delivery_date_count > 1 %} (od {{ f.day(p.first_delivery_date) }}){% endif %}{% if p.pallet_statuses %} · status {{ p.pallet_statuses }}{% endif %}</div></td>
+                        <td class="n">{{ p.carton_count }}{% if p.carton_quantity_diff %}<div class="pi-sub">różnica {{ p.carton_quantity_diff > 0 ? '+' }}{{ p.carton_quantity_diff }}</div>{% endif %}</td>
+                        <td>{{ p.invoice_doc_nums ?: '—' }}
+                            {%- if p.invoice_count > 1 %}<div class="pi-sub">{{ p.invoice_count|plural_pl('dokument', 'dokumenty', 'dokumentów') }}</div>{% endif %}
+                            {%- if p.ksef_statuses %}<div class="pi-sub">KSeF : {{ p.ksef_statuses }}</div>{% endif %}</td>
+                        <td>{{ p.invoiced_customer_names ?: '—' }}{% if p.last_invoiced_date %}<div class="pi-sub">{{ f.day(p.last_invoiced_date) }}</div>{% endif %}</td>
+                        <td class="n">{{ p.invoice_count ? f.money(p.invoiced_value_net, p.currencies) : '—' }}
+                            {%- if p.invoiced_carton_quantity %}<div class="pi-sub">{{ p.invoiced_carton_quantity }} kart.</div>{% endif %}</td>
+                        <td><span class="at-pill {{ {'INVOICED': 'at-pill-ok', 'NOT_INVOICED': 'at-pill-warn', 'DUPLICATE_INVOICE': 'at-pill-danger'}[p.invoice_status] }}">{{ status_labels[p.invoice_status] }}</span></td>
+                        <td><div class="pi-codes">
+                            {% for code in p.anomalies %}<span class="at-pill at-pill-danger" title="{{ code }}">{{ anomaly_labels[code] ?? code }}</span>{% else %}<span class="text-muted">—</span>{% endfor %}
+                        </div></td>
+                        <td><button type="button" class="btn btn-sm btn-outline-primary" data-detail aria-expanded="false"><i class="bi bi-list-ul"></i> Faktury</button></td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="9"><p class="at-empty mb-0">{{ filters.status == 'anomaly' ? 'Brak palet do sprawdzenia w tym zakresie.' : 'Brak palet w tym zakresie.' }}</p></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+
+            {% if pages > 1 %}
+                <nav class="d-flex align-items-center gap-2 mt-3" aria-label="Stronicowanie">
+                    <a class="btn btn-sm btn-outline-secondary {{ page <= 1 ? 'disabled' }}" href="{{ root }}/audits/pallet-invoicing?status={{ filters.status }}{{ query }}&page={{ page - 1 }}">Poprzednia</a>
+                    <span class="at-sub">strona {{ page }} z {{ pages }} · {{ total|plural_pl('paleta', 'palety', 'palet') }}</span>
+                    <a class="btn btn-sm btn-outline-secondary {{ page >= pages ? 'disabled' }}" href="{{ root }}/audits/pallet-invoicing?status={{ filters.status }}{{ query }}&page={{ page + 1 }}">Następna</a>
+                </nav>
+            {% else %}
+                <p class="at-sub mt-3 mb-0">{{ total|plural_pl('paleta', 'palety', 'palet') }} w tym zakresie.</p>
+            {% endif %}
+
+            <p class="at-sub mt-3 mb-0">Duplikat powstaje, gdy ta sama paleta trafia na dwa WDT : wybór palet do dokumentu idzie po kliencie i dacie dostawy,
+                bez filtra statusu, więc druga wysyłka tego samego dnia fakturuje je ponownie. Różnica kartonów jest informacyjna (kartony dodane albo zdjęte po wystawieniu dokumentu).</p>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% include "page_components/ajax_helpers.twig" %}
+<script>
+(function () {
+    const money = (v, cur) => Number(v || 0).toLocaleString('pl-PL', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ' + (cur && cur !== 'EUR' ? cur : '€');
+    const day = (d) => d ? new Date(d).toLocaleDateString('pl-PL') : '—';
+
+    document.querySelectorAll('[data-detail]').forEach(button => button.addEventListener('click', () => {
+        const row = button.closest('tr[data-pallet]');
+        const next = row.nextElementSibling;
+        if (next && next.classList.contains('pi-lines')) {
+            next.remove();
+            button.setAttribute('aria-expanded', 'false');
+            return;
+        }
+        button.disabled = true;
+        at.send('/ajax/audits/pallet-invoicing/' + row.dataset.pallet, 'GET').then(res => {
+            button.disabled = false;
+            if (!res.ok) { at.notify(false, res.message || 'Nie udało się pobrać faktur palety.'); return; }
+            const invoices = (res.data && res.data.invoices) || [];
+            const detail = document.createElement('tr');
+            detail.className = 'pi-lines';
+            detail.innerHTML = '<td colspan="9"><table><thead><tr><th>WDT</th><th>Klient</th><th>Wystawiono</th><th>Faktura</th><th>Wysyłka</th>'
+                + '<th class="n">Pozycje</th><th class="n">Kartony</th><th class="n">Netto</th><th>KSeF</th><th>Klient zgodny</th></tr></thead><tbody>'
+                + (invoices.length ? invoices.map(i => '<tr><td>' + at.esc(i.doc_num || ('#' + i.id_document_wdt)) + '</td>'
+                    + '<td>' + at.esc(i.invoiced_customer_name || '—') + '</td>'
+                    + '<td>' + day(i.established_date) + '</td><td>' + day(i.invoiced_date) + '</td><td>' + day(i.shipping_date) + '</td>'
+                    + '<td class="n">' + at.esc(i.line_count) + '</td><td class="n">' + at.esc(i.invoiced_carton_quantity) + '</td>'
+                    + '<td class="n">' + money(i.invoiced_value_net, i.currency) + '</td>'
+                    + '<td>' + at.esc(i.ksef_number || i.ksef_status || '—') + '</td>'
+                    + '<td>' + (i.customer_matches_pallet ? 'tak' : '<strong>nie</strong>') + '</td></tr>').join('')
+                    : '<tr><td colspan="10" class="text-muted">Ta paleta nie ma żadnej pozycji WDT.</td></tr>')
+                + '</tbody></table></td>';
+            row.after(detail);
+            button.setAttribute('aria-expanded', 'true');
+        });
+    }));
+})();
+</script>
+{% endblock %}

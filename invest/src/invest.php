@@ -34,6 +34,8 @@ const INVEST_CODE_ATTENTE_S = 60;
 const INVEST_CODES_HEURE = 5;
 const INVEST_CODES_JOUR = 15;
 const INVEST_FICHIER_MAX = 8388608;      // 8 Mo, en base : jamais sous une adresse publique
+// Les vues du magasin dans « La marque » : une image par place. En base seulement : le dépôt est public, l'espace ne l'est pas.
+const INVEST_VUES = ['ensemble', 'atelier', 'comptoir', 'table', 'porte'];
 const INVEST_MIMES = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png'];
 
 function investTables(): void
@@ -456,7 +458,7 @@ function investEspace(array $moi): array
         'placements' => array_map(static fn (array $p): array => $p + ['prochain' => investProchain($p, $auj), 'echeancier' => $p['nature'] === 'pret' ? investEcheancier($p) : []], array_values(array_filter($mes, static fn (array $p): bool => $p['statut'] !== 'annule'))),
         'projets' => $projets, 'magasins' => investVueMagasins($R, $mes),
         'actions' => ['vendues' => $vendues, 'reste' => investActionsReste($R)],
-        'documents' => ['compte' => investDocuments('compte', (string) $id), 'type' => investDocuments('type'), 'marque' => investDocuments('marque')],
+        'documents' => ['compte' => investDocuments('compte', (string) $id), 'type' => investDocuments('type'), 'marque' => investDocuments('marque')], 'vues' => (object) investVues(),
         'crmMuet' => $crm['muet']];
 }
 
@@ -503,13 +505,19 @@ function investDocumentEcrire(string $cible, string $ref, string $titre, string 
     return (int) Db::pdo()->lastInsertId();
 }
 
+/** Les vues déposées : place => numéro du document. */
+function investVues(): array
+{
+    return array_map('intval', array_column(Db::rows("SELECT id, ref FROM inv_document WHERE cible = 'vue' ORDER BY id"), 'id', 'ref'));
+}
+
 /** Ce document est-il lisible par ce compte ? */
 function investDocumentPermis(array $d, array $moi): bool
 {
     $ref = (string) $d['ref'];
     if ($moi['role'] === 'candidat') { return $d['cible'] === 'candidat' && $ref === (string) $moi['candidat_id']; }
     switch ($d['cible']) {
-        case 'type': case 'marque': return true;
+        case 'type': case 'marque': case 'vue': return true;
         case 'compte': return $ref === (string) $moi['id'];
         case 'projet': return isset(investPublies()[(int) $ref]);
         case 'magasin': foreach (investPlacements((int) $moi['id']) as $p) { if ($p['nature'] === 'pret' && $p['statut'] === 'en_cours' && (string) $p['shopId'] === $ref) { return true; } } return false;
@@ -540,9 +548,8 @@ function investDemander(array $b): array
     [$nom, $tel, $email] = [$t('nom', 120), $t('telephone', 40), mb_strtolower($t('email', 160))];
     if (mb_strlen($nom) < 2 || !preg_match('/\d{6,}/', (string) preg_replace('/\D/', '', $tel)) || filter_var($email, FILTER_VALIDATE_EMAIL) === false) { return investErreur(422, 'Vérifiez le nom, le téléphone et l’e-mail.'); }
     if (empty($b['risque'])) { return investErreur(422, 'Cochez la phrase sur le risque.'); }
-    // Avec le questionnaire, le montant vient de ses réponses : rien d'inventé ici s'il s'arrête avant.
     $q = investReglages()['questionnaire'];
-    $montant = in_array($b['montant'] ?? '', ['moins', 'un', 'plusieurs', 'marque'], true) ? $b['montant'] : ($q ? '' : 'un');
+    $montant = in_array($b['montant'] ?? '', ['moins', 'un', 'plusieurs', 'marque'], true) ? $b['montant'] : '';   // plus demandé sur la page
     $region = in_array($b['region'] ?? '', ['toute', 'wallonie', 'bruxelles', 'flandre'], true) ? $b['region'] : ($q ? '' : 'toute');
     $ip = substr(hash_hmac('sha256', 'ip|' . ($_SERVER['REMOTE_ADDR'] ?? ''), investSecret()), 0, 32);
     if ((int) Db::row('SELECT COUNT(*) AS n FROM inv_demande WHERE ip_hash = ? AND cree_le > NOW() - INTERVAL 1 HOUR', [$ip])['n'] >= 5) { return investErreur(429, 'Trop de demandes. Réessayez dans une heure.'); }
@@ -662,9 +669,9 @@ function investRoutePublique(string $method, string $path): ?array
     investTables();
     header('Cache-Control: private, no-store');
     if ($path === '/invest/public' && $method === 'GET') {
-        $R = investReglages(); $pub = [];
-        foreach (investPublies() as [$e, $P, $pl]) { $pub[] = investProjetPublic($e, $P, $R, $pl); }
-        return ['reglages' => array_diff_key($R, ['histoPrix' => 1, 'objMatieres' => 1, 'objPersonnel' => 1, 'objGoogle' => 1, 'objTaches' => 1, 'objVisite' => 1]), 'projets' => $pub, 'actionsReste' => investActionsReste($R), 'cms' => investCms(isset($_GET['frais']))];
+        // Rien d'un montant ni d'un taux, et pas la liste des magasins : tout cela se lit après la connexion (Sam, 02/01/2027).
+        $R = investReglages();
+        return ['questionnaire' => $R['questionnaire'], 'actions' => (bool) investActionsReste($R), 'projets' => investPublies() !== [], 'cms' => investCms(isset($_GET['frais']))];
     }
     if ($path === '/invest/demandes' && $method === 'POST') { return investDemander(body()); }
     if ($path === '/invest/questionnaire' && $method === 'POST') { return investQuestionnaire(body()); }

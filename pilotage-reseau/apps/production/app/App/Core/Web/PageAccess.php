@@ -86,6 +86,9 @@ final class PageAccess
         // [440] Różnice kursowe (Finanse) : prawo osobne (page, appels ajax, wyciągi, zestawienie PDF / CSV), donné au poste
         // Finanse (ADMINISTRACJA) par la migration 257 ; le préfixe le plus long l'emporte sur « /finances » (margins).
         'fx_differences' => ['Różnice kursowe (wpłaty klientów w walucie, kursy NBP, wyciągi ING, zestawienie miesiąca PDF / CSV dla księgowości)', 'Sprzedaż', ['/finances/fx-differences', '/ajax/finances/fx-differences'], false],
+        // Kontrola fakturowania palet : prawo osobne (dłuższy prefiks niż « /audits » pozycji BDO), strona i jej AJAX.
+        'pallet_invoicing' => ['Kontrola fakturowania palet (paleta zafakturowana ? komu ? duplikaty WDT, wysłane bez faktury)', 'Sprzedaż',
+            ['/audits/pallet-invoicing', '/ajax/audits/pallet-invoicing'], false],
         'client_volume' => ['Klienci : wolumen i marża (N / N-1, marża, należności)', 'Sprzedaż', ['/finances/clients'], false],
         'returns' => ['Zwroty', 'Sprzedaż', ['/client-complaints'], false],
         'communication' => ['Komunikacja (dystrybucja dokumentów i e-maile automatyczne, wzory dokumentów i e-maili, wiadomości)', 'Sprzedaż', ['/communication'], false],

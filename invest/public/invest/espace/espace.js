@@ -168,6 +168,47 @@ ${car('Les investisseurs', `<div class="tb"><table class="qui" style="margin-top
     $$('[data-annuler]', z).forEach(x => { x.onclick = () => agir(x, async () => { await api('DELETE', 'espace/creneaux/' + x.dataset.annuler); await maj(); }); });
   }
 
+  /* Ce qu'est un magasin L'Atelier By, en images. Elles viennent de la base (Gestion › Documents) ; une place vide garde son texte. */
+  const VUES = [['ensemble', 'Un magasin L’Atelier By', 'Du pain, des viennoiseries, des tartes, des sandwiches et du café. On emporte, ou on s’assied.'], ['atelier', 'On voit l’atelier', 'Une grande vitre donne sur les fours. Le client voit le pain cuire.'], ['comptoir', 'Un long comptoir vitré', 'Pâtisserie, salades, sandwiches et tartes, derrière la même vitre.'], ['table', 'Une place pour s’asseoir', 'Douze places le long de la vitrine, pour un café ou un repas de midi.'], ['porte', 'Un retrait à part', 'Les commandes en ligne se retirent à part, sans faire la file au comptoir.']];
+  const APPORTS = [['Les recettes et la carte', 'Les mêmes produits dans tous les magasins.'], ['Le plan du magasin', 'Dessins, meubles et matériaux, prêts pour le menuisier.'], ['Les fournisseurs', 'Les ingrédients et le matériel déjà choisis.'], ['La formation', 'Des cours, puis la pratique dans un magasin ouvert.'], ['La publicité', 'Le logo, les affiches, les réseaux sociaux.'], ['Le suivi', 'Un consultant passe tous les mois.']];
+  const DATES = [['2002', 'Corbais, le premier magasin'], ['2006', 'Halle'], ['2022', 'La première franchise, et Gosselies'], ['2025', 'Sombreffe'], ['Dour', 'En projet']];
+  function magasinType(z) {
+    const fig = ([k, t, x]) => `<figure>${D.vues[k] ? `<img src="${INVEST.doc(D.vues[k])}" alt="${t}">` : ''}<figcaption><b>${t}</b><span>${x}</span></figcaption></figure>`;
+    z.innerHTML = `<div class="vis un">${fig(VUES[0])}</div>${Object.keys(D.vues).length ? '<p class="s m leg">Images 3D de nos projets de magasins. Le magasin construit peut être différent.</p>' : ''}<div class="vis">${VUES.slice(1).map(fig).join('')}</div>${car('Ce que la marque apporte au franchisé', `<div class="li2">${APPORTS.map(([t, x]) => `<div><b>${t}</b><span>${x}</span></div>`).join('')}</div>`)}${car('Nos dates', `<div class="dates">${DATES.map(([t, x]) => `<div><b>${t}</b><span>${x}</span></div>`).join('')}</div>`)}`;
+  }
+
+  /* Le marketing intégré : une campagne, ses pièces, les agents IA, et ce qui n'est pas encore en service. */
+  const PIECES = [['affiche', 'L’affiche'], ['post', 'Le post'], ['film', 'Le film']];
+  const TEMPS = [['On choisit', 'Une fête, un produit de saison, une offre.'], ['L’IA prépare', 'Les textes et les visuels, en français et en néerlandais.'], ['On valide', 'Une personne relit. Rien ne part sans son accord.'], ['On mesure', 'Les clients en caisse, les ventes, les avis Google.']];
+  const AGENTS = [['agent-marketing', 'L’agent marketing', 'Il suit les ventes et les clients de chaque magasin. Il propose quoi mettre en avant, et quand.'], ['agent-cm', 'L’agent des réseaux sociaux', 'Il écrit les posts et les affiches, et dessine de petits films aux couleurs de la marque.']];
+  function marketing(z) {
+    z.innerHTML = `<p class="lead">Le marketing fait partie du magasin. Un seul système sert tous les magasins, avec nos propres agents IA.</p><div class="mkp">${PIECES.map(([k, t]) => `<figure><img src="../photos/mk-${k}.webp" alt="${t} de la galette"><figcaption>${t}</figcaption></figure>`).join('')}</div><p class="s m leg">Exemples faits avec nos outils pour la galette. Les prix peuvent changer.</p>${car('Comment une campagne se fait', `<ol class="mkt">${TEMPS.map(([t, x]) => `<li><b>${t}</b><span>${x}</span></li>`).join('')}</ol>`)}<div class="mka">${AGENTS.map(([k, t, x]) => `<div class="car"><img src="../photos/mk-${k}.webp" alt=""><div><h3>${t}</h3><p class="m">${x}</p></div></div>`).join('')}</div>${car('Où nous en sommes', `<dl>${LI('Déjà en service', 'Posts, affiches, films, écrans des magasins, publicités Meta, avis Google')}${LI('En préparation', 'Un seul calendrier pour toute l’année')}</dl>`)}<p class="s m leg">Un bon marketing aide à vendre. Il ne garantit ni les ventes ni le remboursement d’un prêt.</p>`;
+  }
+
+  /* Le suivi : ce qui est vérifié avant l'ouverture et le rythme des contrôles (annexe 18 du DIP, et la visio de chaque semaine). */
+  const AVANT = [['L’étude de marché', 'Un bureau externe étudie l’emplacement avant la signature du bail : les habitants, les concurrents, la zone.'], ['Le dossier légal', 'Le candidat reçoit toutes les informations sur la franchise, puis a au moins un mois pour réfléchir.'], ['Trois jours au magasin', 'Avant de signer, il travaille trois jours de suite à Corbais.'], ['Le plan financier', 'Il le fait avec son comptable. La marque ne fixe pas ses ventes à sa place.']];
+  const RYTHME = [['Chaque jour', 'Autocontrôle', 'Hygiène, températures, fraîcheur, caisse'], ['Chaque semaine', 'Visio de 45 minutes', 'Dix questions, avec le consultant'], ['Chaque mois', 'Visite du consultant', 'Résultats, équipe, plan d’action'], ['Chaque trimestre', 'Visite de la marque', 'Assortiment, recettes, image du magasin'], ['Chaque trimestre', 'Client mystère', 'Accueil, attente, conseil, propreté'], ['Deux fois par an', 'Visite surprise', 'Tout le magasin, surtout l’hygiène']];
+  function suivi(z) {
+    z.innerHTML = `${car('Avant d’ouvrir, on vérifie', `<div class="li2">${AVANT.map(([t, x]) => `<div><b>${t}</b><span>${x}</span></div>`).join('')}</div>`)}${car('Après l’ouverture, on suit et on contrôle', `${T([['Quand'], ['Quoi'], ['Ce qu’on regarde']], RYTHME.map(([q, t, x]) => [q, `<b style="font-weight:500">${t}</b>`, x]))}<p class="s m" style="margin-top:14px">C’est le rythme prévu dans le réseau. Ce qui ne va pas entre dans un plan d’action, revu à la visite suivante.</p>`)}${car('Les mêmes chiffres pour tous', `<p style="margin-top:10px">Le franchisé, la marque et l’investisseur suivent six objectifs : ventes, matières, personnel, note Google, tâches faites et visite de la marque.</p><div class="suite"><button class="btn" data-va="marque/tech">Voir notre système de gestion</button><button class="lien" data-va="magasins">Voir les objectifs des magasins</button></div>`)}<p class="s m leg">Ce suivi aide le magasin. Il ne garantit ni les ventes ni le remboursement d’un prêt.</p>`;
+  }
+
+  /* La technologie : les vrais écrans du tableau de bord, ouverts sur le « Magasin démo » de panel/tools/videos (chiffres inventés). Jamais l'écran d'un vrai magasin ici. */
+  const ECRANS = [['jour', 'La journée', 'Les ventes arrivent de la caisse en direct. Le franchisé voit s’il atteint son objectif, et ce qu’il doit corriger.'], ['commandes', 'Les commandes', 'Comptoir, webshop et bureaux sont dans la même liste, avec les tournées de livraison.'], ['equipe', 'L’équipe', 'Le planning se compare aux ventes prévues. Le coût du personnel se voit avant la semaine, pas après.'], ['controles', 'Les contrôles', 'Chaque tâche a son heure, sa photo et sa note. La marque voit ce qui n’est pas conforme.'], ['mois', 'Le mois', 'Le budget, les ventes et les charges, jour par jour.']];
+  const RELIE = [['La caisse', 'Chaque vente, en direct'], ['Le webshop', 'Commandes et paiements en ligne'], ['Les achats', 'Commandes aux fournisseurs, réceptions, stock'], ['L’équipe', 'Planning, heures, coût du personnel'], ['La qualité', 'Tâches, photos, visites'], ['Nos agents IA', 'Ils répondent au franchisé avec les chiffres de son magasin']];
+  function techno(z) {
+    let k = 0;
+    z.innerHTML = `<p class="lead">Une seule plateforme relie la caisse, les commandes, l’équipe et les contrôles. Une vente en caisse arrive dans les chiffres sans être recopiée.</p><div class="syb" role="group" aria-label="Choisir un écran">${ECRANS.map(([, t], i) => `<button type="button" data-sy="${i}">${t}</button>`).join('')}</div><p class="syt" aria-live="polite"></p><div class="syi" tabindex="0"><img width="1600" height="1000" alt=""></div><p class="s m leg">Vrais écrans du tableau de bord, avec un magasin de démonstration. Les chiffres sont inventés.</p>${car('Ce qui est relié', `<div class="li2">${RELIE.map(([t, x]) => `<div><b>${t}</b><span>${x}</span></div>`).join('')}</div>`)}`;
+    const voir = () => { const [f, t, x] = ECRANS[k], i = $('.syi img', z); i.src = `../photos/sy-${f}.webp`; i.alt = 'Écran : ' + t; $('.syt', z).textContent = x; z.querySelectorAll('[data-sy]').forEach((b, n) => b.setAttribute('aria-pressed', n === k)); $('.syi', z).scrollLeft = 0; };
+    z.querySelectorAll('[data-sy]').forEach(b => { b.onclick = () => { k = +b.dataset.sy; voir(); }; });
+    voir();
+  }
+
+  /* Le calcul d'un prêt et qui paie un magasin : sortis de la page publique, ils se lisent ici même sans magasin à financer. */
+  function calcul(z) {
+    z.innerHTML = '<div class="car"><h3>Combien ça rapporte</h3><div class="calc" id="ccal"></div></div><div class="car"><h3>Qui paie un magasin</h3><div id="cpain"></div></div>';
+    INVEST.calc($('#ccal'), R); INVEST.pain($('#cpain'), R);
+  }
+
   /* ---- Documents et compte ---- */
   const listeDocs = L => `<dl>${L.map(d => LI(`<span style="color:var(--t)">${es(d.titre)}</span>${d.description ? `<br><span class="s">${es(d.description)}</span>` : ''}`, lienDoc(d))).join('')}</dl>`;
   function mesDocs(z) { const C = D.placements.filter(p => p.nature === 'pret'); z.innerHTML = car('', D.documents.compte.length || C.length ? `${D.documents.compte.length ? listeDocs(D.documents.compte) : ''}<dl>${C.map(p => LI(`<span style="color:var(--t)">Contrat de prêt, ${es(p.libelle)}</span><br><span class="s">Le texte, avec vos montants</span>`, `<button class="lien" style="padding:0" data-contrat="${p.id}">Lire</button>`)).join('')}</dl>` : vide('Vos contrats, certificats et relevés arriveront ici.')); }
@@ -184,8 +225,8 @@ ${D.placements.length ? car('Rester incognito', `<dl>${D.placements.map(p => `<d
   const MENU = {
     tb: () => [['', 'Vue d’ensemble', ensemble], ...suivis().map(p => [String(p.id), p.nature === 'actions' ? 'Mes actions' : p.libelle, z => placement(z, p)]), ...(prepa().length ? [['prepa', 'En préparation', preparation]] : [])],
     magasins: () => [['', 'Objectifs', objectifs], ...prets().map(m => ['rap-' + m.id, 'Rapport ' + INVEST.de(m.nom), z => rapport(z, m)]), ['res', 'Compte de résultat', resultats], ...prets().map(m => ['res-' + m.id, 'Résultat ' + INVEST.de(m.nom), z => resultat(z, m)]), ['val', 'Valeur', valeurs], ['sco', 'Scoring', scoring]],
-    marque: () => [['', 'Valeur et actions', actions], ['ca', 'Chiffre d’affaires', chiffres], ['met', 'Méthode de calcul', methode], ['prop', 'Propriétaires', proprietaires], ['dev', 'Développement', developpement], ['ctr', 'Contrat du magasin', contratMagasin]],
-    financer: () => [['', 'Magasins à financer', liste]],
+    marque: () => [['', 'Le magasin', magasinType, 'Ceci n’est pas qu’une boulangerie'], ['suivi', 'Le suivi', suivi, 'Un magasin n’est jamais seul'], ['tech', 'La technologie', techno, 'Tout le magasin sur un seul écran'], ['mkt', 'Le marketing', marketing, 'Une campagne sort partout à la fois'], ['val', 'Valeur et actions', actions], ['ca', 'Chiffre d’affaires', chiffres], ['met', 'Méthode de calcul', methode], ['prop', 'Propriétaires', proprietaires], ['dev', 'Développement', developpement], ['ctr', 'Contrat du magasin', contratMagasin]],
+    financer: () => [['', 'Magasins à financer', liste], ['calcul', 'Le calcul', calcul]],
     documents: () => [['', 'Mes documents', mesDocs], ['types', 'Documents types', types], ['compte', 'Mon compte', compte]]
   };
   const aller = h => { if (location.hash === '#' + h) rendre(); else location.hash = h; };
@@ -196,7 +237,7 @@ ${D.placements.length ? car('Rester incognito', `<dl>${D.placements.map(p => `<d
     $('#sous').innerHTML = sous; $('#sous').hidden = !sous; const ac = $('#sous [aria-current]'); if (ac) $('#sous').scrollLeft = ac.offsetLeft - 60;
     const ens = v === 'tb' && x[0] === '', p = pj && D.projets.find(q => q.id === pj);
     $('#sum').hidden = !ens || !suivis().length; if (ens) $('#sum').innerHTML = resume();
-    $('#tete').innerHTML = pj ? `<div><button class="lien" data-va="financer">Tous les magasins à financer</button><h1 style="margin-top:8px">${p ? es(p.ville) : 'Magasin'}</h1>${p ? `<p class="m s" style="margin-top:6px">${es([p.province, INVEST.ouverture(p.ouverture)].filter(Boolean).join(', '))}</p>` : ''}</div>` : `<h1>${ens ? 'Bonjour ' + es(D.moi.nom.split(' ')[0]) : es(x[1])}</h1>${ens ? `<p class="m s">Situation au ${date(D.aujourdhui)}</p>` : ''}`;
+    $('#tete').innerHTML = pj ? `<div><button class="lien" data-va="financer">Tous les magasins à financer</button><h1 style="margin-top:8px">${p ? es(p.ville) : 'Magasin'}</h1>${p ? `<p class="m s" style="margin-top:6px">${es([p.province, INVEST.ouverture(p.ouverture)].filter(Boolean).join(', '))}</p>` : ''}</div>` : `<h1>${ens ? 'Bonjour ' + es(D.moi.nom.split(' ')[0]) : es(x[3] || x[1])}</h1>${ens ? `<p class="m s">Situation au ${date(D.aujourdhui)}</p>` : ''}`;
     z.innerHTML = ''; pj ? projet(z, pj) : x[2](z); G.survol(z);
   }
   document.addEventListener('click', e => {

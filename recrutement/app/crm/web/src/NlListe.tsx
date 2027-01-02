@@ -12,7 +12,7 @@
  * on le montre, on ne le défait pas.
  */
 import { useMemo, useState } from 'react'
-import { arriveeDossier, clamp, type Candidate } from './data'
+import { arriveeDossier, clamp, estFerme, type Candidate } from './data'
 
 const MUT = '#7A736A'
 const PALE = '#B8B2A8'
@@ -63,7 +63,7 @@ export default function NlListe({ candidats, lieuLabel, N, onChoix }: {
     }
     const out: Ligne[] = []
     for (const [cle, cs] of parCle) {
-      const c = cs.find((x) => !x.closed) ?? cs[0]
+      const c = cs.find((x) => !estFerme(x)) ?? cs[0]
       const email = cle.startsWith('nom:') ? '' : cle
       const stop = cs.some((x) => x.nlStop)
       const choix = cs.find((x) => x.nlChoix)?.nlChoix ?? ''
@@ -153,7 +153,7 @@ export default function NlListe({ candidats, lieuLabel, N, onChoix }: {
           {affichees.length === 0 && <div style={{ padding: '18px 8px', fontSize: 13, color: PALE }}>{q || lieu ? 'Personne ne correspond.' : vue === 'desabonne' ? 'Personne ne s’est désabonné.' : vue === 'retire' ? 'Personne n’a été retiré de la liste.' : 'Personne ici.'}</div>}
           {affichees.map((l) => {
             const e = ETATS[l.etat]
-            const arrete = !!l.c.closed
+            const arrete = estFerme(l.c)
             const libre = choisissable(l)
             return (
               <div key={l.cle} className="crm-nll-ligne" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 8px', borderBottom: `1px solid ${LIGNE}`, fontSize: 13, background: sel.has(l.cle) ? '#FBF9F5' : 'transparent' }}>

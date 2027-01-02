@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useRef } from 'react'
 import type { Candidate, Phase, Stage } from './data'
-import { clamp, dateEtape, phaseDe } from './data'
+import { clamp, dateEtape, estFerme, phaseDe } from './data'
 import type { FicheProps } from './FicheCandidat'
 import { PanneauEtape, btnEtape, useEchapAssistant } from './PanneauEtape'
 
@@ -51,7 +51,7 @@ export default function AssistantCandidat({ candidates, stages, phases = [], nom
   const ici = c ? clamp(c.stageIdx, N) : 0
   const vue = a?.vue != null && a.vue >= 0 && a.vue < N ? a.vue : ici
   const auDip = di >= 0 && ici >= di
-  const liste = useMemo(() => candidates.filter((x) => (!x.closed && (di < 0 || clamp(x.stageIdx, N) < di)) || x.name === nom)
+  const liste = useMemo(() => candidates.filter((x) => (!estFerme(x) && (di < 0 || clamp(x.stageIdx, N) < di)) || x.name === nom)
     .sort((p, q) => p.name.localeCompare(q.name)), [candidates, di, N, nom])
 
   useEchapAssistant(couvert, onClose)

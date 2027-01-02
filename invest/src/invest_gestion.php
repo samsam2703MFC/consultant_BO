@@ -44,7 +44,7 @@ function investGestion(): array
             Db::rows("SELECT id, nom, telephone, email, montant, region, cree_le, reponses, proposition, rappel FROM inv_demande WHERE statut = 'nouvelle' ORDER BY id DESC")),
         'comptes' => array_map(static fn (array $c): array => ['id' => (int) $c['id'], 'role' => $c['role'], 'candidatId' => $c['candidat_id'] !== null ? (int) $c['candidat_id'] : null, 'nom' => $c['nom'], 'email' => $c['email'], 'telephone' => $c['telephone'], 'mobile' => investMobile($c['telephone']) !== null,
             'actif' => (bool) $c['actif'], 'pret' => $c['mdp_hash'] !== null, 'derniere' => $c['derniere_le'], 'documents' => investDocuments('compte', (string) $c['id'])], Db::rows('SELECT * FROM inv_compte ORDER BY nom')),
-        'documents' => ['type' => investDocuments('type'), 'marque' => investDocuments('marque')]];
+        'documents' => ['type' => investDocuments('type'), 'marque' => investDocuments('marque')], 'vues' => (object) investVues()];
 }
 
 function investGestionProjet(int $opp, array $b, string $qui): array
@@ -141,16 +141,20 @@ function investGestionPlacement(?int $id, array $b, string $qui): array
     return ['ok' => true, 'id' => (int) Db::pdo()->lastInsertId()];
 }
 
-/** Un document déposé par le siège : type, marque, projet, magasin ou compte. */
+/** Un document déposé par le siège : type, marque, projet, magasin, compte, ou une vue du magasin (une image par place, la nouvelle remplace). */
 function investGestionDocument(string $qui): array
 {
     $cible = $_POST['cible'] ?? ''; $ref = is_string($_POST['ref'] ?? null) ? trim($_POST['ref']) : ''; $titre = investTexte($_POST, 'titre', 160); $desc = investTexte($_POST, 'description', 200) ?? '';
+    $vue = $cible === 'vue'; if ($vue) { $titre = 'Vue du magasin'; }
     $ok = match ($cible) {
         'type', 'marque' => $ref === '', 'projet' => isset(investEmplacements()[(int) $ref]), 'magasin' => isset(viMagasins()[$ref]),
-        'compte' => Db::row("SELECT id FROM inv_compte WHERE id = ? AND role = 'investisseur'", [(int) $ref]) !== null, default => false };
+        'compte' => Db::row("SELECT id FROM inv_compte WHERE id = ? AND role = 'investisseur'", [(int) $ref]) !== null, 'vue' => in_array($ref, INVEST_VUES, true), default => false };
     if (!$ok || $titre === null || $titre === '') { return investErreur(422, 'Il manque le titre du document.'); }
-    [$c, $mime, $e] = investFichierRecu(array_keys(INVEST_MIMES));
-    return $c === null ? investErreur(422, $e === 'Format refusé.' ? 'PDF, JPG ou PNG seulement.' : $e) : ['ok' => true, 'id' => investDocumentEcrire($cible, $ref, $titre, $desc, $c, $mime, $qui)];
+    [$c, $mime, $e] = investFichierRecu($vue ? ['image/jpeg', 'image/png'] : array_keys(INVEST_MIMES));
+    if ($c === null) { return investErreur(422, $e === 'Format refusé.' ? ($vue ? 'JPG ou PNG seulement.' : 'PDF, JPG ou PNG seulement.') : $e); }
+    $n = investDocumentEcrire($cible, $ref, $titre, $desc, $c, $mime, $qui);
+    if ($vue) { Db::exec("DELETE FROM inv_document WHERE cible = 'vue' AND ref = ? AND id <> ?", [$ref, $n]); }
+    return ['ok' => true, 'id' => $n];
 }
 
 /** Les routes du siège, après la garde du cockpit. null : pas une route d'ici. */

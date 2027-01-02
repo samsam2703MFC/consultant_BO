@@ -837,4 +837,9 @@
 2027-01-02T08:20:35Z Films au trait du community manager : le moteur et l'agent MET-26 dans Troop, les quatre surfaces, le film au trait du magasin publié en story, le décor IA de la régie (Higgsfield) et les maquettes ; la régie n'envoie plus ses 12 Mo de docs sur le serveur
 2027-01-02T08:24:12Z Investisseurs : l'adresse https://invest.atelierby.be (hôte Apache et certificat, shared/bin/invest_adresse.sh), seules les pages des investisseurs y répondent
 2027-01-02T09:15:56Z Investisseurs : page d'appel au style de la landing avec photos, code par SMS à la connexion, textes et photos depuis le CMS de la landing, questionnaire (fermé)
+2027-01-02T10:12:04Z Investisseurs : page publique sans aucun montant (« On mangera toujours du bon pain »), calcul des gains dans l'espace connecté
+2027-01-02T10:20:25Z Investisseurs : « La marque › Le magasin » dans l'espace connecté, images déposées dans Gestion › Documents
+2027-01-02T10:30:03Z Investisseurs : La marque › Le magasin, légende et format des images
+2027-01-02T10:39:58Z Kontrola fakturowania palet (Sprzedaż › Faktury i płatności) : paleta zafakturowana ? komu ? duplikaty WDT ; roczny raport PDF dla klienta, do wysłania e-mailem (migracje 284 i 285) (#829)
+2027-01-02T11:50:36Z Investisseurs : pages Le suivi, La technologie et Le marketing dans l'espace connecté
 2027-01-02T12:30Z page d'accueil des portails à /portails/ (huit portes depuis accesPortails, route ouverte GET /acces/portails) ; Investisseurs entrent dans la matrice ; le saut d'un portail à l'autre est retiré — cookie erp_s propre à l'hôte et sélecteur du rail supprimé (Sam : « retirer le multi-connexion entre les portails », « mettre une page d'accueil avec l'accès à tous les portails », 02/01/2027)

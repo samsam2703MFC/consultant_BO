@@ -1159,6 +1159,8 @@ export default function App() {
       } else morceaux.push(`leads Facebook : ${meta.error || 'échec'}`)
       if (passes.ok && passes.relances) morceaux.push(`${passes.relances} relance${passes.relances > 1 ? 's' : ''} envoyée${passes.relances > 1 ? 's' : ''}`)
       if (passes.ok && passes.clotures) morceaux.push(`${passes.clotures} dossier${passes.clotures > 1 ? 's' : ''} clôturé${passes.clotures > 1 ? 's' : ''} sans réponse`)
+      // Archivage des dossiers immobiles (client, 02/01/2027) : dit, sinon 34 fiches quittent la liste sans explication.
+      if (passes.ok && passes.archives) morceaux.push(`${passes.archives} dossier${passes.archives > 1 ? 's' : ''} archivé${passes.archives > 1 ? 's' : ''} (3 mois sans mouvement)`)
       if (!passes.ok) morceaux.push('tâches de fond : échec')
       if (n) morceaux.push(`${n} non lu${n > 1 ? 's' : ''}`)
       showFlash(boite.ok && meta.ok && passes.ok, `Rafraîchi — ${morceaux.join(' · ')}`)
@@ -3820,7 +3822,7 @@ export default function App() {
                 // Le serveur sait où le candidat s'était arrêté ; on ne le
                 // devine pas ici. Un échec est dit, pas avalé.
                 const n = await followupReactivate([w.name])
-                if (n > 0) { showFlash(true, `Parcours de ${w.name} rouvert — il reprend là où il s'était arrêté.`); setTimeout(() => window.location.reload(), 900) }
+                if (n > 0) { showFlash(true, w.autoArchived && !w.closed ? `${w.name} est réactivé — il revient dans « En cours ».` : `Parcours de ${w.name} rouvert — il reprend là où il s'était arrêté.`); setTimeout(() => window.location.reload(), 900) }
                 else showFlash(false, `Le parcours de ${w.name} n'a pas pu être rouvert. Vérifiez la connexion et réessayez.`)
               }}
               /* Valider ne referme plus la fiche : c'est une boucle — on valide,
@@ -4477,7 +4479,7 @@ export default function App() {
                   : motif === 'nouveau'
                   ? `${origineLead(c)} · arrivé ${ilYa(arriveeLead(c), horloge)}`
                   : motif === 'sms' && c.smsNonLu ? `« ${c.smsNonLu.texte} » · ${ilYa(quandMs(c.smsNonLu.at) || horloge, horloge)}`
-                  : c.closed ? ouLigne(c, s.stages) : (c.zone || 'En attente')} />
+                  : (c.closed || c.autoArchived) ? ouLigne(c, s.stages) : (c.zone || 'En attente')} />
             </div>
           )}
           {/* ---- PAR LOCALISATION ---- */}
@@ -6686,6 +6688,8 @@ function estVivant(c: Candidate, aUnRappel: boolean): boolean {
 /** Où en est cette ligne, en une phrase — ce qui se lit sous les points. */
 function ouLigne(c: Candidate, stages: Stage[]): string {
   if (c.closed) return isSuccessClosure(c.closureReason) ? 'Boutique ouverte — parcours terminé' : `Arrêté${c.closureReason ? ' — ' + c.closureReason : ''}`
+  // Archivé faute de mouvement (client, 02/01/2027) : dit comme tel, jamais comme un arrêt décidé.
+  if (c.autoArchived) { const t = bouge(c); return `Archivé — aucun mouvement depuis ${t ? Math.floor((Date.now() - t) / 86400000) : 0} jours` }
   const nom = stages[clamp(c.stageIdx, stages.length)]?.name ?? ''
   const t = bouge(c)
   if (!t) return nom
