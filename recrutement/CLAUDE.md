@@ -200,8 +200,15 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   Sous le verrou `state_rev FOR UPDATE` de `write_state` et **`state_rev` avancé** : un onglet resté ouvert ne peut
   pas réécrire `auto_archived = 0` avec son ancien état (409, il relit). Une note au fil (`crm_messages`, canal
   `note`, étiquette « Archivage ») dit la raison — jamais `crm_notes`, que `write_state` réécrit. Bilan
-  `archivage_immobiles_bilan` + `audit_log`. **Rien ne part au candidat.** Le cron n'étant pas installé chez
-  l'hébergeur, c'est « ↻ Rafraîchir » qui la déclenche (`POST /passes` rend `archives`, dit dans le bilan).
+  `archivage_immobiles_bilan` + `audit_log`. **Rien ne part au candidat.** Elle est appelée DEUX fois : dans
+  `crm_passes()` (cron, `POST /passes` — qui rend `archives`, dit dans le bilan de « Rafraîchir ») **et dans
+  `read_state`**, comme le countdown et les baux. La seconde est la seule qui tourne vraiment : le cron n'est pas
+  installé chez l'hébergeur et le rail n'a plus de « ↻ Rafraîchir » depuis sa refonte du 17/12/2026 (il ne reste
+  que dans ⌘K) — `passes_last_run` était resté au **11/12/2026**, trois semaines sans la moindre tâche de fond.
+  **Une nouvelle passe quotidienne s'accroche à `read_state`, jamais à `crm_passes` seul.** Les passes qui n'y
+  sont pas (`ann_passe`, `exp_passe`, sonde et rattrapage Meta, relances d'immersion) ne tournent donc plus :
+  à reprendre. `tools/diag-donnees.php` dit si la passe a tourné (`passes_last_run`, `archivage_immobiles_last`,
+  `_jours`, `_bilan`).
 - **`estFerme(c)` (`data.ts`) est la SEULE lecture autorisée** : `!!c.closed || !!c.autoArchived`. Un écran qui
   teste `!c.closed` seul recompte les archivés — c'était le cas de 17 fichiers du front (Accueil, Analyse,
   Localisations, newsletters, Écrire à un groupe, Retenir, assistants, Parcours, Contrats, Franchisés,
