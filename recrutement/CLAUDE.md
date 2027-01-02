@@ -61,6 +61,15 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   mènent). Compteurs d'usage : `POST /usage/ecran` et `/usage/rail` (`api/lib/usage_relais.php`, consultant du siège
   seul, relayés au Cockpit avec le jeton de service ; Cockpit injoignable = `{ok:true}`, rien à l'écran). Sous 1024 px
   le rail devient un tiroir (`.crm-tete-tiroir`) ; au téléphone la barre d'onglets du bas reste.
+  **« Nouveaux » en or, « Questionnaires » en vert** (client, 02/01/2027 : « je ne vois pas les nouveaux en doré
+  lorsqu'il y a des nouvelles candidatures » ; maquette B validée, `docs/maquettes/rail-nouveaux-or/`) : les deux
+  teintes du rail A avaient disparu avec le rail commun et ne restaient qu'au téléphone (`.crm-ong-or`,
+  `.crm-ong-vert`). Remises dans `styles.css` (pas dans `Rail.tsx` ni `rail.css`, qui sont des copies) : fond or pâle
+  `--prize-soft` / encre `--prize-ink`, fond vert `rgba(63,122,82,.13)` / encre `--green`, plus soutenus au survol et
+  quand l'écran est ouvert. `:has(.sidebar__count)` : la teinte ne s'allume qu'avec le compteur (rendu à partir de 1),
+  donc seulement s'il y a des nouveaux ou des questionnaires à lire. Rail.tsx ne pose pas d'identifiant sur ses
+  entrées : la règle les désigne par leur place dans le premier groupe (`:nth-of-type(2)` et `(3)`), ordre tenu par
+  `tests/railCrm.test.ts` — déplacer une entrée de « Candidats » déplace la couleur.
 - **Rail A** (REMPLACÉ le 17/12/2026, voir ci-dessus ; client, 6 nov. 2026 : « réorganiser le rail, les actions les plus utilisées en icônes rondes » —
   trois maquettes, **A « raccourcis en tête » retenue**) : `Navigation.tsx` / `.crm-nav*` — rail BLANC de **280 px** (élargi le 6 nov. 2026, client : « élargir le rail de gauche ») ;
   logo (26 px de haut), « RECRUTEMENT & DÉVELOPPEMENT » en bordeaux, recherche ; puis les écrans les plus ouverts
@@ -173,6 +182,37 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
 - Où : sur CHAQUE ligne du Parcours (`FreshBadge`, colonne « Fraîcheur » de
   70 px après le badge « Formulaire »). Il vivait dans l'ancien tableau « Candidats
   par emplacement » ; retiré avec lui, il serait sorti du CRM sans bruit.
+
+## Archivage des dossiers immobiles (3 mois — 02/01/2027)
+
+- Client : « retire les candidats qui n'ont pas bougé depuis 3 mois, pour tous les endroits » · « les mettre en
+  archivé ». Audit `docs/audit-candidats-immobiles-2027-01-02.md`, maquette `docs/maquettes/archivage-3-mois/`,
+  décisions de Sam : **les dossiers déjà immobiles sont archivés dès le premier passage**, **aucune exception**
+  (ni rappel posé, ni rendez-vous, ni étape avancée), et un archivé reste joignable **comme un arrêté** côté
+  newsletters. Relevé du 02/01/2027 : 34 des 111 dossiers ouverts, dont 32 déjà affichés « Dormants ».
+- **Ce n'est pas un nouvel état** : `crm_candidates.auto_archived` existait déjà (transporté par
+  `read_state`/`write_state`, lu partout comme `closed || autoArchived`, remis à 0 par les quatre chemins de
+  réactivation). Seule la fonction qui l'allumait avait disparu avec l'écran « Archives → Archivés auto ».
+- **Passe serveur** `crm_archivage_immobiles()` (`api/index.php`), dans `crm_passes()` : une fois par jour
+  (`archivage_immobiles_last`), seuil `archivage_immobiles_jours` (**90** par défaut, `ARCHIVAGE_IMMOBILES_JOURS` ;
+  **0 éteint la règle** sans mise en ligne), 500 fiches par passage. « Bougé » =
+  `GREATEST(stage_changed_at, last_activity_at, created_at)` — la règle de `bouge()` (`web/src/data.ts`), en SQL.
+  Sous le verrou `state_rev FOR UPDATE` de `write_state` et **`state_rev` avancé** : un onglet resté ouvert ne peut
+  pas réécrire `auto_archived = 0` avec son ancien état (409, il relit). Une note au fil (`crm_messages`, canal
+  `note`, étiquette « Archivage ») dit la raison — jamais `crm_notes`, que `write_state` réécrit. Bilan
+  `archivage_immobiles_bilan` + `audit_log`. **Rien ne part au candidat.** Le cron n'étant pas installé chez
+  l'hébergeur, c'est « ↻ Rafraîchir » qui la déclenche (`POST /passes` rend `archives`, dit dans le bilan).
+- **`estFerme(c)` (`data.ts`) est la SEULE lecture autorisée** : `!!c.closed || !!c.autoArchived`. Un écran qui
+  teste `!c.closed` seul recompte les archivés — c'était le cas de 17 fichiers du front (Accueil, Analyse,
+  Localisations, newsletters, Écrire à un groupe, Retenir, assistants, Parcours, Contrats, Franchisés,
+  Implantations, Fichiers, appli mobile, barre de commande) et de 5 requêtes du serveur (`lib/reseau.php`,
+  `lib/expansion_retours.php`, `lib/sf_cockpit.php`, `index.php` DIP DocuSign et leads de campagne), tous alignés
+  le 02/01/2027. Un nouvel écran qui compte des dossiers ouverts lit `estFerme`.
+- **À l'écran** : badge gris « Archivé » dans la MÊME colonne fixe que « Nouveau » (règle des badges alignés),
+  seulement si `autoArchived && !closed` ; `ouLigne` dit « Archivé — aucun mouvement depuis N jours » ; la fiche
+  affiche « Archivé automatiquement » en gris (pas en bordeaux : ce n'est pas un arrêt décidé) et son bouton
+  devient « ↺ Réactiver » (le même `followupReactivate` que « Rouvrir »). Tests :
+  `tests/archivageImmobiles.test.ts`.
 
 ## Localité et province (à côté du code postal)
 

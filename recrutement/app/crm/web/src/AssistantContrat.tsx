@@ -28,7 +28,7 @@ import {
   type BoutiquesReseau, type CdnProjet, type CdnProjetLigne, type CdnResp, type DocItem, type DocTemplate, type DocTermes, type LegalSuivi, type PieceLegaleCle,
 } from './api'
 import { CHAINE_DEFAUT, condRemplie, dossierDe, etapeDuModele, geste, nomCourt, nomMaillon, racine, siCond } from './chaine'
-import { aSigne, clamp, dateEtape, formuleDe, lieuDuNomDoc, phaseDe, type Candidate, type Phase, type Stage } from './data'
+import { aSigne, clamp, dateEtape, estFerme, formuleDe, lieuDuNomDoc, phaseDe, type Candidate, type Phase, type Stage } from './data'
 import type { FicheProps } from './FicheCandidat'
 import { PanneauEtape, useEchapAssistant } from './PanneauEtape'
 import { PanneauBail, PanneauExamen, PanneauFormation } from './PanneauxFranchise'
@@ -146,7 +146,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   /** Les phases du parcours : leurs couleurs bordent les étapes (client, 12 déc. 2026 : « garder les codes couleur »). */
   phases?: Phase[]
 }) {
-  const ouverts = useMemo(() => candidates.map((c, idx) => ({ c, idx })).filter(({ c }) => !c.closed || c.name === initial || aSigne(c, sigIdx >= 0 ? sigIdx : null))
+  const ouverts = useMemo(() => candidates.map((c, idx) => ({ c, idx })).filter(({ c }) => !estFerme(c) || c.name === initial || aSigne(c, sigIdx >= 0 ? sigIdx : null))
     .sort((a, b) => b.c.stageIdx - a.c.stageIdx || a.c.name.localeCompare(b.c.name, 'fr')), [candidates, initial, sigIdx])
   const [nom, setNom] = useState(initial)
   const sel = ouverts.find((x) => x.c.name === nom) ?? null

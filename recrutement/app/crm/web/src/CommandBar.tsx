@@ -10,7 +10,7 @@
  * nouvel utilisateur tout ce que le CRM sait faire d'un candidat.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { clamp, isAbandoned, type Candidate, type Stage } from './data'
+import { clamp, estFerme, isAbandoned, type Candidate, type Stage } from './data'
 import type { Reminder } from './api'
 
 const ACCENT = '#8D1D2C'
@@ -114,7 +114,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
       out.push({ group: g, cmd: { kind: 'compose', candidate: cand.name, label: 'Écrire…', icon: '✉' } })
       out.push({ group: g, cmd: { kind: 'rendezvous', candidate: cand.name, label: 'Planifier un rendez-vous', icon: '📅' } })
       // Pas d'« Arrêter » sur un dossier déjà clos — y compris un parcours abouti.
-      if (!isAbandoned(cand) && !cand.closed) out.push({ group: g, cmd: { kind: 'stop', candidate: cand.name, label: 'Arrêter le parcours…', icon: '⛔' } })
+      if (!isAbandoned(cand) && !estFerme(cand)) out.push({ group: g, cmd: { kind: 'stop', candidate: cand.name, label: 'Arrêter le parcours…', icon: '⛔' } })
       return out
     }
     const n = norm(q.trim())

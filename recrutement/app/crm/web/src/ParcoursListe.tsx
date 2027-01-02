@@ -26,7 +26,7 @@
  */
 import { useState } from 'react'
 import type { Candidate, MotifATraiter, Phase, Stage } from './data'
-import { bouge, clamp, isSuccessClosure, phaseInk, dateEtape, jjmm } from './data'
+import { bouge, clamp, estFerme, isSuccessClosure, phaseInk, dateEtape, jjmm } from './data'
 
 const ACCENT = '#8D1D2C'
 const INK = '#1C1A17'
@@ -76,7 +76,7 @@ const phaseDe = (idx: number, phases: Phase[]): Phase | null => {
 
 /** Répartition par phase, en barre fine — l'en-tête d'une section de lieu. */
 function BarrePhases({ cands, phases }: { cands: Candidate[]; phases: Phase[] }) {
-  const o = cands.filter((c) => !c.closed)
+  const o = cands.filter((c) => !estFerme(c))
   if (!o.length || !phases.length) return <span style={{ display: 'block', height: 6, borderRadius: 8, background: '#EFEBE4' }} />
   const parts = phases.map((ph) => ({ ph, n: o.filter((c) => phaseDe(c.stageIdx, phases) === ph).length })).filter((x) => x.n > 0)
   return (

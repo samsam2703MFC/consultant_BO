@@ -420,6 +420,26 @@ button, input, select, textarea { font-family: inherit; }
 :root { --font-ui: 'Gotham UI', -apple-system, system-ui, sans-serif; }
 .rail .sidebar__search:focus-within .rail__kbd { display: none; }
 .rail .sidebar__search input::placeholder { color: #7A736A; }
+/* « Nouveaux » en or, « Questionnaires » en vert (client, 02/01/2027 : « je ne vois pas les nouveaux en doré lorsqu'il
+   y a des nouvelles candidatures » ; maquette B validée, docs/maquettes/rail-nouveaux-or/). Ces deux teintes vivaient
+   dans le rail A (.crm-nav-or / .crm-nav-vert) et ont disparu avec le rail commun du 17/12/2026 ; elles ne restaient
+   qu'au téléphone (.crm-ong-or / .crm-ong-vert). Rail.tsx est une copie identique : l'écart se corrige ici.
+   · Le compteur n'est rendu qu'à partir de 1 (Rail.tsx) : `:has(.sidebar__count)` fait que la teinte s'allume et
+     s'éteint avec lui — pas de nouveaux, entrée ordinaire.
+   · Rail.tsx ne pose pas d'identifiant sur ses entrées : elles se désignent par leur place dans le premier groupe
+     (« Candidats » : 1 Candidats, 2 Nouveaux, 3 Questionnaires), ordre tenu par tests/railCrm.test.ts. */
+.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(2):has(.sidebar__count) {
+  background: var(--prize-soft, #F6E7CE); color: var(--prize-ink, #7A5207); }
+.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(2):has(.sidebar__count) .sidebar__count { color: var(--prize-ink, #7A5207); }
+.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(2):has(.sidebar__count):hover,
+.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(2).is-active:has(.sidebar__count) {
+  background: rgba(176, 121, 42, 0.26); }
+.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(3):has(.sidebar__count) {
+  background: rgba(63, 122, 82, 0.13); color: var(--green, #3f7a52); }
+.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(3):has(.sidebar__count) .sidebar__count { color: var(--green, #3f7a52); }
+.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(3):has(.sidebar__count):hover,
+.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(3).is-active:has(.sidebar__count) {
+  background: rgba(63, 122, 82, 0.24); }
 .crm-tete-tiroir { display: none; }
 @media (max-width: 1023px) {
   .crm-tete-tiroir { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 40; background: #fff;

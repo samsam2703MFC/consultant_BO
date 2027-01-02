@@ -242,7 +242,7 @@ function reseau_vue(bool $frais = false): array
     };
     $cands = [];
     try {
-        foreach ($pdo->query('SELECT opp_id, COUNT(*) AS n, MAX(stage_idx) AS etape FROM crm_candidates WHERE closed = 0 AND opp_id IS NOT NULL GROUP BY opp_id') as $r) $cands[(int) $r['opp_id']] = ['n' => (int) $r['n'], 'etape' => (int) $r['etape']];
+        foreach ($pdo->query('SELECT opp_id, COUNT(*) AS n, MAX(stage_idx) AS etape FROM crm_candidates WHERE closed = 0 AND auto_archived = 0 AND opp_id IS NOT NULL GROUP BY opp_id') as $r) $cands[(int) $r['opp_id']] = ['n' => (int) $r['n'], 'etape' => (int) $r['etape']];
     } catch (Throwable $e) {}
     $nomsRetenus = [];
     $ids = array_values(array_filter(array_map(fn ($o) => (int) ($o['assigned_candidate_id'] ?? 0), $opps)));

@@ -20,7 +20,7 @@ import {
   type NlBloc, type NlBlocType, type NlEdition, type NlType, type NlApercu, type NlMagasins, type NlPublic, type NlIndicateur, type NlEnvoi,
   contactsAgencesNl, type AgenceContactNl,
 } from './api'
-import { aSigne, FORMULES, mono, type Candidate } from './data'
+import { aSigne, estFerme, FORMULES, mono, type Candidate } from './data'
 import { TraductionsModele } from './Traductions'
 
 const ACCENT = '#8D1D2C'
@@ -662,11 +662,11 @@ function EnvoiNl(p: {
     if (estAgence(c)) return false
     switch (k) {
       case 'lieu': return l != null && c.name !== ctx.candidat && p.lieuCle(c) === l
-      case 'en_cours': return !c.closed && p.vivant(c)
-      case 'dormants': return !c.closed && !p.vivant(c)
+      case 'en_cours': return !estFerme(c) && p.vivant(c)
+      case 'dormants': return !estFerme(c) && !p.vivant(c)
       case 'newsletter': return (c.leadStatus ?? '').trim().toLowerCase() === 'newsletter'
       case 'signes': return aSigne(c, p.etapeSig)
-      case 'tous': return !c.closed
+      case 'tous': return !estFerme(c)
       case 'leads': return true
     }
   }

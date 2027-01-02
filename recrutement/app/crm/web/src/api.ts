@@ -1789,11 +1789,11 @@ export async function listMessages(opts?: { prospect?: string; hidden?: boolean 
 
 /** Relève la boîte de réception (IMAP) et journalise les e-mails reçus. */
 /** Les passes de fond du cron (countdown, baux, relances, leads sans réponse, Meta…) — lancées par « ↻ Rafraîchir ». */
-export async function lancerPasses(): Promise<{ ok: boolean; relances?: number; clotures?: number }> {
+export async function lancerPasses(): Promise<{ ok: boolean; relances?: number; clotures?: number; archives?: number }> {
   try {
     const r = await apiFetch('/passes', { method: 'POST' })
     const d = await r.json().catch(() => null)
-    return r.ok && d?.ok ? { ok: true, relances: d.relances, clotures: d.clotures } : { ok: false }
+    return r.ok && d?.ok ? { ok: true, relances: d.relances, clotures: d.clotures, archives: d.archives } : { ok: false }
   } catch { return { ok: false } }
 }
 
