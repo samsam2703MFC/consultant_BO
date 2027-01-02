@@ -238,6 +238,7 @@ final class PageTabs
         // oraz archiwum list kompletacyjnych.
         'shipments' => ['label' => 'Wysyłki i dokumenty', 'section' => 'Logistyka', 'icon' => 'bi-file-earmark-text', 'tabs' => [
             ['/shipments', 'Wysyłki i dokumenty', 'bi-truck'],
+            ['/shipments/pallets', 'Palety i faktury', 'bi-receipt'],
             ['/shipments/differences', 'Różnice i problemy dostaw', 'bi-exclamation-diamond'],
             ['/archive/documents/picking-lists', 'Archiwum list kompletacyjnych', 'bi-list-check'],
         ]],

@@ -64,6 +64,11 @@ return function(RouteCollector $r) {
         'method' => 'overview'
     ]);
 
+    // Palety i faktury : na jakiej WDT jest każda paleta, na kogo i czy nie dwa razy (tylko odczyt)
+    $pallets = App\Controllers\Web\Shipping\PalletInvoiceController::class;
+    $r->addRoute('GET', '/shipments/pallets', ['controller' => $pallets, 'method' => 'index']);
+    $r->addRoute('GET', '/shipments/pallets/csv', ['controller' => $pallets, 'method' => 'csv']);
+
     // Różnice i problemy dostaw : kolejka spraw do rozliczenia z klientem (odpowiedzialny, decyzja, termin)
     $issues = App\Controllers\Web\Shipping\ShippingIssueController::class;
     $r->addRoute('GET', '/shipments/differences', ['controller' => $issues, 'method' => 'index']);
