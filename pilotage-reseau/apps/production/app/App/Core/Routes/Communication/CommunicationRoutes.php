@@ -29,6 +29,9 @@ return function (RouteCollector $r) {
     $r->addRoute('POST', '/ajax/communication/compose/invoice/{id:\\d+}', ['controller' => $controller, 'method' => 'saveInvoiceMessage']);
     $r->addRoute('GET', '/communication/compose/wdt/{id:\\d+}', ['controller' => $controller, 'method' => 'composeWdt']);
     $r->addRoute('GET', '/communication/compose/sales-goal/{id:\\d+}', ['controller' => $controller, 'method' => 'composeSalesGoal']);
+    // Raport roczny palet klienta : ekran redakcji i zapis (załącznik = PDF raportu).
+    $r->addRoute('GET', '/communication/compose/pallet-report/{id:\\d+}', ['controller' => $controller, 'method' => 'composePalletReport']);
+    $r->addRoute('POST', '/ajax/communication/compose/pallet-report/{id:\\d+}', ['controller' => $controller, 'method' => 'savePalletReportMessage']);
     $r->addRoute('POST', '/ajax/communication/compose/sales-goal/{id:\\d+}', ['controller' => $controller, 'method' => 'saveSalesGoalMessage']);
     // Przeprosiny za braki w dostawie : strona pod prawem « shipping » (Wyślij dzień), zapis jak inne wiadomości.
     $r->addRoute('GET', '/shipping/shortage-email/{id:\\d+}', ['controller' => $controller, 'method' => 'composeShortage']);

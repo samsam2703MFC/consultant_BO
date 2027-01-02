@@ -840,3 +840,4 @@
 2027-01-02T10:12:04Z Investisseurs : page publique sans aucun montant (« On mangera toujours du bon pain »), calcul des gains dans l'espace connecté
 2027-01-02T10:20:25Z Investisseurs : « La marque › Le magasin » dans l'espace connecté, images déposées dans Gestion › Documents
 2027-01-02T10:30:03Z Investisseurs : La marque › Le magasin, légende et format des images
+2027-01-02T10:39:58Z Kontrola fakturowania palet (Sprzedaż › Faktury i płatności) : paleta zafakturowana ? komu ? duplikaty WDT ; roczny raport PDF dla klienta, do wysłania e-mailem (migracje 284 i 285) (#829)
