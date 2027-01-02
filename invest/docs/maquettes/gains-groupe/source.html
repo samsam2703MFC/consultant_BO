@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>L'Atelier By : investir dans un magasin</title>
+<link rel="stylesheet" href="invest.css">
+</head>
+<body class="appel">
+<header class="h"><div class="w"><img src="logo.png" alt="L'Atelier By"><nav class="pub"><a href="#gain">Vos gains</a><a href="#marque">Le groupe</a><a href="#direct" data-act hidden>Investir dans la marque</a><a href="#magasins">Les magasins</a><a href="#risques">Les risques</a></nav>
+<a class="btn b pt fin0" href="connexion/">Se connecter</a><a class="btn pt pub1" href="#acces">Demander un accès</a></div></header>
+<main>
+<div class="hr"><div class="g"><img class="ph" data-photo="haut" src="photos/pains.webp" alt="Le rayon pain d'un magasin L'Atelier By"><div class="tx"><h1><span data-t="haut.titre">Investissez dans nos boulangeries,</span> <span class="scr" data-t="haut.titre_manuscrit">gagnez avec nous.</span></h1></div></div>
+<div class="d"><p class="k" data-t="haut.panneau">Ce que vous pouvez gagner</p><p class="pr">5.000 €<br>par an</p><p class="lead">C'est l'intérêt prévu si vous prêtez 50.000 € à un magasin pendant 5 ans. Le magasin vous rend vos 50.000 € à la fin. Ce n'est pas garanti : vous pouvez perdre votre argent.</p><span id="cherche" hidden></span><span id="lead" hidden></span><p class="err" id="muet"></p><div class="row"><a class="btn" href="#acces">Demander un accès</a><a class="btn b" href="#gain">Faire le calcul</a></div></div></div>
+
+<section class="sec" id="gain"><div class="w"><p class="k" data-t="gains.surtitre">Vos gains</p><h2 data-t="gains.titre">Combien ça rapporte ?</h2>
+<div class="cp ga"><div class="f"><img class="ph" data-photo="gains" src="photos/viennoiseries.webp" alt="Un plateau de viennoiseries"></div><div class="in"><div class="calc" id="calcpub"></div></div></div></div></section>
+
+
+<section class="sec" id="marque"><div class="w"><p class="k" data-t="marque.surtitre">Le groupe</p><h2><span data-t="marque.titre">Vous faites partie d'un</span> <span class="scr k1" data-t="marque.titre_manuscrit">groupe.</span></h2>
+<p class="lead" data-t="marque.texte">Vous prêtez à un magasin. Autour de lui, il y a la marque, née à Corbais en 2002, quatre boulangeries ouvertes et les autres investisseurs.</p>
+<div class="tri"><img class="ph" data-photo="marque" src="photos/sandwiches.webp" alt="Le comptoir des sandwiches"><img class="ph" data-photo="marque" src="photos/tartes-riz.webp" alt="Des tartes au riz"><img class="ph" data-photo="marque" src="photos/buffet.webp" alt="Un buffet livré à des clients" style="object-position:50% 45%"></div>
+<div class="mar"><div class="bl"><div><b>La marque investit avec vous</b><span>Nous mettons 25.000 € dans chaque nouveau magasin, en plus de votre argent.</span></div><div><b>Les autres investisseurs</b><span>Vous pouvez être plusieurs à prêter au même magasin. Votre nom reste caché si vous préférez.</span></div><div><b>Le franchisé</b><span>Il a sa propre société et tient son magasin. Nous le formons pendant six semaines.</span></div><div><b>Le suivi</b><span>Un consultant passe tous les mois. Vous suivez les chiffres de votre magasin dans votre espace.</span></div><div><b>Ce que nous touchons</b><span>Un pourcentage des ventes du magasin. Le détail est dans votre espace.</span></div><p class="s m">Le groupe ne garantit pas votre prêt. C'est le magasin qui vous rembourse.</p></div>
+<div class="car"><h3 data-t="marque.tableau_titre">Nos magasins</h3><table style="margin-top:10px" data-cms="invest_i18n:marque.tableau"><thead><tr><th>Magasin</th><th>Ouvert en</th><th>Aujourd'hui</th></tr></thead><tbody id="tmag">
+<tr><td>Corbais</td><td>2002</td><td>Magasin mère</td></tr><tr><td>Halle</td><td>2006</td><td>Franchisé depuis 2026</td></tr><tr><td>Gosselies</td><td>2022</td><td>Franchisé</td></tr><tr><td>Sombreffe</td><td>2025</td><td>Franchisé</td></tr><tr class="m"><td>Quaregnon</td><td>2022</td><td>Fermé en 2023, raison familiale</td></tr></tbody></table></div></div></div></section>
+
+
+<section class="sec" id="cout"><div class="w"><p class="k" data-t="cout.surtitre">Le financement</p><h2><span data-t="cout.titre">Qui paie un</span> <span class="scr k1" data-t="cout.titre_manuscrit">magasin ?</span></h2><div id="pain"></div></div></section>
+
+
+<section class="sec"><div class="w"><p class="k" data-t="etapes.surtitre">De l'appel à la signature</p><h2 data-t="etapes.titre">Comment ça se passe</h2>
+<div class="cp pa"><div class="in"><ol class="stp"><li><div><b data-t="etapes.1_titre">On s'appelle</b><span data-t="etapes.1_texte">Vous laissez vos coordonnées. Nous vous téléphonons, puis vous recevez votre accès.</span></div></li><li><div><b data-t="etapes.2_titre">Vous regardez les dossiers</b><span data-t="etapes.2_texte">Pour chaque magasin : le candidat, l'adresse, le loyer, le plan financier.</span></div></li><li><div><b data-t="etapes.3_titre">Vous rencontrez le candidat</b><span data-t="etapes.3_texte">Une heure ensemble, dans un de nos magasins ou sur place. Quelqu'un de chez nous est là aussi.</span></div></li><li><div><b data-t="etapes.4_titre">Vous signez</b><span data-t="etapes.4_texte">Vous recevez le contrat à l'avance pour le lire. Après l'ouverture, les chiffres du magasin sont dans votre espace.</span></div></li></ol></div><div class="f"><img class="ph" data-photo="etapes" src="photos/tartes.webp" alt="Le comptoir des tartes" style="object-position:50% 12%"></div></div></div></section>
+
+<section class="sec" id="direct" data-act hidden><div class="w"><p class="k">Une autre façon d'investir</p><h2>Acheter des actions de la marque</h2>
+<p class="lead">Vous pouvez aussi investir dans la société L'Atelier By. C'est elle qui possède le nom, les recettes et le savoir-faire, et elle touche un pourcentage sur les ventes de tous les magasins.</p>
+<div class="car calc" id="direct1"></div></div></section>
+
+<section class="sec" id="magasins"><div class="w"><div class="ban" id="banmag" hidden><div class="in"><p class="k" data-t="prochain.surtitre">Les magasins à financer</p><h2 data-t="prochain.titre">Soyez prévenu du prochain magasin</h2><p class="lead" data-t="prochain.texte">Aucun magasin n'est à financer pour le moment. Demandez un accès, nous vous téléphonons dès qu'il y en a un.</p><a class="btn" href="#acces">Demander un accès</a></div><div class="f"><img class="ph" data-photo="prochain" src="photos/tarte-fruits.jpg" alt="Une tarte aux fruits"></div></div><div id="lismag" hidden><p class="k" data-t="magasins.surtitre">Où investir</p><h2 data-t="magasins.titre">Les magasins à financer</h2>
+<p class="lead" data-t="magasins.texte">Avec un accès, vous voyez la vidéo du candidat, son CV et ce qu'il compte faire du magasin.</p>
+<div class="car mag"><div id="cartepub"></div><div><div id="listepub"></div><p class="s m" style="margin-top:16px">Il faut un accès pour voir l'adresse, les chiffres et le candidat.</p></div></div></div></div></section>
+
+<div class="w"><section class="ris" id="risques"><div><p class="k">À lire avant d'investir</p><h2>Les risques</h2></div><ul>
+<li>Un magasin peut marcher moins bien que prévu, ou fermer. Quaregnon a fermé en 2023. Vous pouvez perdre une partie de votre argent, ou tout.</li>
+<li>Vous ne récupérez pas votre argent avant la fin du prêt.</li>
+<li>C'est un prêt subordonné. Si le magasin ne peut plus payer, la banque est remboursée d'abord, et il peut ne rien rester pour vous.</li>
+<li>Les actions peuvent perdre de la valeur et sont difficiles à revendre. Sans bénéfice, il n'y a pas de dividende.</li>
+<li>Les chiffres de vente sont des estimations. Nous ne garantissons pas le remboursement.</li></ul></section></div>
+
+<section class="sec" id="acces"><div class="w"><div class="cp fo" style="margin:0"><div class="in ab"><h2 data-t="acces.titre">Demander un accès</h2><p class="lead" data-t="acces.texte">Laissez vos coordonnées, nous vous rappelons. Cela ne vous engage à rien.</p></div><div class="in" id="fzone">
+<form id="fa"><label class="ch">Prénom et nom<input name="nom" required maxlength="120" autocomplete="name"></label><label class="ch">Téléphone<input name="telephone" required type="tel" maxlength="40" autocomplete="tel"></label><label class="ch pl">E-mail<input name="email" required type="email" maxlength="160" autocomplete="email"></label>
+<div class="pl" id="fmontant"></div><div class="pl" id="fregion"></div><label class="hp" aria-hidden="true">Site<input name="site" tabindex="-1" autocomplete="off"></label>
+<label class="cs pl"><input type="checkbox" name="risque" required><span>Je sais que je peux perdre l'argent que j'investis.</span></label><button class="btn pl">Demander un accès</button><p class="err pl" role="alert"></p></form></div></div></div></section>
+</main>
+<footer><div class="w"><div><img src="logo.png" alt="L'Atelier By"><p>Cette page présente des projets. Elle n'est pas une offre : seuls les contrats signés engagent.</p></div></div></footer>
+<script src="carte.js"></script><script src="invest.js"></script><script src="public.js"></script>
+</body></html>
