@@ -276,6 +276,7 @@ Puis dans le navigateur : `$BASE/` →
 | Partages panel vides | `mac_report_share` inexistante (aucun partage encore créé côté panel) — normal, volet vide |
 | Boutique « #n » au lieu du nom dans les partages | `ceo_shop.pwa_shop_id` pas encore mappé aux vrais ids du panel |
 | `/api/cockpit/*` → 503 « Too many connections », livraison bloquée sur `/api/cockpit/meta` | **disque plein** : MySQL n'écrit plus, ses connexions s'empilent → voir « Disque plein » ci-dessous |
+| **Plus aucune réponse** (ni 200, ni 503 — la connexion est refusée) | **Apache est tombé** : `systemctl is-active apache2`. Le 02/01/2027, le disque plein l'a tué et rien ne l'a relancé → voir « Apache relevé tout seul » ci-dessous |
 
 ### Disque plein (24/10/2026)
 
@@ -295,6 +296,37 @@ de plus de 3 jours, journaux du cockpit au-delà de 50 Mo (les 5 000 dernières 
 composer, npm, yarn et node-gyp de root, images et cache de construction Docker inutilisés depuis 7 jours,
 anciennes révisions des snaps, binlogs MySQL de plus de 3 jours (sans réplica), fichiers de `/tmp` de plus
 de 2 jours. Jamais une base, un téléversement, un conteneur ni un volume.
+
+### Apache relevé tout seul (02/01/2027)
+
+Le 02/01/2027 le disque s'est rempli à 100 % et **apache2 est mort à 04:52 CET** (`status=1/FAILURE`).
+MySQL, lui, tournait toujours : le symptôme n'était pas le 503 ci-dessus mais l'absence totale de
+réponse. Et **rien ne l'a relancé** — `menage_disque.sh --mysql` ne relance que MySQL, et
+`apache2.service` n'avait aucun `Restart=`. Le site est resté mort 2 h 20 sans qu'aucune alerte ne parte.
+Depuis, deux filets posés par la livraison, du plus rapide au plus sûr :
+
+- `/etc/systemd/system/apache2.service.d/cockpit.conf` : `Restart=on-failure`, `RestartSec=10s`, au plus
+  5 démarrages par 5 minutes — au-delà systemd renonce, pour qu'une configuration cassée ne tourne pas
+  en boucle ;
+- `/etc/cron.d/cockpit-apache` : `shared/bin/apache_veille.sh --alerte` toutes les 2 minutes. Il reprend
+  la main quand systemd a renoncé, refuse de relancer une configuration invalide (`apache2ctl
+  configtest`), fait le ménage du disque s'il reste moins de 50 Mo, et prévient les abonnés « admin »
+  du cockpit — une relance réussie comprise, sinon une panne qui se répare toutes les nuits resterait
+  invisible. Journal : `/var/log/cockpit-apache.log`, muet tant qu'Apache va bien.
+
+Il ne relance QUE sur un service à terre (`systemctl is-active` ≠ `active`). Un Apache vivant mais lent
+n'est pas touché : sur une machine à 1 Go de mémoire, le relancer sous la charge ferait pire.
+
+À la main : `bash /var/www/consulant_bo/shared/bin/apache_veille.sh --etat` (dit où il en est, ne
+relance rien), puis sans `--etat` pour le relever.
+
+**Le dépôt ne part plus entier sur le serveur (02/01/2027).** La livraison copie tout le dépôt dans
+`/opt/consulant_bo_src` avant de le poser : avec 1,7 Go d'images sous les `docs/` des domaines (dont
+1,1 Go de captures dans `panel/docs/maquettes`), cette copie pesait 2,7 Go pour 2,4 Go libres — la
+livraison remplissait le disque elle-même et s'arrêtait à son propre contrôle. L'archive envoyée exclut
+donc les images des `docs/` (`deploy.yml`, étape « Transférer le code vers le serveur ») : elles restent
+dans Git. Rien ne les lit à l'exécution et aucun test ne tourne sur le serveur ; les bancs PHP des
+maquettes, eux, partent toujours.
 
 **À la main, en root (PuTTY), quand le serveur est déjà plein :**
 
