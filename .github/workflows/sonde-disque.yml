@@ -1,0 +1,80 @@
+name: Sonde — le disque du serveur (lecture seule)
+
+# Le 02/01/2027, « Deploy — Cockpit CEO » s'est arrêté avant de copier : le disque de 25 Go est plein à 100 %
+# (0 Mo libres après le ménage). Le site ne répond plus (MySQL n'écrit plus : docs/DEPLOIEMENT.md › « Disque plein »).
+# Le ménage sûr (shared/bin/menage_disque.sh) ne retire que ce qui se recrée ; il n'a rien libéré, donc la place
+# est prise par des données. Cette sonde dit OÙ, dossier par dossier. Elle ne supprime RIEN.
+#
+# Déclenchement : pousser ce fichier sur la branche ci-dessous, ou « Run workflow ».
+
+on:
+  push:
+    branches: [claude/sharp-archimedes-p9rxdz]
+    paths: ['.github/workflows/sonde-disque.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: sonde-disque
+  cancel-in-progress: true
+
+env:
+  SSH_HOST: "185.180.206.46"
+  SSH_PORT: "22"
+  SSH_USER: "root"
+  SSH_OPTS: "-o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=15"
+
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Installer sshpass
+        timeout-minutes: 4
+        run: |
+          sudo timeout 90 apt-get update -qq || true
+          sudo timeout 90 apt-get install -y -qq sshpass || {
+            deb="$(mktemp -d)/sshpass.deb"
+            curl -fsSL --retry 3 --max-time 60 \
+              "http://archive.ubuntu.com/ubuntu/pool/universe/s/sshpass/sshpass_1.09-1_amd64.deb" -o "$deb"
+            sudo dpkg -i "$deb"
+          }
+          sshpass -V | head -1
+
+      - name: Relever le disque depuis le serveur
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" 'bash -s' <<'SH'
+          set -u
+          echo "=== 1. Le disque ==="; df -hP / ; echo
+          echo "=== 2. Mémoire et swap ==="; free -h; echo; swapon --show || true; echo
+          echo "=== 3. Les plus gros, niveau par niveau ==="
+          for d in / /usr /opt /srv /var /var/www /var/lib /root /root/backups /var/log; do
+            [ -d "$d" ] || continue
+            echo "-- $d"; du -xh --max-depth=1 "$d" 2>/dev/null | sort -rh | sed -n '2,9p' | sed 's/^/    /'
+          done
+          echo
+          echo "=== 4. Dans le cockpit livré (/var/www/consulant_bo) ==="
+          du -xh --max-depth=2 /var/www/consulant_bo 2>/dev/null | sort -rh | head -15 | sed 's/^/    /'
+          echo
+          echo "=== 5. Les sauvegardes MySQL (/root/backups) ==="
+          ls -lhtR /root/backups 2>/dev/null | head -40 | sed 's/^/    /'
+          echo
+          echo "=== 6. Fichiers de plus de 100 Mo ==="
+          find / -xdev -type f -size +100M -printf '%s\t%TY-%Tm-%Td\t%p\n' 2>/dev/null \
+            | sort -rn | head -30 | awk -F'\t' '{ printf "    %6d Mo  %s  %s\n", $1/1048576, $2, $3 }'
+          echo
+          echo "=== 7. MySQL : binlogs et tailles ==="
+          mysql --defaults-file=/etc/mysql/debian.cnf -N -e 'SHOW BINARY LOGS' 2>/dev/null \
+            | awk '{ s += $2; n++ } END { printf "    %d binlog(s), %.0f Mo\n", n, s/1048576 }' || echo "    (pas d accès MySQL)"
+          mysql --defaults-file=/etc/mysql/debian.cnf -N -e "SELECT table_schema, ROUND(SUM(data_length+index_length)/1048576) FROM information_schema.tables GROUP BY table_schema ORDER BY 2 DESC LIMIT 10" 2>/dev/null | sed 's/^/    base /' || true
+          echo
+          echo "=== 8. Fichiers supprimés mais encore ouverts (place non rendue) ==="
+          lsof -nP 2>/dev/null | awk '/deleted/ { s[$1] += $8 } END { for (p in s) printf "    %-20s %d Mo\n", p, s[p]/1048576 }' | sort -k2 -rn | head -10 || echo "    (lsof absent)"
+          echo
+          echo "=== 9. Le site répond-il ? (depuis le serveur) ==="
+          for u in http://127.0.0.1/consulant_bo/ http://127.0.0.1/consulant_bo/api/cockpit/meta; do
+            printf '    %-55s → HTTP %s\n' "$u" "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$u" 2>/dev/null || echo 000)"
+          done
+          systemctl is-active apache2 mysql 2>/dev/null | sed 's/^/    service : /' || true
+          SH
