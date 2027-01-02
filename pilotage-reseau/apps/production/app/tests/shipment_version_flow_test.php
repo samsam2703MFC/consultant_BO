@@ -253,7 +253,7 @@ try {
     $fulfilment->markShippedByWdt(61, 'x');
     $check($fulfilment->queueShopNotices([62])[0]['status'] === 'queued' && $status(62) === 3 && $col('SELECT shipment_key FROM customer_order WHERE id=62') === '1001', 'WDT suivant : la commande laissée part, annoncée à la boutique');
     $service = (string) file_get_contents($root . '/App/Services/Shipping/ShippingService.php');
-    $check(strpos($service, 'if ($day && !array_diff($day, $excluded) &&') < strpos($service, '$this->transactionManager->execute(') && str_contains($service, "\$data['id_customer'], \$excluded)"),
+    $check(strpos($service, 'if ($day && !array_diff($day, $excluded) &&') < strpos($service, '$invoiced = $this->setAsideInvoiced(') && strpos($service, '$invoiced = $this->setAsideInvoiced(') < strpos($service, '$this->transactionManager->execute($create)') && str_contains($service, "\$data['id_customer'], \$excluded)"),
         'Wyślij dzień : choix appliqué au WDT, refus avant tout document si plus aucune commande');
 
     // 7. Archive et outils de la file.

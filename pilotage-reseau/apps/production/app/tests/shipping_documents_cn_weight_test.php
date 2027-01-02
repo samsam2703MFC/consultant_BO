@@ -61,7 +61,7 @@ $codes = fn(string $table, string $where, string $column = 'code') => $pdo->quer
 $expected = [1 => '19059080', 2 => '19059090'];
 
 $wz = new WZProductRepository($pdo);
-$pallets = (new PaletDeliveryRepository($pdo))->lockReady(5, '2026-12-01');
+$pallets = (new PaletDeliveryRepository($pdo))->readyIds(5, '2026-12-01');
 $wz->insertSelectForStandardShipping(['id_wz' => 1], $pallets);
 expectCn($codes('document_wz_product', 'id_document_wz = 1') === $expected, 'WZ: own CN code, else the shared one: ' . json_encode($codes('document_wz_product', 'id_document_wz = 1')));
 $wz->insertSelectForComplaintShipping(['id_wz' => 2], $pdo->query('SELECT id FROM carton_stock_complaint WHERE id_customer = 5')->fetchAll(PDO::FETCH_COLUMN));

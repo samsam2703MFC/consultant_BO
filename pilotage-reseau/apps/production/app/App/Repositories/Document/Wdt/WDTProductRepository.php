@@ -229,7 +229,7 @@ class WDTProductRepository extends BaseRepository
                     ON cs.id_product = fp.id
                     LEFT JOIN (SELECT * FROM final_product_customer_price WHERE id_customer = :id_customer_price) fpcp
                     ON fp.id = fpcp.id_final_product
-                    WHERE pd.id_palet IN (" . PaletDeliveryRepository::idList($palletIds) . ")
+                    WHERE pd.id_palet IN (" . PaletDeliveryRepository::idList($palletIds) . ") AND " . PaletDeliveryRepository::LAST_PALLET . "
                     GROUP BY pd.id_palet, fp.id
                     ORDER BY pd.id_palet, fp.name" . ($this->db->inTransaction() ? ' LOCK IN SHARE MODE' : '');
         $rows = $this->query($sql, ['id_customer_price' => $customerId]);

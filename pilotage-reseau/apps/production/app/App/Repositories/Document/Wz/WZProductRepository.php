@@ -59,7 +59,7 @@ class WZProductRepository extends BaseRepository
                             ON cs.id_carton = cpc.id_carton
                         INNER JOIN palets_delivery pd
                             ON cpc.id_palet = pd.id_palet
-                            WHERE pd.id_palet IN (" . PaletDeliveryRepository::idList($palletIds) . ")
+                            WHERE pd.id_palet IN (" . PaletDeliveryRepository::idList($palletIds) . ") AND " . PaletDeliveryRepository::LAST_PALLET . "
                             GROUP BY cs.id_product
                             ORDER BY fp.name";
         return $this->customInsert($sql, $data);
