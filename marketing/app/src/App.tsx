@@ -5,7 +5,6 @@ import { ESPACE_BOUTIQUE, SOCIAL_NATIVES, tabRoute, tabsFor, titleFor } from './
 import type { Role, Route } from './lib/navigation'
 import Sidebar, { railMarketing } from './components/Sidebar'
 import { BoutonMenu, entreesDeclarees } from './components/Rail'
-import type { Portail } from './components/Portails'
 import DashboardView from './views/DashboardView'
 import CampaignsView from './views/CampaignsView'
 import CalendarView from './views/CalendarView'
@@ -109,7 +108,7 @@ export default function App() {
     }
   }
 
-  return <Workspace account={{ via: current.via ?? null, label: current.label ?? null, portails: current.portails ?? [] }} onLogin={() => setLoginOpen(true)} onLogout={logout} />
+  return <Workspace account={{ via: current.via ?? null, label: current.label ?? null }} onLogin={() => setLoginOpen(true)} onLogout={logout} />
 }
 
 /**
@@ -232,8 +231,6 @@ function resolveBrand(brands: api.Brand[], requested: number): api.Brand | undef
 interface Account {
   via: 'erp' | 'dev' | 'service' | null
   label: string | null
-  /** Le sélecteur des portails du rail (vide : pas de sélecteur). */
-  portails: Portail[]
 }
 
 /** Une page de l'espace boutique : une application à part (/marketing/franchise/<page>), la boutique suit. */

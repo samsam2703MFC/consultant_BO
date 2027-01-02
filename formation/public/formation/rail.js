@@ -134,7 +134,6 @@
 
   function haut(def) {
     var h = '<div class="rail__haut"><div class="sidebar__head"><img class="sidebar__logo" src="' + esc(def.logo || 'img/logo.png') + '" alt="L’Atelier By"></div>';
-    if (racine && racine.Portails && typeof racine.Portails.html === 'function') { h += racine.Portails.html(def.portail); }
     if (def.recherche) { h += def.recherche; }
     var a = def.action;
     if (a && a.label) {

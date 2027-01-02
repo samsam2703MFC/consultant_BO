@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 /**
- * Le sélecteur des quatre portails (12/12/2026, docs/superpowers/specs/2026-12-12-selecteur-portails-design.md) :
+ * Les portails du siège :
  *   - accesPortailsDe (shared/src/acces.php) : les adresses rendues à /acces/moi pour le siège ;
- *   - le composant existe en copies identiques (Formation et Troop servent leurs fichiers depuis leur dossier) ;
- *   - le rail commun (rail.js, rail.css, 17/12/2026) aussi.
+ *   - le rail commun (rail.js, rail.css, 17/12/2026) existe en copies identiques (Formation et Troop servent leurs
+ *     fichiers depuis leur dossier), et il ne pose plus de sélecteur de portails ;
+ *   - le sélecteur lui-même (12/12/2026) a été RETIRÉ le 02/01/2027 (Sam : « retirer le multi-connexion entre les
+ *     portails ») : portails.js n'existe plus nulle part, et la page d'accueil /portails/ le remplace. Ce test garde
+ *     la trace de ce retrait pour qu'un copier-coller ne le ramène pas.
  *
  *   php shared/bin/tests_portails.php   (0 : tout passe ; 1 : la liste des échecs)
  */
@@ -52,9 +55,7 @@ verifier('la page publique du Marketing', $urls(accesPortailsDe('/c/', '', 'http
 $racine = dirname(__DIR__, 2);
 // Les copies (12/12/2026) : la Formation et le back office de Troop servent leurs fichiers depuis leur dossier ; la garde
 // de la Formation aussi (« ../assets/js/garde.js » ne mène nulle part sous /formation/ : la page restait ouverte).
-foreach (['js' => ['shared/public/assets/js/portails.js', 'formation/public/formation/portails.js'],
-          'css' => ['shared/public/assets/css/portails.css', 'formation/public/formation/portails.css'],
-          'js troop' => ['shared/public/assets/js/portails.js', 'trooper/public/trooper/admin/portails.js'],
+foreach (['css' => ['shared/public/assets/css/portails.css', 'formation/public/formation/portails.css'],
           'css troop' => ['shared/public/assets/css/portails.css', 'trooper/public/trooper/admin/portails.css'],
           'garde' => ['shared/public/assets/js/garde.js', 'formation/public/formation/garde.js'],
           // Le rail commun (17/12/2026) : même composant, même dessin, dans chaque portail qui sert ses fichiers.
@@ -72,21 +73,32 @@ foreach (['js' => ['shared/public/assets/js/portails.js', 'formation/public/form
     verifier("copies $k identiques", $fa === $fb, true);
 }
 
-// Chaque portail du serveur pose le sélecteur dans son rail.
+// Le sélecteur des portails est retiré (02/01/2027) : plus de portails.js nulle part, plus de montage dans le rail.
 $page = fn (string $f): string => (string) @file_get_contents("$racine/$f");
+foreach (['shared/public/assets/js/portails.js', 'formation/public/formation/portails.js',
+          'trooper/public/trooper/admin/portails.js', 'marketing/app/src/components/Portails.tsx',
+          'recrutement/app/crm/web/src/Portails.tsx'] as $parti) {
+    verifier("retiré : $parti", file_exists("$racine/$parti"), false);
+}
+foreach (['shared/public/assets/js/rail.js', 'marketing/app/src/components/Rail.tsx'] as $r) {
+    verifier("le rail ne monte plus le sélecteur : $r", str_contains($page($r), 'Portails'), false);
+}
+// Le sigle (carré à initiale) reste : la page de connexion s'en sert pour « où allez-vous ? ».
+verifier('le sigle reste', str_contains($page('shared/public/assets/css/portails.css'), '.portails__sigle'), true);
+verifier('le menu déroulant est parti', str_contains($page('shared/public/assets/css/portails.css'), '.portails__menu'), false);
 $fo = $page('formation/public/formation/index.html');
 verifier('Formation : sa garde à côté', str_contains($fo, 'src="garde.js"') && !str_contains($fo, '../assets/js/garde.js'), true);
 $co = $page('commercial/public/commercial/index.html');
-verifier('Commercial : portails.js et portails.css chargés', str_contains($co, 'assets/js/portails.js') && str_contains($co, 'assets/css/portails.css'), true);
-// Depuis le rail commun (17/12/2026) : rail.js pose le sélecteur du portail de sa définition (portail: 'commercial').
+verifier('Commercial : plus de portails.js', str_contains($co, 'assets/js/portails.js'), false);
+// Le rail commun (17/12/2026) reste, avec le portail de sa définition (portail: 'commercial') : c'est le sélecteur qui part.
 $cj = $page('commercial/public/commercial/commercial.js');
-verifier('Commercial : le rail pose le sélecteur', str_contains($cj, "portail: 'commercial'") && str_contains($cj, 'Rail.html(')
+verifier('Commercial : son rail reste', str_contains($cj, "portail: 'commercial'") && str_contains($cj, 'Rail.html(')
     && str_contains($co, 'src="assets/js/rail.js"'), true);
 $tr = $page('trooper/public/trooper/admin/index.html');
-// Depuis le rail commun (17/12/2026) : rail.js pose le sélecteur du portail de sa définition (portail: 'agents', admin.js).
 $tj = $page('trooper/public/trooper/admin/admin.js');
-verifier('Troop : le back office pose le sélecteur', str_contains($tr, 'src="portails.js"') && str_contains($tr, 'href="portails.css"')
-    && str_contains($tr, 'src="rail.js"') && str_contains($tr, 'href="rail.css"') && str_contains($tj, "portail: 'agents'") && str_contains($tj, 'Rail.html('), true);
+verifier('Troop : plus de portails.js', str_contains($tr, 'src="portails.js"'), false);
+verifier('Troop : son rail reste', str_contains($tr, 'src="rail.js"') && str_contains($tr, 'href="rail.css"')
+    && str_contains($tj, "portail: 'agents'") && str_contains($tj, 'Rail.html('), true);
 
 // Le Marketing (17/12/2026) : Rail.tsx porte le jeu d'icônes de rail.js (mêmes noms, mêmes tracés), et le rail du
 // Marketing le rend avec sa copie de rail.css.

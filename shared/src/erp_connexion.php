@@ -120,9 +120,14 @@ function erpc_https(): bool
 }
 
 /**
- * Le domaine du cookie erp_s (18/12/2026, Sam : « sauter d'un portail à l'autre sans jamais me reloguer ») : le domaine
- * parent de l'hôte (crm.atelierby.be → atelierby.be), pour que la connexion vaille sur atelierby.be, www et crm. '' (le
- * cookie reste propre à l'hôte) pour une adresse IP, en local ou un nom illisible. Tiré de la requête, jamais écrit en dur.
+ * Le domaine parent de l'hôte (crm.atelierby.be → atelierby.be) ; '' pour une adresse IP, en local ou un nom illisible.
+ * Tiré de la requête, jamais écrit en dur.
+ *
+ * Le cookie erp_s ne s'y pose PLUS (02/01/2027, Sam : « retirer le multi-connexion entre les portails ») : posé pour le
+ * domaine parent le 18/12/2026, il valait d'un coup sur atelierby.be, www, crm et invest — c'était lui, le saut d'un
+ * portail à l'autre sans se reconnecter. Il reste propre à l'hôte. Cette fonction sert encore à deux choses : effacer
+ * l'ancien cookie du domaine chez ceux qui le portent (erpc_cookie), et dire si un hôte est du même domaine, ce qui
+ * décide des adresses de retour acceptées (erpc_meme_domaine).
  */
 function erpc_domaine_cookie(): string
 {
@@ -145,12 +150,10 @@ function erpc_cookie(string $valeur, int $exp): void
 {
     if (PHP_SAPI !== 'cli' && !headers_sent()) {
         $opts = ['expires' => $exp, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => erpc_https()];
+        // Le cookie du domaine parent (18/12/2026 au 02/01/2027) est effacé chez ceux qui le portent encore : sans cela
+        // le navigateur enverrait les deux, PHP ne garderait que le premier, et le saut durerait jusqu'à son expiration.
         $d = erpc_domaine_cookie();
-        if ($d !== '') {
-            // L'ancien cookie propre à l'hôte (avant le 18/12/2026) est retiré : le navigateur enverrait les deux.
-            setcookie(ERPC_COOKIE, '', ['expires' => 1] + $opts);
-            $opts['domain'] = $d;
-        }
+        if ($d !== '') { setcookie(ERPC_COOKIE, '', ['expires' => 1, 'domain' => $d] + $opts); }
         setcookie(ERPC_COOKIE, $valeur, $opts);
     }
     if ($valeur === '') { unset($_COOKIE[ERPC_COOKIE]); } else { $_COOKIE[ERPC_COOKIE] = $valeur; }
@@ -199,7 +202,8 @@ function erpc_session(PDO $pdo): ?array
         if (!$compte || !$compte['actif']) { return null; }
         if (strtotime((string) $s['vu_le']) < time() - 300) {
             $pdo->prepare('UPDATE erp_sessions SET vu_le = ? WHERE id = ?')->execute([erpc_maintenant(), (int) $s['id']]);
-            // Le cookie est reposé (au plus toutes les 5 min) : un ancien cookie propre à l'hôte devient celui du domaine.
+            // Le cookie est reposé (au plus toutes les 5 min) : un ancien cookie du domaine parent redevient propre à
+            // l'hôte, sans que personne ait à se reconnecter pour autant.
             if (erpc_domaine_cookie() !== '') { erpc_cookie($c, (int) $s['expire']); }
         }
         return $compte + ['session_id' => (int) $s['id'], 'session_expire' => (int) $s['expire']];

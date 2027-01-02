@@ -55,7 +55,6 @@ import PremierMailGroupe, { e164, smsMobile } from './PremierMailGroupe'
 import Visionneuse, { ongletValide, type PieceVue } from './Visionneuse'
 import { NavLaterale, OngletsAgences } from './Navigation'
 import { BoutonMenu, entreesDeclarees, type RailDef } from './Rail'
-import { Portails } from './Portails'
 import { ECRANS_AGENCES, MOTS_RAIL, ecranDe, railRecrutement } from './railCrm'
 import VueAgences from './VueAgences'
 import VueBiens from './VueBiens'
@@ -3384,10 +3383,9 @@ export default function App() {
     ...INDEX_REGLAGES.map((e) => ({ titre: e.label, chemin: cheminReglage(e), mots: e.keys,
       aller: () => (e.tab === 'leads' ? allerLeads() : allerReglages(e.tab, e.sous ?? '')) })),
   ]
-  /** Le rail du Recrutement : logo, liste des portails, recherche (Ctrl K), « Nouveau candidat », les groupes, le compte. */
+  /** Le rail du Recrutement : logo, recherche (Ctrl K), « Nouveau candidat », les groupes, le compte. */
   const railDef: RailDef = {
     portail: 'recrutement',
-    portails: <Portails courant="recrutement" liste={settings ? (settings.portails || []) : null} />,
     recherche: (
       <div className="sidebar__search">
         <RechercheGlobale ecrans={ecransCherchables} onResultat={openResult} />

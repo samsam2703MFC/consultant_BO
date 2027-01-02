@@ -1491,7 +1491,8 @@ export type AiSettings = {
   portailFormation?: string
   /** Suivi franchisé (plan 4) : la bascule vers le cockpit est-elle faite, et l'adresse de sa page. */
   suiviFranchise?: { actif: boolean; page: string }
-  /** Les portails du siège (12/12/2026) : la liste déroulante en tête du rail (Portails.tsx). */
+  /** Les portails du siège (12/12/2026) : lus par la page d'accueil du cockpit (/portails/) depuis le 02/01/2027 ;
+   *  la liste déroulante du rail a été retirée avec le saut d'un portail à l'autre. */
   portails?: { cle: string; nom: string; role: string; url: string | null }[]
   metaPartage?: { systemToken: boolean; systemTokenLe: string; systemTokenType: string; systemTokenExpire: string; relaisSocial: string
     relaisDernier: { at: string; ok: boolean; code: number; erreur: string } | null
