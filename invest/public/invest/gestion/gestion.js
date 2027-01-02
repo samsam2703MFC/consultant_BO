@@ -9,7 +9,9 @@
   const val = f => { const o = {}; [...f.elements].forEach(e => { if (!e.name) return; if (e.type === 'checkbox') o[e.name] = e.checked; else if (e.type !== 'radio' || e.checked) o[e.name] = e.value; }); return o; };
   /* Une action, puis la page relue : le serveur reste la seule source. */
   const faire = (b, m, c, corps, apres) => agir(b, async () => { const r = await api(m, 'gestion' + c, corps); if (apres) apres(r); await charger(); rendre(); });
-  const invitation = r => { lien = { id: r.id, url: INVEST.racine + 'connexion/#invitation=' + r.invitation }; };
+  /* L'équipe travaille à l'adresse du serveur ; le lien donné à un investisseur porte la sienne. */
+  const publique = /^(127\.|localhost)/.test(location.hostname) ? INVEST.racine : 'https://invest.atelierby.be/invest/';
+  const invitation = r => { lien = { id: r.id, url: publique + 'connexion/#invitation=' + r.invitation }; };
   const boiteLien = id => lien && lien.id === id ? `<div class="copie">${es(lien.url)}</div><div class="acts"><button type="button" class="btn b pt" data-copier>Copier le lien</button><span class="s m">À envoyer vous-même. Il marche une fois, pendant 14 jours.</span></div>` : '';
   const docs = (L, cible, ref) => `${L.length ? `<dl>${L.map(d => LI(`<span style="color:var(--t)">${es(d.titre)}</span>`, `${lienDoc(d, 1)} &nbsp; <button type="button" class="lien" style="padding:0" data-deldoc="${d.id}">Supprimer</button>`)).join('')}</dl>` : ''}<form data-f="doc" data-cible="${cible}" data-ref="${es(ref)}" class="gf">${ch('titre', 'Titre', '', 'required maxlength="160"')}<label class="ch">Fichier (PDF, JPG, PNG)<input type="file" name="fichier" accept="application/pdf,image/jpeg,image/png" required style="padding:10px 14px"></label><div class="pl">${bt('Ajouter le document')}${err}</div></form>`;
   const tete = (t, plus = '') => `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:20px;flex-wrap:wrap"><h1>${t}</h1>${plus}</div>`;

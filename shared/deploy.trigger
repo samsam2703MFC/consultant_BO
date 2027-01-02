@@ -834,3 +834,4 @@
 2027-01-02T07:34:15Z Les captures des maquettes et des audits ne partent plus sur le serveur (1,7 Go) : le disque était plein à 100 %, Apache était tombé à 04:52 et la livraison s'arrêtait avant de copier
 2027-01-02T08:06:45Z Investisseurs : page d'appel /invest/, espaces investisseur et candidat, gestion, branchés sur le CRM (#819)
 2027-01-02T08:05:33Z Apache relevé tout seul : Restart=on-failure sur apache2.service et veille toutes les 2 min (shared/bin/apache_veille.sh), alerte aux abonnés admin
+2027-01-02T08:24:12Z Investisseurs : l'adresse https://invest.atelierby.be (hôte Apache et certificat, shared/bin/invest_adresse.sh), seules les pages des investisseurs y répondent

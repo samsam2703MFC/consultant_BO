@@ -13,6 +13,10 @@ maquette `recrutement/docs/maquettes/investisseurs/` (`source.html`) validée pa
 | `/invest/candidat/` | le candidat : étape, rendez-vous, ce qui manque, sa présentation, ses investisseurs | compte `candidat` |
 | `/invest/gestion/` | l'équipe : publier un magasin, comptes, prêts, paiements, accords, rapports, documents, conditions | session du siège |
 
+**L'adresse donnée aux investisseurs : https://invest.atelierby.be** (02/01/2027 ; `shared/bin/invest_adresse.sh`, à chaque
+livraison : hôte Apache et certificat). Cet hôte n'ouvre que `/invest/` ; la gestion y renvoie à l'adresse de l'équipe, et
+l'API du cockpit n'y répond que sous `invest/`. Les liens d'invitation portent cette adresse.
+
 JavaScript et CSS à la main, sans construction : `invest.js` (`window.INVEST` : API, formats, calculateur, pain),
 `graphiques.js` (`INVEST.G`), `carte.js`. Tout texte venu de la base passe par `INVEST.es()`.
 
