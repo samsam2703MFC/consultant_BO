@@ -94,7 +94,7 @@ moment**, et les canaux deviennent des *surfaces* d'une opération.
 | `1-avant-calendrier-marketing.png` | **Écran réel.** Le calendrier marketing d'aujourd'hui : une frise de **deux mois**, une ligne par canal, qui montre ce qui est **déjà prévu**. On ne pose pas une année dedans, et rien ne s'y crée. |
 | `2-avant-calendrier-editorial.png` | **Écran réel.** Le calendrier éditorial des posts — le deuxième endroit où l'on pose des dates. La régie des écrans et les imprimés en ont chacun un troisième et un quatrième. **Sam l'a tranché : celui-ci disparaît.** |
 | `3-apres-annee.png` | **Maquette.** L'année sur une frise de 12 mois, **quatre campagnes commerciales** en première ligne, puis les temps forts, les actions et ce qui tourne toujours. MET-22 l'a posée sur les ventes produit par produit, la progression de chaque magasin et le trafic ; il signale les mois vides (avril, août). Le rail est réorganisé : Le trimestre · Les opérations · Les surfaces · Mesure · Administration. |
-| `4-apres-campagne-du-trimestre.png` | **Maquette — l'écran central.** La campagne commerciale de l'hiver 2026‑2027 : **les treize semaines**, chacune avec son jour spécifique (une fête datée, ou le samedi‑dimanche et son produit) ; le bingo de la saison ; la gamme du trimestre ; ce qui en descend ; et **les actions et promotions reprises de TF Buddy**, reliées à une opération ou encore libres. |
+| `4-apres-campagne-du-trimestre.png` | **Maquette — l'écran central.** Le trimestre y arrive **proposé par MET-22, à valider**. La campagne commerciale de l'hiver 2026‑2027 : **les treize semaines**, chacune avec son jour spécifique (une fête datée, ou le samedi‑dimanche et son produit) ; le bingo de la saison ; la gamme du trimestre ; ce qui en descend ; et **les actions et promotions reprises de TF Buddy**, reliées à une opération ou encore libres. |
 | `5-apres-agent-pose-le-trimestre.png` | **Maquette.** MET-22 pose le trimestre **une question à la fois**, comme le community manager le fait déjà pour publier. À droite : **ce qu'il regarde** (produits vendus, progression des magasins, trafic, avis Google) et son KPI principal, puis le trimestre qui se dessine. |
 | `6-apres-une-operation.png` | **Maquette.** Une opération (la galette, semaine 7 de l'hiver). Le brief en haut, **les surfaces dessous** : neuf lignes, chacune avec son format, qui la fait et où elle en est. **C'est la même fiche pour toutes les opérations.** |
 | `7-apres-le-lot.png` | **Maquette.** Le lot produit : 27 pièces, validées **une par une**. Le Community manager (MET-26) a écrit les textes FR et NL et rendu les films ; rien ne part sans accord. |
@@ -132,6 +132,9 @@ moment**, et les canaux deviennent des *surfaces* d'une opération.
   actions et promotions de TF Buddy Happy Promotion sur la campagne commerciale. […] Le chef d'orchestre de toute
   l'année, c'est la campagne commerciale par trimestre pour les magasins. » La maquette en fait l'écran central
   (écran 4), au-dessus de l'opération, et le cale sur les quatre saisons du bingo.
+- **MET-22 propose, Sam valide.** Réponse de Sam le 02/01/2027 : « MET-22 propose, je valide. » L'agent pose le
+  trimestre et le soumet ; **rien n'est produit avant l'accord de Sam**. L'écran 4 le montre : le trimestre arrive
+  « Proposé par MET-22 · à valider », avec *Valider le trimestre*, *Modifier* et *Faire reposer par MET-22*.
 - **La périodicité et les jours spécifiques.** « Dans un trimestre, il y a une périodicité avec des pics, donc […]
   des jours spécifiques, à introduire. » Trois niveaux : le pic du week-end, les jours de fête datés, le produit de
   la semaine pour les semaines sans fête.
@@ -147,18 +150,16 @@ moment**, et les canaux deviennent des *surfaces* d'une opération.
 
 ## Ce qu'il reste à trancher (questions pour Sam)
 
-1. **Qui pose le trimestre ?** Ici : MET-22 propose, Sam valide, trimestre après trimestre. Variante possible :
-   Sam pose, MET-22 ne fait que signaler les creux de trafic.
-2. **Où s'arrête le marketing, où commence le community manager ?** La maquette suit le mot de Sam : MET-22 décide
+1. **Où s'arrête le marketing, où commence le community manager ?** La maquette suit le mot de Sam : MET-22 décide
    quoi, quand et combien (offre, newsletter, site public, campagnes Meta comprises), MET-26 rédige et dessine. La
    newsletter et le bandeau du webshop sont les deux lignes les moins évidentes : à dire s'il les veut chez MET-26.
-3. **Le franchisé** voit l'année en lecture et reçoit les pièces de ses magasins. Peut-il demander une opération
+2. **Le franchisé** voit l'année en lecture et reçoit les pièces de ses magasins. Peut-il demander une opération
    locale (une fête de quartier, une ouverture) ?
-4. **Jusqu'où va l'agent sans demander ?** La maquette s'arrête à « il produit, vous validez ». Faut-il qu'il
+3. **Jusqu'où va l'agent sans demander ?** La maquette s'arrête à « il produit, vous validez ». Faut-il qu'il
    programme tout seul les surfaces sans risque (écrans magasin, bandeau webshop) ?
-5. **Reprise de l'existant.** Les opérations de 2027 doivent-elles être remontées des campagnes déjà saisies, ou
+4. **Reprise de l'existant.** Les opérations de 2027 doivent-elles être remontées des campagnes déjà saisies, ou
    chaque trimestre se pose-t-il à blanc ?
-7. **« Happy Promotion ».** Ce nom n'existe nulle part dans le dépôt : l'écran 4 reprend donc les promotions telles
+5. **« Happy Promotion ».** Ce nom n'existe nulle part dans le dépôt : l'écran 4 reprend donc les promotions telles
    que le module les connaît (bundles, X achetés = Y, remise quantité, bons). Si « Happy Promotion » est un module
    de TF Buddy avec ses propres objets et sa propre API, il faut son nom exact et sa route avant de coder le lien.
 6. **Le trafic, d'où le lit-on ?** La maquette compte les **tickets de caisse** (API TF Buddy) comme mesure du trafic,

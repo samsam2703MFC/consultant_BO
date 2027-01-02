@@ -220,9 +220,10 @@ const ECRANS = {
   trimestre: `
   <div class="mq">
     <div class="mq__barre">
-      <button class="mq__btn">Poser le trimestre</button>
-      <button class="mq__btn sec">Relier une action TF Buddy</button>
-      <span class="mq__note" style="margin:0 0 0 auto">Hiver 2026 – 2027 · 13 semaines, du 23 novembre au 21 février · tirage du bingo le 22 février</span>
+      <button class="mq__btn">Valider le trimestre</button>
+      <button class="mq__btn sec">Modifier</button>
+      <button class="mq__btn sec">Faire reposer par MET‑22</button>
+      <span class="mq__note" style="margin:0 0 0 auto">Proposé par MET‑22 · <b class="att">à valider</b> — rien n’est produit avant votre accord</span>
     </div>
 
     <div class="mq__carte">
@@ -230,7 +231,8 @@ const ECRANS = {
         <span class="mq__port"><img src="__PORTRAIT_MKT__" alt=""></span>
         <div style="flex:1">
           <p class="mq__qui">Spécialiste marketing · MET‑22</p>
-          <p class="mq__q petit">Un trimestre a son rythme : un pic chaque week‑end, et sept jours de fête sur treize semaines. Voilà où sont les pics et le creux.</p>
+          <p class="mq__q petit">Un trimestre a son rythme : un pic chaque week‑end, et sept jours de fête sur treize semaines. Voilà où sont les pics et le creux — à vous de valider.</p>
+          <p class="mq__note" style="margin:2px 0 8px">Hiver 2026 – 2027 · 13 semaines, du 23 novembre au 21 février · tirage du bingo le 22 février</p>
           <div class="mq__trois">
             <div class="mq__fait"><span>Le pic de la semaine</span><span class="gris">samedi et dimanche</span></div>
             <div class="mq__fait"><span>Les pointes</span><span class="gris">S5 Noël, S7 Épiphanie</span></div>
@@ -338,7 +340,7 @@ const ECRANS = {
         <div class="mq__fait"><span>Ce qu’on reprend</span><span>Les fêtes, et ce qui a marché l’hiver dernier</span></div>
         <div class="mq__fait"><span>Ce qu’on vise</span><span>Le trafic en magasin, semaine par semaine</span></div>
         <div class="mq__fait"><span>Les surfaces d’office</span><span>Facebook, Instagram, écrans, webshop</span></div>
-        <p class="mq__note">Une question à la fois. On revient en arrière à tout moment ; rien n’est produit tant que le trimestre n’est pas validé. Les quatre trimestres se posent l’un après l’autre.</p>
+        <p class="mq__note">Une question à la fois. On revient en arrière à tout moment. <b>MET‑22 propose, vous validez</b> : rien n’est produit tant que le trimestre n’est pas validé. Les quatre trimestres se posent l’un après l’autre.</p>
       </div>
     </div>
 
