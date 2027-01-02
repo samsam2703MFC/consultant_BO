@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Campaign } from './api'
-import { clamp, isConverted, isAbandoned, stopStage, type Candidate, type Stage } from './data'
+import { clamp, estFerme, isConverted, isAbandoned, stopStage, type Candidate, type Stage } from './data'
 import GeoSection from './GeoAnalysis'
 
 /**
@@ -66,7 +66,7 @@ export function useHomeStats(candidates: Candidate[], stages: Stage[], campaigns
 
     const all = candidates.filter(matchLC)
     const cohort = all.filter((c) => inPeriod(c.createdAt))
-    const active = all.filter((c) => !c.closed)
+    const active = all.filter((c) => !estFerme(c))
     const converted = cohort.filter(isConverted)
     const abandons = all.filter((c) => isAbandoned(c) && inPeriod(c.closedDate))
 

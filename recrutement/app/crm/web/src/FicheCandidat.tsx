@@ -21,7 +21,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Candidate, Stage, Phase, JalonType, Formule } from './data'
 import ChoixFormule from './ChoixFormule'
 import { BadgeLangue } from './langueLieu'
-import { clamp, isSuccessClosure, dateEtape, jjmm } from './data'
+import { bouge, clamp, estFerme, isSuccessClosure, dateEtape, jjmm } from './data'
 import { ParcoursLigne } from './ParcoursLigne'
 import { CarteLead, type NoteLead } from './noteLead'
 import { smsStatutVue, libelleSmsStatut, type DossierSuivi, type PropositionAppel } from './api'
@@ -300,7 +300,11 @@ export function FicheCandidat({
   const consultation = vueIdx !== ici
   const etape = stages[vueIdx]
   const suivante = ici + 1 < N ? stages[ici + 1] : null
-  const clos = !!c.closed
+  // Archivé = clos : mêmes gestes, même barre du bas. La seule différence est ce qu'on lit et le mot du bouton
+  // (client, 02/01/2027 : « les mettre en archivé » — c'est réversible, et personne ne l'a décidé à la main).
+  const clos = estFerme(c)
+  const archive = !c.closed && !!c.autoArchived
+  const joursImmobile = (() => { const t = bouge(c); return t ? Math.floor((Date.now() - t) / 86400000) : 0 })()
   // Basculé : à la Signature (et après), le geste du jour part au Suivi franchisé ; passé, on l'y ouvre.
   const gs = gesteSuivi(suivi, ici, clos)
   const abouti = isSuccessClosure(c.closureReason)
@@ -787,7 +791,8 @@ export function FicheCandidat({
                     clôtures anciennes (et celles de « Retenir ») n'ont leur
                     note QUE sur la fiche, pas dans le fil. */}
                 <span className="crm-fb-msg" style={{ flex: '1 1 0', minWidth: 0, fontSize: '12.5px', color: '#7A736A', lineHeight: 1.45 }}>
-                  <b style={{ color: abouti ? VERT : ACCENT, fontWeight: 400 }}>{abouti ? 'Dossier clôturé' : 'Parcours arrêté'}</b>
+                  <b style={{ color: archive ? '#7A736A' : abouti ? VERT : ACCENT, fontWeight: 400 }}>{archive ? 'Archivé automatiquement' : abouti ? 'Dossier clôturé' : 'Parcours arrêté'}</b>
+                  {archive ? ` — aucun mouvement depuis ${joursImmobile} jours. Rien n'est parti au candidat.` : ''}
                   {c.closedDate ? ` le ${c.closedDate}` : ''}{c.closureReason ? ` — ${c.closureReason}` : ''}
                   {etapeArret ? <> · à l'étape « {etapeArret} »</> : null}
                   {c.closedBy ? <> · par {c.closedBy}</> : null}
@@ -806,7 +811,7 @@ export function FicheCandidat({
                 {onRouvrir && (
                   <button onClick={onRouvrir} disabled={busy} className="crm-fb-sec"
                     style={{ flex: '0 0 auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 10, padding: '10px 16px', fontSize: '13px', fontWeight: 400, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
-                    ↺ Rouvrir le parcours
+                    {archive ? '↺ Réactiver' : '↺ Rouvrir le parcours'}
                   </button>
                 )}
               </>

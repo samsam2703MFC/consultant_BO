@@ -218,7 +218,7 @@ function exp_retours_pubs(): array
     if ($camps) {
         try {
             $ids = array_keys($camps);
-            $st = db()->prepare('SELECT campaign_id, COUNT(*) AS n, SUM(closed = 0) AS ouverts FROM crm_candidates WHERE campaign_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') GROUP BY campaign_id');
+            $st = db()->prepare('SELECT campaign_id, COUNT(*) AS n, SUM(closed = 0 AND auto_archived = 0) AS ouverts FROM crm_candidates WHERE campaign_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') GROUP BY campaign_id');
             $st->execute($ids);
             foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $c) $cand[(int) $c['campaign_id']] = [(int) $c['n'], (int) $c['ouverts']];
         } catch (Throwable $e) { error_log('crm retours: candidats des campagnes — ' . $e->getMessage()); }

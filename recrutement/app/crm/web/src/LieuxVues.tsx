@@ -21,7 +21,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { Candidate, Phase } from './data'
 import { listZones, type GeocodeBilan, type ZoneLieu } from './api'
-import { phaseInk } from './data'
+import { estFerme, phaseInk } from './data'
 import { chargerContours, contoursCharges, bordZone, type Contour } from './contoursCp'
 import { useTableCp } from './cpBelgique'
 
@@ -41,7 +41,7 @@ const phaseDe = (idx: number, phases: Phase[]): Phase | null => {
   for (const ph of phases) if (ph.start <= idx) p = ph
   return p
 }
-const ouverts = (l: Lieu) => l.list.filter((x) => !x.c.closed)
+const ouverts = (l: Lieu) => l.list.filter((x) => !estFerme(x.c))
 const enTete = (l: Lieu) => [...ouverts(l)].sort((a, b) => b.c.stageIdx - a.c.stageIdx)[0] ?? null
 
 export function LegendePhases({ phases }: { phases: Phase[] }) {

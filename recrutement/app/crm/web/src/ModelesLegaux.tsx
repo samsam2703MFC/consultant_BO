@@ -30,7 +30,7 @@ import { printAsPdf } from './Documents'
 import { useBudget, useTfbuddy } from './tfbuddy'
 import { applyLayout, appliquerSi, corpsModele, expandDocCharts, mergeDoc, nomModele, sanitizeDocHtml, valeursAffichees, DOC_REGISTRY, type LangDoc } from './docmerge'
 import { CONDS_CHAINE, condRemplie, dossierDe, etapeDuModele, geste, nomCourt, nomMaillon, racine, type DossierChaine } from './chaine'
-import { aSigne, clamp, type Candidate, type Stage } from './data'
+import { aSigne, clamp, estFerme, type Candidate, type Stage } from './data'
 import { couvertureHtml, MARQUE_COUV, MARQUE_PRESENTATION, presentationHtml } from './presentation'
 import { appliquerReseauDip, lireReseauDip, MARQUE_RESEAU_DIP, RESEAU_DIP_CLE } from './reseauDip'
 import VariablesAnnexe, { ANNEXE_VARS } from './VariablesAnnexe'
@@ -242,7 +242,7 @@ export default function ModelesLegaux({ templates, templatesLus = 'ok', onRelire
         <span style={{ fontSize: 13, fontWeight: 400 }} title="Les contrats dont la condition n’est pas remplie pour ce dossier s’éteignent ; un vrai candidat donne ses valeurs retenues (assistant franchisé, Générer)">Dossier</span>
         <select value={dossierNom} onChange={(e) => setDossierNom(e.target.value)} aria-label="Dossier" style={{ ...choix, width: 'auto', minWidth: 220, background: '#fff', border: `1px solid ${LIGNE}` }}>
           <option value="">Dossier simulé</option>
-          {dossiers.map((c) => <option key={c.name} value={c.name}>{c.name}{c.closed ? ' (arrêté)' : ''}</option>)}
+          {dossiers.map((c) => <option key={c.name} value={c.name}>{c.name}{estFerme(c) ? ' (arrêté)' : ''}</option>)}
         </select>
         {cand && <button type="button" style={bouton} onClick={() => onOuvrir(cand.name)}>Fiche ↗</button>}
         <span style={{ flex: 1 }} />

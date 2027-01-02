@@ -494,3 +494,71 @@ try {
         echo '  ' . $lib . ' : ' . ($b !== '' ? $b : "pas encore faite (au premier chargement du CRM)") . "\n";
     }
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+
+/* ----------------------------------------------------------------------------
+ * Dossiers immobiles (02/01/2027, Sam : « retire les candidats qui n'ont pas
+ * bougé depuis 3 mois, mets-les en archivé »). LECTURE SEULE, comptes
+ * seulement, aucun nom — de quoi mesurer ce que la règle emporterait avant de
+ * l'écrire. « Bougé » = la PLUS RÉCENTE de stage_changed_at, last_activity_at
+ * et created_at : la règle de `bouge()` (app/crm/web/src/data.ts), la seule
+ * mesure de l'écran.
+ * -------------------------------------------------------------------------- */
+echo "\n— Dossiers immobiles : ce qu'une archive automatique emporterait —\n";
+try {
+    $BOUGE = "GREATEST(COALESCE(stage_changed_at, '1000-01-01'), COALESCE(last_activity_at, '1000-01-01'), COALESCE(created_at, '1000-01-01'))";
+    $OUVERT = 'closed = 0 AND auto_archived = 0';
+    $un = fn (string $sql, array $a = []) => (int) (function () use ($pdo, $sql, $a) { $st = $pdo->prepare($sql); $st->execute($a); return $st->fetchColumn(); })();
+
+    $ouverts = $un("SELECT COUNT(*) FROM crm_candidates WHERE $OUVERT");
+    printf("  dossiers ouverts aujourd'hui            : %d\n", $ouverts);
+    printf("  déjà arrêtés (closed)                   : %d\n", $un('SELECT COUNT(*) FROM crm_candidates WHERE closed = 1'));
+    printf("  déjà archivés (auto_archived)           : %d\n", $un('SELECT COUNT(*) FROM crm_candidates WHERE auto_archived = 1'));
+
+    echo "\n  Depuis combien de temps les dossiers ouverts n'ont-ils pas bougé ?\n";
+    $tranches = [
+        'moins d’un mois'   => "$BOUGE >= DATE_SUB(NOW(), INTERVAL 1 MONTH)",
+        '1 à 3 mois'        => "$BOUGE <  DATE_SUB(NOW(), INTERVAL 1 MONTH) AND $BOUGE >= DATE_SUB(NOW(), INTERVAL 3 MONTH)",
+        '3 à 6 mois'        => "$BOUGE <  DATE_SUB(NOW(), INTERVAL 3 MONTH) AND $BOUGE >= DATE_SUB(NOW(), INTERVAL 6 MONTH)",
+        '6 à 12 mois'       => "$BOUGE <  DATE_SUB(NOW(), INTERVAL 6 MONTH) AND $BOUGE >= DATE_SUB(NOW(), INTERVAL 12 MONTH)",
+        'plus de 12 mois'   => "$BOUGE <  DATE_SUB(NOW(), INTERVAL 12 MONTH)",
+    ];
+    foreach ($tranches as $lib => $w) {
+        $n = $un("SELECT COUNT(*) FROM crm_candidates WHERE $OUVERT AND $w");
+        printf("    %-18s : %4d  (%s)\n", $lib, $n, $ouverts ? round(100 * $n / $ouverts) . ' %' : '—');
+    }
+
+    $IMM = "$OUVERT AND $BOUGE < DATE_SUB(NOW(), INTERVAL 3 MONTH)";
+    $imm = $un("SELECT COUNT(*) FROM crm_candidates WHERE $IMM");
+    echo "\n  Les immobiles depuis 3 mois ou plus : $imm dossier(s)\n";
+    printf("    dont un rappel ouvert à venir         : %d  (à épargner ? quelqu'un a prévu d'y revenir)\n",
+        $un("SELECT COUNT(*) FROM crm_candidates c WHERE $IMM AND EXISTS (SELECT 1 FROM crm_reminders r WHERE r.candidate = c.name AND r.status = 'ouvert' AND r.due_at >= NOW())"));
+    printf("    dont un rappel ouvert déjà échu       : %d\n",
+        $un("SELECT COUNT(*) FROM crm_candidates c WHERE $IMM AND EXISTS (SELECT 1 FROM crm_reminders r WHERE r.candidate = c.name AND r.status = 'ouvert' AND r.due_at < NOW())"));
+    printf("    dont un rendez-vous à venir           : %d\n",
+        $un("SELECT COUNT(*) FROM crm_candidates c WHERE $IMM AND EXISTS (SELECT 1 FROM crm_appointments a WHERE a.prospect = c.name AND a.starts_at >= NOW())"));
+    printf("    dont déjà « dormants » à l'écran      : %d  (1re étape, sans rappel, immobiles > 30 j)\n",
+        $un("SELECT COUNT(*) FROM crm_candidates c WHERE $IMM AND stage_idx = 0 AND NOT EXISTS (SELECT 1 FROM crm_reminders r WHERE r.candidate = c.name AND r.status = 'ouvert')"));
+    printf("    dont rattachés à un emplacement       : %d\n", $un("SELECT COUNT(*) FROM crm_candidates WHERE $IMM AND opp_id IS NOT NULL"));
+    try {
+        printf("    dont un questionnaire rempli          : %d\n",
+            $un("SELECT COUNT(*) FROM crm_candidates c WHERE $IMM AND c.email <> '' AND EXISTS (SELECT 1 FROM crm_form_answers f WHERE LOWER(TRIM(f.email)) = LOWER(TRIM(c.email)))"));
+    } catch (Throwable $e) { echo "    dont un questionnaire rempli          : (illisible : " . $e->getMessage() . ")\n"; }
+
+    echo "\n  Les immobiles, étape par étape (l'étape où ils se sont arrêtés)\n";
+    $st = $pdo->query("SELECT s.position p, s.name n,
+                              (SELECT COUNT(*) FROM crm_candidates c WHERE $IMM AND c.stage_idx = s.position) imm,
+                              (SELECT COUNT(*) FROM crm_candidates c WHERE $OUVERT AND c.stage_idx = s.position) tot
+                         FROM crm_stages s ORDER BY s.position");
+    foreach ($st as $r) {
+        if (!(int) $r['tot']) continue;
+        printf("    %2d. %-34s %3d immobile(s) sur %3d ouvert(s)\n", (int) $r['p'] + 1, mb_substr((string) $r['n'], 0, 34), (int) $r['imm'], (int) $r['tot']);
+    }
+
+    echo "\n  Les immobiles par emplacement visé (les dix premiers)\n";
+    $st = $pdo->query("SELECT COALESCE(NULLIF(o.city, ''), NULLIF(c.zone, ''), '(sans lieu)') lieu, COUNT(*) n
+                         FROM crm_candidates c LEFT JOIN crm_cd_opportunities o ON o.id = c.opp_id
+                        WHERE $IMM GROUP BY lieu ORDER BY n DESC LIMIT 10");
+    foreach ($st as $r) printf("    %-34s %3d\n", mb_substr((string) $r['lieu'], 0, 34), (int) $r['n']);
+
+    echo "\n  Pour mémoire : « Leads sans réponse » (relance J+7, clôture J+14) a été retiré le 11/11/2026 à la demande du client.\n";
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
