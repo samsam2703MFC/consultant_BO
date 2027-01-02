@@ -139,7 +139,7 @@ Gâteau à la part, 3,90 € · Quiches et tartes entières à 24,90 € · Déb
 
 - Zones à l'étude : Wemmel, Grimbergen, Sambreville, Malines.
 - Avant chaque ouverture : une étude de marché valide l'emplacement, le franchisé se forme dans un de nos magasins, la tablette, la caisse et le planogramme sont en place.
-- Franchise ou location-gérance : 15 000 € d'apport dans les deux cas.
+- Franchise ou location-gérance : 15 000 € d'apport dans les deux cas, un onglet pour chacune sur la page franchise.
 - Nouveaux DIP et contrats depuis le 02/01/2027 : royalties de 5 % et droit d'entrée de 30 000 €, qui couvre la formation, les marchandises de départ, le recrutement, le marketing, l'étude de marché et l'architecte (détail dans le DIP). Un contrat déjà signé garde ses conditions.
 
 ### Le système des Masters
@@ -205,6 +205,7 @@ La marque n'est pas obligée d'investir dans les magasins. Tous les 5 ans, elle 
 | 2 % | la marque |
 
 - Les dates de rénovation se décident magasin par magasin.
+- Le concept de magasin V26 (comptoir, mobilier, plans) sert de modèle : Dour, Halle, Tubize.
 
 
 > [Tenir notre ligne] Par rapport au business d'il y a 20 ans, c'est la dynamique qui change. Elle est extrêmement rapide en ce moment, et les tendances changent très vite. Nous devons tenir notre ligne, toujours.
@@ -333,6 +334,8 @@ Mise en demeure, puis, sans amélioration, redevance majorée jusqu'à ce que le
 - La marque reprend la gestion des réseaux sociaux de tous les magasins, avec ses propres outils. C'est obligatoire pour tous.
 - Le travail reste en interne. Seules des vidéos sont confiées à des prestataires spécialisés, chaque mois ou chaque trimestre.
 - Un post Facebook publié en dehors des outils de la marque est supprimé automatiquement.
+- Chaque post est relu par le community manager de la marque.
+- Les campagnes visent les profils de la carte de fidélité et la date du dernier passage.
 - Respecter cette règle est une condition de la participation de la marque au rafraîchissement (partie 5).
 
 ### Les campagnes 2027

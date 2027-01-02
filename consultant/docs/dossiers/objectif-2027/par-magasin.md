@@ -138,6 +138,7 @@
 - Développer la vente, le commercial, la finition des produits et la formation du personnel.
 - Chiffrer les 233 recettes qui manquent, et le coût des boissons.
 - Revoir les produits trop chers en matière, comme la mousse au chocolat et le tiramisu.
+- Transformation V26 H : comptoir en L, verrière de l'atelier, tea room de 12 places. Un ingénieur vérifie d'abord le mur de l'atelier.
 - Déclarer les invendus chaque jour.
 
 ### Comment
@@ -220,6 +221,7 @@
 
 - Une place réservée au retrait en voiture, pour charger vite les commandes du webshop.
 - Dour garde les conditions de son contrat (droit d'entrée, royalties).
+- Mobilier du concept V26 : plans en cours.
 - Franchisé et date exacte : à compléter.
 
 ### Thuin
