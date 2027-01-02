@@ -4503,7 +4503,10 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
   Franchisé s'engage à la faire constituer et immatriculer avant le début de la formation initiale (les clauses « à défaut
   d'immatriculation » restent). Ce sont les mêmes six documents que les cases requises du parcours
   (`JALONS_SOCIETE_2026_12`). FR + NL (NL à relire), à faire relire par l'avocat. Un contrat déjà généré garde son texte.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (70) + `DIP_ANCIENS`
+- **Droit d'entrée à 30.000 € (v71)** : détail des postes dans le DIP (II.1) et l'annexe 17, marchandises à l'art. 8.1,
+  condition `droit_entree_detail` (`non` = textes à 15.000 €). `crm_dip_v71_2027_01` garde 15.000 € pour Dour et pour
+  les lieux des candidats ouverts qui ont déjà un DIP remis ou envoyé. Cession (`droit_entree_cession`) : 15.000 €, inchangée.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (71) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

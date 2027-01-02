@@ -177,3 +177,6 @@
   background: #1c1a17; color: #fff; font-size: 13px; line-height: 1.45;
 }
 .pub__requis { color: var(--danger); margin-left: 2px; }
+
+/* « Copier telle quelle chez Meta » (01/01/2027) : l'action, puis ce qu'elle implique, dit sous le bouton. */
+.pub__copier { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin: 10px 0 2px; }

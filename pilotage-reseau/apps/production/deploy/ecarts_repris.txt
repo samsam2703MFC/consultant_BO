@@ -1,0 +1,2 @@
+# Modifications faites directement sur un serveur et déjà reprises dans ce dépôt : « empreinte<TAB>chemin », comme les
+# affiche la livraison quand elle s'arrête (deploy/controle_serveur.php). Une ligne ici = la livraison peut remplacer ce fichier.
