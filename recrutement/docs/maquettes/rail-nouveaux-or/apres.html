@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Rail du Recrutement — « Nouveaux » en doré</title>
+<link rel="stylesheet" href="../../../app/crm/web/src/styles.css">
+<link rel="stylesheet" href="../../../app/crm/web/src/rail.css">
+<style>
+  body { margin: 0; padding: 28px; background: #F1ECE4; font-family: 'Gotham UI', system-ui, sans-serif; color: #1c1a17; }
+  h1 { font-size: 20px; font-weight: 400; margin: 0 0 4px; }
+  .chapo { font-size: 13px; color: #5c5852; margin: 0 0 24px; max-width: 980px; line-height: 1.5; }
+  .grille { display: flex; gap: 22px; align-items: flex-start; }
+  .col { background: #fff; border: 1px solid #e6e0d8; border-radius: 12px; padding: 16px; }
+  .col h2 { font-size: 14px; font-weight: 400; margin: 0 0 6px; }
+  .note { font-size: 12px; color: #5c5852; margin: 0 0 14px; line-height: 1.45; width: 520px; }
+  .paire { display: flex; gap: 14px; }
+  .cadre { position: relative; }
+  .etiq { display: block; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #B8B2A8; padding: 0 0 6px; }
+  /* Le rail est collant dans l'application : ici on le fige pour la capture. */
+  .sidebar.rail { position: static; height: auto; box-shadow: 0 1px 2px rgba(34,34,34,.05); border-radius: 10px; overflow: hidden; }
+  .rail .rail__groupes { overflow: visible; }
+.opt-a.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(2):has(.sidebar__count) { color: #B0792A; }
+.opt-a.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(2):has(.sidebar__count) .sidebar__count { color: #B0792A; }
+.opt-a.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(2).is-active:has(.sidebar__count) { background: rgba(176, 121, 42, 0.12); color: #7A5207; }
+.opt-a.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(2).is-active:has(.sidebar__count) .sidebar__count { color: #7A5207; }
+.opt-b.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(2):has(.sidebar__count) { background: #F6E7CE; color: #7A5207; }
+.opt-b.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(2):has(.sidebar__count) .sidebar__count { color: #7A5207; }
+.opt-b.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(2).is-active:has(.sidebar__count) { background: #EFD9B4; color: #7A5207; }
+.opt-c.rail[data-rail="recrutement"] .sidebar__group:first-child .sidebar__item:nth-of-type(2) .sidebar__count { background: #F6E7CE; color: #7A5207; border-radius: 6px; padding: 1px 6px; }
+</style>
+</head>
+<body>
+<h1>Rail du Recrutement — « Nouveaux » en doré</h1>
+<p class="chapo">Demande de Sam, 02/01/2027 : « je ne vois pas les nouveaux en doré lorsqu’il y a des nouvelles candidatures ».
+Le doré a disparu du rail le 17/12/2026, avec le rail commun aux portails (il ne reste qu’au téléphone, dans la barre
+d’onglets du bas). Voici l’état d’aujourd’hui et trois façons de le remettre. Le chiffre n’apparaît que s’il y a des
+nouveaux : le doré s’allume et s’éteint avec lui.</p>
+<div class="grille">
+
+  <section class="col">
+    <h2>Avant · aujourd’hui</h2>
+    <p class="note">Rien ne distingue « Nouveaux » des autres entrées : le chiffre 7 est bordeaux comme tous les compteurs, et l’écran ouvert est bordeaux comme tous les écrans ouverts.</p>
+    <div class="paire">
+      <div class="cadre"><span class="etiq">Un autre écran ouvert</span>
+  <nav class="sidebar rail opt-avant" data-rail="recrutement" aria-label="Navigation Recrutement">
+    <div class="rail__haut">
+      <div class="sidebar__head"><img class="sidebar__logo" src="../../../app/crm/web/src/../public/img/logo.png" alt="L’Atelier By"></div>
+      <div class="portails">
+        <button type="button" class="portails__btn">
+          <span class="portails__sigle is-active">R</span>
+          <span class="portails__txt"><span class="portails__kicker">Portail</span><span class="portails__nom">Recrutement</span></span>
+          <svg class="portails__chevron" viewBox="0 0 24 24" aria-hidden><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="sidebar__search"><input placeholder="Rechercher partout…" readonly><span class="rail__kbd">Ctrl K</span></div>
+      <button type="button" class="sidebar__action rail__action"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouveau candidat</button>
+    </div>
+    <div class="sidebar__groups rail__groupes">
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Candidats</div>
+          <button type="button" class="sidebar__item is-active"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9"/></svg><span class="sidebar__item-label">Candidats</span><span class="sidebar__count">13</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.3 9.2l6.1-.6z"/></svg><span class="sidebar__item-label">Nouveaux</span><span class="sidebar__count">7</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg><span class="sidebar__item-label">Questionnaires</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg><span class="sidebar__item-label">Rendez-vous</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="sidebar__item-label">Messagerie</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Acquisition</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg><span class="sidebar__item-label">Leads</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Commerciaux</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span class="sidebar__item-label">Newsletters</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="sidebar__item-label">Analyse</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Développement</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5.2-5.2"/></svg><span class="sidebar__item-label">Étude de faisabilité</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg><span class="sidebar__item-label">Assistant expansion</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Agences</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span class="sidebar__item-label">Emplacements</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg><span class="sidebar__item-label">Localisations</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sidebar__item-label">Réseau</span></button>
+        </div>
+    </div>
+    <div class="rail__bas">
+      <div class="rail__compte">
+        <div class="rail__compte__txt"><span class="rail__compte__nom">Pierre Boseret</span><span class="rail__compte__role">Siège</span></div>
+      </div>
+      <span class="rail__version">Recrutement · v0102</span>
+    </div>
+  </nav></div>
+      <div class="cadre"><span class="etiq">L’écran « Nouveaux » ouvert</span>
+  <nav class="sidebar rail opt-avant" data-rail="recrutement" aria-label="Navigation Recrutement">
+    <div class="rail__haut">
+      <div class="sidebar__head"><img class="sidebar__logo" src="../../../app/crm/web/src/../public/img/logo.png" alt="L’Atelier By"></div>
+      <div class="portails">
+        <button type="button" class="portails__btn">
+          <span class="portails__sigle is-active">R</span>
+          <span class="portails__txt"><span class="portails__kicker">Portail</span><span class="portails__nom">Recrutement</span></span>
+          <svg class="portails__chevron" viewBox="0 0 24 24" aria-hidden><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="sidebar__search"><input placeholder="Rechercher partout…" readonly><span class="rail__kbd">Ctrl K</span></div>
+      <button type="button" class="sidebar__action rail__action"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouveau candidat</button>
+    </div>
+    <div class="sidebar__groups rail__groupes">
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Candidats</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9"/></svg><span class="sidebar__item-label">Candidats</span><span class="sidebar__count">13</span></button>
+          <button type="button" class="sidebar__item is-active"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.3 9.2l6.1-.6z"/></svg><span class="sidebar__item-label">Nouveaux</span><span class="sidebar__count">7</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg><span class="sidebar__item-label">Questionnaires</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg><span class="sidebar__item-label">Rendez-vous</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="sidebar__item-label">Messagerie</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Acquisition</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg><span class="sidebar__item-label">Leads</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Commerciaux</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span class="sidebar__item-label">Newsletters</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="sidebar__item-label">Analyse</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Développement</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5.2-5.2"/></svg><span class="sidebar__item-label">Étude de faisabilité</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg><span class="sidebar__item-label">Assistant expansion</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Agences</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span class="sidebar__item-label">Emplacements</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg><span class="sidebar__item-label">Localisations</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sidebar__item-label">Réseau</span></button>
+        </div>
+    </div>
+    <div class="rail__bas">
+      <div class="rail__compte">
+        <div class="rail__compte__txt"><span class="rail__compte__nom">Pierre Boseret</span><span class="rail__compte__role">Siège</span></div>
+      </div>
+      <span class="rail__version">Recrutement · v0102</span>
+    </div>
+  </nav></div>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2>Option A · le texte et le chiffre en or</h2>
+    <p class="note">L’entrée garde le fond du rail ; icône, libellé et chiffre passent en or (#B0792A) dès qu’il y a des nouveaux. Écran ouvert : fond or pâle, texte or foncé, à la place du bordeaux.</p>
+    <div class="paire">
+      <div class="cadre"><span class="etiq">Un autre écran ouvert</span>
+  <nav class="sidebar rail opt-a" data-rail="recrutement" aria-label="Navigation Recrutement">
+    <div class="rail__haut">
+      <div class="sidebar__head"><img class="sidebar__logo" src="../../../app/crm/web/src/../public/img/logo.png" alt="L’Atelier By"></div>
+      <div class="portails">
+        <button type="button" class="portails__btn">
+          <span class="portails__sigle is-active">R</span>
+          <span class="portails__txt"><span class="portails__kicker">Portail</span><span class="portails__nom">Recrutement</span></span>
+          <svg class="portails__chevron" viewBox="0 0 24 24" aria-hidden><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="sidebar__search"><input placeholder="Rechercher partout…" readonly><span class="rail__kbd">Ctrl K</span></div>
+      <button type="button" class="sidebar__action rail__action"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouveau candidat</button>
+    </div>
+    <div class="sidebar__groups rail__groupes">
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Candidats</div>
+          <button type="button" class="sidebar__item is-active"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9"/></svg><span class="sidebar__item-label">Candidats</span><span class="sidebar__count">13</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.3 9.2l6.1-.6z"/></svg><span class="sidebar__item-label">Nouveaux</span><span class="sidebar__count">7</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg><span class="sidebar__item-label">Questionnaires</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg><span class="sidebar__item-label">Rendez-vous</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="sidebar__item-label">Messagerie</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Acquisition</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg><span class="sidebar__item-label">Leads</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Commerciaux</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span class="sidebar__item-label">Newsletters</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="sidebar__item-label">Analyse</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Développement</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5.2-5.2"/></svg><span class="sidebar__item-label">Étude de faisabilité</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg><span class="sidebar__item-label">Assistant expansion</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Agences</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span class="sidebar__item-label">Emplacements</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg><span class="sidebar__item-label">Localisations</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sidebar__item-label">Réseau</span></button>
+        </div>
+    </div>
+    <div class="rail__bas">
+      <div class="rail__compte">
+        <div class="rail__compte__txt"><span class="rail__compte__nom">Pierre Boseret</span><span class="rail__compte__role">Siège</span></div>
+      </div>
+      <span class="rail__version">Recrutement · v0102</span>
+    </div>
+  </nav></div>
+      <div class="cadre"><span class="etiq">L’écran « Nouveaux » ouvert</span>
+  <nav class="sidebar rail opt-a" data-rail="recrutement" aria-label="Navigation Recrutement">
+    <div class="rail__haut">
+      <div class="sidebar__head"><img class="sidebar__logo" src="../../../app/crm/web/src/../public/img/logo.png" alt="L’Atelier By"></div>
+      <div class="portails">
+        <button type="button" class="portails__btn">
+          <span class="portails__sigle is-active">R</span>
+          <span class="portails__txt"><span class="portails__kicker">Portail</span><span class="portails__nom">Recrutement</span></span>
+          <svg class="portails__chevron" viewBox="0 0 24 24" aria-hidden><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="sidebar__search"><input placeholder="Rechercher partout…" readonly><span class="rail__kbd">Ctrl K</span></div>
+      <button type="button" class="sidebar__action rail__action"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouveau candidat</button>
+    </div>
+    <div class="sidebar__groups rail__groupes">
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Candidats</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9"/></svg><span class="sidebar__item-label">Candidats</span><span class="sidebar__count">13</span></button>
+          <button type="button" class="sidebar__item is-active"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.3 9.2l6.1-.6z"/></svg><span class="sidebar__item-label">Nouveaux</span><span class="sidebar__count">7</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg><span class="sidebar__item-label">Questionnaires</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg><span class="sidebar__item-label">Rendez-vous</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="sidebar__item-label">Messagerie</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Acquisition</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg><span class="sidebar__item-label">Leads</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Commerciaux</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span class="sidebar__item-label">Newsletters</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="sidebar__item-label">Analyse</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Développement</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5.2-5.2"/></svg><span class="sidebar__item-label">Étude de faisabilité</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg><span class="sidebar__item-label">Assistant expansion</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Agences</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span class="sidebar__item-label">Emplacements</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg><span class="sidebar__item-label">Localisations</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sidebar__item-label">Réseau</span></button>
+        </div>
+    </div>
+    <div class="rail__bas">
+      <div class="rail__compte">
+        <div class="rail__compte__txt"><span class="rail__compte__nom">Pierre Boseret</span><span class="rail__compte__role">Siège</span></div>
+      </div>
+      <span class="rail__version">Recrutement · v0102</span>
+    </div>
+  </nav></div>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2>Option B · l’entrée sur fond or pâle</h2>
+    <p class="note">L’entrée entière prend le fond or pâle (#F6E7CE) et l’encre or (#7A5207) tant qu’il y a des nouveaux — elle se voit de loin, même sans la regarder.</p>
+    <div class="paire">
+      <div class="cadre"><span class="etiq">Un autre écran ouvert</span>
+  <nav class="sidebar rail opt-b" data-rail="recrutement" aria-label="Navigation Recrutement">
+    <div class="rail__haut">
+      <div class="sidebar__head"><img class="sidebar__logo" src="../../../app/crm/web/src/../public/img/logo.png" alt="L’Atelier By"></div>
+      <div class="portails">
+        <button type="button" class="portails__btn">
+          <span class="portails__sigle is-active">R</span>
+          <span class="portails__txt"><span class="portails__kicker">Portail</span><span class="portails__nom">Recrutement</span></span>
+          <svg class="portails__chevron" viewBox="0 0 24 24" aria-hidden><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="sidebar__search"><input placeholder="Rechercher partout…" readonly><span class="rail__kbd">Ctrl K</span></div>
+      <button type="button" class="sidebar__action rail__action"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouveau candidat</button>
+    </div>
+    <div class="sidebar__groups rail__groupes">
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Candidats</div>
+          <button type="button" class="sidebar__item is-active"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9"/></svg><span class="sidebar__item-label">Candidats</span><span class="sidebar__count">13</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.3 9.2l6.1-.6z"/></svg><span class="sidebar__item-label">Nouveaux</span><span class="sidebar__count">7</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg><span class="sidebar__item-label">Questionnaires</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg><span class="sidebar__item-label">Rendez-vous</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="sidebar__item-label">Messagerie</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Acquisition</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg><span class="sidebar__item-label">Leads</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Commerciaux</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span class="sidebar__item-label">Newsletters</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="sidebar__item-label">Analyse</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Développement</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5.2-5.2"/></svg><span class="sidebar__item-label">Étude de faisabilité</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg><span class="sidebar__item-label">Assistant expansion</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Agences</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span class="sidebar__item-label">Emplacements</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg><span class="sidebar__item-label">Localisations</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sidebar__item-label">Réseau</span></button>
+        </div>
+    </div>
+    <div class="rail__bas">
+      <div class="rail__compte">
+        <div class="rail__compte__txt"><span class="rail__compte__nom">Pierre Boseret</span><span class="rail__compte__role">Siège</span></div>
+      </div>
+      <span class="rail__version">Recrutement · v0102</span>
+    </div>
+  </nav></div>
+      <div class="cadre"><span class="etiq">L’écran « Nouveaux » ouvert</span>
+  <nav class="sidebar rail opt-b" data-rail="recrutement" aria-label="Navigation Recrutement">
+    <div class="rail__haut">
+      <div class="sidebar__head"><img class="sidebar__logo" src="../../../app/crm/web/src/../public/img/logo.png" alt="L’Atelier By"></div>
+      <div class="portails">
+        <button type="button" class="portails__btn">
+          <span class="portails__sigle is-active">R</span>
+          <span class="portails__txt"><span class="portails__kicker">Portail</span><span class="portails__nom">Recrutement</span></span>
+          <svg class="portails__chevron" viewBox="0 0 24 24" aria-hidden><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="sidebar__search"><input placeholder="Rechercher partout…" readonly><span class="rail__kbd">Ctrl K</span></div>
+      <button type="button" class="sidebar__action rail__action"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouveau candidat</button>
+    </div>
+    <div class="sidebar__groups rail__groupes">
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Candidats</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9"/></svg><span class="sidebar__item-label">Candidats</span><span class="sidebar__count">13</span></button>
+          <button type="button" class="sidebar__item is-active"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.3 9.2l6.1-.6z"/></svg><span class="sidebar__item-label">Nouveaux</span><span class="sidebar__count">7</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg><span class="sidebar__item-label">Questionnaires</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg><span class="sidebar__item-label">Rendez-vous</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="sidebar__item-label">Messagerie</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Acquisition</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg><span class="sidebar__item-label">Leads</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Commerciaux</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span class="sidebar__item-label">Newsletters</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="sidebar__item-label">Analyse</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Développement</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5.2-5.2"/></svg><span class="sidebar__item-label">Étude de faisabilité</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg><span class="sidebar__item-label">Assistant expansion</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Agences</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span class="sidebar__item-label">Emplacements</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg><span class="sidebar__item-label">Localisations</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sidebar__item-label">Réseau</span></button>
+        </div>
+    </div>
+    <div class="rail__bas">
+      <div class="rail__compte">
+        <div class="rail__compte__txt"><span class="rail__compte__nom">Pierre Boseret</span><span class="rail__compte__role">Siège</span></div>
+      </div>
+      <span class="rail__version">Recrutement · v0102</span>
+    </div>
+  </nav></div>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2>Option C · le chiffre seul en or</h2>
+    <p class="note">Le libellé ne bouge pas ; seul le compteur devient un rectangle or de 6 px (fond #F6E7CE, encre #7A5207). Le plus discret.</p>
+    <div class="paire">
+      <div class="cadre"><span class="etiq">Un autre écran ouvert</span>
+  <nav class="sidebar rail opt-c" data-rail="recrutement" aria-label="Navigation Recrutement">
+    <div class="rail__haut">
+      <div class="sidebar__head"><img class="sidebar__logo" src="../../../app/crm/web/src/../public/img/logo.png" alt="L’Atelier By"></div>
+      <div class="portails">
+        <button type="button" class="portails__btn">
+          <span class="portails__sigle is-active">R</span>
+          <span class="portails__txt"><span class="portails__kicker">Portail</span><span class="portails__nom">Recrutement</span></span>
+          <svg class="portails__chevron" viewBox="0 0 24 24" aria-hidden><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="sidebar__search"><input placeholder="Rechercher partout…" readonly><span class="rail__kbd">Ctrl K</span></div>
+      <button type="button" class="sidebar__action rail__action"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouveau candidat</button>
+    </div>
+    <div class="sidebar__groups rail__groupes">
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Candidats</div>
+          <button type="button" class="sidebar__item is-active"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9"/></svg><span class="sidebar__item-label">Candidats</span><span class="sidebar__count">13</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.3 9.2l6.1-.6z"/></svg><span class="sidebar__item-label">Nouveaux</span><span class="sidebar__count">7</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg><span class="sidebar__item-label">Questionnaires</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg><span class="sidebar__item-label">Rendez-vous</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="sidebar__item-label">Messagerie</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Acquisition</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg><span class="sidebar__item-label">Leads</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Commerciaux</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span class="sidebar__item-label">Newsletters</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="sidebar__item-label">Analyse</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Développement</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5.2-5.2"/></svg><span class="sidebar__item-label">Étude de faisabilité</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg><span class="sidebar__item-label">Assistant expansion</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Agences</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span class="sidebar__item-label">Emplacements</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg><span class="sidebar__item-label">Localisations</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sidebar__item-label">Réseau</span></button>
+        </div>
+    </div>
+    <div class="rail__bas">
+      <div class="rail__compte">
+        <div class="rail__compte__txt"><span class="rail__compte__nom">Pierre Boseret</span><span class="rail__compte__role">Siège</span></div>
+      </div>
+      <span class="rail__version">Recrutement · v0102</span>
+    </div>
+  </nav></div>
+      <div class="cadre"><span class="etiq">L’écran « Nouveaux » ouvert</span>
+  <nav class="sidebar rail opt-c" data-rail="recrutement" aria-label="Navigation Recrutement">
+    <div class="rail__haut">
+      <div class="sidebar__head"><img class="sidebar__logo" src="../../../app/crm/web/src/../public/img/logo.png" alt="L’Atelier By"></div>
+      <div class="portails">
+        <button type="button" class="portails__btn">
+          <span class="portails__sigle is-active">R</span>
+          <span class="portails__txt"><span class="portails__kicker">Portail</span><span class="portails__nom">Recrutement</span></span>
+          <svg class="portails__chevron" viewBox="0 0 24 24" aria-hidden><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="sidebar__search"><input placeholder="Rechercher partout…" readonly><span class="rail__kbd">Ctrl K</span></div>
+      <button type="button" class="sidebar__action rail__action"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nouveau candidat</button>
+    </div>
+    <div class="sidebar__groups rail__groupes">
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Candidats</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9"/></svg><span class="sidebar__item-label">Candidats</span><span class="sidebar__count">13</span></button>
+          <button type="button" class="sidebar__item is-active"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.3 9.2l6.1-.6z"/></svg><span class="sidebar__item-label">Nouveaux</span><span class="sidebar__count">7</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg><span class="sidebar__item-label">Questionnaires</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg><span class="sidebar__item-label">Rendez-vous</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span class="sidebar__item-label">Messagerie</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Acquisition</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg><span class="sidebar__item-label">Leads</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Commerciaux</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span class="sidebar__item-label">Newsletters</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="sidebar__item-label">Analyse</span></button>
+        </div>
+        <div class="sidebar__group">
+          <div class="sidebar__group-label">Développement</div>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5.2-5.2"/></svg><span class="sidebar__item-label">Étude de faisabilité</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></svg><span class="sidebar__item-label">Assistant expansion</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/></svg><span class="sidebar__item-label">Agences</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg><span class="sidebar__item-label">Emplacements</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg><span class="sidebar__item-label">Localisations</span></button>
+          <button type="button" class="sidebar__item"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sidebar__item-label">Réseau</span></button>
+        </div>
+    </div>
+    <div class="rail__bas">
+      <div class="rail__compte">
+        <div class="rail__compte__txt"><span class="rail__compte__nom">Pierre Boseret</span><span class="rail__compte__role">Siège</span></div>
+      </div>
+      <span class="rail__version">Recrutement · v0102</span>
+    </div>
+  </nav></div>
+    </div>
+  </section>
+</div>
+</body>
+</html>
