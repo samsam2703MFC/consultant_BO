@@ -141,7 +141,7 @@ export interface NouvellePubProps {
   onSuivi: (id: string) => void
   onAutre: () => void
   onDupliquer: (w: Assistant) => void
-  /** « Partir d’une idée » : le community manager monte la campagne (01/01/2027). */
+  /** « Partir d’une idée » : le spécialiste marketing monte la campagne (01/01/2027). */
   onAgent?: (pour: 'magasin' | 'magasins' | 'marque') => void
   /** Une campagne a été copiée telle quelle chez Meta : l’assistant se ferme, la liste se relit. */
   onCopiee?: (message: string) => void
@@ -1101,7 +1101,7 @@ function raccourcis(debut: string): [string, string][] {
  * Rien n'est décoratif : le nombre de campagnes reprenables est compté sur la liste réelle, celui des campagnes
  * copiables aussi, et l'avertissement du bas n'apparaît que si Meta a vraiment signalé quelque chose sur le compte
  * (la note que `metacampagnes.php` pose à la récupération). Aucun des trois chemins n'est un écran de plus : 1 ouvre
- * le bloc de reprise déjà là, 2 appelle la duplication native de Meta, 3 ouvre le community manager.
+ * le bloc de reprise déjà là, 2 appelle la duplication native de Meta, 3 ouvre le spécialiste marketing.
  */
 const POUR_QUI: ['magasin' | 'magasins' | 'marque', string, 'boutique' | 'reseau'][] = [
   ['magasin', 'Un magasin', 'boutique'],
@@ -1205,7 +1205,7 @@ function ParOuCommencer({
 
         <button type="button" className="npub__chemin" onClick={() => onAgent?.(pour)} disabled={!onAgent}>
           <span className="npub__chemin-n">3</span>
-          <b>Partir d’une idée, avec le community manager</b>
+          <b>Partir d’une idée, avec le spécialiste marketing</b>
           <span>Il pose quelques questions, puis propose tout : objectif, public, budget par magasin, textes FR et NL.</span>
           <span className="npub__petit npub__bordeaux">conseillé si vous partez de zéro</span>
         </button>

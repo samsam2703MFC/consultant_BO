@@ -159,9 +159,15 @@ jobs:
         run: |
           # --no-owner/--no-group : le code arrive à root, pas à l'utilisateur
           # du runner GitHub (uid 1001), qui pourrait exister sur le serveur.
+          # docs/ (02/01/2027) : 12 Mo de maquettes et de captures, dont 9,6 Mo d'images. Rien ne les lit à
+          # l'exécution — la régie sert public/, pas docs/ — et le disque du serveur (25 Go) s'est rempli à 100 %
+          # le 02/01 au matin, tuant Apache. Même raison que l'exclusion du cockpit (PR #818) : elles restent dans
+          # Git, pas sur la machine. Ce rsync n'a pas de --delete : celles déjà livrées sont retirées par
+          # l'étape suivante.
           rsync -az --no-owner --no-group \
             --exclude '.git' --exclude '.github' --exclude 'data' --exclude '/node_modules/' \
             --exclude '/public/media/' --exclude '/public/surprise/' --exclude '/public/anim/' \
+            --exclude '/docs/' \
             -e "$SSH" \
             ./ "$SRV_USER@$SRV_HOST:${DEPLOY_PATH}/"
           # node_modules : copie EXACTE (--delete limité à ce dossier, qui ne
@@ -169,6 +175,27 @@ jobs:
           rsync -az --delete --no-owner --no-group \
             -e "$SSH" \
             ./node_modules/ "$SRV_USER@$SRV_HOST:${DEPLOY_PATH}/node_modules/"
+
+      - name: Retirer le docs/ resté du temps où il était copié
+        # Le rsync ci-dessus ne copie plus docs/ mais n'a pas de --delete : les 12 Mo livrés avant
+        # le 02/01/2027 restaient sur un disque de 25 Go qui s'était rempli à 100 % ce matin-là.
+        # Cette étape les retire, et ne fait rien les fois suivantes. Elle ne touche à rien si le
+        # chemin n'est pas celui de la régie : un DEPLOY_PATH vide ou mal réglé effacerait autre chose.
+        run: |
+          $SSH "$SRV_USER@$SRV_HOST" 'bash -s' <<SIGNAGE_DOCS || echo "::warning::le docs/ de la régie n'a pas pu être retiré — le reste est livré"
+          d="${DEPLOY_PATH}"
+          case "\$d" in /var/www/?*) ;; *) echo "chemin inattendu (\$d) : rien retiré"; exit 0 ;; esac
+          [ -f "\$d/server/index.js" ] || { echo "\$d ne ressemble pas à la régie : rien retiré"; exit 0; }
+          if [ -d "\$d/docs" ]; then
+            echo "à retirer : \$(du -sh "\$d/docs" | cut -f1)"
+            rm -rf "\$d/docs"
+            [ -d "\$d/docs" ] && { echo "::error::\$d/docs est toujours là"; exit 1; }
+            echo "docs/ retiré."
+          else
+            echo "pas de docs/ sur le serveur : rien à faire."
+          fi
+          df -h / | tail -1
+          SIGNAGE_DOCS
 
       - name: Rendu des stories — ffmpeg et Chromium sur le serveur (une panne est dite, la régie reste livrée)
         # Stories Facebook / Instagram (server/story-render.js) : un Chromium sans écran rejoue le film en 1080 × 1920,

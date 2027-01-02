@@ -26,6 +26,7 @@ final class MediaRepository
 
     private const SELECT = <<<'SQL'
         SELECT m.id, m.kind, m.file_path, m.thumb_path, m.web_path, m.mime, m.bytes, m.width, m.height, m.sha256,
+               m.duration_ms, m.origin_media_id, m.clip_from_ms, m.clip_to_ms, og.name AS origin_name,
                m.name, m.cutout, m.source, m.created_at, m.updated_at, m.archived_at,
                m.category_code, c.label AS category_label,
                m.subcategory_code, sc.label AS subcategory_label,
@@ -39,6 +40,7 @@ final class MediaRepository
           LEFT JOIN mar_offer_item     oi ON oi.id   = m.offer_item_id
           LEFT JOIN mar_shop           sh ON sh.id   = m.shop_id
           LEFT JOIN mar_media_tfb      tf ON tf.media_id = m.id AND tf.status = 'sent'
+          LEFT JOIN mar_media          og ON og.id   = m.origin_media_id
         SQL;
 
     /**
@@ -432,10 +434,19 @@ final class MediaRepository
             $params['f_shopOrNetwork'] = $filters['shopOrNetwork'];
         }
         // Les étiquettes : l'image porte cette valeur dans la famille.
-        foreach (['moment' => 'moment', 'usage' => 'usage', 'product' => 'produit', 'tag' => 'libre'] as $key => $family) {
+        foreach (['moment' => 'moment', 'usage' => 'usage', 'movement' => 'mouvement', 'product' => 'produit', 'tag' => 'libre'] as $key => $family) {
             if (array_key_exists($key, $filters)) {
+                // Une valeur, ou plusieurs (01/01/2027 : le tiroir de la régie demande les trois
+                // mouvements d'un coup). La liste est déjà validée par le contrôleur.
+                $v = $filters[$key];
+                if (is_array($v)) {
+                    $noms = [];
+                    foreach (array_values($v) as $i => $x) { $noms[] = ':f_' . $key . '_' . $i; $params['f_' . $key . '_' . $i] = $x; }
+                    $where[] = sprintf('EXISTS (SELECT 1 FROM mar_media_tag ft WHERE ft.media_id = m.id AND ft.family = \'%s\' AND ft.value IN (%s))', $family, implode(', ', $noms));
+                    continue;
+                }
                 $where[] = sprintf('EXISTS (SELECT 1 FROM mar_media_tag ft WHERE ft.media_id = m.id AND ft.family = \'%s\' AND ft.value = :f_%s)', $family, $key);
-                $params['f_' . $key] = $filters[$key];
+                $params['f_' . $key] = $v;
             }
         }
         // Le format se lit dans la taille : carré à 5 % près.

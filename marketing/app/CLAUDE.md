@@ -68,6 +68,18 @@ ceux de la racine du dépôt.
   médiathèque de TF Buddy (compte admin ; Sam : « ovh n'existe pas, tout est via la médiathèque, api tfbuddy ») : le post
   garde `storyTfbId`, les écrans la lisent par `…/siege/publications/medias/{id}/video|apercu` (renvoi vers un lien signé
   15 min) et Meta reçoit un lien signé demandé à la publication. Relevés J+1 / J+7 (`mar_sa_releve`, tâche `cm` du cron). Lot 1 : story seulement, sans boost.
+- **Le film au trait d'un magasin, publié en story** (01/01/2027, lot 2 de la spec
+  `docs/superpowers/specs/2027-01-01-films-au-trait-community-manager-design.md` de la racine) : « Film au trait »
+  s'ajoute aux sources d'une publication (`SOC_CMPUB_SOURCES`, `film_trait`), à côté de « Vidéo écran magasin » et de
+  « Mon animation ». Le magasin fait son film chez Troop (la régie le rend) et le remet au réseau au clic du franchisé :
+  `POST /integration/franchise/films` (`sfAbFilm` de `api/social/src/agentboutique.php`, jeton de service, gate
+  « Avec Trooper ») — la vidéo reçue n'est qu'une ADRESSE de la régie (`socCmPubRenduRegie` en tire le numéro du rendu),
+  le MP4 est repris **chez la régie** et versé dans la médiathèque de TF Buddy, et la story part « À valider » avec sa
+  validation du franchiseur (`mar_sa_validation`), exactement comme celles du siège : `socCmPubStoryPost` et
+  `socCmPubValidationDemander` (extraits de `socCmPubSoumettre`) servent les deux. Facebook seul (Instagram reste au
+  siège), sans boost, rien dans la file : c'est l'approbation qui l'y met. La clé `film:<n° chez Troop>` est gardée dans
+  `post.filmCle` : jamais deux stories pour le même film. Le jour est le premier que le calendrier du réseau ouvre à ce
+  magasin, à l'heure du réseau. Côté magasin : `panel/CLAUDE.md` › « Le film au trait du magasin ».
 - **La carte du post : textes, place du texte, photo ou animation** (18/12/2026, maquette
   `docs/maquettes/carte-post-textes-animation/`, spec `docs/superpowers/specs/2026-12-18-carte-post-textes-positions-animation-design.md`
   de la racine) : dans `CarteSiege.tsx` (siège et magasin), les quatre textes du visuel (`textes` de la proposition,
@@ -79,6 +91,61 @@ ceux de la racine du dépôt.
   la médiathèque de TF Buddy (catégorie « Posts animés ») jusqu'à 36 h avant (tâche `cm` du cron) et Facebook le reçoit
   par `/{page}/videos` (lien signé). Instagram garde la photo ; sans vidéo à l'heure (150 s d'attente, trois rendus
   manqués), le post part en photo et `anime.erreur` dit pourquoi.
+- **Les mouvements de la médiathèque, et ce que le Social en fait** (01/01/2027, demandes de Sam : « récupérer des
+  morceaux de film dans la médiathèque et des illustrations dynamiques dans la médiathèque » et « générer dans le
+  social des posts et des animations et des mini-films en fonction des films de la médiathèque » ; spec
+  `docs/superpowers/specs/2027-01-01-films-au-trait-community-manager-design.md` de la racine, §9, lot 3) :
+  - **La médiathèque sait ce qui bouge** : une famille d'étiquettes `mouvement` (`mini-film`, `illustration-animee`,
+    `morceau`, `image-de-film`, **un seul à la fois**), la durée LUE DANS LE FICHIER au dépôt (`MediaStore::videoInfo`,
+    un lecteur ISO BMFF sans ffmpeg ; `php api/bin/mesurer-videos.php` rattrape les vidéos d'avant) et, pour ce qui
+    sort d'un autre média, son origine (`origin_media_id`, `clip_from_ms`, `clip_to_ms`). Migration
+    `db/migrations/067_mediatheque_mouvements.sql`. L'écran : un filtre « Mouvement » (et « Tout ce qui bouge »), la
+    durée sur la vignette, la ligne « Mouvement » des étiquettes, et « En faire… » sur la fiche d'une vidéo
+    (`src/views/media/EnFaire.tsx`) — une image du film, un morceau, un mini-film.
+  - **Trois sorties dans le Social, et pas une de plus** (`api/social/src/films.php`, routes `/siege/films…` ; le
+    client `src/lib/social/api-films.ts`, et nulle part ailleurs) : un POST (l'image d'un instant devient le fond du
+    visuel, versée une fois en photo `image-de-film` — on ne la refabrique pas à chaque aperçu), une ANIMATION (le
+    film glisse SOUS le SVG animé, la régie le met dessous au rendu ; le post garde sa photo pour Instagram et sa
+    vidéo pour Facebook), un MINI-FILM (2 à 4 morceaux bout à bout, 5 s au plus, rendus par la régie et reversés).
+    La carte du post porte `fondFilm` (`CarteSiege.tsx`, ligne « Le fond »). Captures des écrans LIVRÉS, avant et
+    après, prises le 02/01/2027 : `docs/maquettes/films-mediatheque-social/` — « Créer un post » (images 12 à 19) et
+    « Monter un mini-film », le panneau « En faire… » de la fiche d'une vidéo (images 20 à 29, les deux gardes
+    comprises : quatre morceaux et cinq secondes à l'écran, le produit refusé en 422 par l'API).
+  - **Le produit n'est jamais dans le film** (§9.4) : un montage dont un morceau porte une étiquette `produit` est
+    refusé en 422, avec la phrase qui le dit ; le reste est dit à l'écran, parce qu'aucun serveur ne voit ce qu'une
+    image montre. Le produit se pose par-dessus, en VRAIE photo (règle du 27/12/2026). **Rien ne part sans le clic** :
+    ces routes fabriquent et rangent, elles ne publient pas.
+  - La coupe, le montage et l'extraction d'un instant sont faits par la RÉGIE (`signage/`, routes internes
+    `/api/v1/films-trait/…`) : il n'y a pas de second moteur vidéo ici. Registre : `docs/API_REGISTRY.md`.
+  - **Déposer un film, le morceler, le taguer, l'envoyer** (01/01/2027, Sam : « Rajoute la possibilité de uploader
+    une vidéo, de la morceler, la taguer et l'envoyer vers la médiathèque » ; spec §10, maquette
+    `docs/maquettes/deposer-un-film/`, qui tient aussi les captures de l'écran LIVRÉ, avant et après, prises le
+    02/01/2027) : un bouton « Déposer un film » dans la médiathèque ouvre un assistant à quatre
+    étapes (`src/views/media/DeposerFilm.tsx`, la coquille `.imp__*` de l'assistant d'import) — **Le film · Les
+    morceaux · Les étiquettes · L'envoi**. Le film entier est rangé SANS mouvement (il n'est ni mini-film ni
+    morceau) et remis à la régie comme source (`POST /siege/films/depots`) ; la frise d'une image par seconde
+    (`GET /siege/films/{media}/frise`) sert à choisir les bornes ; le lot coupe, tague, range et envoie en une fois
+    (`POST /siege/films/lots`), chaque morceau rendant sa ligne — **un refus n'arrête pas les autres**. L'envoi chez
+    TF Buddy se fait par `POST /api/v1/marketing/media-assets/{id}/tfbuddy` (`MediaTfbService::pushOne`), la forme qui
+    passe depuis le 12/12/2026 ; un refus de TF Buddy est une réponse, pas une panne, et l'écran la montre.
+    « Il montre » liste les produits du WEBSHOP, pas une case à cocher : c'est le seul vocabulaire que la médiathèque
+    accepte, et sans lui la garde du mini-film (§9.4) n'aurait rien à lire.
+  - **La taille d'un film déposé suit le serveur** : `MediaStore::videoMaxBytes()` prend le plus grand des 45 Mio
+    historiques et de ce que `post_max_size` accepte, moins une marge. C'est PHP qui refuse un corps trop gros avant
+    que le code le voie : pour des films plus lourds on relève `post_max_size` et `memory_limit` dans la configuration
+    PHP du serveur, et la médiathèque suit toute seule. TF Buddy, lui, plafonne un fichier à 40 Mo : ce sont les
+    morceaux qui partent, pas le film entier.
+- **Les campagnes publicitaires montées depuis le module** (01/01/2027, maquettes
+  `docs/maquettes/assistant-campagnes-pub/` et `docs/maquettes/agent-marketing-campagnes-pub/`, spec
+  `docs/superpowers/specs/2027-01-01-campagnes-pub-agent-cm-design.md` de la racine) : trois chemins à l'étape 1 de
+  « Nouvelle publicité » — reprendre une campagne (même une de l'agence, relue chez Meta : `api/social/src/pubreprise.php`),
+  la copier telle quelle (duplication native Meta, en pause), ou **partir d'une idée avec l'agent**
+  (`api/social/src/pubagent.php`, `src/views/social/PanneauMktPub.tsx`) : sept questions, une à la fois, puis la
+  campagne créée **en pause** chez Meta par le chemin de l'assistant (`socAdCreate`, contrôles `socPubControles`,
+  `spec.parAgent = MET-22`). **Le siège seul.** Qui parle : le **Spécialiste marketing, MET‑22** — « le marketing
+  décide quoi, quand et combien » (Sam, 01/01/2027, corrigeant le lot d'abord codé pour MET‑26) ; le **Community
+  manager, MET‑26**, garde les posts, les stories et les visuels au design system, et c'est à lui que l'agent passe
+  la main à l'étape 4 quand il n'y a pas de publication à reprendre.
 - **« Se connecter avec mon téléphone »** (18/12/2026, maquette `docs/maquettes/passage-portails/`) : sans session,
   `GET …/session` rend `connexion_commune` (l'« aller » du cockpit vers le Marketing, tiré de `pil_api_url` ; null sans
   adresse publiée) et `LoginView` en fait l'action principale, bordeaux ; le compte de l'ERP passe dessous, en blanc.

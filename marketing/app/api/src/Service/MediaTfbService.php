@@ -479,6 +479,40 @@ final class MediaTfbService
         return ['state' => $this->repository->syncState()] + $this->repository->copyCounts();
     }
 
+    /**
+     * Envoie UN média chez TF Buddy, de bout en bout : son plan, les étiquettes qui manquent,
+     * puis le fichier et son classement. C'est ce que fait la boucle de
+     * `api/bin/export-mediatheque-tfbuddy.php`, ramassé pour qu'un écran puisse l'appeler
+     * (01/01/2027, §10 : « l'envoyer vers la médiathèque » depuis « Déposer un film »).
+     *
+     * Ne lève pas quand TF Buddy refuse : le refus est une réponse, pas une panne — l'écran
+     * montre le morceau en échec et garde les autres. Ne lève que si rien n'a pu être tenté
+     * (pas de compte, média inconnu, déjà envoyé).
+     *
+     * @return array{ok:bool, tfbId:?int, duplicate:bool, status:?int, message:string}
+     */
+    public function pushOne(int $id): array
+    {
+        if (!$this->hasAccount) {
+            throw new RuntimeException(self::NO_ACCOUNT);
+        }
+        $rows = $this->repository->pending($id, 1);
+        if ($rows === []) {
+            // Soit il n'existe pas, soit il est archivé, soit il est déjà chez TF Buddy :
+            // dans les trois cas il n'y a rien à envoyer, et ce n'est pas une erreur.
+            return ['ok' => true, 'tfbId' => null, 'duplicate' => true, 'status' => null,
+                'message' => 'rien à envoyer : ce média est archivé, déjà versé, ou inconnu'];
+        }
+        $row = $rows[0];
+
+        $distant = $this->remoteState();
+        $connu   = self::knownVocabulary($distant['vocabulary'], $this->studioReferences());
+        $plan    = $this->plan($row, $connu);
+        $tagIds  = $this->ensureTags($plan['freeTags'], $distant['tags']);
+
+        return $this->send($row, $plan, $tagIds);
+    }
+
     /** @return list<array<string,mixed>> */
     public function pending(?int $only, int $limit): array
     {

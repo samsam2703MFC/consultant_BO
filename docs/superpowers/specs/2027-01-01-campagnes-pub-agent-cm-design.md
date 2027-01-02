@@ -1,4 +1,11 @@
-# Créer et copier une campagne publicitaire avec le Community manager — écarts et choix (01/01/2027)
+# Créer et copier une campagne publicitaire avec l'agent du marketing — écarts et choix (01/01/2027)
+
+> **Corrigé le 01/01/2027, le lot livré.** L'agent est le **Spécialiste marketing (MET‑22)**, pas le Community
+> manager. Sam : « Ce que je voulais dire, l'agent IA responsable marketing, pas le community manager. Le community
+> manager rédige les posts et crée les designs suivant le design system. Le marketing décide quoi, quand et
+> combien. » Son « Met 26 » du matin visait donc le poste marketing. Le nom de ce fichier (`-agent-cm-`) reste celui
+> d'origine, pour ne pas casser les renvois. Maquette avant/après de la correction :
+> `marketing/app/docs/maquettes/agent-marketing-campagnes-pub/`.
 
 Demande de Sam, le 01/01/2027 : « Donne-moi les options possibles dans le module marketing. Dans le module
 marketing, recrée-moi ou adapte-moi les 3 options possibles avec un assistant, si possible un assistant AI qui
@@ -11,8 +18,11 @@ Maquette validée : `marketing/app/docs/maquettes/assistant-campagnes-pub/`.
 
 Répondu en trois mots — « Met 26 / créer en pause / siège » :
 
-1. **L'agent est le Community manager, MET-26.** Celui qui tient déjà Facebook et la publication FB/IG dans ce
-   module (`cmpublication.php`, `PanneauCm.tsx`). Pas le Spécialiste marketing MET-22.
+1. **L'agent est le Spécialiste marketing, MET-22** (corrigé le jour même ; voir l'encadré en tête). Il reprend le
+   patron de l'agent du Community manager — une question à la fois (`cmpublication.php`, `PanneauCm.tsx`) — avec son
+   portrait à lui. Le partage : le marketing décide quoi, quand et combien ; le community manager rédige les posts
+   et fait les visuels, donc c'est à lui que l'agent passe la main à l'étape 4 quand il n'y a pas de publication à
+   reprendre.
 2. **Il crée la campagne en pause chez Meta.** Il ne s'arrête pas au récapitulatif : il passe les contrôles de
    l'étape 6, puis crée campagne, ensembles et publicités avec `status: PAUSED`. Le siège réveille.
 3. **Le siège seul.** Pas de création depuis l'espace boutique ; le budget par magasin
@@ -64,8 +74,8 @@ options) ; les montants restent **en złotys, sans conversion**.
 Lot 1 — `api/social/src/pubreprise.php` : `GET /pub/reprise/{id}` et `POST /pub/copier`, plus l'ouverture de
 « Repartir d'une pub existante » aux campagnes de l'agence et le bouton de copie fidèle.
 
-Lot 2 — `api/social/src/pubagent.php` et `src/views/social/PanneauCmPub.tsx` : le Community manager, sept questions,
-création en pause. Trois choses que le code a apprises en chemin, et qui n'étaient pas dans la maquette :
+Lot 2 — `api/social/src/pubagent.php` et `src/views/social/PanneauMktPub.tsx` : l'agent, sept questions, création en
+pause. (Codé d'abord pour le Community manager, basculé sur le Spécialiste marketing le jour même.) Trois choses que le code a apprises en chemin, et qui n'étaient pas dans la maquette :
 
 - **Le ciblage entier est lisible** chez Meta (l'import ne demandait que la zone) : la maquette disait faux, elle est
   corrigée.

@@ -78,7 +78,11 @@ jobs:
       - name: Contrôler la syntaxe avant de livrer
         run: |
           fail=0
-          bash -n shared/bin/deploy.sh || { echo "::error title=deploy.sh::syntaxe shell invalide"; fail=1; }
+          # Tous les scripts shell du partagé, pas seulement deploy.sh (02/01/2027 : bin/apache_veille.sh,
+          # lancé par cron toutes les 2 minutes, ne passe jamais par ici autrement).
+          for f in shared/bin/*.sh; do
+            bash -n "$f" || { echo "::error file=$f::syntaxe shell invalide"; fail=1; }
+          done
           for f in $(find */src */public -name '*.php'); do
             php -l "$f" >/dev/null || { echo "::error file=$f::syntaxe PHP invalide"; fail=1; }
           done
@@ -164,7 +168,15 @@ jobs:
           # marketing/app (l'application Marketing, entrée dans le dépôt le 09/12/2026) a sa propre livraison
           # (.github/workflows/marketing-ci.yml, vers /var/www/html/marketing) : elle ne part pas avec le cockpit.
           # Le Recrutement (recrutement/, le CRM, entré le 12/12/2026) a la sienne aussi : .github/workflows/recrutement-deploy.yml.
-          tar -czf - --exclude='.git' --exclude='node_modules' --exclude='.deployenv' --exclude='./marketing/app' --exclude='./recrutement' . \
+          # Les captures des maquettes et des audits (02/01/2027) : 1,7 Go d'images sous les docs/ des domaines,
+          # dont 1,1 Go dans panel/docs/maquettes. Elles partaient deux fois sur un disque de 25 Go — la copie du
+          # dépôt (/opt/consulant_bo_src) puis le site livré — et l'ont rempli à 100 % : Apache est mort à 04:52 et
+          # la livraison s'arrêtait avant de copier. Rien ne les lit à l'exécution (seulement des commentaires) et
+          # deploy.sh ne lance aucun test sur le serveur : elles restent dans Git, pas sur la machine. Les bancs PHP
+          # des maquettes, eux, partent toujours. Le rsync --delete de deploy.sh retire du serveur celles déjà là.
+          tar -czf - --exclude='.git' --exclude='node_modules' --exclude='.deployenv' --exclude='./marketing/app' --exclude='./recrutement' \
+            --exclude='*/docs/*.png' --exclude='*/docs/*.jpg' --exclude='*/docs/*.jpeg' --exclude='*/docs/*.webp' \
+            --exclude='*/docs/*.gif' --exclude='*/docs/*.mp4' --exclude='*/docs/*.pdf' . \
             | sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
                 "rm -rf ${SRC_DIR} && mkdir -p ${SRC_DIR} && tar -xzf - -C ${SRC_DIR}"
 
@@ -387,6 +399,13 @@ jobs:
           rc=$(curl -H "X-Recette: ${RECETTE}" -s -o /dev/null -w '%{http_code}' --max-time 120 "${APP_BASE_S}/api/cockpit/dashboard/boite/automatisations?shop=4")
           case "$rc" in 200|401|409) echo "OK  /dashboard/boite/automatisations?shop=4 → $rc" ;;
             *) echo "::error::/api/cockpit/dashboard/boite/automatisations répond HTTP $rc (200, 401 ou 409 attendu)"; fail=1 ;; esac
+
+          # L'adresse des investisseurs (02/01/2027, shared/bin/invest_adresse.sh), certificat vérifié. Un avertissement
+          # seulement : elle dépend du DNS, et le cockpit ne doit pas paraître en panne pour elle.
+          for t in "invest/ 200" "invest/api/cockpit/invest/public 200" "invest/api/cockpit/invest/espace 401" "invest/api/cockpit/stores 404" "consulant_bo/ 302"; do
+            set -- $t; rc=$(curl -s -o /dev/null -m 30 -w '%{http_code}' "https://invest.atelierby.be/$1" || true)
+            if [ "$rc" = "$2" ]; then echo "OK  https://invest.atelierby.be/$1 → $rc"; else echo "::warning::https://invest.atelierby.be/$1 répond $rc ($2 attendu)"; fi
+          done
 
           [ "$fail" = "0" ] && echo "Recette publique OK — cockpit en ligne sur ${APP_BASE}/"
           exit $fail

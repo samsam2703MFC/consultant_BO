@@ -454,7 +454,7 @@
     $('#puces').innerHTML = p.join('');
     let h = '';
     (q.actions || []).filter(a => a.statut === 'attente').forEach(a => { h += carteAction(a); });
-    h += graphiques(q) + affiches(q);
+    h += graphiques(q) + affiches(q) + films(q);
     if (f.detail) h += `<details class="carte detail" open><summary>Le détail</summary>${md(f.detail)}</details>`;
     if (f.equipe) h = carteEquipe(f.equipe) + h;
     $('#sous-bulle').innerHTML = h;
@@ -484,6 +484,18 @@
     return (q.actions || []).filter(a => a.genre === 'affiche').map(a => `<div class="carte detail affiche"><b>${esc((a.affiche && a.affiche.titre) || a.titre)}</b>
       <a href="api/affiche.php?id=${a.id}&f=pdf" target="_blank" rel="noopener"><img src="api/affiche.php?id=${a.id}&f=png" alt="Aperçu de l'affiche" loading="lazy"></a>
       <div class="btns"><a class="btn fonce" href="api/affiche.php?id=${a.id}&f=pdf&telecharger=1">Télécharger le PDF (A4)</a></div></div>`).join('');
+  }
+  // Les films au trait de la réponse (outil preparer_film, 01/01/2027) : le film se
+  // regarde ici même (la régie le sert), et sa version légère se télécharge pour Facebook.
+  function films(q) {
+    return (q.actions || []).filter(a => a.genre === 'film' && a.film && a.film.url).map(a => `<div class="carte detail film">
+      <b>${esc((a.film.phrase && a.titre) || a.titre)}</b>
+      <video src="${esc(a.film.url)}"${a.film.apercu ? ` poster="${esc(a.film.apercu)}"` : ''} controls playsinline preload="none"
+        style="width:100%;max-width:280px;border-radius:12px;display:block;margin:8px auto;background:#F5EFE4"></video>
+      ${a.film.phrase ? `<p style="margin:6px 0">${esc(a.film.phrase)}</p>` : ''}
+      <small>1080 × 1920${a.film.duree ? ' · ' + String(a.film.duree).replace('.', ',') + ' s' : ''} · rien n'est publié</small>
+      <div class="btns"><a class="btn fonce" href="${esc(a.film.url)}" download target="_blank" rel="noopener">Télécharger le film</a>${
+        a.film.url_leger ? `<a class="btn" href="${esc(a.film.url_leger)}" download target="_blank" rel="noopener">Version Facebook (720 × 1280)</a>` : ''}</div></div>`).join('');
   }
   // Les graphiques de la réponse (outil graphique, graphique.js).
   function graphiques(q) { return window.TroopGraphique ? (q.actions || []).filter(a => a.genre === 'graphique').map(a => TroopGraphique.carte(a)).join('') : ''; }
@@ -639,7 +651,7 @@
       <p style="font:500 16px/1.5 var(--font-ui)">${esc(q.parole || '')}</p>
       <div class="btns"><button class="btn" data-redire="${q.id}">▶ Réécouter</button></div>
       ${(q.actions || []).filter(a => a.statut === 'attente').map(carteAction).join('')}
-      ${graphiques(q)}${affiches(q)}
+      ${graphiques(q)}${affiches(q)}${films(q)}
       ${q.detail ? md(q.detail) : ''}
       ${(q.sources || []).length ? '<h2 class="sec">Sources</h2><div class="puces" style="justify-content:flex-start">' + q.sources.map(s => `<span class="puce src">${esc(s)}</span>`).join('') + '</div>' : ''}`);
     $('[data-redire]').onclick = () => { Voix.stop(); Voix.dire(q.parole || '', 'parle'); };

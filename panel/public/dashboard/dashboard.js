@@ -6200,7 +6200,7 @@
     const part = B.budget > 0 ? B.reste / B.budget : 0, etat = B.epuise ? ' vide' : (part <= 0.2 ? ' bas' : '');
     const t = B.epuise ? `<b>Budget IA de ${esc(B.moisNom)} épuisé</b>`
       : `Budget IA <span class="b"><i style="width:${Math.max(0, Math.min(100, Math.round(part * 100)))}%"></i></span> <b>reste ${nf(Math.max(0, Math.floor(B.reste)), 0)}\u00a0€</b> sur ${iaEuros(B.budget)}`;
-    const D = B.detail, lignes = D ? [['Questions aux agents', D.questions], ['Posts écrits avec Trooper', D.textes], ['Publicité des posts', D.pub], ['Voix et écoute', D.voix || 0], ['Affiches', D.affiches || 0]].map(([l, v]) => `<tr><td>${l}</td><td>${iaEuros(v)}</td></tr>`).join('') : '';
+    const D = B.detail, lignes = D ? [['Questions aux agents', D.questions], ['Posts écrits avec Trooper', D.textes], ['Publicité des posts', D.pub], ['Voix et écoute', D.voix || 0], ['Affiches', D.affiches || 0], ['Films', D.films || 0]].map(([l, v]) => `<tr><td>${l}</td><td>${iaEuros(v)}</td></tr>`).join('') : '';
     const bulle = `<span class="bulle" role="tooltip">Le budget IA de votre magasin pour ${esc(B.moisNom)}. Il repart à ${iaEuros(B.budget)} le ${esc(B.revient)}.
       <table>${lignes}<tr class="m"><td>Utilisé en ${esc(B.moisNom)}</td><td>${iaEuros(B.depense)}</td></tr></table></span>`;
     return `<span class="jb${etat}" tabindex="0" aria-label="${esc(B.epuise ? iaFermeTexte(B) : 'Budget IA : reste ' + Math.max(0, Math.floor(B.reste)) + ' euros sur ' + Math.round(B.budget))}">${t}${bulle}</span>`;
@@ -8792,6 +8792,130 @@
     const S2 = r.sources || [];
     return S2.length ? `<p class="ia-srcs"><span>Lu dans le manuel :</span>${S2.map(s => `<b title="${esc(s.type + ' · version ' + s.version + ' · ' + s.statut)}">${s.code ? esc(s.code) + ' · ' : ''}${esc(s.titre)}${/brouillon|valider/.test(s.statut) ? ` <em>${esc(s.statut.replace(' (pas encore relu)', ''))}</em>` : ''}</b>`).join('')}</p>` : '';
   }
+  /* --- Le film au trait du community manager (01/01/2027, Sam : « les illustrations animées comme dans Red Bull »,
+   * « Oui, fais le lot 2 » ; maquette docs/maquettes/films-au-trait, validée) ------------------------------------------
+   * L'onglet « Le film » du travail du community manager. Le gérant CHOISIT dans ce qu'on lui propose — un produit de sa
+   * gamme, une illustration au trait de la marque, une couleur de la charte — et dit en une phrase ce qu'il veut ; Troop
+   * compose le film, la régie des écrans le rend en MP4 1080 × 1920, avec sa version légère pour Facebook.
+   * Le magasin ne règle rien du réseau (ni la durée, ni le nombre de scènes, ni le décor IA, pas encore ouvert).
+   * Rien n'est publié : « Publier en story » est LE CLIC DU FRANCHISÉ, et le réseau valide chaque post un par un.
+   * Routes : GET /assistant/magasin/film/choix, POST /assistant/magasin/film, POST …/film/story,
+   * GET …/film/fichier?f=mp4|leger|apercu (src/assistant_film.php). « Mettre à l'écran du magasin » est le lot 3.
+   */
+  const IAF = { shop: null, ch: null, enCours: false, err: '', produit: -1, trait: '', couleur: '', demande: '', fait: null, envoi: {}, ouvert: 0 };
+  const iafVisible = a => !!(a && a.id === IAP_CM && !estMobile());
+  function iafCharger(sid) {
+    if (IAF.shop === sid && (IAF.ch || IAF.enCours)) { return; }
+    IAF.shop = sid; IAF.ch = null; IAF.err = ''; IAF.produit = -1; IAF.trait = ''; IAF.couleur = ''; IAF.fait = null;
+    lire('/assistant/magasin/film/choix?shop=' + sid).then(d => {
+      IAF.ch = d || null;
+      if (d && d.couleurDefaut) { IAF.couleur = d.couleurDefaut; }
+      if (d && (d.traits || []).length) { IAF.trait = d.traits[0].fichier; }
+      if (d && d.budget) { iaBudgetRecu(d.budget); }
+      if (d && (d.films || []).length) { IAF.fait = d.films[0]; }
+    }).catch(e => { IAF.err = e.message || 'Les choix du film n’ont pas pu être lus.'; })
+      .then(() => { if (IA.onglet === 'film') { iaRendre(); } });
+  }
+  /** L'adresse d'un fichier du film (le MP4, sa version légère, son image) : le serveur le relaie de Troop. */
+  const iafLien = (f, dl) => API + '/assistant/magasin/film/fichier?shop=' + IAF.shop + '&film=' + (IAF.fait ? IAF.fait.film : 0) + '&f=' + f + (dl ? '&dl=1' : '');
+  function iafBloc() {
+    const C = IAF.ch;
+    if (IAF.err) { return `<div class="ia-film"><p class="ia-film-ko">${esc(IAF.err)}</p><p><button type="button" class="db-btn" data-iafrelire>Réessayer</button></p></div>`; }
+    if (!C) { return '<div class="ia-film"><p class="ia-film-m">Je prépare vos choix…</p></div>'; }
+    if (!C.lu) { return '<div class="ia-film"><p class="ia-film-m">Le community manager ne peut pas faire de film pour l’instant : la régie des écrans ne répond pas. Réessayez dans un moment.</p><p><button type="button" class="db-btn" data-iafrelire>Réessayer</button></p></div>'; }
+    const nom = (S.shops.find(s => +s.id === +IAF.shop) || {}).nom || '';
+    const court = nom.split(/\s+-\s+/).pop().trim();
+    const P = C.produits || [], p = P[IAF.produit] || null;
+    return `<div class="ia-film">
+      <h4 class="ia-film-h">Un film pour ${esc(court || 'votre magasin')}</h4>
+      <p class="ia-film-m">Le film est au trait du design system : l’illustration se dessine, la photo du produit se pose dessus, elle n’est jamais redessinée.</p>
+      <section class="ia-film-s"><h5>Le produit</h5>
+        ${P.length ? `<div class="ia-film-pr">${P.map((x, i) => `<button type="button" class="${i === IAF.produit ? 'on' : ''}" data-iafpr="${i}"><b>${esc(x.nom)}</b><span>${esc([x.prix, x.gamme].filter(Boolean).join(' · '))}</span></button>`).join('')}</div>`
+      : '<p class="ia-film-m">Aucun produit de votre gamme n’a de photo pour l’instant : le film se fait alors sans produit, au trait seul.</p>'}
+      </section>
+      <section class="ia-film-s"><h5>L’illustration au trait</h5>
+        <div class="ia-film-tr">${(C.traits || []).slice(0, 12).map(t => `<button type="button" class="${t.fichier === IAF.trait ? 'on' : ''}" data-iaftr="${esc(t.fichier)}">${esc(t.nom || t.fichier)}</button>`).join('')}</div>
+        ${(C.traits || []).length > 12 ? `<p class="ia-film-m">${(C.traits || []).length} illustrations au trait en tout.</p>` : ''}
+      </section>
+      <section class="ia-film-s"><h5>La couleur du trait</h5>
+        <div class="ia-film-co">${(C.couleurs || []).map(c => `<button type="button" class="${c.hex === IAF.couleur ? 'on' : ''}" data-iafco="${esc(c.hex)}" title="${esc(c.nom)}"><i style="background:${esc(c.hex)}"></i><span>${esc(c.nom)}</span></button>`).join('')}</div>
+      </section>
+      <section class="ia-film-s"><h5>Le décor</h5>
+        <div class="ia-film-de"><button type="button" class="on" disabled>Aucun · fond crème</button><button type="button" disabled title="${esc((C.decor || {}).raison || '')}">Un décor IA</button></div>
+        ${(C.decor || {}).ouvert ? '' : `<p class="ia-film-m">${esc((C.decor || {}).raison || 'Le décor IA n’est pas encore ouvert : le film se fait au trait, sur le fond crème de la marque.')}</p>`}
+      </section>
+      <section class="ia-film-s"><h5>Ce que le film doit dire</h5>
+        <textarea class="ia-film-q" rows="2" maxlength="600" placeholder="« Notre galette des rois est arrivée, à emporter dès ce vendredi »"${iaFerme() || IAF.enCours ? ' disabled' : ''}>${esc(IAF.demande)}</textarea>
+        <p class="ia-film-b"><button type="button" class="db-btn prim" data-iaffaire${iaFerme() || IAF.enCours ? ' disabled' : ''}>${IAF.enCours ? 'Je fais le film…' : 'Faire le film'}</button>
+          <span class="ia-film-m">${C.scenesMax || 3} scènes au plus · ${String(C.dureeMax || 12).replace('.', ',')} s au plus · ${C.largeur || 1080} × ${C.hauteur || 1920}</span></p>
+        ${IAF.enCours ? '<p class="ia-film-m">Il compose les scènes, puis la régie des écrans rend le film. Comptez une à deux minutes.</p>' : ''}
+      </section>
+      ${iafFilmBloc()}
+      <p class="ia-film-m">Rien n’est publié d’ici : « Publier en story » envoie le film au réseau, qui valide chaque post un par un. Le mettre à l’écran du magasin viendra avec la bibliothèque de films.</p>
+    </div>`;
+  }
+  /** Le film rendu : son image, ce qu'il est, et le clic du franchisé. */
+  function iafFilmBloc() {
+    const F = IAF.fait;
+    if (!F) { return ''; }
+    const env = IAF.envoi[F.film] || null, story = F.story || null;
+    return `<section class="ia-film-s ia-film-v"><h5>Le film</h5>
+      <div class="ia-film-r"><a class="ia-film-im" href="${esc(iafLien('mp4'))}" target="_blank" rel="noopener" title="Voir le film"><img src="${esc(iafLien('apercu'))}" width="216" height="384" alt="${esc('Film « ' + (F.titre || '') + ' »')}" loading="lazy"></a>
+        <div class="ia-film-d"><p class="ia-film-t">${esc(F.titre || 'sans titre')}</p>${F.phrase ? `<p class="ia-film-m">${esc(F.phrase)}</p>` : ''}
+          <table class="ia-film-k"><tr><td>Le film</td><td>${String(F.duree).replace('.', ',')} s · ${F.largeur} × ${F.hauteur} · rendu par la régie</td></tr>
+            ${F.leger ? '<tr><td>Pour Facebook</td><td>version légère 720 × 1280</td></tr>' : ''}</table>
+          <p class="ia-film-b"><a class="db-btn" href="${esc(iafLien('mp4', true))}">Télécharger le film</a>${F.leger ? `<a class="db-btn" href="${esc(iafLien('leger', true))}">Version légère</a>` : ''}
+            <button type="button" class="db-btn prim" data-iafstory${story || (env && env.ok) || iaFerme() ? ' disabled' : ''}>${story || (env && env.ok) ? 'Envoyé au réseau' : 'Publier en story'}</button></p>
+          ${story ? `<p class="ia-film-ok">${esc(story.statut || 'Envoyé au réseau, à valider')}${story.quand ? ' · ' + esc(story.quand) : ''}</p>`
+      : env && env.ok ? `<p class="ia-film-ok">${esc(env.statut || 'Envoyé au réseau, à valider')}${env.deja ? ' (déjà envoyé)' : ''} · <button type="button" class="ia-lien" data-iafvoir>Voir dans Réseaux sociaux ›</button></p>`
+        : env && env.err ? `<p class="ia-film-ko">${esc(env.err)}</p>` : ''}
+        </div></div>
+      ${(IAF.ch.films || []).length > 1 ? `<p class="ia-film-m">Vos derniers films : ${(IAF.ch.films || []).map((x, i) => `<button type="button" class="ia-lien${x.film === F.film ? ' on' : ''}" data-iaffilm="${i}">${esc(x.titre || 'film')}</button>`).join(' · ')}</p>` : ''}
+    </section>`;
+  }
+  function iafLier(b) {
+    b.querySelectorAll('[data-iafrelire]').forEach(e => e.addEventListener('click', () => { IAF.shop = null; iafCharger(S.shop); iaRendre(); }));
+    b.querySelectorAll('[data-iafpr]').forEach(e => e.addEventListener('click', () => { const i = +e.dataset.iafpr; IAF.produit = IAF.produit === i ? -1 : i; iaRendre(); }));
+    b.querySelectorAll('[data-iaftr]').forEach(e => e.addEventListener('click', () => { IAF.trait = e.dataset.iaftr; iaRendre(); }));
+    b.querySelectorAll('[data-iafco]').forEach(e => e.addEventListener('click', () => { IAF.couleur = e.dataset.iafco; iaRendre(); }));
+    b.querySelectorAll('[data-iaffilm]').forEach(e => e.addEventListener('click', () => { IAF.fait = (IAF.ch.films || [])[+e.dataset.iaffilm] || IAF.fait; iaRendre(); }));
+    b.querySelectorAll('[data-iafvoir]').forEach(e => e.addEventListener('click', () => allerVers('social', { onglet: 'calendrier' })));
+    const q = b.querySelector('.ia-film-q');
+    if (q) { q.addEventListener('input', () => { IAF.demande = q.value; }); }
+    b.querySelectorAll('[data-iaffaire]').forEach(e => e.addEventListener('click', () => iafFaire()));
+    b.querySelectorAll('[data-iafstory]').forEach(e => e.addEventListener('click', () => iafStory()));
+  }
+  /** Troop compose, la régie rend : une attente longue, un seul film à la fois. */
+  function iafFaire() {
+    const C = IAF.ch;
+    if (!C || IAF.enCours) { return; }
+    const d = (IAF.demande || '').trim();
+    if (d === '') { IAF.err = ''; const q = document.querySelector('.ia-film-q'); if (q) { q.focus(); } return; }
+    const p = (C.produits || [])[IAF.produit] || null;
+    IAF.enCours = true; IAF.err = ''; iaRendre();
+    ecrire('/assistant/magasin/film', Object.assign({ shop: IAF.shop, demande: d, trait: IAF.trait, couleur: IAF.couleur }, p ? { produit: { nom: p.nom, prix: p.prix, gamme: p.gamme } } : {}))
+      .then(r => {
+        IAF.enCours = false;
+        if (r && r.film) { IAF.fait = r.film; IAF.ch.films = [r.film].concat((IAF.ch.films || []).filter(x => x.film !== r.film.film)).slice(0, 6); }
+        if (r && r.budget) { iaBudgetRecu(r.budget); }
+        iaRendre();
+      })
+      .catch(e => {
+        IAF.enCours = false;
+        IAF.err = e.message || 'Le film n’a pas pu être fait.';
+        if (e.corps && e.corps.budget) { iaBudgetRecu(e.corps.budget); }
+        iaRendre();
+      });
+  }
+  /** LE CLIC DU FRANCHISÉ : le film part au réseau, qui valide chaque post un par un. */
+  function iafStory() {
+    const F = IAF.fait;
+    if (!F || (IAF.envoi[F.film] || {}).enCours) { return; }
+    IAF.envoi[F.film] = { enCours: true }; iaRendre();
+    ecrire('/assistant/magasin/film/story', { shop: IAF.shop, film: F.film })
+      .then(r => { IAF.envoi[F.film] = { ok: true, statut: (r && r.statut) || '', deja: !!(r && r.deja) }; iaRendre(); })
+      .catch(e => { IAF.envoi[F.film] = { err: e.message || 'Le film n’a pas pu être envoyé au réseau.' }; iaRendre(); });
+  }
   /* --- Les tableaux et graphiques (17/11/2026, Sam : « en fonction de la question du franchisé, l'agent lui propose
    * tableau et/ou graphique ») ---------------------------------------------------------------------------------------
    * Le modèle décrit la demande ; le serveur relit les chiffres (src/franchise/assistant_ia.php) et rend libellés,
@@ -9154,12 +9278,14 @@
     // Réseaux sociaux, l'onglet du community manager (10/12/2026, maquette cm-visuels-reseaux : « Oui code-le ») : l'espace
     // boutique du Marketing, celui de la page Réseaux sociaux d'avant, posé sur la place que l'onglet lui garde (iaRxPlacer).
     const O = [['rep', 'Sa réponse']].concat(a ? [['af', 'À faire · ' + iaAFaire(a).length]] : []).concat(a && a.rapport ? [['rap', 'Son rapport']] : [])
-      .concat(iaRxOuvert(a) ? [['rx', 'Réseaux sociaux']] : []);
+      .concat(iaRxOuvert(a) ? [['rx', 'Réseaux sociaux']] : [])
+      .concat(iafVisible(a) ? [['film', 'Le film']] : []);   // son film au trait (01/01/2027)
     const on = O.some(o => o[0] === IA.onglet) ? IA.onglet : 'rep';
     const nav = `<nav class="tq-o" role="tablist">${O.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === on}" class="${k === on ? 'on' : ''}" data-iaong="${k}">${l}</button>`).join('')}</nav>`;
     // le préparateur des posts (09/12/2026) : sous les à-faire du community manager, hors de `.ag-d-k` que le rapport redessine
     const prep = a && a.id === IAP_CM ? `<div class="ia-prep-c">${iaPrep()}</div>` : '';
     const corps = on === 'rx' ? '<div class="tq-rx" id="tq-rx-place"></div>'
+      : on === 'film' ? iafBloc()
       : on === 'af' ? `<div class="ag-d-k" data-part="faire">${iaAgentQuoi(a, 'faire')}</div>${prep}`
       : on === 'rap' ? `<div class="ag-d-k" data-part="rapport">${iaAgentQuoi(a, 'rapport')}</div>`
         : iabVisible(a) ? `<div class="iab-c">${iabDroite()}</div>`
@@ -9325,7 +9451,8 @@
     }));
     b.querySelectorAll('[data-iamenu]').forEach(e => e.addEventListener('click', () => iaMenu(!IA.menu)));
     b.querySelectorAll('[data-iaequipe]').forEach(e => e.addEventListener('click', () => { IA.menu = false; IA.agent = ''; IA.onglet = 'rep'; iaRendre(); }));
-    b.querySelectorAll('[data-iaong]').forEach(e => e.addEventListener('click', () => { IA.onglet = e.dataset.iaong; iaRendre(); }));
+    b.querySelectorAll('[data-iaong]').forEach(e => e.addEventListener('click', () => { IA.onglet = e.dataset.iaong; if (IA.onglet === 'film') { iafCharger(S.shop); } iaRendre(); }));
+    iafLier(b);
     b.querySelectorAll('[data-iamic]').forEach(e => e.addEventListener('click', iaMicro));
     b.querySelectorAll('[data-iaecoute]').forEach(e => e.addEventListener('click', () => iaJouer(e.dataset.iaecoute)));
     agAllerLier(b);

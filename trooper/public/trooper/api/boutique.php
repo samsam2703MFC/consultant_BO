@@ -57,6 +57,10 @@ try {
         'affiche' => tr_direct_btq($in, 'affiche', static fn() => tr_btqa_affiche($in)),
         'affiche_fichier' => tr_btqa_fichier($in),
         'affiche_post' => tr_direct_btq($in, 'affiche_post', static fn() => tr_btqa_post($in)),
+        // Les films au trait d'une boutique (01/01/2027, src/films_boutique.php) : rendus par la régie, jamais publiés.
+        'film' => tr_direct_btq($in, 'film', static fn() => tr_btqf_film($in)),
+        'film_choix' => tr_btqf_choix_possibles($in),
+        'film_fichier' => tr_btqf_fichier($in),
         'annonce' => tr_direct_btq($in, 'annonce', static fn() => tr_btqn_annonce($in)),
         'annonce_texte' => tr_direct_btq($in, 'annonce_texte', static fn() => tr_btqn_textes($in)),
         'voix' => tr_btq_voix($in),
@@ -76,7 +80,7 @@ try {
 } catch (InvalidArgumentException $e) {
     tr_erreur($e->getMessage(), 422);
 } catch (TrRefusApi $e) {
-    tr_json(['erreur' => tr_erreur_lisible($e->getMessage()), 'type' => $e->type], in_array($e->http, [402, 404, 429], true) ? $e->http : 502);
+    tr_json(['erreur' => tr_erreur_lisible($e->getMessage()), 'type' => $e->type], in_array($e->http, [402, 404, 409, 429], true) ? $e->http : 502);   // 409 : une demande que le réseau n'ouvre pas (le décor IA)
 } catch (Throwable $e) {
     error_log('trooper boutique : ' . tr_sans_secret($e->getMessage()));
     tr_erreur(tr_erreur_lisible(tr_sans_secret($e->getMessage())), 500);

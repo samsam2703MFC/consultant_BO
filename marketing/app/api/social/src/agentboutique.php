@@ -51,7 +51,7 @@ const SF_AB_APERCU = 540;   // la largeur de l'aperçu rendu au cockpit (le post
 
 function sfAbRoute(string $method, string $path): ?array
 {
-    if (!preg_match('#^/integration/franchise/(calendrier|propositions|posts|affiches|produits|prets|apercus|pub-options|illustrations|mois|annonces)$#', $path, $m)) { return null; }
+    if (!preg_match('#^/integration/franchise/(calendrier|propositions|posts|affiches|films|produits|prets|apercus|pub-options|illustrations|mois|annonces)$#', $path, $m)) { return null; }
     socInstall();
     sfJetonServiceExige();
     $lecture = in_array($m[1], ['calendrier', 'produits', 'pub-options', 'illustrations'], true);
@@ -63,6 +63,7 @@ function sfAbRoute(string $method, string $path): ?array
         'propositions' => sfAbProposer($shop, $b),
         'posts' => sfAbProgrammer($shop, $b),
         'affiches' => sfAbAffiche($shop, $b),
+        'films' => sfAbFilm($shop, $b),
         'produits' => sfAbProduits($shop),
         'prets' => sfAbPrets($shop, $b),
         'apercus' => sfAbApercuPost($shop, $b),
@@ -1187,4 +1188,76 @@ function sfAbAffiche(string $shop, array $b): array
     ], ['via' => 'assistant']);
     return ['ok' => true, 'deja' => false, 'id' => (string) $p['id'], 'statut' => (string) $p['status'], 'jour' => $jour, 'heure' => (string) $p['time'],
         'titre' => (string) $p['title'], 'canaux' => $etat['canaux'], 'semaine' => $semaine()];
+}
+
+/** La story déjà soumise pour ce film au trait (sa clé, gardée dans `filmCle`) : le même clic ne crée jamais deux posts. */
+function sfAbFilmDeja(string $shop, string $cle): ?array
+{
+    foreach (socItems('posts') as $p) {
+        if ((string) ($p['filmCle'] ?? '') !== $cle) { continue; }
+        if (!in_array($shop, array_map('strval', (array) ($p['shops'] ?? [])), true)) { continue; }
+        return $p;
+    }
+    return null;
+}
+
+/**
+ * Le film au trait qu'un magasin remet au réseau (01/01/2027, lot 2 de la spec des films au trait ; le clic du franchisé
+ * dans le dashboard, `panel/src/assistant_film.php`) : {shop, cle « film:<n° chez Troop> », video (l'adresse du rendu chez
+ * la régie), titre, phrase, duree, largeur, hauteur}. Le MP4 est repris CHEZ LA RÉGIE et versé dans la médiathèque de TF
+ * Buddy, puis la story part en validation du franchiseur (`mar_sa_validation`, « À valider ») comme celles du siège : rien
+ * ne part chez Meta sans approbation, et Sam valide chaque post un par un. Rend {ok, deja, id, statut, quand, titre}.
+ */
+function sfAbFilm(string $shop, array $b): array
+{
+    $etat = sfAbAffichesEtat($shop);
+    if (!$etat['ouvert']) { throw new HttpError(403, '« Avec Trooper » est fermé par le réseau : un film ne part pas en story.'); }
+    if (!$etat['canaux']['fb']) { throw new HttpError(403, 'La Page Facebook du magasin n’est pas reliée : la story ne peut pas partir.'); }
+    $cle = (string) ($b['cle'] ?? '');
+    if (!preg_match('/^film:\d{1,12}$/', $cle)) { throw new HttpError(422, 'cle : film:<n°>.'); }
+    if (($deja = sfAbFilmDeja($shop, $cle)) !== null) {
+        return ['ok' => true, 'deja' => true, 'id' => (string) $deja['id'], 'statut' => (string) ($deja['status'] ?? ''),
+            'quand' => trim(((string) ($deja['date'] ?? '')) . ' ' . ((string) ($deja['time'] ?? ''))), 'titre' => (string) ($deja['title'] ?? '')];
+    }
+    // La vidéo : une story rendue par la régie, jamais des octets venus de l'écran (socCmPubRenduRegie la vérifie).
+    $rendu = socCmPubRenduRegie($b['video'] ?? null);
+    $duree = socCmPubDuree(['duree' => $b['duree'] ?? null], []);
+    if ($duree === null) { throw new HttpError(422, 'duree : la durée du film, en secondes.'); }
+    $nom = mb_substr(trim((string) ($b['titre'] ?? '')), 0, 120) ?: 'Film au trait';
+    // Le jour : le premier que le calendrier du réseau ouvre à ce magasin (le magasin n'a pas choisi d'heure).
+    $jour = '';
+    foreach (sfCmCalendrier($shop)['jours'] as $j) { if (!empty($j['ouvert'])) { $jour = (string) $j['jour']; break; } }
+    if ($jour === '') { throw new HttpError(409, 'Aucun jour n’est ouvert pour ce magasin : le film attend (quota de la semaine, ou jours fermés par le réseau).'); }
+    $le = $jour . ' ' . sfCmHeure($jour, (string) $etat['heure']);
+    // Le MP4 part dans la médiathèque de TF Buddy hors de la transaction (plusieurs Mo).
+    if (function_exists('set_time_limit')) { @set_time_limit(300); }
+    $tfbId = socCmPubVerserTfb($rendu, ['nom' => $nom, 'filmId' => $cle], (string) (socShop($shop)['name'] ?? ''), $cle);
+    $auteur = 'Magasin ' . (string) (socShop($shop)['name'] ?? $shop);
+    $pdo = Db::pdo();
+    $pdo->beginTransaction();
+    try {
+        if (($deja = sfAbFilmDeja($shop, $cle)) !== null) {   // deux clics en même temps : le premier a gagné
+            $pdo->commit();
+            return ['ok' => true, 'deja' => true, 'id' => (string) $deja['id'], 'statut' => (string) ($deja['status'] ?? ''),
+                'quand' => trim(((string) ($deja['date'] ?? '')) . ' ' . ((string) ($deja['time'] ?? ''))), 'titre' => (string) ($deja['title'] ?? '')];
+        }
+        $cid = 'cm' . bin2hex(random_bytes(8));
+        $post = array_replace(socCmPubStoryPost([
+            'contentId' => $cid, 'titre' => 'Story · ' . $nom, 'le' => $le, 'magasin' => $shop, 'fb' => true, 'ig' => false,
+            'campagne' => null, 'boost' => 0, 'source' => 'film_trait', 'conversation' => null, 'auteur' => $auteur,
+            'tfbId' => $tfbId, 'rendu' => $rendu, 'filmId' => $cle, 'filmNom' => $nom, 'duree' => $duree, 'sourceVideo' => null,
+        ]), [
+            // D'où il vient : la clé du film chez Troop (pas deux stories pour le même), et le magasin qui l'a demandé.
+            'filmCle' => $cle, 'filmDe' => 'magasin', 'filmPhrase' => mb_substr(trim((string) ($b['phrase'] ?? '')), 0, 400),
+        ]);
+        socItemPut('posts', $post);
+        socUnqueue($cid);
+        socCmPubValidationDemander($cid, $auteur, $le . ':00', 0);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        throw $e;
+    }
+    socLog($auteur, 'Community manager', '« ' . $post['title'] . ' » soumise à validation, pour ' . socCmPubQuandLibelle($le));
+    return ['ok' => true, 'deja' => false, 'id' => $cid, 'statut' => 'À valider', 'quand' => $le, 'titre' => (string) $post['title']];
 }

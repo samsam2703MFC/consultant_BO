@@ -27,6 +27,7 @@ import { tfbConfigured, tfbPublicConfig, fetchBundles, fetchPromotions, fetchSho
 import { TRANSLATE_MODEL, translateConfigured, translationJob, startTranslationJob } from './translate.js';
 import { marketingSession, marketingSsoUrl, forwardedCookies } from './marketing-sso.js';
 import { marketingLibrary, webshopPhotos, relayFile, importFilmMedia, cutoutMedia } from './film-media.js';
+import { minifilmEtat, minifilmConsigne, minifilmDemande } from './minifilm.js';
 import { marketingCampaigns, marketingCampaign, markScreensReady, diffuseFilm, sweepCampaignRuns, campaignRunsOf, ensureCampaignRuns } from './campaign-video.js';
 import { randomBytes } from 'node:crypto';
 import { httpsStatus } from './https-status.js';
@@ -39,7 +40,8 @@ import { importCatalog, catalogImportStatus, startCatalogSync } from './tfbcatal
 import { s3Configured, S3Error } from './s3.js';
 import { storeMediaFile, freeMediaName, removeMediaFile, mediaStorage, mediaMaxBytes, mediaStorageStatus, checkMediaStorage, startMediaMigration } from './media-store.js';
 import { runConnectionTest, runDeployTests, tcpPing } from './livetest.js';
-import { storyHooks, listStoryFilms, startStoryRender, startSvgRender, storyRender, resolveStore, StoryError } from './story-render.js';
+import { storyHooks, listStoryFilms, startStoryRender, startSvgRender, startScenesRender, renderScenesApercus, storyRender, resolveStore, StoryError,
+  saveVideoSource, startClipRender, startMontageRender, startDecorRender, videoInstant, videoFrise, SOURCE_MAX, MONTAGE_MIN, MONTAGE_MAX, FRISE_MAX } from './story-render.js';
 import { storeMatcher } from './campaign-video.js';
 
 function sessionToken(req) {
@@ -1224,7 +1226,7 @@ export async function handleApi(req, res, url, readBody, ctx, pathname) {
       if (req.method === 'POST' && path === '/rendus-svg') {
         const body = await readBody();
         try {
-          const out = startSvgRender({ svg: body.svg, duree: body.duree, largeur: body.largeur, hauteur: body.hauteur });
+          const out = startSvgRender({ svg: body.svg, duree: body.duree, largeur: body.largeur, hauteur: body.hauteur, fond: body.fond });
           return send(202, { ...storyRender(out.id), statusUrl: `api/v1/rendus-svg/${out.id}` });
         } catch (e) {
           if (e instanceof StoryError) return send(e.status, { error: e.message });
@@ -1235,6 +1237,78 @@ export async function handleApi(req, res, url, readBody, ctx, pathname) {
         const r = storyRender(mm[1]);
         if (!r || r.filmId !== 'svg') return send(404, { error: 'rendu inconnu' });
         return send(200, r);
+      }
+      return send(404, { error: `route inconnue : ${req.method} ${path}` });
+    }
+
+    // ---- films au trait du community manager (01/01/2027) -------------------
+    // Une scène composée hors de l'éditeur (Troop, trooper/src/film.php) : ses
+    // aperçus tout de suite, puis son rendu en MP4 par la même file que les
+    // stories. Route INTERNE, comme celle des posts animés : ouverte à ce
+    // serveur seulement, jamais par Apache.
+    if (path === '/films-trait' || path.startsWith('/films-trait/')) {
+      if (!isLocalRequest(req)) return send(403, { error: 'route interne de la régie : ouverte aux applications de ce serveur seulement' });
+      try {
+        // Les dessins au trait que la régie sert : ce avec quoi un calque « trait »
+        // se compose. Lus dans public/assets/, la source du design system de la
+        // régie ; aucun autre dossier n'est listé.
+        if (req.method === 'GET' && path === '/films-trait/traits') {
+          let noms = [];
+          try { noms = readdirSync(join(ctx.publicDir, 'assets')).filter((f) => /\.(png|webp)$/i.test(f) && !/^logo/i.test(f)).sort(); }
+          catch { noms = []; }
+          return send(200, { traits: noms.map((f) => ({ src: `assets/${f}`, nom: f.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ') })) });
+        }
+        if (req.method === 'POST' && path === '/films-trait/apercus') {
+          const body = await readBody();
+          return send(200, await renderScenesApercus({ scenes: body.scenes, instants: body.instants, largeur: body.largeur }));
+        }
+        if (req.method === 'POST' && path === '/films-trait') {
+          const body = await readBody();
+          const out = startScenesRender({ scenes: body.scenes, nom: body.nom });
+          return send(202, { ...storyRender(out.id), statusUrl: `api/v1/films-trait/${out.id}` });
+        }
+        // --- couper, monter, extraire (01/01/2027, lot 3) --------------------
+        // Une porte pour les octets : le Social dépose le fichier ici, tout le
+        // reste se fait par identifiant. La régie ne va jamais chercher un
+        // fichier sur le réseau.
+        if (req.method === 'POST' && path === '/films-trait/sources') {
+          const buf = await readBody.raw(SOURCE_MAX + 1024);
+          const out = saveVideoSource(buf, url.searchParams.get('nom') || '');
+          return send(201, out);
+        }
+        if (req.method === 'POST' && path === '/films-trait/morceaux') {
+          const body = await readBody();
+          const out = startClipRender(body);
+          return send(202, { ...storyRender(out.id), statusUrl: `api/v1/films-trait/${out.id}` });
+        }
+        if (req.method === 'POST' && path === '/films-trait/montages') {
+          const body = await readBody();
+          const out = startMontageRender(body);
+          return send(202, { ...storyRender(out.id), statusUrl: `api/v1/films-trait/${out.id}` });
+        }
+        if (req.method === 'POST' && path === '/films-trait/instants') {
+          const body = await readBody();
+          return send(200, await videoInstant(body));
+        }
+        // La frise : une image toutes les `pas` secondes, pour décider où couper (§10).
+        if (req.method === 'POST' && path === '/films-trait/frises') {
+          const body = await readBody();
+          return send(200, await videoFrise(body));
+        }
+        if (req.method === 'GET' && path === '/films-trait/reglages') {
+          return send(200, { sourceMax: SOURCE_MAX, montageMin: MONTAGE_MIN, montageMax: MONTAGE_MAX, friseMax: FRISE_MAX });
+        }
+      } catch (e) {
+        if (e instanceof StoryError) return send(e.status, { error: e.message });
+        throw e;
+      }
+      if (req.method === 'GET' && (mm = m(/^\/films-trait\/([a-f0-9]{24})$/))) {
+        const r = storyRender(mm[1]);
+        // Les genres que ces routes rendent : un film au trait, une coupe, un
+        // montage, ou un fichier déposé (qui est « prêt » dès son dépôt).
+        if (!r || !['trait', 'morceau', 'montage', 'source'].includes(r.filmId)) return send(404, { error: 'rendu inconnu' });
+        // La version légère : seulement si elle a vraiment été rendue (url_leger).
+        return send(200, { ...r, ...(r.url ? { url: absoluteUrl(req, r.url) } : {}), ...(r.urlLeger ? { urlLeger: absoluteUrl(req, r.urlLeger) } : {}), ...(r.apercu ? { apercu: absoluteUrl(req, r.apercu) } : {}) });
       }
       return send(404, { error: `route inconnue : ${req.method} ${path}` });
     }
@@ -1882,6 +1956,30 @@ export async function handleApi(req, res, url, readBody, ctx, pathname) {
         if (out.status === 200) scheduleMirror();
         return send(out.status, { ...out.json, ...(out.status === 200 ? { mediaLib: mediaList() } : {}) });
       } catch (e) { return send(e.status || 502, { error: String(e.message || e) }); }
+    }
+
+    // « Créer un mini-film » : ce que ça coûte, la consigne que la régie écrit à
+    // partir des choix, et la génération elle-même (01/01/2027, lot 4).
+    if (req.method === 'GET' && path === '/minifilms/reglages') return send(200, minifilmEtat());
+    if (req.method === 'POST' && path === '/minifilms/consigne') {
+      try { return send(200, minifilmConsigne(await readBody())); }
+      catch (e) { return send(e.status || 422, { error: String(e.message || e) }); }
+    }
+    // Le décor part chez Higgsfield. La consigne est RÉÉCRITE ici à partir des
+    // choix : celle du navigateur n'est qu'un aperçu, et la clause qui fait d'un
+    // mini-film un décor ne se négocie pas en chemin.
+    if (req.method === 'POST' && path === '/minifilms') {
+      try {
+        const b = await readBody();
+        const d = minifilmDemande(b);
+        const out = startDecorRender(d);
+        return send(202, { ...storyRender(out.id), consigne: d.consigne, etiquettes: d.etiquettes, duree: d.duree,
+          statusUrl: `api/v1/minifilms/${out.id}` });
+      } catch (e) { return send(e.status || 422, { error: String(e.message || e) }); }
+    }
+    if (req.method === 'GET' && /^\/minifilms\/[a-f0-9]{24}$/.test(path)) {
+      const r = storyRender(path.slice('/minifilms/'.length));
+      return r && r.filmId === 'decor' ? send(200, r) : send(404, { error: 'rendu inconnu' });
     }
 
     if (req.method === 'POST' && path === '/push-prices') {

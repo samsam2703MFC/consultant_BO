@@ -23,14 +23,34 @@
 import { RUBY, INK, STAGE_BG, BRAND_COLORS } from './palette.js';
 
 // Polices : noms des familles déclarées dans css/base.css.
+// `hand` : Playwrite NZ depuis le 01/01/2027 (choix de Sam du 28/12/2026), avec
+// le « 1 » de Playwrite DE VA — les deux règles @font-face portent le même nom
+// de famille, l'ordre de leur déclaration fait le reste. `scale` : le « un peu
+// agrandie » demandé ; les capitales de NZ sont plus courtes que celles de DE VA
+// (89 contre 100 px à 100 px), la minuscule est identique.
 export const SCENE_FONTS = {
-  hand: { family: "'Playwrite DEVA'", weight: 400, upper: false, line: 1.5 },
+  hand: { family: "'Playwrite', 'Playwrite DEVA'", weight: 400, upper: false, line: 1.5, scale: 1.06 },
   title: { family: "'Vank', 'Gotham'", weight: 400, upper: true, line: 1.02 },
   gotham: { family: "'Gotham'", weight: 400, upper: false, line: 1.18 },
 };
 export const FONT_IDS = ['hand', 'title', 'gotham'];
 export const FITS = ['cover', 'contain', 'fill', 'none'];
 export const MOTIONS = ['none', 'kenburns'];
+// Calque « trait » : une illustration au trait du design system, prise dans la
+// médiathèque comme une photo. Le PNG ne sert que de MASQUE — son canal alpha
+// porte le trait, la couleur vient d'ici. Toute illustration se recolore donc
+// dans la palette de la marque sans être redessinée.
+//   · `trace`     — le trait apparaît comme sous un crayon (un biseau balaye le masque) ;
+//   · `bouillon`  — la main qui tremble : le trait saute entre trois dessins, 10 fois par seconde ;
+//   · `aucun`     — le trait est posé, immobile.
+// Les deux gestes sont rejouables à l'instant t : la même scène donne toujours
+// le même film, c'est la règle du moteur.
+export const TRAIT_GESTES = ['aucun', 'trace', 'bouillon'];
+// Durée par défaut du tracé, en secondes, et largeur du biseau en % du cadre.
+export const TRACE_DUR = 2.1;
+const TRACE_BISEAU = 16;
+// Les trois dessins du bouillon : décalage x, décalage y, rotation, échelle.
+const BOUILLON = [[0, 0, 0, 1], [-1.6, 0.9, -0.22, 1.004], [1.3, -1.1, 0.2, 0.997]];
 export const ANIMS_IN = ['none', 'hand', 'type', 'fade', 'slideUp', 'slideLeft'];
 export const ANIMS_OUT = ['none', 'fade'];
 export const OUT_DUR = 0.6;
@@ -79,8 +99,21 @@ function normAnim(a, dur) {
 
 export function normLayer(l, dur, i = 0) {
   const o = l && typeof l === 'object' ? l : {};
-  const kind = pick(o.kind, ['photo', 'text', 'price'], 'text');
+  const kind = pick(o.kind, ['photo', 'trait', 'text', 'price'], 'text');
   const base = { id: sid(o.id, `l${i + 1}`), kind, name: txt(o.name, 80), anim: normAnim(o.anim, dur) };
+  if (kind === 'trait') {
+    const src = sceneSrc(o.src);
+    const pos = (p, d) => ({ x: r2(num(p && p.x, 0, 100, d.x)), y: r2(num(p && p.y, 0, 100, d.y)), scale: r2(num(p && p.scale, 10, 400, d.scale)) });
+    const land = pos(o, { x: 50, y: 40, scale: 100 });
+    return {
+      ...base, src, mediaKind: 'photo', fit: 'contain', motion: pick(o.motion, MOTIONS, 'none'), ...land,
+      p: o.p && typeof o.p === 'object' ? pos(o.p, land) : null,
+      mediaId: txt(o.mediaId, 40),
+      color: hex(o.color, RUBY),
+      geste: pick(o.geste, TRAIT_GESTES, 'trace'),
+      gesteDur: r2(num(o.gesteDur, 0.3, 30, TRACE_DUR)),
+    };
+  }
   if (kind === 'photo') {
     const src = sceneSrc(o.src);
     const pos = (p, d) => ({ x: r2(num(p && p.x, 0, 100, d.x)), y: r2(num(p && p.y, 0, 100, d.y)), scale: r2(num(p && p.scale, 10, 400, d.scale)) });
@@ -109,7 +142,8 @@ export function normScene(s, i = 0) {
   const dur = r2(num(o.dur, 1, 120, 8));
   return {
     id: sid(o.id, `s${i + 1}`), dur, bg: hex(o.bg, STAGE_BG),
-    layers: (Array.isArray(o.layers) ? o.layers : []).slice(0, MAX_LAYERS).map((l, k) => normLayer(l, dur, k)).filter((l) => !(l.kind === 'photo' && !l.src)),
+    layers: (Array.isArray(o.layers) ? o.layers : []).slice(0, MAX_LAYERS).map((l, k) => normLayer(l, dur, k))
+      .filter((l) => !((l.kind === 'photo' || l.kind === 'trait') && !l.src)),
   };
 }
 export function normScenes(list) {
@@ -127,7 +161,7 @@ export function sceneAt(scenes, t) {
   return { scene: null, lt: 0, index: -1, offset: 0 };
 }
 // Fichiers d'un film en scènes (cache hors ligne des écrans, champ `media`).
-export const sceneMediaUrls = (scenes) => (scenes || []).flatMap((s) => (s.layers || []).filter((l) => l.kind === 'photo' && l.src).map((l) => l.src));
+export const sceneMediaUrls = (scenes) => (scenes || []).flatMap((s) => (s.layers || []).filter((l) => (l.kind === 'photo' || l.kind === 'trait') && l.src).map((l) => l.src));
 // Produits dont le prix est montré (lignes résolues par magasin : m.items).
 export const scenePriceProducts = (scenes) => [...new Set((scenes || []).flatMap((s) => (s.layers || []).filter((l) => l.kind === 'price' && l.productId).map((l) => l.productId)))];
 export const brandHexes = () => BRAND_COLORS.map((c) => c.hex);
@@ -161,7 +195,7 @@ export async function preloadScenes(scenes, resolve = (u) => u) {
   const waits = [];
   for (const s of scenes || []) {
     for (const l of s.layers || []) {
-      if (l.kind !== 'photo' || !l.src) continue;
+      if ((l.kind !== 'photo' && l.kind !== 'trait') || !l.src) continue;
       const el = mediaEl(resolve(l.src), l.mediaKind);
       if (!el || mediaReady(el)) continue;
       waits.push(new Promise((ok) => {
@@ -213,7 +247,9 @@ function layoutText(ctx, l, text, F) {
   const font = SCENE_FONTS[l.font] || SCENE_FONTS.hand;
   const B = F.portrait ? (l.boxP || portraitBox(l.box)) : l.box;
   const unit = Math.min(F.w, F.h) / REF;
-  const px = Math.max(4, l.size * unit);
+  // `font.scale` : la manuscrite Playwrite NZ est rendue « un peu agrandie »,
+  // comme Sam l'a demandé le 28/12/2026. Les tailles saisies ne changent pas.
+  const px = Math.max(4, l.size * unit * (font.scale || 1));
   const bx = F.x + (B.x / 100) * F.w;
   const by = F.y + (B.y / 100) * F.h;
   const bw = (B.w / 100) * F.w;
@@ -307,6 +343,68 @@ function drawPhoto(ctx, l, lt, F, scene) {
   ctx.save();
   ctx.globalAlpha = st.alpha;
   ctx.drawImage(r.el, r.x + st.dx, r.y + st.dy, r.w, r.h);
+  ctx.restore();
+}
+
+// Le trait : le PNG sert de masque (son alpha porte la ligne), la couleur vient
+// du calque. On peint la couleur dans un hors-écran, on y garde la forme du
+// dessin (`destination-in`), puis, pour le tracé, on efface ce que le crayon n'a
+// pas encore atteint (`destination-out` sous un dégradé à biseau).
+function drawTrait(ctx, l, lt, F, scene) {
+  const st = animState(l, lt, F);
+  if (!st) return;
+  const r = photoRect(l, lt, F, scene);
+  if (!r) return;
+  const w = Math.max(2, Math.ceil(r.w));
+  const h = Math.max(2, Math.ceil(r.h));
+  if (w > 8192 || h > 8192) return;
+  const c = offscreen(w, h, 2);
+  const g = c.getContext('2d');
+  g.drawImage(r.el, 0, 0, w, h);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = l.color;
+  g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'source-over';
+
+  // TRACER — un biseau balaye le masque, de bas en haut et de gauche à droite.
+  const p = l.geste === 'trace' ? clamp((lt - l.anim.start) / Math.max(0.1, l.gesteDur), 0, 1) : 1;
+  if (p < 1) {
+    const b = TRACE_BISEAU / 100;
+    const q = -b + p * (1 + 2 * b);
+    // L'axe du balayage : 105° comme dans le film de démonstration, soit du coin
+    // bas-gauche vers le coin haut-droit.
+    const a = (105 * Math.PI) / 180;
+    const dx = Math.sin(a); const dy = -Math.cos(a);
+    const len = Math.abs(dx) * w + Math.abs(dy) * h;
+    const cx = w / 2; const cy = h / 2;
+    const grad = g.createLinearGradient(cx - (dx * len) / 2, cy - (dy * len) / 2, cx + (dx * len) / 2, cy + (dy * len) / 2);
+    const stop = (v) => clamp(v, 0, 1);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(stop(q), 'rgba(0,0,0,0)');
+    grad.addColorStop(stop(q + b * 0.45), 'rgba(0,0,0,0.65)');
+    grad.addColorStop(stop(q + b), 'rgba(0,0,0,1)');
+    grad.addColorStop(1, 'rgba(0,0,0,1)');
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'source-over';
+  }
+
+  // BOUILLON — la main qui tremble : trois dessins, dix fois par seconde. Plus
+  // discret tant que le trait se dessine encore.
+  const force = l.geste === 'bouillon' ? (p > 0.98 ? 1 : 0.35) : 0;
+  const [bx, by, br, bs] = BOUILLON[Math.floor(Math.max(0, lt) * 10) % 3];
+  const k = F.w / REF;
+
+  ctx.save();
+  ctx.globalAlpha = st.alpha;
+  ctx.translate(r.x + st.dx + r.w / 2, r.y + st.dy + r.h / 2);
+  if (force) {
+    ctx.translate(bx * force * k, by * force * k);
+    ctx.rotate((br * force * Math.PI) / 180);
+    ctx.scale(1 + (bs - 1) * force, 1 + (bs - 1) * force);
+  }
+  ctx.drawImage(c, -r.w / 2, -r.h / 2, r.w, r.h);
   ctx.restore();
 }
 
@@ -463,6 +561,7 @@ export function drawScene(ctx, scene, lt, F0) {
   ctx.fillRect(F.x, F.y, F.w, F.h);
   for (const l of scene.layers || []) {
     if (l.kind === 'photo') drawPhoto(ctx, l, lt, F, scene);
+    else if (l.kind === 'trait') drawTrait(ctx, l, lt, F, scene);
     else if (l.kind === 'text') drawText(ctx, l, lt, F, l.text);
     else if (l.kind === 'price') {
       const t = priceText(l, F.items);
@@ -524,7 +623,7 @@ export function paintScenes(el, m, lt, stageW, stageH) {
   drawScene(ctx, scene, slt, { x: 0, y: 0, w: pw, h: ph, items: m.items || [] });
   // Un aperçu figé (vignette de l'assistant) n'est pas redessiné à chaque
   // image : tant qu'une photo ou une police arrive, on redessine un peu plus tard.
-  const pending = (scene ? scene.layers : []).some((l) => l.kind === 'photo' && !mediaReady(mediaEl(l.src, l.mediaKind)));
+  const pending = (scene ? scene.layers : []).some((l) => (l.kind === 'photo' || l.kind === 'trait') && !mediaReady(mediaEl(l.src, l.mediaKind)));
   clearTimeout(el.__sceneRetry);
   if (pending || !fontsReady) {
     const n = (el.__sceneTries || 0) + 1;

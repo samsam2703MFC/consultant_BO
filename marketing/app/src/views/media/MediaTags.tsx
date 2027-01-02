@@ -13,7 +13,17 @@ import Erreur from '../../components/Erreur'
  * plein quand l'étiquette est posée, en pointillés quand elle n'est que proposée.
  */
 
-export type TagFamily = 'moment' | 'saison' | 'produit' | 'format' | 'usage' | 'boutique' | 'validite' | 'libre' | 'detouree'
+/** « 4 s », « 1 min 12 s » — ou rien quand le serveur n'a pas su lire la durée (WebM). */
+export function dureeCourte(ms: number | null | undefined): string {
+  if (!ms || ms <= 0) return ''
+  const s = ms / 1000
+  if (s < 60) return `${s < 10 ? s.toFixed(1).replace(/\.0$/, '').replace('.', ',') : Math.round(s)} s`
+  const m = Math.floor(s / 60)
+  const r = Math.round(s - m * 60)
+  return r ? `${m} min ${r} s` : `${m} min`
+}
+
+export type TagFamily = 'moment' | 'saison' | 'produit' | 'format' | 'usage' | 'boutique' | 'validite' | 'libre' | 'detouree' | 'mouvement'
 
 const FAMILY_LABEL: Record<TagFamily, string> = {
   moment: 'Moment',
@@ -25,7 +35,11 @@ const FAMILY_LABEL: Record<TagFamily, string> = {
   validite: 'Fin de validité',
   libre: 'Libres',
   detouree: 'Détourage',
+  mouvement: 'Mouvement',
 }
+
+/** Ce qu'une vidéo de la médiathèque est (01/01/2027) : un seul mouvement à la fois. */
+const MOUVEMENT_LABEL = Object.fromEntries(api.MEDIA_MOVEMENTS.map((m) => [m.value, m.label])) as Record<api.MediaMovement, string>
 
 export function TagRect({
   family,
@@ -83,6 +97,7 @@ export function formatLabel(asset: Pick<MediaAsset, 'format' | 'width' | 'height
 export function TileTags({ asset }: { asset: MediaAsset }) {
   const t = asset.tags
   const items: Array<{ family: TagFamily; label: string }> = [
+    ...t.movements.map((v) => ({ family: 'mouvement' as const, label: MOUVEMENT_LABEL[v] ?? v })),
     ...t.moments.map((m) => ({ family: 'moment' as const, label: MOMENT_LABEL[m] ?? m })),
     ...(asset.season ? [{ family: 'saison' as const, label: asset.season.label }] : []),
     ...t.products.map((p) => ({ family: 'produit' as const, label: p.name })),
@@ -297,8 +312,34 @@ export function TagEditor({ asset, library, shops, busy, save, onDecided }: Edit
         ) : null}
       </Row>
 
+      {/* Ce que la vidéo est (01/01/2027, §9.1) : un seul mouvement, pas plusieurs — un morceau
+          n'est pas un mini-film. L'image tirée d'un film n'est proposée que pour une photo. */}
+      <Row
+        family="mouvement"
+        hint={
+          asset.clip
+            ? `tiré de « ${asset.clip.of.name} »${asset.clip.from != null ? ` à ${(asset.clip.from / 1000).toFixed(1).replace('.', ',')} s` : ''}`
+            : asset.kind === 'video' && !t.movements.length
+              ? 'une vidéo sans mouvement ne sort pas dans « Ce qui bouge »'
+              : undefined
+        }
+      >
+        {api.MEDIA_MOVEMENTS.filter((m) => (m.value === 'image-de-film' ? asset.kind === 'image' : asset.kind === 'video')).map((m) => (
+          <TagRect
+            key={m.value}
+            family="mouvement"
+            on={t.movements.includes(m.value)}
+            disabled={off}
+            onClick={() => void save({ movements: t.movements.includes(m.value) ? [] : [m.value] })}
+          >
+            {m.label}
+          </TagRect>
+        ))}
+      </Row>
+
       <Row family="format" hint={asset.width && asset.height ? `${asset.width} × ${asset.height} px` : undefined}>
         {formatLabel(asset) ? <TagRect family="format">{formatLabel(asset)} · détecté</TagRect> : <span className="muted">taille inconnue</span>}
+        {asset.durationMs ? <TagRect family="format">{dureeCourte(asset.durationMs)} · lu dans le fichier</TagRect> : null}
         {asset.cutout ? <TagRect family="format">Détourée</TagRect> : null}
       </Row>
 

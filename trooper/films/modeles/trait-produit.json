@@ -1,0 +1,40 @@
+{
+  "scenes": [
+    {
+      "dur": 3.6,
+      "bg": "#F5EFE4",
+      "layers": [
+        { "kind": "trait", "src": "assets/cake.png", "color": "#8D1D2C", "geste": "trace", "gesteDur": 2.2,
+          "x": 50, "y": 40, "scale": 78, "anim": { "in": "none", "start": 0 } },
+        { "kind": "text", "text": "qui sera le roi ?", "font": "hand", "size": 56, "color": "#8D1D2C",
+          "box": { "x": 8, "y": 66, "w": 84, "h": 10 }, "align": "center",
+          "anim": { "in": "hand", "start": 1.6, "inDur": 1.6 } }
+      ]
+    },
+    {
+      "dur": 3.0,
+      "bg": "#F5EFE4",
+      "layers": [
+        { "kind": "trait", "src": "assets/cake.png", "color": "#8D1D2C", "geste": "bouillon",
+          "x": 50, "y": 36, "scale": 62, "anim": { "in": "fade", "start": 0, "inDur": 0.4 } },
+        { "kind": "text", "text": "GALETTE DES ROIS", "font": "title", "size": 74, "color": "#8D1D2C",
+          "box": { "x": 6, "y": 60, "w": 88, "h": 12 }, "align": "center",
+          "anim": { "in": "slideUp", "start": 0.4, "inDur": 0.7 } },
+        { "kind": "text", "text": "Frangipane maison, pâte feuilletée au beurre", "font": "gotham", "size": 34, "color": "#6E4A2B",
+          "box": { "x": 10, "y": 72, "w": 80, "h": 8 }, "align": "center",
+          "anim": { "in": "fade", "start": 1.1, "inDur": 0.6 } }
+      ]
+    },
+    {
+      "dur": 2.0,
+      "bg": "#F5EFE4",
+      "layers": [
+        { "kind": "photo", "src": "assets/logo.png", "fit": "contain",
+          "x": 50, "y": 48, "scale": 46, "anim": { "in": "fade", "start": 0.15, "inDur": 0.6 } },
+        { "kind": "text", "text": "en boutique jusqu'au 31 janvier", "font": "gotham", "size": 32, "color": "#6E4A2B",
+          "box": { "x": 10, "y": 60, "w": 80, "h": 8 }, "align": "center",
+          "anim": { "in": "fade", "start": 0.7, "inDur": 0.5 } }
+      ]
+    }
+  ]
+}

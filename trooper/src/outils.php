@@ -69,6 +69,7 @@ function tr_outils(string $role): array {
     if ($role === 'boutique') return tr_btq_outils();   // le community manager des boutiques : son seul outil (src/boutiques.php)
     if ($role === 'btq_affiche') return tr_btqa_outils();   // ses affiches (src/affiches_boutique.php)
     if ($role === TR_BTQA_POST_ROLE) return tr_btqa_post_outils();   // le post d'une affiche (src/affiches_boutique.php)
+    if ($role === TR_BTQF_TYPE) return tr_btqf_outils();   // ses films au trait (src/films_boutique.php, 01/01/2027)
     if ($role === TR_BTQN_ROLE) return tr_btqn_outils();   // le message d'un magasin (src/annonces_boutique.php)
     if ($role === TR_BTQN_LIBRE_ROLE) return tr_btqn_textes_outils();   // le texte du gérant, corrigé (même fichier)
     $s = fn($d) => ['type' => 'string', 'description' => $d];
@@ -207,7 +208,11 @@ function tr_outils(string $role): array {
                 ['visuel' => $s('l\'affiche en SVG complet, viewBox 0 0 1240 1754'), 'titre' => $s('titre court (« Halle — fermé le 30/11 »)')], ['visuel']),
             tr_o('publier_post_facebook', "Publie MAINTENANT un post Facebook préparé (action en attente) — ou le PROGRAMME, s'il a été préparé avec une date. SEULEMENT quand le PDG le demande en toutes lettres dans son dernier message (« poste-le », « publie-le », « programme-le ») : jamais de toi-même, jamais sur un « ok » vague. Sinon, il le fait lui-même avec le bouton de l'écran.",
                 ['action' => ['type' => 'integer', 'description' => 'le numéro du post (#) donné par preparer_post_facebook']], ['action']),
-        ]);
+        ],
+        // Les FILMS AU TRAIT (01/01/2027, src/film.php) : rendus par la régie des écrans
+        // (dossier signage/), jamais publiés. Ils ne passent pas par le module Social :
+        // ils ne dépendent donc pas de Facebook, et sont là même si les Pages sont fermées.
+        tr_film_outils());
     }
     $fin = tr_o('rendre_rapport', 'Termine ta tâche : ton rapport en markdown (vérifié, trouvé avec dépôt/chemin:ligne, incertain) et un résumé de deux phrases.',
         ['rapport' => $s('rapport en markdown'), 'resume' => $s('deux phrases'), 'bilan' => ['type' => 'integer', 'description' => 'pour un rapport de poste : ton bilan, 1 (très content) à 5 (pas content du tout)']], ['rapport', 'resume']);
@@ -722,6 +727,12 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                 return tr_mediatheque_lire(is_array($in) ? $in : (array) json_decode((string) json_encode($in), true));
             case 'preparer_affiche':
                 return tr_affiche_preparer(is_array($in) ? $in : (array) json_decode((string) json_encode($in), true), $ctx);
+            case 'modele_film':
+                return tr_film_modele($in);
+            case 'essayer_film':
+                return tr_film_essayer($in, $ctx);
+            case 'preparer_film':
+                return tr_film_preparer($in, $ctx);
             case 'publier_post_facebook': {
                 // La garde du serveur : le PDG l'a demandé en toutes lettres dans SA dernière question.
                 if (!tr_fb_demande_explicite(isset($ctx['question_id']) ? (int) $ctx['question_id'] : null))

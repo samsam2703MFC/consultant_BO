@@ -127,21 +127,26 @@ function serveFile(req, res, file) {
 }
 
 function readBodyFactory(req) {
-  return () => new Promise((resolve, reject) => {
+  const lire = (max) => new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on('data', (c) => {
       size += c.length;
-      if (size > MAX_BODY) { reject(new Error('payload trop volumineux')); req.destroy(); return; }
+      if (size > max) { reject(new Error('payload trop volumineux')); req.destroy(); return; }
       chunks.push(c);
     });
-    req.on('end', () => {
-      if (!chunks.length) return resolve({});
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf-8'))); }
-      catch { reject(new Error('JSON invalide')); }
-    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
+  const f = () => lire(MAX_BODY).then((buf) => {
+    if (!buf.length) return {};
+    try { return JSON.parse(buf.toString('utf-8')); }
+    catch { throw new Error('JSON invalide'); }
+  });
+  // Le corps tel quel, pour un fichier déposé (01/01/2027 : une vidéo à couper).
+  // Sa limite est celle que la route annonce, pas celle du JSON.
+  f.raw = (max) => lire(Math.max(MAX_BODY, Number(max) || 0));
+  return f;
 }
 
 const ctx = {

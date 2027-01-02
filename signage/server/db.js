@@ -745,6 +745,12 @@ function migrate(db) {
   );
   `);
 
+  // Version légère d'un film au trait (01/01/2027, 720 × 1280 pour Facebook) :
+  // son adresse à elle, vide tant qu'elle n'est pas rendue — jamais déduite du
+  // MP4, pour ne pas annoncer un fichier qui n'existe pas.
+  const srCols = db.prepare('PRAGMA table_info(mar_sig_story_render)').all().map((c) => c.name);
+  if (!srCols.includes('url_leger')) db.exec(`ALTER TABLE mar_sig_story_render ADD COLUMN url_leger TEXT NOT NULL DEFAULT ''`);
+
   // Les périodes de vente taguent aussi les CATÉGORIES : même table, un champ
   // « kind » distingue produit et catégorie (les ids ne se recoupent pas).
   const pmCols = db.prepare('PRAGMA table_info(mar_sig_product_moments)').all().map((c) => c.name);
@@ -2693,6 +2699,14 @@ export function getIntSetting(key, fallback = 0) {
 // ---------------------------------------------------------------------------
 // Réglages par défaut d'une base neuve (toujours posés, même sans démo).
 function ensureDefaults() {
+  // Le solde Higgsfield, tel qu'il a été RELEVÉ (01/01/2027 : 0,08 crédit), avec
+  // sa date — comme le solde Anthropic que le PDG relève à la Console. Jamais lu
+  // en direct, jamais deviné : l'écran montre le chiffre ET le jour du relevé, et
+  // « Créer un mini-film » reste fermé tant qu'il ne couvre pas un crédit.
+  if (!getSetting('mig_minifilm_solde')) {
+    if (getSetting('minifilm_solde') == null) { setSetting('minifilm_solde', '0.08'); setSetting('minifilm_solde_le', '2027-01-01'); }
+    setSetting('mig_minifilm_solde', '1');
+  }
   if (getSetting('version') != null) return;
   const defaults = {
     version: '1', data_ver: '1', sec_per_line: '4', loop: '1', override: '0',

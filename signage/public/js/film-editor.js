@@ -2,7 +2,10 @@
 // validée : « editeur.html », captures editeur-1 / editeur-2).
 //
 // Un film est fait de scènes ; chaque scène a une durée et des calques (photo
-// de la médiathèque, texte, prix / promo), affichés sur une frise de calques.
+// de la médiathèque, trait, texte, prix / promo), affichés sur une frise de
+// calques. Le calque « trait » (01/01/2027) est une illustration de la marque
+// dont le dessin sert de masque : la couleur vient de la charte, et deux gestes
+// l'animent — le tracé, comme sous un crayon, et le bouillon, la main qui tremble.
 // L'aperçu, les écrans des magasins (renderer.js → paintScenes) et la vidéo
 // exportée passent par la MÊME fonction de dessin : drawScene (scenes.js).
 //
@@ -12,7 +15,7 @@
 import { html, h, Component } from './vendor/preact-htm.js';
 import {
   drawScene, normScenes, normScene, scenesDuration, layerBox, portraitBox, photoRect, preloadScenes, ensureSceneFonts,
-  mediaEl, sceneAt, SCENE_FONTS, FITS, ANIMS_IN, OUT_DUR, REF,
+  mediaEl, sceneAt, SCENE_FONTS, FITS, ANIMS_IN, OUT_DUR, REF, TRAIT_GESTES, TRACE_DUR,
 } from './scenes.js';
 import { BRAND_COLORS, RUBY, INK } from './palette.js';
 
@@ -156,11 +159,11 @@ class Stage extends Component {
     const s = this.props.scene;
     if (!s) return null;
     for (const l of [...s.layers].reverse()) {
-      if (l.kind === 'photo') continue;
+      if (l.kind === 'photo' || l.kind === 'trait') continue;
       const b = layerBox(l, this.props.portrait);
       if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) return l;
     }
-    return [...s.layers].reverse().find((l) => l.kind === 'photo') || null;
+    return [...s.layers].reverse().find((l) => l.kind === 'photo' || l.kind === 'trait') || null;
   }
   down(ev, mode) {
     ev.preventDefault();
@@ -182,7 +185,7 @@ class Stage extends Component {
     const dy = ((ev.clientY - d.y0) / d.r.height) * 100;
     const P = this.props.portrait;
     const l = d.l;
-    if (l.kind === 'photo') {
+    if (l.kind === 'photo' || l.kind === 'trait') {
       const F = this.frame();
       const rect = F && photoRect(l, this.t, F, this.props.scene);
       if (!rect) return;
@@ -261,7 +264,7 @@ export function filmEditorCard(app, M, setCw, nav) {
     edit(app, setCw, (sc, c) => {
       const s = sc[clamp(c.sceneIdx || 0, 0, sc.length - 1)];
       if (!s) return sc;
-      if (l.kind === 'photo') s.layers.unshift(l); else s.layers.push(l);
+      if (l.kind === 'photo' || l.kind === 'trait') s.layers.unshift(l); else s.layers.push(l);
       return sc;
     });
     setCw(app, { layerId: l.id });
@@ -296,6 +299,7 @@ export function filmEditorCard(app, M, setCw, nav) {
   </div>`;
   const tools = html`<div class="fe-tools">
     <button type="button" class="btn" disabled=${!scene} onClick=${() => setCw(app, { drawer: { open: true, tab: 'marketing', campaign: true } })}>＋ ${T('fe.addPhoto')}</button>
+    <button type="button" class="btn" disabled=${!scene} title=${T('fe.addTraitTip')} onClick=${() => setCw(app, { drawer: { open: true, tab: 'marketing', campaign: true, trait: true } })}>＋ ${T('fe.addTrait')}</button>
     <button type="button" class="btn" disabled=${!scene} onClick=${addText}>＋ ${T('fe.addText')}</button>
     <button type="button" class="btn" disabled=${!scene} onClick=${addPrice}>＋ ${T('fe.addPrice')}</button>
     <span class="fe-flex"></span>
@@ -364,8 +368,8 @@ function timeline(app, M, setCw, scene, sel, playT) {
     window.addEventListener('pointerup', up);
   };
   const rows = [...scene.layers].reverse();
-  const ico = (l) => (l.kind === 'photo' ? '▣' : l.kind === 'price' ? '€' : 'Aa');
-  const name = (l) => (l.kind === 'photo' ? (l.name || l.src.split('/').pop()) : l.kind === 'price' ? T('fe.layer.priceName') : (l.text || '').split('\n')[0]);
+  const ico = (l) => (l.kind === 'photo' ? '▣' : l.kind === 'trait' ? '✎' : l.kind === 'price' ? '€' : 'Aa');
+  const name = (l) => ((l.kind === 'photo' || l.kind === 'trait') ? (l.name || l.src.split('/').pop()) : l.kind === 'price' ? T('fe.layer.priceName') : (l.text || '').split('\n')[0]);
   return html`<div class="fe-tl">
     <div class="fe-tl__h"><span>${T('fe.layers')}</span>
       <div class="fe-tl__scale" onPointerDown=${(e) => seek(e, e.currentTarget)}>${ticks.map((v) => html`<span key=${v} style=${`left:${(v / dur) * 100}%`}>${v === 0 ? '0 s' : v}</span>`)}</div></div>
@@ -376,11 +380,13 @@ function timeline(app, M, setCw, scene, sel, playT) {
       const inW = l.anim.in === 'none' ? 0 : Math.min(100, (l.anim.inDur / Math.max(0.1, end - l.anim.start)) * 100);
       const label = l.kind === 'photo'
         ? `${T(FIT_LABEL[l.fit])} · ${Math.round(l.scale)} %${l.motion === 'kenburns' ? ` · ${T('fe.motion.kenburns')}` : ''}`
-        : `${T(ANIM_LABEL[l.anim.in])}${l.anim.in !== 'none' ? ` · ${fmtS(l.anim.inDur)}` : ''}`;
+        : l.kind === 'trait'
+          ? `${T('fe.traitGeste.' + l.geste)}${l.geste === 'trace' ? ` · ${fmtS(l.gesteDur)}` : ''} · ${Math.round(l.scale)} %`
+          : `${T(ANIM_LABEL[l.anim.in])}${l.anim.in !== 'none' ? ` · ${fmtS(l.anim.inDur)}` : ''}`;
       return html`<div key=${l.id} class=${'fe-row' + (sel && sel.id === l.id ? ' is-on' : '')} onClick=${() => setCw(app, { layerId: l.id })}>
         <div class="fe-row__n"><em>${ico(l)}</em><span>${name(l)}</span></div>
         <div class="fe-track" onPointerDown=${(e) => { if (e.target === e.currentTarget) seek(e, e.currentTarget); }}>
-          <div class=${'fe-blk' + (l.kind === 'photo' ? ' fe-blk--img' : '')} style=${`left:${left}%;width:${width}%`} onPointerDown=${(e) => dragBlock(e, l)} title=${T('fe.blockTip')}>
+          <div class=${'fe-blk' + (l.kind === 'photo' || l.kind === 'trait' ? ' fe-blk--img' : '')} style=${`left:${left}%;width:${width}%`} onPointerDown=${(e) => dragBlock(e, l)} title=${T('fe.blockTip')}>
             ${inW ? html`<span class="fe-blk__an" style=${`width:${inW}%`}></span>` : ''}<span class="fe-blk__t">${label}</span>
           </div>
           ${''}
@@ -418,7 +424,25 @@ export function filmEditorPanel(app, M, setCw, nlState) {
     <button type="button" class="btn btn--sm btn--ghost" onClick=${() => { edit(app, setCw, (sc, c) => { const s = sc[clamp(c.sceneIdx || 0, 0, sc.length - 1)]; s.layers = s.layers.filter((x) => x.id !== l.id); return sc; }); setCw(app, { layerId: '' }); }}>${T('fe.delLayer')}</button>
   </span>`;
   let body;
-  if (l.kind === 'photo') {
+  if (l.kind === 'trait') {
+    const pos = portrait ? (l.p || { x: 50, y: 45, scale: l.scale }) : { x: l.x, y: l.y, scale: l.scale };
+    const setPos = (patch) => setL(portrait ? { p: { ...pos, ...patch } } : patch);
+    body = html`<div class="fe-sec">
+      <div class="cw-card__head"><span class="cw-card__title">${T('fe.layer.trait')}</span><span class="cw-card__aside">${l.name || l.src.split('/').pop()}</span></div>
+      <div class="fe-lab">${T('fe.traitGeste')}</div>
+      <div class="fe-anims">${TRAIT_GESTES.map((g) => html`<button type="button" key=${g} class=${'fe-anim' + (l.geste === g ? ' is-on' : '')} title=${T('fe.traitGeste.' + g + 'Tip')} onClick=${() => setL({ geste: g })}>${T('fe.traitGeste.' + g)}</button>`)}</div>
+      ${l.geste === 'trace' ? html`<div class="fe-lab">${T('fe.traceDur')} <span>${fmtS(l.gesteDur)}</span></div>
+        <input class="fe-range" type="range" min="0.3" max="6" step="0.1" value=${l.gesteDur} onInput=${(e) => setL({ gesteDur: Number(e.target.value) })} />` : ''}
+      <div class="fe-field"><span>${T('fe.traitColor')}</span>${swatches(BRAND_COLORS.map((c) => c.hex), l.color, (hx) => setL({ color: hx }), T)}</div>
+      <div class="fe-lab">${T('fe.scale')} <span>${Math.round(pos.scale)} %</span></div>
+      <input class="fe-range" type="range" min="10" max="300" step="1" value=${pos.scale} onInput=${(e) => setPos({ scale: Number(e.target.value) })} />
+      <div class="fe-two">
+        ${numIn(T('fe.posX'), Math.round(pos.x), (v) => setPos({ x: v }), { step: 1, min: 0, max: 100, unit: ' %' })}
+        ${numIn(T('fe.posY'), Math.round(pos.y), (v) => setPos({ y: v }), { step: 1, min: 0, max: 100, unit: ' %' })}
+      </div>
+      <div class="cw-note">${T('fe.traitNote')}</div>
+    </div>`;
+  } else if (l.kind === 'photo') {
     const pos = portrait ? (l.p || { x: 50, y: 45, scale: l.scale }) : { x: l.x, y: l.y, scale: l.scale };
     const setPos = (patch) => setL(portrait ? { p: { ...pos, ...patch } } : patch);
     const media = (M.st.mediaLib || []).find((m) => m.id === l.mediaId || ('media/' + encodeURIComponent(m.filename)) === l.src);
@@ -520,12 +544,20 @@ async function cutout(app, M, setCw, l, media) {
   }
 }
 
+// Un jour ISO (2027-01-01) écrit comme on le lit (1 janv. 2027), dans la langue
+// de l'écran. Sert au relevé du solde : une date nue se lit mal.
+const jourCourt = (iso, lang) => {
+  const d = new Date(String(iso) + 'T00:00:00');
+  return Number.isNaN(d.getTime()) ? String(iso)
+    : d.toLocaleDateString(lang || 'fr', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
 // ---------------------------------------------------------------------------
 // Tiroir « Médiathèque » : Marketing · régie · webshop · import.
 class MediaDrawer extends Component {
   constructor(props) {
     super(props);
-    this.state = { q: '', chip: '', kind: '', campaign: true, sel: null, busy: '', error: '', mk: null, ws: null, upPct: 0 };
+    this.state = { q: '', chip: '', kind: '', campaign: true, sel: null, busy: '', error: '', mk: null, ws: null, mv: null, mf: null, upPct: 0 };
   }
   componentDidMount() { this.load(); this.esc = (e) => { if (e.key === 'Escape') this.close(); }; window.addEventListener('keydown', this.esc); }
   componentWillUnmount() { window.removeEventListener('keydown', this.esc); }
@@ -538,6 +570,13 @@ class MediaDrawer extends Component {
       try { const r = await api('GET', '/film-media/marketing'); this.setState({ mk: r, busy: '' }); }
       catch (e) { this.setState({ mk: { ok: false, error: e.message, items: [] }, busy: '' }); }
     }
+    // La cinquième source (01/01/2027) : les mouvements de la médiathèque — mini-films,
+    // illustrations animées, morceaux. Ce sont des DÉCORS : ils se posent sous le trait.
+    if (tab === 'minifilms' && !this.state.mv) {
+      this.setState({ busy: 'load' });
+      try { const r = await api('GET', '/film-media/marketing?mouvement=mini-film,illustration-animee,morceau'); this.setState({ mv: r, busy: '' }); }
+      catch (e) { this.setState({ mv: { ok: false, error: e.message, items: [] }, busy: '' }); }
+    }
     if (tab === 'webshop' && !this.state.ws) {
       this.setState({ busy: 'load' });
       try { const r = await api('GET', '/film-media/webshop'); this.setState({ ws: r, busy: '' }); }
@@ -545,6 +584,117 @@ class MediaDrawer extends Component {
     }
     if (tab === 'regie' && !(this.props.app.state.mediaLib || []).length) this.props.app.loadMediaLib();
   }
+  // --- Créer un mini-film (maquette 8) -------------------------------------
+
+  // On choisit un motif, un fond, une durée ; la RÉGIE écrit la consigne. La
+  // génération est le lot 4 : le bouton est fermé, et l'écran dit pourquoi.
+  async mfOuvrir() {
+    this.setState({ mf: { motif: 'neige', autre: '', fond: 'creme', duree: 4, tags: [], etat: null, consigne: '' }, error: '' });
+    try {
+      const etat = await api('GET', '/minifilms/reglages');
+      this.setState((st) => ({ mf: st.mf && { ...st.mf, etat } }), () => this.mfConsigne());
+    } catch (e) { this.setState({ error: e.message }); }
+  }
+  mfSet(patch) { this.setState((st) => ({ mf: st.mf && { ...st.mf, ...patch } }), () => this.mfConsigne()); }
+  async mfConsigne() {
+    const mf = this.state.mf;
+    if (!mf) return;
+    if (mf.motif === 'autre' && !String(mf.autre || '').trim()) return this.setState((st) => ({ mf: st.mf && { ...st.mf, consigne: '' } }));
+    try {
+      const r = await api('POST', '/minifilms/consigne', { motif: mf.motif, autre: mf.autre, fond: mf.fond, duree: mf.duree });
+      // Les étiquettes proposées suivent le motif, tant qu'on n'y a pas touché.
+      this.setState((st) => ({ mf: st.mf && { ...st.mf, consigne: r.consigne, tags: st.mf.tagsTouche ? st.mf.tags : (r.etiquettes || []) } }));
+    } catch (e) { this.setState((st) => ({ mf: st.mf && { ...st.mf, consigne: '' } }), () => this.setState({ error: e.message })); }
+  }
+  // Générer : la régie réécrit la consigne (la clause ne se négocie pas en
+  // chemin), Higgsfield fait le décor, et on attend comme pour une story.
+  async mfGenerer() {
+    const mf = this.state.mf;
+    if (!mf || !mf.etat || !mf.etat.ouvert) return;
+    this.setState((st) => ({ mf: st.mf && { ...st.mf, rendu: { status: 'attente' } }, error: '' }));
+    try {
+      const r = await api('POST', '/minifilms', { motif: mf.motif, autre: mf.autre, fond: mf.fond, duree: mf.duree });
+      for (;;) {
+        if (!this.state.mf) return;                       // le tiroir s'est fermé
+        const q = await api('GET', '/minifilms/' + r.id);
+        if (q.status === 'pret' || q.status === 'erreur') {
+          this.setState((st) => ({ mf: st.mf && { ...st.mf, rendu: q }, error: '' }));
+          return;
+        }
+        await new Promise((ok) => setTimeout(ok, 2000));
+      }
+    } catch (e) {
+      this.setState((st) => ({ mf: st.mf && { ...st.mf, rendu: null } }), () => this.setState({ error: e.message }));
+    }
+  }
+
+  // Poser le décor : il entre d'abord dans la médiathèque de la régie (il doit
+  // SERVIR PLUSIEURS FOIS), puis il se pose comme calque, sous le trait.
+  async mfPoser() {
+    const mf = this.state.mf;
+    if (!mf || !mf.rendu || mf.rendu.status !== 'pret') return;
+    const { app, onPick, M } = this.props;
+    this.setState({ busy: 'add', error: '' });
+    try {
+      const r = await api('POST', '/film-media/import', { source: 'decor', id: mf.rendu.id, nom: 'decor-' + mf.motif });
+      if (r.mediaLib) app.setState({ mediaLib: r.mediaLib });
+      onPick(photoLayer(r.media));
+      this.setState({ busy: '', mf: null });
+      this.close();
+    } catch (e) { this.setState({ busy: '', error: `${M.T('fe.drawer.addKo')} : ${e.message}` }); }
+  }
+
+  mfPanneau() {
+    const T = this.props.M.T;
+    const mf = this.state.mf; const e = mf.etat;
+    const n = (v) => String(v).replace('.', ',');
+    const pick = (on, label, onClick, key) => html`<button type="button" key=${key} class=${'cw-pick' + (on ? ' is-on' : '')} onClick=${onClick}>${label}</button>`;
+    const motifs = (e && e.motifs) || ['neige', 'vapeur', 'farine', 'four', 'fondu', 'autre'];
+    const fonds = (e && e.fonds) || [{ id: 'creme' }, { id: 'abricot' }, { id: 'noir' }, { id: 'transparent' }];
+    const durees = (e && e.durees) || [2, 3, 4, 5];
+    const cout = (e && e.cout) || 1;
+    const raisons = { sans_cle: 'sansCle', pas_assez: 'pasAssez', sans_releve: 'sansReleve' };
+    const raison = e && raisons[e.raison] ? T('fe.mf.' + raisons[e.raison]) : '';
+    return html`<div class="fe-mf">
+      <h3>${T('fe.mf.motif')}</h3>
+      <div class="cw-chips">${motifs.map((m) => pick(mf.motif === m, T('fe.mf.m.' + m), () => this.mfSet({ motif: m }), m))}</div>
+      ${mf.motif === 'autre' ? html`<input class="cw-input" maxlength=${(e && e.autreMax) || 160} placeholder=${T('fe.mf.autrePh')}
+        value=${mf.autre} onInput=${(ev) => this.mfSet({ autre: ev.target.value })} />` : ''}
+      <div class="cw-note">${T('fe.mf.motifNote')}</div>
+
+      <h3>${T('fe.mf.fond')}</h3>
+      <div class="cw-chips">${fonds.map((f) => pick(mf.fond === f.id, T('fe.mf.f.' + f.id), () => this.mfSet({ fond: f.id }), f.id))}</div>
+
+      <h3>${T('fe.mf.duree')}</h3>
+      <div class="cw-chips">${durees.map((d) => pick(mf.duree === d, d + ' s', () => this.mfSet({ duree: d }), d))}</div>
+      <div class="cw-note">${T('fe.mf.dureeNote')}</div>
+
+      <h3>${T('fe.mf.consigne')}</h3>
+      <div class="fe-mf__co"><p>${mf.consigne}</p><div class="cw-note">${T('fe.mf.consigneNote')}</div></div>
+
+      <h3>${T('fe.mf.modele')}</h3>
+      <div class="fe-mf__mo">
+        <div><b>${(e && e.modele) || ''}</b><div class="cw-note">${T('fe.mf.modeleNote')}</div></div>
+        <div class="fe-mf__pr"><b>${T('fe.mf.credits', { n: n(cout) })}</b>
+          ${e && e.solde != null ? html`<span class="cw-muted">${T('fe.mf.reste', { n: n(e.solde) })}${e.solde_le ? ' · ' + T('fe.mf.releveLe', { d: jourCourt(e.solde_le, this.props.M.lang) }) : ''}</span>` : ''}
+          <span class="fe-mf__no">${raison}</span></div>
+      </div>
+      ${mf.rendu ? html`<h3>${T('fe.mf.decor')}</h3><div class="fe-mf__rd">
+        ${mf.rendu.status === 'pret'
+    ? html`<video src=${mf.rendu.url} poster=${mf.rendu.apercu || ''} muted autoplay loop playsinline></video>
+            <div class="cw-note">${T('fe.mf.pret')}</div>`
+    : mf.rendu.status === 'erreur'
+      ? html`<div class="cw-note cw-note--err">${mf.rendu.error || ''}</div>`
+      : html`<div class="cw-note">${T('fe.mf.encours')}</div>`}
+      </div>` : ''}
+
+      <h3>${T('fe.mf.etiquettes')}</h3>
+      <div class="cw-chips">${mf.tags.map((t) => pick(true, t, () => this.mfSet({ tags: mf.tags.filter((x) => x !== t), tagsTouche: true }), t))}
+        <button type="button" class="cw-pick" onClick=${() => { const t = (window.prompt(T('fe.mf.etiquettePlus')) || '').trim().slice(0, 24); if (t && !mf.tags.includes(t)) this.mfSet({ tags: [...mf.tags, t], tagsTouche: true }); }}>${T('fe.mf.etiquettePlus')}</button></div>
+      <div class="cw-note">${T('fe.mf.etiquettesNote')}</div>
+    </div>`;
+  }
+
   // Toutes les sources sous une forme commune : { key, kind, name, sub, thumb, cats, season, moment, products, raw }.
   items() {
     const { M } = this.props;
@@ -559,6 +709,19 @@ class MediaDrawer extends Component {
         name: a.name, sub: [a.category && a.category.label, a.season && a.season.label, a.width && a.height ? `${a.width} × ${a.height}` : ''].filter(Boolean).join(' · '),
         thumb: a.thumb, chips: [a.category && a.category.label, a.season && a.season.label].filter(Boolean),
         campaign: (a.offerItem && campOffer.has(String(a.offerItem.id))) || nameHit(a.name) || (a.offerItem && nameHit(a.offerItem.name)),
+      }));
+    }
+    if (tab === 'minifilms') {
+      // Chaque vignette dit ce qu'elle est, combien elle dure, et porte ses étiquettes
+      // (saison, moment, geste, orientation) : c'est ce qui sert à filtrer.
+      const duree = (ms) => (ms ? `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0).replace('.', ',')} s` : '');
+      return ((this.state.mv && this.state.mv.items) || []).map((a) => ({
+        key: 'mv:' + a.id, src: 'marketing', id: a.id, kind: 'video', name: a.name,
+        sub: [T('fe.mvt.' + (a.mouvement || 'mini-film')), duree(a.durationMs), a.width && a.height ? `${a.width} × ${a.height}` : ''].filter(Boolean).join(' · '),
+        thumb: a.thumb, video: a.video || '',
+        chips: [a.season && a.season.label, ...(a.moments || []).map((m) => T('moment.' + m)), ...(a.etiquettes || []),
+          a.width && a.height ? T(a.width > a.height ? 'fe.mvt.paysage' : a.width === a.height ? 'fe.mvt.carre' : 'fe.mvt.portrait') : ''].filter(Boolean),
+        campaign: nameHit(a.name),
       }));
     }
     if (tab === 'webshop') {
@@ -580,6 +743,9 @@ class MediaDrawer extends Component {
     }
     return [];
   }
+  // Le tiroir a-t-il été ouvert par « ＋ Trait » ? Alors il ne montre que des
+  // images (un film ne peut pas servir de masque) et rend un calque trait.
+  pourTrait() { return !!(this.props.M.cw.drawer && this.props.M.cw.drawer.trait); }
   async add() {
     const it = this.state.sel;
     if (!it) return;
@@ -593,7 +759,7 @@ class MediaDrawer extends Component {
         if (r.mediaLib) app.setState({ mediaLib: r.mediaLib });
         media = r.media;
       }
-      onPick(photoLayer(media));
+      onPick(this.pourTrait() ? traitLayer(media) : photoLayer(media));
       this.setState({ busy: '' });
       this.close();
     } catch (e) { this.setState({ busy: '', error: `${M.T('fe.drawer.addKo')} : ${e.message}` }); }
@@ -611,7 +777,7 @@ class MediaDrawer extends Component {
       app.setState({ mediaLib: j.media || [] });
       const media = (j.media || []).find((m) => m.filename === j.filename);
       if (!media) throw new Error('média introuvable après l’envoi');
-      onPick(photoLayer(media));
+      onPick(this.pourTrait() ? traitLayer(media) : photoLayer(media));
       this.setState({ busy: '' });
       this.close();
     } catch (e) { this.setState({ busy: '', error: `${M.T('fe.drawer.upKo')} : ${e.message}` }); }
@@ -622,16 +788,17 @@ class MediaDrawer extends Component {
     const all = this.items();
     const q = norm(st.q);
     const chipsAll = [...new Set(all.flatMap((x) => x.chips))].slice(0, 8);
-    const list = all.filter((x) => (!st.campaign || x.campaign) && (!st.chip || x.chips.includes(st.chip)) && (!st.kind || x.kind === st.kind)
+    const list = all.filter((x) => (!this.pourTrait() || x.kind !== 'film')
+      && (!st.campaign || x.campaign) && (!st.chip || x.chips.includes(st.chip)) && (!st.kind || x.kind === st.kind)
       && (!q || norm(`${x.name} ${x.sub}`).includes(q)));
     const src = tab === 'marketing' ? st.mk : tab === 'webshop' ? st.ws : null;
     const chip = (on, label, onClick) => html`<button type="button" class=${'cw-pick' + (on ? ' is-on' : '')} onClick=${onClick}>${label}</button>`;
     const kindLabel = (k) => T('fe.kind.' + k);
     return html`<div class="fe-drawer" onClick=${(e) => { if (e.target === e.currentTarget) this.close(); }}>
       <div class="fe-dr" role="dialog" aria-label=${T('fe.drawer.title')}>
-        <div class="fe-dr__h"><h2>${T('fe.drawer.title')}</h2><button type="button" class="btn btn--sm" aria-label=${T('fe.close')} onClick=${() => this.close()}>✕</button></div>
-        <span class="cw-seg">${['marketing', 'regie', 'webshop', 'import'].map((t) => html`<button type="button" key=${t} class=${tab === t ? 'is-on' : ''} onClick=${() => this.setTab(t)}>${T('fe.drawer.' + t)}</button>`)}</span>
-        ${tab === 'import' ? html`<div class="fe-dr__imp">
+        <div class="fe-dr__h"><h2>${st.mf ? T('fe.mf.title') : T('fe.drawer.title')}</h2><button type="button" class="btn btn--sm" aria-label=${T('fe.close')} onClick=${() => (st.mf ? this.setState({ mf: null, error: '' }) : this.close())}>✕</button></div>
+        ${st.mf ? '' : html`<span class="cw-seg">${['marketing', 'minifilms', 'regie', 'webshop', 'import'].map((t) => html`<button type="button" key=${t} class=${tab === t ? 'is-on' : ''} onClick=${() => this.setTab(t)}>${T('fe.drawer.' + t)}</button>`)}</span>`}
+        ${st.mf ? this.mfPanneau() : tab === 'import' ? html`<div class="fe-dr__imp">
           <label class="btn btn--primary fe-file" title=${T('fe.drawer.importNote')}>${st.busy === 'up' ? T('fe.drawer.uploading') : T('fe.drawer.chooseFile')}
             <input type="file" accept="image/*,video/*" disabled=${!!st.busy} onChange=${(e) => this.upload(e.target.files && e.target.files[0])} /></label>
 </div>` : html`
@@ -639,8 +806,10 @@ class MediaDrawer extends Component {
           <div class="cw-chips fe-dr__chips">
             ${chip(st.campaign, T('fe.drawer.campaign'), () => this.setState({ campaign: !st.campaign }))}
             ${chipsAll.map((c) => chip(st.chip === c, c, () => this.setState({ chip: st.chip === c ? '' : c })))}
-            ${['photo', 'video', 'illustration'].map((k) => chip(st.kind === k, kindLabel(k + 's'), () => this.setState({ kind: st.kind === k ? '' : k })))}
+            ${tab === 'minifilms' ? '' : ['photo', 'video', 'illustration'].map((k) => chip(st.kind === k, kindLabel(k + 's'), () => this.setState({ kind: st.kind === k ? '' : k })))}
           </div>
+          ${tab === 'minifilms' ? html`<div class="fe-dr__mv"><span class="cw-note">${T('fe.drawer.minifilmsNote')}</span>
+            <button type="button" class="btn btn--sm" onClick=${() => this.mfOuvrir()}>${T('fe.mf.open')}</button></div>` : ''}
           ${src && src.ok === false ? html`<div class="cw-note cw-note--warn">${src.error}</div>` : ''}
           ${st.busy === 'load' ? html`<div class="cw-note">${T('fe.drawer.loading')}</div>` : ''}
           <div class="fe-grid">
@@ -651,9 +820,17 @@ class MediaDrawer extends Component {
           </div>
           ${!list.length && st.busy !== 'load' ? html`<div class="cw-note">${all.length ? T('fe.drawer.noneFiltered') : T('fe.drawer.none')}</div>` : ''}`}
         ${st.error ? html`<div class="cw-note cw-note--err">${st.error}</div>` : ''}
-        <div class="fe-dr__f"><span class="cw-muted">${st.sel ? T('fe.drawer.chosen', { k: kindLabel(st.sel.kind) }) : ''}</span>
+        ${st.mf ? html`<div class="fe-dr__f fe-dr__f--mf"><span class="cw-muted">${T('fe.mf.foot')}</span>
+          <span class="cw-foot__group"><button type="button" class="btn" onClick=${() => this.setState({ mf: null, error: '' })}>${T('fe.cancel')}</button>
+          ${st.mf.rendu && st.mf.rendu.status === 'pret'
+    ? html`<button type="button" class="btn btn--primary" onClick=${() => this.mfPoser()}>${T('fe.mf.poser')}</button>`
+    : html`<button type="button" class="btn btn--primary"
+        disabled=${!(st.mf.etat && st.mf.etat.ouvert) || !st.mf.consigne || (st.mf.rendu && st.mf.rendu.status === 'attente') || (st.mf.rendu && st.mf.rendu.status === 'rendu')}
+        title=${st.mf.etat && !st.mf.etat.ouvert ? T('fe.mf.' + (st.mf.etat.raison === 'sans_cle' ? 'sansCle' : st.mf.etat.raison === 'pas_assez' ? 'pasAssez' : 'sansReleve')) : ''}
+        onClick=${() => this.mfGenerer()}>${st.mf.rendu && st.mf.rendu.status !== 'erreur' ? T('fe.mf.encours') : T('fe.mf.go', { n: String((st.mf.etat && st.mf.etat.cout) || 1).replace('.', ',') })}</button>`}</span></div>`
+        : html`<div class="fe-dr__f"><span class="cw-muted">${st.sel ? T('fe.drawer.chosen', { k: kindLabel(st.sel.kind) }) : ''}</span>
           <span class="cw-foot__group"><button type="button" class="btn" onClick=${() => this.close()}>${T('fe.cancel')}</button>
-          <button type="button" class="btn btn--primary" disabled=${!st.sel || !!st.busy || tab === 'import'} onClick=${() => this.add()}>${st.busy === 'add' ? T('fe.drawer.copying') : T('fe.drawer.add')}</button></span></div>
+          <button type="button" class="btn btn--primary" disabled=${!st.sel || !!st.busy || tab === 'import'} onClick=${() => this.add()}>${st.busy === 'add' ? T('fe.drawer.copying') : T('fe.drawer.add')}</button></span></div>`}
       </div>
     </div>`;
   }
@@ -661,6 +838,13 @@ class MediaDrawer extends Component {
 const photoLayer = (m) => ({
   id: uid('p'), kind: 'photo', src: 'media/' + encodeURIComponent(m.filename), mediaId: m.id, name: m.filename,
   mediaKind: m.kind === 'film' ? 'video' : 'photo', fit: 'cover', motion: 'none', x: 50, y: 50, scale: 100, anim: { in: 'none', start: 0 },
+});
+// Le même média, pris comme TRAIT : le dessin sert de masque, la couleur vient
+// de la charte (Ruby par défaut) et le tracé est le geste par défaut.
+const traitLayer = (m) => ({
+  id: uid('d'), kind: 'trait', src: 'media/' + encodeURIComponent(m.filename), mediaId: m.id, name: m.filename,
+  mediaKind: 'photo', fit: 'contain', motion: 'none', x: 50, y: 40, scale: 100,
+  color: RUBY, geste: 'trace', gesteDur: TRACE_DUR, anim: { in: 'none', start: 0 },
 });
 
 // ---------------------------------------------------------------------------

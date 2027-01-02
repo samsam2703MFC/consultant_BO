@@ -1737,12 +1737,69 @@ médiathèque de TF Buddy ; sans vidéo, la photo. Écarts au standard : ceux de
 Recette : « La carte du post » et « Posts animés » dans `api/social/bin/tests.php` ; « Post animé » dans le
 `npm test` de la régie.
 
+## Les mouvements de la médiathèque, et ce que le Social en fait (01/01/2027)
+
+Demandes de Sam du 01/01/2027 (« récupérer des morceaux de film dans la médiathèque et des illustrations dynamiques
+dans la médiathèque » ; « générer dans le social des posts et des animations et des mini-films en fonction des films
+de la médiathèque »), spec `docs/superpowers/specs/2027-01-01-films-au-trait-community-manager-design.md` (racine) §9,
+lot 3. Modules `api/social/src/films.php`, `api/src/Service/MediaService.php` ; migration `067_mediatheque_mouvements.sql`.
+
+**La médiathèque** (`{api}/api/v1/marketing`, session du Marketing ou jeton de service) :
+
+| Route | Ajout |
+|---|---|
+| `GET /media-assets` | `filter[movement][eq]=<mouvement>` et `filter[movement][in]=a,b,c` — `mini-film`, `illustration-animee`, `morceau`, `image-de-film` (famille d'étiquettes `mouvement`) |
+| `GET /media-assets`, `GET /media-assets/{id}` | chaque média rend `durationMs` (lue DANS le fichier au dépôt : `MediaStore::videoInfo`, sans ffmpeg) et `clip` (`{of: {id, nom}, from, to}` : d'où sort un morceau ou l'image d'un instant, en millisecondes), et `tags.movements` |
+| `POST /media-assets`, `PATCH /media-assets/{id}` | acceptent `movements` (un seul), `originMediaId`, `clipFromMs`, `clipToMs` |
+| `POST /media-assets/{id}/tfbuddy` | **nouveau (01/01/2027)** — envoie CE média dans la médiathèque de TF Buddy depuis un écran, au lieu du workflow GitHub ou d'un plan JSON écrit à la main. `{success, data: {ok, tfbId, message, duplicate?}}` ; 404 média inconnu, 409 `TFBUDDY_UNAVAILABLE` (pas de compte sur ce serveur). La forme du dépôt ne change pas : multipart par cURL, **jamais le champ `cutout`**, classement par un second POST portant l'`id` |
+| la taille d'un dépôt vidéo | suit le serveur : `MediaStore::videoMaxBytes()` = max(45 Mio, `post_max_size` − 4 Mio). PHP refuse un corps trop gros AVANT que le code le voie ; pour des films plus lourds, relever `post_max_size` et `memory_limit` dans la configuration PHP |
+
+Rattrapage des vidéos déposées avant : `php api/bin/mesurer-videos.php [--essai] [--limite=N]` (taille et durée lues
+dans le fichier ; rien d'autre n'est touché).
+
+**Le Social** (`{social}/api/v1/social`, session du Marketing) — ces routes FABRIQUENT et RANGENT, elles ne publient
+rien (« rien ne part sans le clic », §9.4) :
+
+| Route | Rôle |
+|---|---|
+| `GET /siege/films?mouvement=&page=&perPage=` | `{films: [{id, nom, apercu, duree, largeur, hauteur, format, mouvement, origine, saison}], meta, mouvements, montage: {min, max, dureeMax}}` ; le genre suit le mouvement (`image-de-film` rend des PHOTOS, les trois autres des vidéos) ; 422 mouvement inconnu |
+| `GET /siege/films/{media}/instants?n=` | une frise de 8 instants au plus, en JPEG base64 (`[{t, image}]`), prise à la demande et jamais gardée ; 404 média inconnu, 422 ce n'est pas une vidéo |
+| `POST /siege/films/{media}/instants` | `{t, nom?}` → l'image de cet instant, versée dans la médiathèque en PHOTO étiquetée `image-de-film`, avec son origine et son instant |
+| `POST /siege/films/morceaux` | `{media, de, a, nom?}` → le morceau, coupé par la régie et versé étiqueté `morceau` (20 s au plus) ; 422 bornes |
+| `POST /siege/films/montages` | `{morceaux: [{media, de, a}] (2 à 4), nom?}` → le mini-film, monté bout à bout et versé étiqueté `mini-film` (5 s au plus) ; **422 si un morceau montre un produit** — « le produit n'est jamais dans le film » (§9.4) |
+| `POST /siege/films/depots?type=&nom=` | le film lui-même, en CORPS BRUT (MP4, MOV, WebM) → `{media, source, duplicate, frisePas, lotMax, morceauMaxS, regie}` ; rangé dans la médiathèque SANS mouvement (un film entier n'est ni mini-film ni morceau) et remis à la régie comme source. Si la régie refuse, le film reste rangé et `regie` dit pourquoi ; 422 type ou corps |
+| `GET /siege/films/{media}/frise` | `{film, pas, duree, images: [{t, largeur, image}]}` — une image par seconde (40 au plus), prise au MILIEU de sa tranche ; 422 si la durée du film n'est pas connue |
+| `POST /siege/films/lots` | `{media, morceaux: [{de, a, nom, produits?}] (1 à 12), commun: {usages?, moments?, seasons?, freeTags?, category?, subcategory?, shopId?}, envoyer?}` → `{film, morceaux: [{rang, ok, nom, media, erreur, tfbuddy}], faits, rates, envoye}`. Coupe, tague, range et envoie en une fois ; **chaque morceau rend sa ligne et un refus n'arrête pas les autres** — on ne fait pas recommencer un découpage entier pour un morceau qui coince. Sans `envoyer`, `tfbuddy` reste `null` : la médiathèque range, elle ne publie pas |
+| `POST /siege/assistant/apercu`, `POST /siege/assistant/posts` | la proposition peut porter `fondFilm` (le numéro d'un média de la médiathèque) : une PHOTO prend l'image d'un instant déjà versée en fond du visuel (sous un voile de crème, `SOC_VA_VOILE`), une ANIMATION fait glisser le FILM sous le SVG, à la régie. Le produit reste par-dessus, en vraie photo |
+
+Régie (`signage/`), routes **internes** (demande de ce serveur, sans en-tête de mandataire ; sinon 403) :
+`POST /api/v1/films-trait/sources` (dépôt d'une vidéo à couper, **200 Mo**, gardée 24 h), `POST …/morceaux`
+(qui garde le SON du film dont le morceau sort, `-map 0:a?` ; un montage reste muet), `POST …/montages`,
+`POST …/instants`, `POST …/frises` (`{source, duree, pas?, largeur?}` → `{images, pas, duree}` ; une durée déclarée
+trop longue arrête la frise à la fin du film au lieu de tout refuser), `GET …/reglages` (qui rend aussi `friseMax`) ; `POST /api/v1/rendus-svg` accepte `fond` (la source d'une
+vidéo, glissée sous le dessin). Dans la session de la régie : `GET /api/v1/minifilms/reglages` (le modèle, le coût, le
+solde RELEVÉ et son jour, `ouvert`, `cle` et ce qui manque) et `POST /api/v1/minifilms/consigne`
+(`{motif, autre?, fond, duree}` → la consigne que la RÉGIE écrit, toujours close par « Aucun objet, aucune personne,
+aucun texte, aucun logo. » ; 422 motif, fond ou durée). **La génération du décor** (01/01/2027, lot 4) :
+`POST /api/v1/minifilms` (`{motif, autre?, fond, duree, largeur?, hauteur?}`) → 202 avec la consigne réellement
+envoyée, puis `GET /api/v1/minifilms/<id>` ; routes de la session, réservées à l'admin de la régie (un compte magasin
+ou agence est refusé avant). Sans clé sur le serveur : **503**, en disant ce qui manque. La clé vit dans
+l'environnement du service de la régie (`/etc/signage/signage.env`, `SIG_HIGGSFIELD_KEY`, format
+`<api_key_id>:<secret>`), **pas dans `erp_cles`** — la régie est du Node et n'a pas d'accesseur PHP. Le contrat
+Higgsfield suit son SDK officiel `@higgsfield/client`. La reprise vidéo → vidéo (`video_extend`, Genjutsu) n'est pas
+branchée : le SDK public n'en publie pas le point d'entrée.
+
+Écarts au standard : ceux du Social (chemin sans segment `{app}`, pas d'enveloppe `{success, data, meta}`, erreurs
+`{error}` sans code machine) ; la médiathèque garde les siens. Recette : « Le fond de film » et « Déposer un film, le morceler,
+le taguer, l'envoyer » dans `api/social/bin/tests.php`, « Couper, monter, extraire » et « Créer un mini-film » dans le `npm test` de la régie,
+`api/tests/smoke.php` pour la médiathèque.
 ## Reprendre ou copier une campagne faite hors du module (01/01/2027)
 
 Demande de Sam : monter soi-même les campagnes publicitaires, pour les magasins et pour la marque, par trois
-chemins — reprendre, copier, ou partir d'une idée avec le Community manager. Maquette validée
-(`docs/maquettes/assistant-campagnes-pub/`, choix du 01/01/2027 : agent **MET‑26**, il **crée en pause** chez Meta,
-**siège seul**) ; spec `docs/superpowers/specs/2027-01-01-campagnes-pub-agent-cm-design.md` de la racine. Ce lot
+chemins — reprendre, copier, ou partir d'une idée avec un agent. Maquette validée
+(`docs/maquettes/assistant-campagnes-pub/`, choix du 01/01/2027 : il **crée en pause** chez Meta, **siège seul** ;
+l'agent, dit « MET‑26 » ce jour-là, est le **Spécialiste marketing MET‑22** depuis la correction de Sam le même
+jour — voir la section suivante) ; spec `docs/superpowers/specs/2027-01-01-campagnes-pub-agent-cm-design.md` de la racine. Ce lot
 couvre les deux premiers chemins ; l'agent vient ensuite.
 
 Jusqu'ici, « Repartir d'une pub existante » écartait d'un trait les campagnes récupérées de Meta
@@ -1770,12 +1827,16 @@ Recette : « Reprendre ou copier une campagne faite hors du module » dans `api/
 relu, langue/plateformes/rayon, textes et bouton, objectif et budget, création en pause, ce qui manque nommé, dark
 post signalé, duplication profonde en pause, 404 sur une pub inconnue.
 
-## Le community manager monte une campagne publicitaire (01/01/2027)
+## Le spécialiste marketing monte une campagne publicitaire (01/01/2027)
 
 Deuxième lot de la demande de Sam, après « reprendre » et « copier ». Ses trois choix devant la maquette, en trois
-mots — « Met 26 / créer en pause / siège » : l'agent est le **Community manager (MET‑26)**, il **crée la campagne en
-pause** chez Meta, et c'est le **siège seul**. Spec
-`docs/superpowers/specs/2027-01-01-campagnes-pub-agent-cm-design.md` de la racine.
+mots — « Met 26 / créer en pause / siège » : il **crée la campagne en pause** chez Meta, et c'est le **siège seul**.
+L'agent est le **Spécialiste marketing (MET‑22)** : le lot avait d'abord été codé pour le Community manager, et Sam
+a corrigé le jour même — « l'agent IA responsable marketing, pas le community manager. Le community manager rédige
+les posts et crée les designs suivant le design system. Le marketing décide quoi, quand et combien. » Le community
+manager garde le visuel (étape 4) quand il n'y a pas de publication à reprendre. Spec
+`docs/superpowers/specs/2027-01-01-campagnes-pub-agent-cm-design.md` de la racine (nom de fichier d'origine) et
+maquette `docs/maquettes/agent-marketing-campagnes-pub/`.
 
 Le mécanisme est celui de la publication FB/IG validée le 18/12/2026 (`src/cmpublication.php`, `PanneauCm.tsx`) :
 une question à la fois, déterministe côté serveur, conversation gardée (`mar_sa_pub_conversation`) et reprise à la
@@ -1796,7 +1857,7 @@ Sous `{social}/api/v1/social`, session du siège (`src/pubagent.php`) :
 | `GET /pub/agent/conversations/{id}` | la conversation : `question` (texte, choix, libre, multiple, note), `connu` (ce qui est déjà répondu, en clair), `compte` (devise et minimum quotidien chez Meta) |
 | `POST /pub/agent/conversations/{id}/reponses` `{cle, valeur}` | 409 si ce n'est pas la question en cours (un autre onglet, un autre poste) ; 422 si la valeur n'est pas permise |
 | `POST /pub/agent/conversations/{id}/abandon` | la conversation, abandonnée |
-| `POST /pub/agent/conversations/{id}/creer` | passe les contrôles, puis crée la campagne **en pause**. Trois sorties : `{adId, statut: PAUSED, pub}` ; `{aSuivre: 'etape4', spec}` quand le visuel reste à choisir — l'agent ne décide pas à votre place de ce qui est montré ; `{aSuivre: 'controles', controles}` quand un contrôle bloque, et **rien n'est créé** |
+| `POST /pub/agent/conversations/{id}/creer` | passe les contrôles, puis crée la campagne **en pause** (`spec.parAgent = MET-22`). Trois sorties : `{adId, statut: PAUSED, pub}` ; `{aSuivre: 'etape4', spec}` quand le visuel revient au community manager — le marketing ne décide pas à sa place de ce qui est montré ; `{aSuivre: 'controles', controles}` quand un contrôle bloque, et **rien n'est créé** |
 
 Les sept questions, dans l'ordre : **pour qui** (un magasin, plusieurs, la marque), **lesquels** (sautée pour la
 marque : c'est le compte réseau qui paie, donc tous les magasins, même ceux sans compte à eux), **elle doit faire
@@ -1805,21 +1866,22 @@ campagne), **le visuel** (vos publications parues sur **toutes** les Pages visé
 une publication qui manque à l'une ferait échouer la création), **le nom**, **la durée**, **le budget** (refusé sous
 le minimum que Meta impose au compte, dit en clair avec le plancher).
 
-Table : `mar_sa_pub_conversation` (`src/schema.php`). Écran : `PanneauCmPub.tsx`, qui reprend le CSS et le portrait
-du panneau de la publication (`panneau-cm.css`, `PORTRAIT_CM`). Client : `lib/social/api-pub-agent.ts`.
+Table : `mar_sa_pub_conversation` (`src/schema.php`). Écran : `PanneauMktPub.tsx`, qui reprend le CSS du panneau de
+la publication (`panneau-cm.css`) avec son propre portrait (`PORTRAIT_MKT`, MET‑22). Client :
+`lib/social/api-pub-agent.ts`.
 
 **Par où l'on entre** : l'étape 1 de « Nouvelle publicité » s'ouvre sur « Par quoi commencez-vous ? »
 (`ParOuCommencer`, `NouvellePub.tsx`) — d'abord **pour qui** (un magasin, plusieurs, la marque sur le compte
 réseau ; le choix remplit `account` et l'agent ne le redemande pas), puis les trois chemins : **reprendre** (amène
-au bloc déjà là), **copier telle quelle** (`POST /pub/copier`, un choix et un bouton) et **le community manager**
-(ouvre le panneau). Les nombres affichés sont comptés sur la liste réelle, et l'avertissement du bas n'apparaît que
+au bloc déjà là), **copier telle quelle** (`POST /pub/copier`, un choix et un bouton) et **le spécialiste
+marketing** (ouvre le panneau). Les nombres affichés sont comptés sur la liste réelle, et l'avertissement du bas n'apparaît que
 si Meta a signalé quelque chose sur le compte — c'est la note que la récupération a posée (`metacampagnes.php`),
-pas une phrase écrite d'avance. Le raccourci « Avec le community manager » reste dans la barre de l'écran
+pas une phrase écrite d'avance. Le raccourci « Avec le spécialiste marketing » reste dans la barre de l'écran
 `PublicitesView.tsx`.
 
 Écarts au standard : ceux du module (préfixe sans segment `{app}`, pas d'enveloppe `{success, data, meta}`).
 
-Recette : « Le community manager monte une campagne publicitaire » dans `api/social/bin/tests.php` — l'ordre des
+Recette : « Le spécialiste marketing monte une campagne publicitaire » dans `api/social/bin/tests.php` — l'ordre des
 questions, le refus hors des choix, le 409 sur une question dépassée, « Un magasin » qui en refuse deux, « La
 marque » qui vise tous les magasins et paie sur le compte réseau, le minimum de Meta dit et appliqué, la reprise,
 la création en pause vérifiée sur l'appel à Meta, et le refus de créer sans visuel.

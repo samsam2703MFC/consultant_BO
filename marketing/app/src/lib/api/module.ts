@@ -2472,6 +2472,10 @@ export interface MediaAsset {
   bytes: number
   width: number | null
   height: number | null
+  /** Durée d'une vidéo, en millisecondes ; nulle pour une photo, ou si le serveur n'a pas su la lire (WebM). */
+  durationMs: number | null
+  /** D'où sort ce fichier quand il est tiré d'un autre (morceau, image d'instant) ; null sinon. */
+  clip: { of: { id: string; name: string }; from: number | null; to: number | null } | null
   category: MediaRef | null
   subcategory: MediaRef | null
   season: MediaRef | null
@@ -2498,10 +2502,14 @@ export interface MediaAsset {
 export type MediaMoment = 'matin' | 'midi' | 'apres-midi'
 export type MediaUsage = 'ecrans' | 'reseaux' | 'catalogue' | 'webshop' | 'affiche'
 export type MediaFormat = 'carre' | 'portrait' | 'paysage'
+/** Ce qu'une vidéo de la médiathèque EST (01/01/2027) : un décor qui bouge, jamais un produit. */
+export type MediaMovement = 'mini-film' | 'illustration-animee' | 'morceau' | 'image-de-film'
 
 export interface MediaTags {
   moments: MediaMoment[]
   usages: MediaUsage[]
+  /** Ce que la vidéo est : mini-film, illustration animée, morceau — ou l'image tirée d'un film. */
+  movements: MediaMovement[]
   /** Les produits du webshop (identifiant de l'ERP) que la photo montre. */
   products: Array<{ id: string; name: string }>
   /** Étiquettes libres, en minuscules, sans « # ». */
@@ -2520,6 +2528,13 @@ export const MEDIA_USAGES: Array<{ value: MediaUsage; label: string }> = [
   { value: 'catalogue', label: 'Catalogue' },
   { value: 'webshop', label: 'Webshop' },
   { value: 'affiche', label: 'Affiche · bâche' },
+]
+
+export const MEDIA_MOVEMENTS: Array<{ value: MediaMovement; label: string }> = [
+  { value: 'mini-film', label: 'Mini-film' },
+  { value: 'illustration-animee', label: 'Illustration animée' },
+  { value: 'morceau', label: 'Morceau' },
+  { value: 'image-de-film', label: 'Image de film' },
 ]
 
 export const MEDIA_FORMATS: Record<MediaFormat, string> = {
@@ -2575,6 +2590,8 @@ export interface MediaQuery {
   name?: string
   moment?: MediaMoment
   usage?: MediaUsage
+  /** Un mouvement, ou plusieurs : la médiathèque les demande d'un coup pour « Ce qui bouge ». */
+  movement?: MediaMovement | MediaMovement[]
   format?: MediaFormat
   /** Identifiant du produit du webshop. */
   product?: string
@@ -2588,6 +2605,8 @@ export interface MediaQuery {
 export interface MediaTagFields {
   moments?: MediaMoment[]
   usages?: MediaUsage[]
+  /** Ce que la vidéo est : un seul mouvement à la fois, ou aucun. */
+  movements?: MediaMovement[]
   products?: Array<{ id: string; name: string }>
   freeTags?: string[]
   validUntil?: string | null
@@ -2630,6 +2649,9 @@ export async function listMedia(query: MediaQuery = {}): Promise<MediaPage> {
   if (query.name?.trim()) params['filter[name][contains]'] = query.name.trim()
   if (query.moment) params['filter[moment][eq]'] = query.moment
   if (query.usage) params['filter[usage][eq]'] = query.usage
+  // Un mouvement, ou plusieurs d'un coup (« Ce qui bouge » : mini-films, illustrations animées, morceaux).
+  if (Array.isArray(query.movement)) { if (query.movement.length) params['filter[movement][in]'] = query.movement.join(',') }
+  else if (query.movement) params['filter[movement][eq]'] = query.movement
   if (query.format) params['filter[format][eq]'] = query.format
   if (query.product) params['filter[product][eq]'] = query.product
   if (query.tag) params['filter[tag][eq]'] = query.tag

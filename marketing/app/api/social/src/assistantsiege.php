@@ -403,7 +403,7 @@ function socCmSiegeApercu(array $b): array
  */
 function socCmCarteDuDessin(array $n): array
 {
-    $x = socAnimeDuDessin(is_string($n['anime'] ?? null) ? (string) $n['anime'] : null);
+    $x = socAnimeDuDessin(is_string($n['anime'] ?? null) ? (string) $n['anime'] : null, $n['fondFilm'] ?? null);
     return ['textes' => SocVaTrace::$textes, 'anime' => $x !== null ? ['modele' => (string) $n['anime'], 'svg' => $x[0], 'duree' => $x[1]] : null];
 }
 
@@ -412,8 +412,13 @@ function socCmCorpsVisuel(array $corps, string $shop, array $tpl, array $n, ?str
 {
     SocVaTrace::$svg = null;
     $corps['visual'] = sfAbVisuel($shop, $tpl, $n, $titreGamme);
-    $x = socAnimeDuDessin(is_string($n['anime'] ?? null) ? (string) $n['anime'] : null);
-    if ($x !== null) { $corps['anime'] = socAnimeRanger($x[0], (string) $n['anime'], $x[1]); }
+    $x = socAnimeDuDessin(is_string($n['anime'] ?? null) ? (string) $n['anime'] : null, $n['fondFilm'] ?? null);
+    if ($x !== null) {
+        $corps['anime'] = socAnimeRanger($x[0], (string) $n['anime'], $x[1]);
+        // Le film qui passe dessous est gardé AVEC l'animation : la régie le reprendra au rendu,
+        // et le visuel fixe, lui, n'en sait rien.
+        if ((int) ($n['fondFilm'] ?? 0) > 0) { $corps['anime']['fondFilm'] = (int) $n['fondFilm']; }
+    }
     return $corps;
 }
 

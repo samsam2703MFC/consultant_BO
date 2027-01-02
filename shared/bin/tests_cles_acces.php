@@ -36,7 +36,7 @@ const ACCESSEURS = [
 ];
 // Écart connu, relevé le 09/12/2026 et non corrigé ici : le cron des examens lit une clé par le client mysql.
 const DEJA = ['formation/bin/examens_cron.sh'];
-const DOMAINES = ['shared', 'marketing', 'formation', 'consultant', 'panel', 'commercial', 'trooper', 'recrutement'];
+const DOMAINES = ['shared', 'marketing', 'formation', 'consultant', 'panel', 'commercial', 'trooper', 'invest', 'recrutement'];
 const EXTENSIONS = ['php', 'js', 'mjs', 'ts', 'tsx', 'sh', 'py', 'sql'];
 // Une requête sur la table : FROM / INTO / UPDATE / JOIN erp_cles, ou CREATE / ALTER / DROP / RENAME / TRUNCATE TABLE
 // erp_cles (« la table erp_cles » d'un commentaire n'en est pas une).
