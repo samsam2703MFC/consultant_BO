@@ -4506,7 +4506,8 @@ dépôt : fusion dans la branche par défaut, puis avance rapide de la branche d
 - **Droit d'entrée à 30.000 € (v71)** : détail des postes dans le DIP (II.1) et l'annexe 17, marchandises à l'art. 8.1,
   condition `droit_entree_detail` (`non` = textes à 15.000 €). `crm_dip_v71_2027_01` garde 15.000 € pour Dour et pour
   les lieux des candidats ouverts qui ont déjà un DIP remis ou envoyé. Cession (`droit_entree_cession`) : 15.000 €, inchangée.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (71) + `DIP_ANCIENS`
+- **Redevances (v72)** : 2 % marque, 1,5 % assistance, 1,5 % marketing ; les lieux déjà servis gardent 2 + 2 + 2.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (72) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
