@@ -23,11 +23,16 @@ declare(strict_types=1);
 require_once __DIR__ . '/invest_regles.php';
 require_once __DIR__ . '/invest_gestion.php';
 
-const INVEST_SCHEMA = 1;
+const INVEST_SCHEMA = 2;
 const INVEST_COOKIE = 'inv_s';
 const INVEST_SESSION_S = 43200;          // douze heures
 const INVEST_INVITATION_J = 14;
 const INVEST_ESSAIS = 8;
+const INVEST_CODE_S = 600;              // un code par SMS : dix minutes, cinq essais, un nouveau après une minute
+const INVEST_CODE_ESSAIS = 5;
+const INVEST_CODE_ATTENTE_S = 60;
+const INVEST_CODES_HEURE = 5;
+const INVEST_CODES_JOUR = 15;
 const INVEST_FICHIER_MAX = 8388608;      // 8 Mo, en base : jamais sous une adresse publique
 const INVEST_MIMES = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png'];
 
@@ -64,7 +69,13 @@ function investTables(): void
             publie TINYINT NOT NULL DEFAULT 0, maj_le DATETIME NOT NULL, maj_par VARCHAR(120) NOT NULL DEFAULT \'\', UNIQUE KEY uq_inv_rapport (shop_id, mois)',
         'inv_document (id INT AUTO_INCREMENT PRIMARY KEY, cible VARCHAR(10) NOT NULL, ref VARCHAR(20) NOT NULL DEFAULT \'\', titre VARCHAR(160) NOT NULL, description VARCHAR(200) NOT NULL DEFAULT \'\',
             mime VARCHAR(40) NOT NULL, taille INT NOT NULL, contenu MEDIUMBLOB NOT NULL, cree_le DATETIME NOT NULL, cree_par VARCHAR(120) NOT NULL DEFAULT \'\', KEY idx_inv_document_cible (cible, ref)',
+        'inv_code (id INT AUTO_INCREMENT PRIMARY KEY, compte_id INT NOT NULL, jeton_hash CHAR(64) NOT NULL, code_hash CHAR(64) NOT NULL, mdp_hash VARCHAR(255) NULL, invitation_hash CHAR(64) NULL,
+            essais INT NOT NULL DEFAULT 0, fin DATETIME NOT NULL, clos TINYINT NOT NULL DEFAULT 0, cree_le DATETIME NOT NULL, UNIQUE KEY uq_inv_code_jeton (jeton_hash), KEY idx_inv_code_compte (compte_id, cree_le)',
     ] as $t) { Db::exec('CREATE TABLE IF NOT EXISTS ' . $t . $fin); }
+    $col = array_column(Db::rows("SELECT COLUMN_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'inv_demande'"), 'c');
+    foreach (['suite_hash' => 'CHAR(64) NULL', 'reponses' => 'TEXT NULL', 'proposition' => 'VARCHAR(10) NULL', 'rappel' => 'TINYINT NOT NULL DEFAULT 0'] as $k => $t) {
+        if (!in_array($k, $col, true)) { Db::exec("ALTER TABLE inv_demande ADD COLUMN $k $t"); }
+    }
     settingEcrire('investSchema', INVEST_SCHEMA);
 }
 
@@ -89,8 +100,8 @@ function investSecret(): string
     return $s;
 }
 
-/** La signature tient au mot de passe : le changer ferme toutes les sessions du compte. */
-function investSigne(int $id, int $fin, string $hash): string { return hash_hmac('sha256', 'invest|' . $id . '|' . $fin . '|' . $hash, investSecret()); }
+/** La signature tient au mot de passe et au mobile : changer l'un des deux ferme toutes les sessions du compte. */
+function investSigne(int $fin, array $c): string { return hash_hmac('sha256', 'invest2|' . $c['id'] . '|' . $fin . '|' . $c['mdp_hash'] . '|' . $c['telephone'], investSecret()); }
 
 function investCookie(string $v, int $fin): void
 {
@@ -103,13 +114,13 @@ function investMoi(): ?array
 {
     if (!preg_match('/^(\d{1,9})\.(\d{10})\.([a-f0-9]{64})$/', (string) ($_COOKIE[INVEST_COOKIE] ?? ''), $m) || (int) $m[2] < time()) { return null; }
     $c = Db::row('SELECT * FROM inv_compte WHERE id = ? AND actif = 1', [(int) $m[1]]);
-    return $c !== null && $c['mdp_hash'] !== null && hash_equals(investSigne((int) $m[1], (int) $m[2], (string) $c['mdp_hash']), $m[3]) ? $c : null;
+    return $c !== null && $c['mdp_hash'] !== null && hash_equals(investSigne((int) $m[2], $c), $m[3]) ? $c : null;
 }
 
 function investOuvrir(array $c): array
 {
     $fin = time() + INVEST_SESSION_S;
-    investCookie($c['id'] . '.' . $fin . '.' . investSigne((int) $c['id'], $fin, (string) $c['mdp_hash']), $fin);
+    investCookie($c['id'] . '.' . $fin . '.' . investSigne($fin, $c), $fin);
     Db::exec('UPDATE inv_compte SET essais = 0, bloque_fin = NULL, derniere_le = NOW() WHERE id = ?', [(int) $c['id']]);
     return ['ok' => true, 'vers' => $c['role'] === 'candidat' ? '../candidat/' : '../espace/'];
 }
@@ -128,7 +139,70 @@ function investConnexion(array $b): array
         Db::exec('UPDATE inv_compte SET bloque_fin = IF(essais + 1 >= ' . INVEST_ESSAIS . ', ?, NULL), essais = IF(essais + 1 >= ' . INVEST_ESSAIS . ', 0, essais + 1) WHERE id = ?', [$fin, (int) $c['id']]);
         return $non();
     }
+    return investEnvoyerCode($c);
+}
+
+/**
+ * La seconde étape (02/01/2027, Sam : « faire la validation par SMS aussi, donnée sensible ») : un code part au mobile du
+ * compte, et la session ne s'ouvre qu'avec lui. Jamais de code ni de jeton en clair dans la base. `$mdp` : le mot de passe
+ * choisi depuis un lien d'invitation, posé seulement une fois le code juste (un lien volé ne suffit pas).
+ */
+function investEnvoyerCode(array $c, ?string $mdp = null, ?string $invitation = null): array
+{
+    $id = (int) $c['id']; $tel = investMobile($c['telephone']);
+    if ($tel === null) { return investErreur(403, 'Votre numéro de mobile manque dans votre compte. Appelez-nous, nous l’ajoutons.'); }
+    Db::exec('DELETE FROM inv_code WHERE cree_le < NOW() - INTERVAL 2 DAY');
+    $n = Db::row('SELECT COUNT(*) AS jour, COALESCE(SUM(cree_le > NOW() - INTERVAL 1 HOUR), 0) AS heure, MIN(TIMESTAMPDIFF(SECOND, cree_le, NOW())) AS age FROM inv_code WHERE compte_id = ? AND cree_le > NOW() - INTERVAL 1 DAY', [$id]);
+    if ((int) $n['heure'] >= INVEST_CODES_HEURE || (int) $n['jour'] >= INVEST_CODES_JOUR) { return investErreur(429, 'Trop de codes demandés. Réessayez dans une heure, ou appelez-nous.'); }
+    if ($n['age'] !== null && (int) $n['age'] < INVEST_CODE_ATTENTE_S) { return investErreur(429, 'Un code vient de partir. Attendez une minute avant d’en demander un autre.'); }
+    $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT); $j = bin2hex(random_bytes(24));
+    Db::exec('UPDATE inv_code SET clos = 1 WHERE compte_id = ?', [$id]);
+    Db::exec('INSERT INTO inv_code (compte_id, jeton_hash, code_hash, mdp_hash, invitation_hash, fin, cree_le) VALUES (?,?,?,?,?,NOW() + INTERVAL ' . INVEST_CODE_S . ' SECOND,NOW())', [$id, hash('sha256', $j), investCodeHash($j, $code), $mdp, $invitation]);
+    if (!connexionSmsEnvoyer($tel, investTexteSms($code))) {
+        Db::exec('DELETE FROM inv_code WHERE jeton_hash = ?', [hash('sha256', $j)]);
+        return investErreur(502, 'Le SMS n’est pas parti. Réessayez dans un instant, ou appelez-nous.');
+    }
+    return ['ok' => true, 'etape' => 'code', 'jeton' => $j, 'numero' => substr($tel, -2), 'attente' => INVEST_CODE_ATTENTE_S];
+}
+
+/** Le code haché avec le secret du serveur : une copie de la base ne donne pas un code à six chiffres. */
+function investCodeHash(string $jeton, string $code): string { return hash_hmac('sha256', 'code|' . $jeton . '|' . $code, investSecret()); }
+
+/** L'étape en cours d'un jeton : la ligne du code et son compte ouvert, ou null. */
+function investEtapeCode(array $b): ?array
+{
+    $j = is_string($b['jeton'] ?? null) && preg_match('/^[a-f0-9]{48}$/', $b['jeton']) ? $b['jeton'] : null;
+    $k = $j === null ? null : Db::row('SELECT * FROM inv_code WHERE jeton_hash = ? AND clos = 0 AND cree_le > NOW() - INTERVAL 1 HOUR', [hash('sha256', $j)]);
+    $c = $k === null ? null : Db::row('SELECT * FROM inv_compte WHERE id = ? AND actif = 1', [(int) $k['compte_id']]);
+    return $c === null ? null : ['jeton' => $j, 'code' => $k, 'compte' => $c];
+}
+
+function investVerifierCode(array $b): array
+{
+    $e = investEtapeCode($b); $code = (string) preg_replace('/\s/', '', is_string($b['code'] ?? null) ? $b['code'] : '');
+    if ($e === null) { return investErreur(403, 'Recommencez la connexion.', ['recommencer' => true]); }
+    if (!preg_match('/^\d{6}$/', $code)) { return investErreur(422, 'Le code a six chiffres.'); }
+    $id = (int) $e['code']['id'];
+    // L'essai se compte AVANT la comparaison, en une requête : des envois en parallèle ne donnent pas plus de cinq essais.
+    if (Db::exec('UPDATE inv_code SET essais = essais + 1 WHERE id = ? AND clos = 0 AND fin > NOW() AND essais < ' . INVEST_CODE_ESSAIS, [$id]) !== 1) { return investErreur(403, 'Ce code ne vaut plus. Demandez-en un nouveau.'); }
+    if (!hash_equals((string) $e['code']['code_hash'], investCodeHash($e['jeton'], $code))) {
+        $r = INVEST_CODE_ESSAIS - (int) Db::row('SELECT essais FROM inv_code WHERE id = ?', [$id])['essais'];
+        return investErreur(401, $r > 0 ? "Ce n’est pas le bon code. Encore $r essai" . ($r > 1 ? 's.' : '.') : 'Ce n’est pas le bon code. Demandez-en un nouveau.');
+    }
+    if (Db::exec('UPDATE inv_code SET clos = 1 WHERE id = ? AND clos = 0', [$id]) !== 1) { return investErreur(403, 'Ce code a déjà servi.', ['recommencer' => true]); }
+    $c = $e['compte'];
+    if ($e['code']['mdp_hash'] !== null) {
+        if (Db::exec('UPDATE inv_compte SET mdp_hash = ?, invitation_hash = NULL, invitation_fin = NULL WHERE id = ? AND invitation_hash = ?', [$e['code']['mdp_hash'], (int) $c['id'], $e['code']['invitation_hash']]) !== 1) { return investErreur(403, 'Ce lien a déjà servi.', ['recommencer' => true]); }
+        $c['mdp_hash'] = $e['code']['mdp_hash'];
+    }
     return investOuvrir($c);
+}
+
+/** Un nouveau code : même étape, l'ancien ne vaut plus. */
+function investRenvoyerCode(array $b): array
+{
+    $e = investEtapeCode($b);
+    return $e === null ? investErreur(403, 'Recommencez la connexion.', ['recommencer' => true]) : investEnvoyerCode($e['compte'], $e['code']['mdp_hash'], $e['code']['invitation_hash']);
 }
 
 /** L'invitation : un jeton à usage unique, gardé haché, dont le lien ne part que vers la personne. */
@@ -145,9 +219,53 @@ function investChoisirMdp(array $b): array
     if (($m = investMdpRefus($mdp)) !== null) { return investErreur(422, $m); }
     $c = preg_match('/^[a-f0-9]{48}$/', $j) ? Db::row('SELECT * FROM inv_compte WHERE invitation_hash = ? AND actif = 1', [hash('sha256', $j)]) : null;
     if ($c === null || strtotime((string) $c['invitation_fin']) < time()) { return investErreur(403, 'Ce lien ne vaut plus. Demandez-en un nouveau à L’Atelier By.'); }
-    $h = password_hash($mdp, PASSWORD_DEFAULT);
-    if (Db::exec('UPDATE inv_compte SET mdp_hash = ?, invitation_hash = NULL, invitation_fin = NULL WHERE id = ? AND invitation_hash = ?', [$h, (int) $c['id'], hash('sha256', $j)]) !== 1) { return investErreur(403, 'Ce lien a déjà servi.'); }
-    return investOuvrir(['mdp_hash' => $h] + $c);
+    return investEnvoyerCode($c, password_hash($mdp, PASSWORD_DEFAULT), hash('sha256', $j));
+}
+
+/* --- les textes et les photos de la page d'appel, tenus dans le CMS de la landing ---------------------------------------- */
+
+/** Une lecture du site de la landing, sur ce serveur. */
+function investLanding(string $chemin): ?string
+{
+    if (is_callable($GLOBALS['invest_landing_test'] ?? null)) { return ($GLOBALS['invest_landing_test'])($chemin); }
+    $ch = curl_init(rtrim((string) (getenv('INVEST_LANDING_URL') ?: 'http://127.0.0.1/landing'), '/') . '/' . $chemin);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 4, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_FOLLOWLOCATION => false]);
+    $r = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    return $code === 200 && is_string($r) ? $r : null;
+}
+
+/**
+ * Ce que dit le CMS (Investisseurs › Textes & photos), par son API publique, gardé une minute ; l'aperçu du CMS relit tout de
+ * suite. CMS muet : la dernière lecture, sinon les textes de la page. Les montants et les risques n'y sont jamais.
+ */
+function investCms(bool $frais = false): array
+{
+    $g = setting('investCms'); $vide = ['textes' => [], 'photos' => []]; $avant = is_array($g['r'] ?? null) ? $g['r'] : $vide;
+    if (!$frais && is_array($g) && time() - (int) ($g['le'] ?? 0) < 60) { return $avant; }
+    $d = json_decode((string) investLanding('lp_api.php?r=invest_page'), true); $r = $avant;
+    if (is_array($d['fr'] ?? null) && is_array($d['photos'] ?? null)) {
+        $r = $vide;
+        foreach ($d['fr'] as $k => $v) { if (is_string($v) && preg_match('/^[a-z0-9_.]{2,60}$/', (string) $k)) { $r['textes'][$k] = mb_substr($v, 0, 1500); } }
+        foreach ($d['photos'] as $p) {
+            if (!is_array($p) || !preg_match('#^img/(?:uploads|invest)/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:webp|jpe?g|png)$#i', (string) ($p['image_path'] ?? ''))) { continue; }
+            $r['photos'][] = ['id' => (int) $p['id'], 'slot' => (string) $p['slot'], 'chemin' => $p['image_path'], 'alt' => mb_substr((string) ($p['caption_fr'] ?? ''), 0, 160)];
+        }
+    }
+    settingEcrire('investCms', ['le' => time(), 'r' => $r]);
+    return $r;
+}
+
+/** Une photo du CMS : l'hôte des investisseurs n'ouvre que /invest/, elle passe donc par ici. Seulement une photo de la page. */
+function investPhoto(int $id): array
+{
+    foreach (investCms()['photos'] as $p) {
+        if ($p['id'] !== $id || ($c = investLanding($p['chemin'])) === null) { continue; }
+        $i = @getimagesizefromstring($c);
+        if ($i === false || !in_array($i['mime'], ['image/webp', 'image/jpeg', 'image/png'], true)) { break; }
+        header('Content-Type: ' . $i['mime']); header('X-Content-Type-Options: nosniff'); header('Cache-Control: public, max-age=86400'); header('Content-Length: ' . strlen($c));
+        echo $c; exit;
+    }
+    return investErreur(404, 'Photo introuvable.');
 }
 
 /* --- les données -------------------------------------------------------------------------------------------------------- */
@@ -422,12 +540,30 @@ function investDemander(array $b): array
     [$nom, $tel, $email] = [$t('nom', 120), $t('telephone', 40), mb_strtolower($t('email', 160))];
     if (mb_strlen($nom) < 2 || !preg_match('/\d{6,}/', (string) preg_replace('/\D/', '', $tel)) || filter_var($email, FILTER_VALIDATE_EMAIL) === false) { return investErreur(422, 'Vérifiez le nom, le téléphone et l’e-mail.'); }
     if (empty($b['risque'])) { return investErreur(422, 'Cochez la phrase sur le risque.'); }
-    $montant = in_array($b['montant'] ?? '', ['moins', 'un', 'plusieurs', 'marque'], true) ? $b['montant'] : 'un';
-    $region = in_array($b['region'] ?? '', ['toute', 'wallonie', 'bruxelles', 'flandre'], true) ? $b['region'] : 'toute';
+    // Avec le questionnaire, le montant vient de ses réponses : rien d'inventé ici s'il s'arrête avant.
+    $q = investReglages()['questionnaire'];
+    $montant = in_array($b['montant'] ?? '', ['moins', 'un', 'plusieurs', 'marque'], true) ? $b['montant'] : ($q ? '' : 'un');
+    $region = in_array($b['region'] ?? '', ['toute', 'wallonie', 'bruxelles', 'flandre'], true) ? $b['region'] : ($q ? '' : 'toute');
     $ip = substr(hash_hmac('sha256', 'ip|' . ($_SERVER['REMOTE_ADDR'] ?? ''), investSecret()), 0, 32);
     if ((int) Db::row('SELECT COUNT(*) AS n FROM inv_demande WHERE ip_hash = ? AND cree_le > NOW() - INTERVAL 1 HOUR', [$ip])['n'] >= 5) { return investErreur(429, 'Trop de demandes. Réessayez dans une heure.'); }
-    Db::exec('INSERT INTO inv_demande (nom, telephone, email, montant, region, ip_hash, cree_le) VALUES (?,?,?,?,?,?,NOW())', [$nom, $tel, $email, $montant, $region, $ip]);
-    return ['ok' => true];
+    $j = $q ? bin2hex(random_bytes(24)) : null;
+    Db::exec('INSERT INTO inv_demande (nom, telephone, email, montant, region, ip_hash, suite_hash, cree_le) VALUES (?,?,?,?,?,?,?,NOW())', [$nom, $tel, $email, $montant, $region, $ip, $j === null ? null : hash('sha256', $j)]);
+    return ['ok' => true] + ($j === null ? [] : ['suite' => $j]);
+}
+
+/** Les réponses du questionnaire, pour une demande faite il y a moins d'un jour. Rend ce qui colle aux réponses. */
+function investQuestionnaire(array $b): array
+{
+    $R = investReglages();
+    if (!$R['questionnaire']) { return investErreur(404, 'Le questionnaire n’est pas ouvert.'); }
+    $j = is_string($b['suite'] ?? null) && preg_match('/^[a-f0-9]{48}$/', $b['suite']) ? $b['suite'] : '';
+    $d = $j === '' ? null : Db::row("SELECT id FROM inv_demande WHERE suite_hash = ? AND statut = 'nouvelle' AND cree_le > NOW() - INTERVAL 1 DAY", [hash('sha256', $j)]);
+    if ($d === null) { return investErreur(403, 'Votre demande est bien arrivée. Nous vous téléphonons.'); }
+    $r = investReponses($b['reponses'] ?? null);
+    if ($r === null) { return investErreur(422, 'Il manque une réponse.'); }
+    $p = investProposition($r, (bool) investActionsReste($R));
+    Db::exec('UPDATE inv_demande SET reponses = ?, proposition = ?, rappel = GREATEST(rappel, ?) WHERE id = ?', [json_encode($r, JSON_UNESCAPED_UNICODE), $p, empty($b['rappel']) ? 0 : 1, (int) $d['id']]);
+    return ['ok' => true, 'proposition' => $p];
 }
 
 /** L'intérêt d'un investisseur : un seul par magasin (et un pour la marque). Il n'engage à rien et ne compte pas comme réuni. */
@@ -528,9 +664,13 @@ function investRoutePublique(string $method, string $path): ?array
     if ($path === '/invest/public' && $method === 'GET') {
         $R = investReglages(); $pub = [];
         foreach (investPublies() as [$e, $P, $pl]) { $pub[] = investProjetPublic($e, $P, $R, $pl); }
-        return ['reglages' => array_diff_key($R, ['histoPrix' => 1, 'objMatieres' => 1, 'objPersonnel' => 1, 'objGoogle' => 1, 'objTaches' => 1, 'objVisite' => 1]), 'projets' => $pub, 'actionsReste' => investActionsReste($R)];
+        return ['reglages' => array_diff_key($R, ['histoPrix' => 1, 'objMatieres' => 1, 'objPersonnel' => 1, 'objGoogle' => 1, 'objTaches' => 1, 'objVisite' => 1]), 'projets' => $pub, 'actionsReste' => investActionsReste($R), 'cms' => investCms(isset($_GET['frais']))];
     }
     if ($path === '/invest/demandes' && $method === 'POST') { return investDemander(body()); }
+    if ($path === '/invest/questionnaire' && $method === 'POST') { return investQuestionnaire(body()); }
+    if ($method === 'GET' && preg_match('#^/invest/photos/(\d{1,9})$#', $path, $m)) { return investPhoto((int) $m[1]); }
+    if ($path === '/invest/connexion/code' && $method === 'POST') { return investVerifierCode(body()); }
+    if ($path === '/invest/connexion/renvoyer' && $method === 'POST') { return investRenvoyerCode(body()); }
     if ($path === '/invest/connexion' && $method === 'POST') { return investConnexion(body()); }
     if ($path === '/invest/connexion/motdepasse' && $method === 'POST') { return investChoisirMdp(body()); }
     if ($path === '/invest/sortir' && $method === 'POST') { investCookie('', time() - 3600); return ['ok' => true]; }

@@ -20,6 +20,8 @@ function investReglagesDefaut(): array
         'apport' => 15000, 'leasing' => 115000, 'banque' => 133300,
         // Ce qu'un magasin paie à la marque.
         'pctMarque' => 2.0, 'pctAssistance' => 2.0, 'pctMarketing' => 2.0, 'caisse' => 350, 'monnayeur' => 150, 'droitEntree' => 15000,
+        // Le questionnaire de la page d'appel : fermé tant que l'avocat ne l'a pas relu (Sam, 02/01/2027).
+        'questionnaire' => false,
         // Les objectifs d'un magasin.
         'objMatieres' => 38.0, 'objPersonnel' => 25.0, 'objGoogle' => 4.5, 'objTaches' => 95.0, 'objVisite' => 80.0,
     ];
@@ -40,6 +42,7 @@ function investReglagesValider(array $b, array $avant): array
         if (!is_numeric($b[$k]) || (float) $b[$k] < $min || (float) $b[$k] > $max) { return [null, "« $k » : entre $min et $max"]; }
         $v[$k] = in_array($k, ['duree', 'nbActions'], true) ? (int) $b[$k] : (float) $b[$k];
     }
+    if (array_key_exists('questionnaire', $b)) { $v['questionnaire'] = (bool) $b['questionnaire']; }
     if ($v['partMarque'] >= $v['but']) { return [null, 'La part de la marque doit rester sous le montant à réunir.']; }
     if ($v['min'] > $v['but'] - $v['partMarque']) { return [null, 'Le montant minimum dépasse la part des investisseurs.']; }
     return [$v, null];
@@ -203,4 +206,64 @@ function investPresentationValider(array $b): array
 function investMdpRefus(string $m): ?string
 {
     return mb_strlen($m) < 10 ? 'Dix caractères au moins.' : (strlen($m) > 72 ? 'Mot de passe trop long.' : null);
+}
+
+/* --- le mobile et le code par SMS ---------------------------------------------------------------------------------------- */
+
+/** Un mobile au format international (+32470123456), ou null. Un numéro belge doit être un mobile : le SMS n'arrive pas sur un fixe. */
+function investMobile(mixed $v): ?string
+{
+    $n = (string) preg_replace('/[^\d+]/', '', str_replace('(0)', '', is_scalar($v) ? (string) $v : ''));
+    if (str_starts_with($n, '00')) { $n = '+' . substr($n, 2); }
+    elseif (str_starts_with($n, '0')) { $n = '+32' . substr($n, 1); }
+    elseif ($n !== '' && $n[0] !== '+') { $n = '+' . $n; }
+    if (str_starts_with($n, '+320')) { $n = '+32' . substr($n, 4); }
+    return preg_match(str_starts_with($n, '+32') ? '/^\+324\d{8}$/' : '/^\+[1-9]\d{7,14}$/', $n) ? $n : null;
+}
+
+/** Le texte FIXE du SMS. Le CRM n'en laisse partir aucun autre (recrutement/app/crm/api/index.php, sms-connexion) : changer les deux. */
+function investTexteSms(string $code): string
+{
+    return "L'Atelier By : votre code pour ouvrir votre espace est " . substr($code, 0, 3) . ' ' . substr($code, 3) . '. Il vaut 10 minutes. Ne le donnez à personne.';
+}
+
+/* --- le questionnaire ---------------------------------------------------------------------------------------------------- */
+
+/** Les réponses permises : [question => [plusieurs choix ?, valeurs]]. */
+const INVEST_QUESTIONS = [
+    'vie' => [true, ['salarie', 'indep', 'retraite', 'autre']], 'exp' => [true, ['non', 'bourse', 'immo', 'ent']],
+    'type' => [false, ['regulier', 'batisseur', 'deux', 'sais']], 'perte' => [false, ['ok', 'dur', 'non']], 'temps' => [false, ['avant', 'apres']],
+    'gout' => [true, ['pres', 'cand', 'chif', 'marque', 'pain', 'disc']], 'montant' => [false, ['m25', 'm50', 'plus', 'nsp']],
+    'appel' => [true, ['matin', 'midi', 'aprem', 'soir']],
+];
+
+/** Les réponses reçues, nettoyées ; null s'il en manque une ou si une valeur est inconnue. */
+function investReponses(mixed $b): ?array
+{
+    if (!is_array($b)) { return null; }
+    $o = [];
+    foreach (INVEST_QUESTIONS as $k => [$plusieurs, $permis]) {
+        $v = $b[$k] ?? null;
+        if (!is_array($v) || $v === [] || array_filter($v, static fn (mixed $x): bool => !in_array($x, $permis, true)) !== []) { return null; }
+        $v = array_values(array_unique($v));
+        if (!$plusieurs && count($v) !== 1) { return null; }
+        $o[$k] = $v;
+    }
+    if (in_array('non', $o['exp'], true) && count($o['exp']) > 1) { return null; }
+    $mot = is_string($b['mot'] ?? null) ? trim($b['mot']) : '';
+    return mb_strlen($mot) > 600 ? null : $o + ['mot' => $mot];
+}
+
+/**
+ * Ce qui colle aux réponses : 'attendre' (il ne peut pas perdre cet argent, ou en a besoin avant la fin), 'pret', 'actions' ou
+ * 'deux'. Les actions ne se proposent que si la marque en vend, et jamais à qui une perte ferait mal.
+ */
+function investProposition(array $r, bool $actions): string
+{
+    if ($r['perte'][0] === 'non' || $r['temps'][0] === 'avant') { return 'attendre'; }
+    if (!$actions || $r['perte'][0] === 'dur') { return 'pret'; }
+    return match ($r['type'][0]) {
+        'batisseur' => 'actions', 'deux' => 'deux', 'regulier' => 'pret',
+        default => in_array('marque', $r['gout'], true) && !in_array('cand', $r['gout'], true) ? 'actions' : 'pret',
+    };
 }

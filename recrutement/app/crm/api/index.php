@@ -14003,7 +14003,9 @@ try {
         $texte = (string) ($b['texte'] ?? '');
         // Le texte EXACT du SMS de connexion, rien d'autre (relecture : un préfixe laissait passer n'importe quel message).
         $forme = "/^L'Atelier By : votre code de connexion est \\d{3} \\d{3}\\. Ou ouvrez : https?:\\/\\/[A-Za-z0-9.:\\[\\]-]+\\/[A-Za-z0-9_\\/.-]*connexion\\/\\?l=[A-Za-z0-9_-]{16,40} — valable 15 min, ne le partagez pas\\.\\z/u";
-        if ($tel === '' || !preg_match($forme, $texte)) out(['error' => 'refuse'], 422);
+        // Le code de l'espace investisseurs (02/01/2027, invest/src/invest_regles.php, investTexteSms) : texte exact aussi.
+        $formeInvest = "/^L'Atelier By : votre code pour ouvrir votre espace est \\d{3} \\d{3}\\. Il vaut 10 minutes\\. Ne le donnez à personne\\.\\z/u";
+        if ($tel === '' || (!preg_match($forme, $texte) && !preg_match($formeInvest, $texte))) out(['error' => 'refuse'], 422);
         $r = sms_api_send($tel, $texte);
         out(['ok' => !empty($r['ok']), 'error' => empty($r['ok']) ? (string) ($r['error'] ?? 'sms') : null], empty($r['ok']) ? 502 : 200);
     }

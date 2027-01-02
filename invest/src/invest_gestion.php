@@ -40,8 +40,9 @@ function investGestion(): array
     foreach (viMagasins() as $sid => $m) { $sid = (string) $sid; $magasins[] = ['id' => $sid, 'nom' => $m['court'], 'accord' => !empty($mag[$sid]['accord']), 'accordLe' => $mag[$sid]['accord_le'] ?? null, 'rapports' => $rap[$sid] ?? [], 'documents' => investDocuments('magasin', $sid)]; }
     return ['reglages' => $R, 'etapes' => $crm['etapes'], 'crmMuet' => $crm['muet'], 'crmLu' => $crm['lu'], 'projets' => $projets, 'placements' => $pl, 'magasins' => $magasins,
         'actions' => ['vendues' => investActionsVendues(), 'reste' => investActionsReste($R)],
-        'demandes' => Db::rows("SELECT id, nom, telephone, email, montant, region, cree_le FROM inv_demande WHERE statut = 'nouvelle' ORDER BY id DESC"),
-        'comptes' => array_map(static fn (array $c): array => ['id' => (int) $c['id'], 'role' => $c['role'], 'candidatId' => $c['candidat_id'] !== null ? (int) $c['candidat_id'] : null, 'nom' => $c['nom'], 'email' => $c['email'], 'telephone' => $c['telephone'],
+        'demandes' => array_map(static fn (array $d): array => ['reponses' => json_decode((string) $d['reponses'], true), 'mobile' => investMobile($d['telephone']) !== null] + $d,
+            Db::rows("SELECT id, nom, telephone, email, montant, region, cree_le, reponses, proposition, rappel FROM inv_demande WHERE statut = 'nouvelle' ORDER BY id DESC")),
+        'comptes' => array_map(static fn (array $c): array => ['id' => (int) $c['id'], 'role' => $c['role'], 'candidatId' => $c['candidat_id'] !== null ? (int) $c['candidat_id'] : null, 'nom' => $c['nom'], 'email' => $c['email'], 'telephone' => $c['telephone'], 'mobile' => investMobile($c['telephone']) !== null,
             'actif' => (bool) $c['actif'], 'pret' => $c['mdp_hash'] !== null, 'derniere' => $c['derniere_le'], 'documents' => investDocuments('compte', (string) $c['id'])], Db::rows('SELECT * FROM inv_compte ORDER BY nom')),
         'documents' => ['type' => investDocuments('type'), 'marque' => investDocuments('marque')]];
 }
@@ -84,7 +85,7 @@ function investGestionPresentation(int $cid, array $b, string $qui): array
 function investGestionCompte(array $b, string $qui): array
 {
     $role = ($b['role'] ?? '') === 'candidat' ? 'candidat' : 'investisseur'; $cand = null;
-    $nom = investTexte($b, 'nom', 120); $email = mb_strtolower((string) investTexte($b, 'email', 160)); $tel = investTexte($b, 'telephone', 40) ?? '';
+    $nom = investTexte($b, 'nom', 120); $email = mb_strtolower((string) investTexte($b, 'email', 160)); $tel = investMobile($b['telephone'] ?? '');
     if ($role === 'candidat') {
         $cand = (int) ($b['candidatId'] ?? 0); $e = investEmplacementDe($cand);
         if ($e === null) { return investErreur(422, 'Ce candidat n’a pas d’emplacement au CRM.'); }
@@ -92,6 +93,7 @@ function investGestionCompte(array $b, string $qui): array
         if (Db::row('SELECT id FROM inv_compte WHERE candidat_id = ?', [$cand]) !== null) { return investErreur(409, 'Ce candidat a déjà un compte.'); }
     }
     if ($nom === null || mb_strlen($nom) < 2 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) { return investErreur(422, 'Il manque un nom ou un e-mail valable.'); }
+    if ($tel === null) { return investErreur(422, 'Il manque un numéro de mobile : le code de connexion y arrive par SMS.'); }
     if (Db::row('SELECT id FROM inv_compte WHERE email = ?', [$email]) !== null) { return investErreur(409, 'Un compte utilise déjà cet e-mail.'); }
     // Le nom affiché reste vide : les autres investisseurs ne voient un nom que si la personne l'écrit dans son compte.
     Db::exec('INSERT INTO inv_compte (role, candidat_id, nom, email, telephone, cree_le, cree_par) VALUES (?,?,?,?,?,NOW(),?)', [$role, $cand, $nom, $email, $tel, $qui]);
@@ -171,6 +173,7 @@ function investGestionAction(string $method, string $r, string $qui): array
 {
     if ($method === 'GET') {
         if ($r === '') { return investGestion(); }
+        if ($r === '/essai') { return ['ok' => true]; }
         if (preg_match('#^/documents/(\d+)$#', $r, $m) && ($d = Db::row('SELECT * FROM inv_document WHERE id = ?', [(int) $m[1]])) !== null) { investDocumentServir($d); }
         return investErreur(404, 'Adresse inconnue.');
     }
@@ -178,6 +181,8 @@ function investGestionAction(string $method, string $r, string $qui): array
     if ($method === 'POST' && $r === '/documents') { return investGestionDocument($qui); }
     if ($method === 'DELETE' && preg_match('#^/documents/(\d+)$#', $r, $m)) { Db::exec("DELETE FROM inv_document WHERE id = ? AND cible <> 'candidat'", [(int) $m[1]]); return ['ok' => true]; }
     $b = body();
+    // Le questionnaire essayé par l'équipe : la même réponse que pour un investisseur, rien n'est gardé.
+    if ($method === 'POST' && $r === '/essai') { $q = investReponses($b['reponses'] ?? null); return $q === null ? investErreur(422, 'Il manque une réponse.') : ['proposition' => investProposition($q, (bool) investActionsReste(investReglages()))]; }
     if ($method === 'PUT' && $r === '/reglages') {
         $avant = investReglages(); [$v, $e] = investReglagesValider($b, $avant);
         if ($v === null) { return investErreur(422, $e); }
@@ -200,9 +205,15 @@ function investGestionAction(string $method, string $r, string $qui): array
         $c = Db::row('SELECT id, actif FROM inv_compte WHERE id = ?', [(int) $m[1]]);
         if ($c === null) { return investErreur(404, 'Compte introuvable.'); }
         if ($method === 'POST' && isset($m[2])) { return empty($c['actif']) ? investErreur(409, 'Ce compte est fermé.') : ['ok' => true, 'invitation' => investInviter((int) $c['id'])]; }
+        // Le mobile ne se change qu'ici : les sessions ouvertes et les codes en cours tombent avec l'ancien.
+        if ($method === 'PUT' && !isset($m[2]) && array_key_exists('telephone', $b)) {
+            if (($tel = investMobile($b['telephone'])) === null) { return investErreur(422, 'Ce numéro n’est pas un mobile.'); }
+            Db::exec('UPDATE inv_compte SET telephone = ? WHERE id = ?', [$tel, (int) $c['id']]); Db::exec('UPDATE inv_code SET clos = 1 WHERE compte_id = ?', [(int) $c['id']]);
+            return ['ok' => true];
+        }
         if ($method === 'PUT' && !isset($m[2])) { Db::exec('UPDATE inv_compte SET actif = ? WHERE id = ?', [empty($b['actif']) ? 0 : 1, (int) $c['id']]); return ['ok' => true]; }
     }
-    if ($method === 'DELETE' && preg_match('#^/demandes/(\d+)$#', $r, $m)) { Db::exec("UPDATE inv_demande SET statut = 'refusee', traite_le = NOW(), traite_par = ? WHERE id = ?", [$qui, (int) $m[1]]); return ['ok' => true]; }
+    if ($method === 'DELETE' && preg_match('#^/demandes/(\d+)$#', $r, $m)) { Db::exec("UPDATE inv_demande SET statut = 'refusee', reponses = NULL, traite_le = NOW(), traite_par = ? WHERE id = ?", [$qui, (int) $m[1]]); return ['ok' => true]; }
     if ($method === 'POST' && $r === '/placements') { return investGestionPlacement(null, $b, $qui); }
     if ($method === 'PUT' && preg_match('#^/placements/(\d+)$#', $r, $m)) { return investGestionPlacement((int) $m[1], $b, $qui); }
     if ($method === 'POST' && preg_match('#^/placements/(\d+)/paiements$#', $r, $m)) {

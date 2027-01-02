@@ -69,7 +69,7 @@ function invs_rendez_vous(array $candidats): array
 function invs_vue(): array
 {
     $etapes = array_map(static fn (array $r): string => (string) $r['name'], invs_lignes('SELECT name FROM crm_stages ORDER BY position, id'));
-    $candidats = invs_lignes('SELECT id, name, first_name, last_name, email, lang, stage_idx, closed, opp_id FROM crm_candidates ORDER BY id');
+    $candidats = invs_lignes('SELECT id, name, first_name, last_name, email, phone, lang, stage_idx, closed, opp_id FROM crm_candidates ORDER BY id');
     $rdv = invs_rendez_vous($candidats);
     $locs = [];
     foreach (invs_lignes('SELECT * FROM crm_loc WHERE crm_loc_opp_id IS NOT NULL') as $r) { $locs[(int) $r['crm_loc_opp_id']] ??= $r; }
@@ -104,7 +104,7 @@ function invs_vue(): array
             'budget' => ['total' => $n('investissement_total'), 'apport' => $n('apport_candidat'), 'credit' => $n('credit_montant'),
                 'leasing' => $n('leasing_montant'), 'mensualite' => $n('charge_mensuelle')],
             'candidat' => $c === null ? null : ['id' => (int) $c['id'], 'nom' => (string) $c['name'],
-                'prenom' => $prenom !== '' ? $prenom : (string) strtok((string) $c['name'], ' '), 'email' => (string) ($c['email'] ?? ''),
+                'prenom' => $prenom !== '' ? $prenom : (string) strtok((string) $c['name'], ' '), 'email' => (string) ($c['email'] ?? ''), 'telephone' => (string) ($c['phone'] ?? ''),
                 'langue' => (string) ($c['lang'] ?? 'fr'), 'ferme' => !empty($c['closed']), 'retenu' => $retenu > 0,
                 'rendezVous' => $rdv[mb_strtolower(trim((string) $c['name']))] ?? [],
                 'etape' => min((int) $c['stage_idx'] + 1, max(1, count($etapes)))],
